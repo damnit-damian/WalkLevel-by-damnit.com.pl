@@ -258,5 +258,9 @@
         "description": "liczby ogólne"
       }
     }
+  },
+  "panel.my-profile": "Mój profil",
+  "@panel.my-profile": {
+    "description": "Pierwsza pozycja menu stopki panelu znajomych; otwiera ten sam widok co „Mój profil oczami innych” (`znajomi.moj_profil`)."
   }
 }

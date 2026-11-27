@@ -3,7 +3,8 @@
 // and collapsed strip on both sides, controls after a failed command,
 // threshold fields, "add a person with an online account", the report description length,
 // hiding a session online, the achievement date format, text from other users shown literally,
-// the focus ring only from Tab navigation and the Settings > Language title, list and collapse.
+// the focus ring only from Tab navigation, "My profile" in the friends panel footer menu and the
+// Settings > Language title, list and collapse.
 import type { Browser, Page } from 'playwright-core';
 import fs from 'node:fs';
 import { napis, znak } from '../src/lib/ui/badge-glyphs.ts';
@@ -421,6 +422,35 @@ async function focusRing(browser: Browser, address: string): Promise<Result> {
   return { nazwa: 'interakcje-obwodka-fokusu', problemy: problems };
 }
 
+/** Friends panel footer menu: "My profile" on top opens my own profile as others see it. */
+async function footerMyProfile(browser: Browser, address: string): Promise<Result> {
+  const problems: string[] = [];
+  const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
+  try {
+    await open(page, address, 'ekran=main&panel=pelny');
+    await page.locator('.slot-panelu .stopka .status').click();
+    const menu = page.locator('.slot-panelu .stopka [role="menu"]');
+    await menu.waitFor();
+    const first = spaces(await menu.locator('[role^="menuitem"]').first().locator('.t').textContent());
+    if (first !== text('panel.my-profile')) problems.push(`pierwsza pozycja menu stopki „${first}” zamiast „${text('panel.my-profile')}”`);
+    await menu.getByRole('menuitem', { name: text('panel.my-profile') }).click();
+    await page.waitForTimeout(400);
+    const shown = await page.evaluate(() => ({
+      screen: document.querySelector('.ekran[data-stan="aktywny"]')?.getAttribute('data-ekran') ?? null,
+      menu: !!document.querySelector('.slot-panelu .stopka [role="menu"]'),
+    }));
+    if (shown.screen !== 'onlinePerson') problems.push(`ekran ${shown.screen} zamiast onlinePerson`);
+    if (shown.menu) problems.push('menu stopki zostaje otwarte po wyborze „Mój profil”');
+    const own = await page.locator('[data-ekran="onlinePerson"]').getByText(text('profil_online.moj_opis')).count();
+    if (!own) problems.push(`brak „${text('profil_online.moj_opis')}”: otwarty profil nie jest mój`);
+  } catch (e) {
+    problems.push(String(e));
+  } finally {
+    await page.close();
+  }
+  return { nazwa: 'interakcje-stopka-moj-profil', problemy: problems };
+}
+
 /**
  * Settings > Language: the title keeps the English word in every other language, the list shows
  * each language in its own name; expanding and collapsing any category leaves all of them shown.
@@ -491,6 +521,7 @@ export async function checkInteractions(browser: Browser, address: string): Prom
     badgeGlyphs(),
     await htmlFromOthers(browser, address),
     await focusRing(browser, address),
+    await footerMyProfile(browser, address),
     await languageCategory(browser, address),
   ];
 }

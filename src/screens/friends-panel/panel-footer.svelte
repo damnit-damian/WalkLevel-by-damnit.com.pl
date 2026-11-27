@@ -1,8 +1,9 @@
 <script lang="ts">
   // Stopka panelu znajomych (docs/design.md 8.16): moja odznaka, pseudonim i status dla
-  // znajomych; klik otwiera menu (lista rozwijana jak 8.14): „Pokazuj grę i tempo” / „Pokazuj
-  // tylko, że chodzę” / „Niewidoczny” i pole „Opis dla znajomych” (Enter zapisuje, błąd pod
-  // polem). To samo ustawienie co w Konto online > Moje konto.
+  // znajomych; klik otwiera menu (lista rozwijana jak 8.14): „Mój profil” (mój profil oczami
+  // innych), „Pokazuj grę i tempo” / „Pokazuj tylko, że chodzę” / „Niewidoczny” i pole „Opis dla
+  // znajomych” (Enter zapisuje, błąd pod polem). Status to samo ustawienie co w Konto online >
+  // Moje konto.
   import OdznakaRzadkosci, { rzadkoscPoziomu } from '../../lib/ui/rarity-badge.svelte';
   import Ikona from '../../lib/ui/icon.svelte';
   import Pole from '../../lib/ui/text-field.svelte';
@@ -39,6 +40,11 @@
   async function wybierz(s: LiveStatus) {
     onzamknij();
     if (s !== konto.liveStatus) await wykonaj(api.accountSetLiveStatus(s));
+  }
+  function mojProfil() {
+    onzamknij();
+    if (!konto.userId || konto.busy.includes('person')) return;
+    void wykonaj(api.onlinePersonOpen(konto.userId));
   }
   async function zapiszOpis() {
     const w = await sprobuj(api.accountSetDescription(opis));
@@ -77,6 +83,17 @@
 
   {#if otwarte && !waski}
     <div class="menu" role="menu" aria-label={t('panel.status')}>
+      <button
+        type="button"
+        class="pozycja akcja"
+        role="menuitem"
+        disabled={!konto.userId || konto.busy.includes('person')}
+        onclick={mojProfil}
+      >
+        <span class="znak"><Ikona nazwa="konto" rozmiar={16} /></span>
+        <span class="t">{t('panel.my-profile')}</span>
+      </button>
+      <hr />
       {#each STATUSY as s (s)}
         <button
           type="button"
@@ -186,6 +203,10 @@
   .pozycja:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
   .znak { padding-top: 1px; visibility: hidden; }
   .pozycja[aria-checked='true'] .znak { visibility: visible; }
+  .akcja { align-items: center; }
+  .akcja .znak { padding-top: 0; visibility: visible; }
+  .akcja:disabled { color: var(--text-2); }
+  .akcja:disabled:hover { background: none; }
   .opis-pozycji { display: grid; gap: 2px; min-width: 0; }
   .t { font-size: var(--fs-md); line-height: var(--lh-tight); }
   .pozycja[aria-checked='true'] .t { font-weight: var(--fw-bold); }

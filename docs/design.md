@@ -921,9 +921,17 @@ podgląd profilu – dane), tło `--surface-2`.
   - Podpowiedź (`title`, też nazwa dostępna): idzie - „Ola · idzie teraz · World of Warcraft ·
     3,4 km/h” (czynność jak w wierszu: gra, „Trening”, „W grze”; bez trybu samo tempo); nie
     idzie - „Ola · w tym tygodniu 31 240 kroków” (`panel.pasek_*`).
-- Stopka 64 px: moja odznaka, pseudonim i status; menu jak lista rozwijana 8.14 (radio z
-  opisem 12 `--text-2`, pole „Opis dla znajomych”). Komunikat w panelu jak Toast 8.12
-  (`--ink`), 74 px od dołu, z „Cofnij” przy usuwaniu znajomego.
+- Stopka 64 px: moja odznaka, pseudonim i status; menu jak lista rozwijana 8.14. Od góry
+  (0.6.6): „Mój profil” (ikona konta E77B 16 px w kolumnie znaku zaznaczenia, jedna linia
+  14 `--text`) - otwiera mój profil oczami innych, ten sam widok co przycisk w Konto online;
+  rozdzielacz; trzy statusy (radio z opisem 12 `--text-2`); rozdzielacz; pole „Opis dla
+  znajomych”. Kolejność: profil to przejście do innego widoku, a nie ustawienie, więc stoi
+  osobno nad grupą radio; menu rośnie w górę od stopki, więc nowa pozycja nie przesuwa statusów
+  ani pola opisu względem kursora, a opis zostaje tuż nad stopką, która go pokazuje. Bez konta
+  stopki (i menu) nie ma; bez identyfikatora konta albo w trakcie otwierania profilu pozycja jest
+  nieaktywna (`--text-2`, bez hover). Wąski pasek 64 px nie ma menu stopki (sama odznaka).
+  Komunikat w panelu jak Toast 8.12 (`--ink`), 74 px od dołu, z „Cofnij” przy usuwaniu
+  znajomego.
 - Zwinięcie zwęża okno o 224 px (rozwinięcie poszerza), główna kolumna stoi. Ikona zwijania
   wskazuje kierunek zwinięcia (panel chowa się do krawędzi okna), ikona rozwijania - odwrotnie;
   dla panelu z prawej obie odbite w poziomie. Ruch tylko `opacity`/`transform` (wejście menu 160 ms).

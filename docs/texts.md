@@ -1792,3 +1792,12 @@ instalatorem, pobrane i dostępne w repozytorium WalkLevel. Nowe klucze są po a
 | `language.error.address` | (nowy) | Pakiet języka może pochodzić tylko z repozytorium WalkLevel na GitHubie. | |
 | `language.error.format` | (nowy) | Pobrany pakiet języka jest uszkodzony. Spróbuj ponownie później. | |
 | `language.error.write` | (nowy) | Nie da się zapisać pakietu języka. ({szczegoly}) | |
+
+## Dodatki: menu stopki panelu znajomych (0.6.6)
+
+Menu otwierane ze stopki panelu znajomych (moja odznaka, pseudonim, status). Na górze pozycja
+do własnego profilu, pod nią statusy (`panel.status.*`) i opis (`panel.opis`).
+
+| Klucz | Obecny tekst | Nowy tekst | Uwaga |
+|---|---|---|---|
+| `panel.my-profile` | (nowy) | Mój profil | Pierwsza pozycja menu stopki panelu znajomych; otwiera ten sam widok co „Mój profil oczami innych” (`znajomi.moj_profil`). |

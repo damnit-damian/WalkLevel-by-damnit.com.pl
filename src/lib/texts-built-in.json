@@ -1275,6 +1275,7 @@
     "language.error.address": "A language pack can come only from the WalkLevel repository on GitHub.",
     "language.error.format": "The downloaded language pack is damaged. Try again later.",
     "language.error.write": "Cannot save the language pack. ({szczegoly})",
+    "panel.my-profile": "My profile",
     "levels.rank.1.name": "Hobbit of the Shire",
     "levels.rank.1.about": "Six meals a day leave a hobbit little time for long walks.",
     "levels.rank.2.name": "Pac-Man",

@@ -45,5 +45,6 @@
   "panel.dzis_tydzien": "today {dzis} {dzis, plural, one {step} other {steps}} · week {tydzien}",
   "panel.pasek_idzie": "{pseudonim} · walking now",
   "panel.pasek_tydzien": "{pseudonim} · this week {kroki} {kroki, plural, one {step} other {steps}}",
-  "panel.pasek_licznik": "{liczba} {liczba, plural, one {person} other {people}} walking now"
+  "panel.pasek_licznik": "{liczba} {liczba, plural, one {person} other {people}} walking now",
+  "panel.my-profile": "My profile"
 }
