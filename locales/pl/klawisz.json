@@ -128,5 +128,31 @@
   "klawisz.powod.ctrl_z": "Ctrl+Z cofa",
   "klawisz.powod.ctrl_y": "Ctrl+Y ponawia",
   "klawisz.powod.ctrl_a": "Ctrl+A zaznacza wszystko",
-  "klawisz.powod.ctrl_s": "Ctrl+S zapisuje"
+  "klawisz.powod.ctrl_s": "Ctrl+S zapisuje",
+  "klawisz.types-char": "Ten klawisz pisze znak „{znak}”.",
+  "@klawisz.types-char": {
+    "placeholders": {
+      "znak": {}
+    }
+  },
+  "klawisz.types-char-other-layout": "Ten klawisz pisze znak „{znak}”, a w innym układzie klawiatury na tym komputerze „{inny_znak}”.",
+  "@klawisz.types-char-other-layout": {
+    "description": "Np. „]” w układzie Polski (programisty) i „ś” w układzie Polski (214).",
+    "placeholders": {
+      "znak": {},
+      "inny_znak": {}
+    }
+  },
+  "klawisz.types-space": "Ten klawisz pisze odstęp między wyrazami.",
+  "@klawisz.types-space": {
+    "description": "Spacja."
+  },
+  "klawisz.types-toggle": "Przy każdym wpisaniu tego znaku, także w czacie gry, sterowanie się włączy albo wyłączy. Wybierz klawisz F1–F11 albo kombinację z Ctrl lub Alt.",
+  "@klawisz.types-toggle": {
+    "description": "Pod klawiszem włączania. F12 jest zajęty przez Windows."
+  },
+  "klawisz.types-speed": "Przy każdym wpisaniu tego znaku, także w czacie gry, zmieni się poziom Treningu albo prędkość symulatora. Wybierz klawisz F1–F11 albo kombinację z Ctrl lub Alt.",
+  "@klawisz.types-speed": {
+    "description": "Pod klawiszami szybciej i wolniej."
+  }
 }

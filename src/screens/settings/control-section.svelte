@@ -1,7 +1,8 @@
 <script lang="ts">
   // Ustawienia > Gry i sterowanie: profile gier, sterowanie (przełącznik trybów + ustawienia
   // wybranego trybu), klawisz włączania, klawisze szybciej/wolniej (docs/texts.md 11-13). Zmiana podglądanego trybu zmienia
-  // tylko kartę sterowania; to, co pod nią, zjeżdża FLIP-em (bez skoku).
+  // tylko kartę sterowania; to, co pod nią, zjeżdża FLIP-em (bez skoku). Skrót, który pisze znak, ma
+  // pod przyciskiem ostrzeżenie z rdzenia (typingWarning, docs/design.md 8.14).
   import { untrack } from 'svelte';
   import Karta from '../../lib/ui/card.svelte';
   import Przycisk from '../../lib/ui/button.svelte';
@@ -13,6 +14,7 @@
   import PrzyciskKlawisza from './key-capture-button.svelte';
   import UstawieniaTrybu from './direction-settings.svelte';
   import Rzad from './wrap-row.svelte';
+  import Ikona from '../../lib/ui/icon.svelte';
   import { flip } from './flip';
   import { t, tytulIPodpis } from '../../lib/texts';
   import { liczba } from '../../lib/format';
@@ -68,6 +70,13 @@
   ]);
 </script>
 
+{#snippet ostrzezenie(tekst: string)}
+  <p class="ostrzezenie" role="status">
+    <span class="ikona"><Ikona nazwa="ostrzezenie" rozmiar={16} /></span>
+    <span>{tekst}</span>
+  </p>
+{/snippet}
+
 <Karta tytul={kartaProfili.tytul} podpis={kartaProfili.podpis}>
   <p class="opis">{t('ustawienia.profile.opis')}</p>
   {#each osoba?.profiles ?? [] as p (p.id)}
@@ -117,6 +126,7 @@
 <Karta tytul={t('ustawienia.wlaczanie.tytul')}>
   <p class="opis">{t('ustawienia.wlaczanie.opis')}</p>
   <PrzyciskKlawisza rola="toggle" nazwaRoli={t('ustawienia.wlaczanie.rola')} klawisz={stan.settings.toggleKey.label} kombinacje />
+  {#if stan.settings.toggleKey.typingWarning}{@render ostrzezenie(stan.settings.toggleKey.typingWarning)}{/if}
   <p class="opis">{t('ustawienia.wlaczanie.pad_naglowek')}</p>
   <Rzad>
     <Przycisk
@@ -145,10 +155,23 @@
     <PrzyciskKlawisza rola="faster" nazwaRoli={t('ustawienia.tempo.szybciej')} klawisz={stan.settings.fasterKey.label} kombinacje />
     <PrzyciskKlawisza rola="slower" nazwaRoli={t('ustawienia.tempo.wolniej')} klawisz={stan.settings.slowerKey.label} kombinacje />
   </Rzad>
+  {#each [[t('ustawienia.tempo.szybciej'), stan.settings.fasterKey], [t('ustawienia.tempo.wolniej'), stan.settings.slowerKey]] as const as [rola, k] (rola)}
+    {#if k.typingWarning}{@render ostrzezenie(t('klawisz.przycisk', { rola, klawisz: k.typingWarning }))}{/if}
+  {/each}
 </Karta>
 
 <style>
   .opis { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
+  .ostrzezenie {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    gap: var(--sp-2);
+    align-items: start;
+    font-size: var(--fs-sm);
+    line-height: var(--lh-body);
+    overflow-wrap: anywhere;
+  }
+  .ostrzezenie .ikona { padding-top: 2px; color: var(--danger); }
   .cialo { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
   /* Ta sama wysokość z przyciskiem „Przełącz na …” i bez niego; przycisk schodzi pod tekst */
   .stan-trybu {

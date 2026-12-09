@@ -36,6 +36,8 @@ interface Scenariusz {
   dlugie: boolean;
   /** Klawisze: puszczony klawisz zatrzymuje taśmę, przytrzymanie 3 s (ustawienia 0.6.1) */
   klawiszStop: boolean;
+  /** klawisz włączania „]” („ś” w drugim układzie) i wolniej „-”: piszą znak (0.6.6) */
+  klawiszPisze: boolean;
   /** taśma jedzie mimo wyłączonego sterowania (pilot) */
   jedzie: boolean;
   /** wczytywanie danych online kończy się błędem sieci */
@@ -52,7 +54,7 @@ interface Scenariusz {
 
 const BAZA: Scenariusz = {
   tryb: 'keyboard', bieznia: 'strumien', wlaczone: false, wyjscie: 'keys',
-  konto: true, historia: true, pierwsze: false, dlugie: false, klawiszStop: false, jedzie: false,
+  konto: true, historia: true, pierwsze: false, dlugie: false, klawiszStop: false, klawiszPisze: false, jedzie: false,
   panel: 'pelny', strona: 'prawa', duzyTekst: false, bladOnline: false, niktNieIdzie: false, tekstHtml: false,
 };
 
@@ -81,6 +83,8 @@ export const SCENARIUSZE: Record<string, Partial<Scenariusz>> = {
   'ustawienia-wylogowany': { konto: false, bieznia: 'brak' },
   'ustawienia-dlugie': { dlugie: true, tryb: 'gamepad' },
   'ustawienia-klawisze-stop': { klawiszStop: true },
+  // klawisze włączania i wolniej, które piszą znak: ostrzeżenie pod przyciskami (0.6.6)
+  'ustawienia-klawisz-pisze': { klawiszPisze: true },
   // Ustawienia z otwartą tylko kategorią Język (0.6.5; settings-screen.svelte: stan=kategoria-<klucz>)
   'kategoria-jezyk': {},
   // Klawisze przy „Taśma staje” na ekranie głównym; przycisk na ekranie z jadącą taśmą
@@ -208,11 +212,23 @@ const kmh = (x: number) => liczba(x, 1);
 const teraz = () => Date.now() / 1000;
 const id10 = (r: () => number) => Array.from({ length: 10 }, () => Math.floor(r() * 16).toString(16)).join('');
 
-function klawisz(name: string, scan: number, vk: number, mods: KeyBindingMods = []): K.KeyBinding {
+function klawisz(name: string, scan: number, vk: number, mods: KeyBindingMods = [], typingWarning = ''): K.KeyBinding {
   const nazwy = { ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', win: 'Win' };
-  return { scan, extended: false, name, vk, mods, label: [...mods.map((m) => nazwy[m]), name].join('+') };
+  return { scan, extended: false, name, vk, mods, label: [...mods.map((m) => nazwy[m]), name].join('+'), typingWarning };
 }
 type KeyBindingMods = K.KeyBinding['mods'];
+
+/** Like the core (input::layout::typing_warning_for): what the key types, then what it changes. */
+function ostrzezeniePisania(znaki: string[], tempo: boolean): string {
+  if (!znaki.length) return '';
+  const [znak, inny] = znaki;
+  const co = !znak.trim()
+    ? t('klawisz.types-space')
+    : inny
+      ? t('klawisz.types-char-other-layout', { znak, inny_znak: inny })
+      : t('klawisz.types-char', { znak });
+  return `${co} ${t(tempo ? 'klawisz.types-speed' : 'klawisz.types-toggle')}`;
+}
 
 function blad(code: K.ErrorCode, message: string, fields?: Record<string, string>): K.CmdError {
   return fields ? { code, message, fields } : { code, message };
@@ -272,7 +288,10 @@ export function utworzAtrape(): Silnik {
     deviceAddress: 'C8:47:8C:12:34:56',
     deviceName: dlugie ? 'KS-ST-X21C' : 'KS-NACH-MXG',
     beltControl: true, quickStop: true,
-    toggleKey: klawisz('F8', 0x42, 0x77), fasterKey: klawisz('F7', 0x41, 0x76), slowerKey: klawisz('F6', 0x40, 0x75), togglePad: '',
+    toggleKey: sc.klawiszPisze ? klawisz(']', 0x1b, 0xdd, [], ostrzezeniePisania([']', 'ś'], false)) : klawisz('F8', 0x42, 0x77),
+    fasterKey: klawisz('F7', 0x41, 0x76),
+    slowerKey: sc.klawiszPisze ? klawisz('-', 0x0c, 0xbd, [], ostrzezeniePisania(['-'], true)) : klawisz('F6', 0x40, 0x75),
+    togglePad: '',
     simulator: sc.bieznia === 'symulator', record: false, detailedLogs: false,
     theme: motyw === 'jasny' ? 'light' : motyw === 'ciemny' ? 'dark' : 'system',
     largeText: sc.duzyTekst,
@@ -969,7 +988,11 @@ export function utworzAtrape(): Silnik {
       }
       const nazwa = k.code.startsWith('Key') ? k.code.slice(3) : k.code.startsWith('Digit') ? k.code.slice(5) : k.key.length === 1 ? k.key.toUpperCase() : k.code;
       const mods: KeyBindingMods = role === 'toggle' || role === 'faster' || role === 'slower' ? [...(k.ctrl ? ['ctrl' as const] : []), ...(k.alt ? ['alt' as const] : []), ...(k.shift ? ['shift' as const] : [])] : [];
-      const kb = klawisz(nazwa, 0, 0, mods);
+      // skrót bez modyfikatorów albo z samym Shiftem pisze znak (rdzeń pyta układy klawiatury Windows)
+      const skrot = role === 'toggle' || role === 'faster' || role === 'slower';
+      const pisze = skrot && (mods.length === 0 || (mods.length === 1 && mods[0] === 'shift'));
+      const znaki = !pisze ? [] : k.code === 'Space' ? [' '] : k.key.length === 1 ? [k.key] : [];
+      const kb = klawisz(nazwa, 0, 0, mods, ostrzezeniePisania(znaki, role !== 'toggle'));
       // jak rdzeń (klawisze.speed_problem): szybciej/wolniej różne i inne niż włączanie, chód i bieg
       if (role === 'faster' || role === 'slower') {
         const drugi = role === 'faster' ? settings.slowerKey : settings.fasterKey;

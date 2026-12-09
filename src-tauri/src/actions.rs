@@ -265,8 +265,10 @@ impl App {
                 crate::texts::t("klawisz.blad.nieznany", &[]),
             ));
         };
-        // skróty globalne (włączanie, szybciej, wolniej) mogą być kombinacjami
+        // skróty globalne (włączanie, szybciej, wolniej) mogą być kombinacjami; odpytuje się je
+        // po kodzie wirtualnym, więc kod jest z bieżącego układu klawiatury (tabela ma kody US)
         if matches!(role, "toggle" | "faster" | "slower") {
+            key.vk = input::layout::layout_vk(&key);
             key.mods = input::keys::mods_from_flags(cap.ctrl, cap.alt, cap.shift, cap.meta);
             if input::keys::is_modifier_code(&cap.code) {
                 key.mods.clear();
@@ -327,7 +329,12 @@ impl App {
             SliceName::Device,
             SliceName::Bubble,
         ]);
-        Ok(Self::key_binding(&key))
+        let hotkey = match role {
+            "toggle" => Some(input::layout::HotkeyRole::Toggle),
+            "faster" | "slower" => Some(input::layout::HotkeyRole::Speed),
+            _ => None,
+        };
+        Ok(Self::key_binding(&key, hotkey))
     }
 
     pub fn pad_capture_start(&mut self, now: f64) {

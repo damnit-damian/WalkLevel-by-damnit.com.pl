@@ -830,7 +830,11 @@ poziomu | kolumna: „POZIOM 12” Bahnschrift 12 wersaliki `--text-2` + XP z pr
 **Klawisz (KeyCap)**: ramka 1 px `--control`, dolna 3 px, promień 6, `padding: 1px 8px`, 700,
 klikalny (zmiana klawisza). **Przycisk z klawiszem** (KeyButton): przycisk zwykły z napisem
 „Chód: W”, szerokość najdłuższej z próbek („…: naciśnij klawisz…”, „…: Strzałka w prawo”,
-„…: Ctrl+Shift+F10”), Esc anuluje.
+„…: Ctrl+Shift+F10”), Esc anuluje. Klawisze włączania, szybciej i wolniej mają nazwę z
+bieżącego układu klawiatury („Ś”, a nie zapisane „]”). Gdy taki klawisz pisze znak (bez
+modyfikatorów albo z samym Shift), pod przyciskiem stoi ostrzeżenie (0.6.6, `typingWarning`):
+ikona `E7BA` 16 px w `--danger` i tekst 13 `--text`, przy szybciej i wolniej z rolą na początku
+(„Wolniej: …”). Wybór nie jest blokowany.
 
 **Wiersz wyboru (osoba, profil)**: wysokość 62, `grid: 20px 38px minmax(0,1fr) 44px`:
 pierścień wyboru 20 px (ramka 2 px `--control`; wybrany: ramka 6 px `--ink`), obrazek 38,

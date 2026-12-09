@@ -1801,3 +1801,21 @@ do własnego profilu, pod nią statusy (`panel.status.*`) i opis (`panel.opis`).
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
 | `panel.my-profile` | (nowy) | Mój profil | Pierwsza pozycja menu stopki panelu znajomych; otwiera ten sam widok co „Mój profil oczami innych” (`znajomi.moj_profil`). |
+
+## Dodatki: klawisz, który pisze znak (0.6.6)
+
+Ostrzeżenie pod przyciskiem klawisza włączania oraz klawiszy szybciej i wolniej (Ustawienia > Gry
+i sterowanie), dopóki wybrany klawisz pisze znak w układzie klawiatury tego komputera. Skróty
+działają też w grze, więc taki klawisz przełącza sterowanie przy każdym pisaniu tego znaku, np.
+w czacie. Rdzeń skleja dwa zdania: najpierw co klawisz pisze (`klawisz.types-char`,
+`klawisz.types-char-other-layout` albo `klawisz.types-space`), potem skutek i rada
+(`klawisz.types-toggle` albo `klawisz.types-speed`). `{znak}` to znak w bieżącym układzie
+(„ś”, „]”), `{inny_znak}` w innym układzie zainstalowanym w Windows.
+
+| Klucz | Obecny tekst | Nowy tekst | Uwaga |
+|---|---|---|---|
+| `klawisz.types-char` | (nowy) | Ten klawisz pisze znak „{znak}”. | |
+| `klawisz.types-char-other-layout` | (nowy) | Ten klawisz pisze znak „{znak}”, a w innym układzie klawiatury na tym komputerze „{inny_znak}”. | Np. „]” w układzie Polski (programisty) i „ś” w układzie Polski (214). |
+| `klawisz.types-space` | (nowy) | Ten klawisz pisze odstęp między wyrazami. | Spacja. |
+| `klawisz.types-toggle` | (nowy) | Przy każdym wpisaniu tego znaku, także w czacie gry, sterowanie się włączy albo wyłączy. Wybierz klawisz F1–F11 albo kombinację z Ctrl lub Alt. | Pod klawiszem włączania. F12 jest zajęty przez Windows. |
+| `klawisz.types-speed` | (nowy) | Przy każdym wpisaniu tego znaku, także w czacie gry, zmieni się poziom Treningu albo prędkość symulatora. Wybierz klawisz F1–F11 albo kombinację z Ctrl lub Alt. | Pod klawiszami szybciej i wolniej. |

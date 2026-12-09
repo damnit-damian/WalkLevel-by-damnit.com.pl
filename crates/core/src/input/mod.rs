@@ -18,6 +18,7 @@
 
 pub mod hotkeys;
 pub mod keys;
+pub mod layout;
 pub mod pad;
 pub mod send;
 pub mod system;

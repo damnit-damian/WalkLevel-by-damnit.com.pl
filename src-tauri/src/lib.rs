@@ -148,6 +148,7 @@ fn build_app(
         pad_buttons: Default::default(),
         pad_capture_until: 0.0,
         key_capturing: None,
+        keyboard_layout: 0,
         belt_target: None,
         hint_override: None,
         pending_reading: None,

@@ -466,6 +466,17 @@ impl App {
 
     /// Jedna klatka. Zwraca telemetrię do wysłania.
     pub fn tick(&mut self, now: f64) -> Telemetry {
+        // inny układ klawiatury: nazwy skrótów i ostrzeżenie o pisaniu znaku od nowa
+        let layout = walklevel_core::input::layout::layout_id();
+        if layout != self.keyboard_layout {
+            self.keyboard_layout = layout;
+            self.mark(&[
+                SliceName::Settings,
+                SliceName::Control,
+                SliceName::Device,
+                SliceName::Bubble,
+            ]);
+        }
         for ev in self.bieznia.events() {
             self.handle_worker_event(ev);
         }
@@ -484,7 +495,8 @@ impl App {
         }
         if actions.iter().any(|a| a == "toggle") && !capturing {
             let on = !self.bridge.state().enabled;
-            let source = ControlSource::Hotkey(self.toggle_key.label());
+            let source =
+                ControlSource::Hotkey(walklevel_core::input::layout::shown_label(&self.toggle_key));
             self.set_control(on, &source);
         }
         let reading = self.pending_reading.take();
@@ -527,7 +539,10 @@ impl App {
         // podpis i kolor wskaźnika (app.py tick)
         let off = texts::t(
             "glowny.wskaznik.wylaczone",
-            &[("klawisz_wlaczania", &self.toggle_key.label())],
+            &[(
+                "klawisz_wlaczania",
+                &walklevel_core::input::layout::shown_label(&self.toggle_key),
+            )],
         );
         let c = state.control;
         let offline = !state.live;

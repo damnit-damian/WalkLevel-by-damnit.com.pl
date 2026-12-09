@@ -219,6 +219,8 @@ pub struct KeyBinding {
     pub vk: i64,
     pub mods: Vec<String>,
     pub label: String,
+    /// Klawisz włączania, szybciej albo wolniej, który pisze znak: ostrzeżenie pod przyciskiem.
+    pub typing_warning: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]

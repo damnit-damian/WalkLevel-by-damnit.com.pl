@@ -13,6 +13,7 @@ use serde_json::{Map, Value, json};
 use walklevel_core::account::{AccountState, AccountTimers};
 use walklevel_core::config::Config;
 use walklevel_core::history::{History, SessionSource, SessionTracker};
+use walklevel_core::input::layout::{self, HotkeyRole};
 use walklevel_core::input::{Hotkeys, Key, PadReader, PadState};
 use walklevel_core::levels::{Definitions, Status};
 use walklevel_core::mapping::{BeltSteering, Bridge, DryOutput, MappingConfig, OutputKind};
@@ -195,6 +196,8 @@ pub struct App {
     pub pad_buttons: BTreeSet<String>,
     pub pad_capture_until: f64,
     pub key_capturing: Option<&'static str>,
+    /// układ klawiatury okna na pierwszym planie przy ostatniej klatce (nazwy skrótów)
+    pub keyboard_layout: usize,
     pub belt_target: Option<f64>,
     pub hint_override: Option<String>,
     /// najnowszy odczyt z ramek od poprzedniej klatki
@@ -778,7 +781,9 @@ impl App {
         }
     }
 
-    pub fn key_binding(key: &Key) -> KeyBinding {
+    /// Klawisz do wycinka. Skróty (`role`) mają nazwę z bieżącego układu klawiatury i
+    /// ostrzeżenie, gdy piszą znak.
+    pub fn key_binding(key: &Key, role: Option<HotkeyRole>) -> KeyBinding {
         KeyBinding {
             scan: key.scan,
             extended: key.extended,
@@ -789,7 +794,10 @@ impl App {
                 .iter()
                 .filter_map(|m| serde_json::to_value(m).ok()?.as_str().map(String::from))
                 .collect(),
-            label: key.label(),
+            label: role.map_or_else(|| key.label(), |_| layout::shown_label(key)),
+            typing_warning: role
+                .and_then(|r| layout::typing_warning(key, r))
+                .unwrap_or_default(),
         }
     }
 
@@ -813,9 +821,9 @@ impl App {
             device_name: self.s("device_name"),
             belt_control: self.b("belt_control"),
             quick_stop: self.b("quick_stop"),
-            toggle_key: Self::key_binding(&self.toggle_key),
-            faster_key: Self::key_binding(&self.faster_key),
-            slower_key: Self::key_binding(&self.slower_key),
+            toggle_key: Self::key_binding(&self.toggle_key, Some(HotkeyRole::Toggle)),
+            faster_key: Self::key_binding(&self.faster_key, Some(HotkeyRole::Speed)),
+            slower_key: Self::key_binding(&self.slower_key, Some(HotkeyRole::Speed)),
             toggle_pad: self.s("toggle_pad"),
             simulator: self.b("simulator"),
             record: self.b("record"),
@@ -834,8 +842,8 @@ impl App {
             friends_notify: self.b("friends_notify"),
             direction: self.s("direction"),
             output: self.s("output"),
-            walk_key: Self::key_binding(&self.walk_key),
-            run_key: Self::key_binding(&self.run_key),
+            walk_key: Self::key_binding(&self.walk_key, None),
+            run_key: Self::key_binding(&self.run_key, None),
             stand_below: self.f("stand_below"),
             run_on: self.f("run_on"),
             run_off: self.f("run_off"),
@@ -983,8 +991,8 @@ impl App {
     pub fn link_status(&self) -> LinkStatus {
         let remembered = !self.s("device_address").is_empty();
         let model = self.device_model_name();
-        let slower = self.slower_key.label();
-        let faster = self.faster_key.label();
+        let slower = layout::shown_label(&self.slower_key);
+        let faster = layout::shown_label(&self.faster_key);
         let min_kmh = texts::kmh(self.caps.speed_min);
         let max_kmh = texts::kmh(self.caps.speed_max);
         let vars: [(&str, &str); 5] = [
@@ -1134,7 +1142,10 @@ impl App {
 
     pub fn control_view(&self) -> ControlView {
         let direction = self.s("direction");
-        let (slower, faster) = (self.slower_key.label(), self.faster_key.label());
+        let (slower, faster) = (
+            layout::shown_label(&self.slower_key),
+            layout::shown_label(&self.faster_key),
+        );
         let pad_button = self.pad_button_label();
         let hint = self.hint_override.clone().unwrap_or_else(|| {
             texts::output_hint(
@@ -1160,7 +1171,7 @@ impl App {
             ),
             direction,
             hint,
-            toggle_label: self.toggle_key.label(),
+            toggle_label: layout::shown_label(&self.toggle_key),
             walk_name: self.walk_key.name.clone(),
             run_name: self.run_key.name.clone(),
             pad_button_label: pad_button,
@@ -1287,8 +1298,8 @@ impl App {
             training_level: walklevel_core::mapping::parse_training_level(
                 self.settings.get("training_level").unwrap_or(&Value::Null),
             ) as u32,
-            faster_label: self.faster_key.label(),
-            slower_label: self.slower_key.label(),
+            faster_label: layout::shown_label(&self.faster_key),
+            slower_label: layout::shown_label(&self.slower_key),
         }
     }
 

@@ -44,5 +44,10 @@
   "klawisz.powod.ctrl_z": "Ctrl+Z undoes",
   "klawisz.powod.ctrl_y": "Ctrl+Y redoes",
   "klawisz.powod.ctrl_a": "Ctrl+A selects all",
-  "klawisz.powod.ctrl_s": "Ctrl+S saves"
+  "klawisz.powod.ctrl_s": "Ctrl+S saves",
+  "klawisz.types-char": "This key types “{znak}”.",
+  "klawisz.types-char-other-layout": "This key types “{znak}”, and “{inny_znak}” in another keyboard layout on this computer.",
+  "klawisz.types-space": "This key types the space between words.",
+  "klawisz.types-toggle": "Whenever you type this character, also in a game chat, control turns on or off. Choose a key from F1–F11 or a combination with Ctrl or Alt.",
+  "klawisz.types-speed": "Whenever you type this character, also in a game chat, the Training level or the simulator speed changes. Choose a key from F1–F11 or a combination with Ctrl or Alt."
 }

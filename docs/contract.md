@@ -205,7 +205,8 @@ export interface KeyBinding {
   name: string;        // „W”, „Shift”, „F8”
   vk: number;          // kod wirtualny (do skrótu globalnego)
   mods: Array<'ctrl' | 'alt' | 'shift' | 'win'>;
-  label: string;       // tylko do odczytu (rdzeń liczy), nie zapisywane
+  label: string;       // tylko do odczytu (rdzeń liczy), nie zapisywane; skróty w bieżącym układzie klawiatury
+  typingWarning: string; // skrót, który pisze znak (włączanie, szybciej, wolniej): ostrzeżenie, inaczej ''
 }
 
 /** To, co UI przekazuje po wciśnięciu klawisza w trybie przypisywania (KeyboardEvent). */
@@ -1045,7 +1046,7 @@ pub enum Link { Idle, Searching, Connecting, Connected, Streaming, Retrying, Blu
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")]
-pub struct KeyBinding { pub scan: u16, pub extended: bool, pub name: String, pub vk: u16, pub mods: Vec<String>, #[serde(default)] pub label: String }
+pub struct KeyBinding { pub scan: u16, pub extended: bool, pub name: String, pub vk: u16, pub mods: Vec<String>, #[serde(default)] pub label: String, #[serde(default)] pub typing_warning: String }
 #[derive(Debug, Clone, Deserialize)] #[serde(rename_all = "camelCase")]
 pub struct KeyCapture { pub code: String, pub key: String, pub ctrl: bool, pub alt: bool, pub shift: bool, pub meta: bool, pub location: u8 }
 pub type PadStep = (u8, f64); // serializuje się jako [at, kmh] - tak samo jak w osoby.json

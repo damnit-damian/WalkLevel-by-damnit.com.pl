@@ -3,8 +3,8 @@
 // and collapsed strip on both sides, controls after a failed command,
 // threshold fields, "add a person with an online account", the report description length,
 // hiding a session online, the achievement date format, text from other users shown literally,
-// the focus ring only from Tab navigation, "My profile" in the friends panel footer menu and the
-// Settings > Language title, list and collapse.
+// the focus ring only from Tab navigation, "My profile" in the friends panel footer menu, the
+// Settings > Language title, list and collapse, and the warning under a hotkey that types a character.
 import type { Browser, Page } from 'playwright-core';
 import fs from 'node:fs';
 import { napis, znak } from '../src/lib/ui/badge-glyphs.ts';
@@ -508,6 +508,55 @@ async function languageCategory(browser: Browser, address: string): Promise<Resu
   return { nazwa: 'interakcje-kategoria-jezyka', problemy: problems };
 }
 
+/**
+ * Settings > Games and controls: a toggle, faster or slower key that types a character shows a
+ * warning under its button while it is set (saved one, and right after choosing one).
+ */
+async function typingHotkey(browser: Browser, address: string): Promise<Result> {
+  const problems: string[] = [];
+  const page = await browser.newPage({ viewport: { width: 740, height: 900 } });
+  const warnings = () => page.locator('[data-ekran="settings"] .ostrzezenie > span:last-child').allTextContents().then((all) => all.map(spaces));
+  const role = text('ustawienia.wlaczanie.rola');
+  const toggle = (key: string) => page.getByRole('button', { name: text('klawisz.dostepnosc', { rola: role, klawisz: key }) });
+  try {
+    // saved "]" that types "ś" in another layout (the tester's case) and slower key "-"
+    await open(page, address, 'ekran=settings&stan=ustawienia-klawisz-pisze');
+    const toggleWarning = `${text('klawisz.types-char-other-layout', { znak: ']', inny_znak: 'ś' })} ${text('klawisz.types-toggle')}`;
+    const slowerWarning = text('klawisz.przycisk', {
+      rola: text('ustawienia.tempo.wolniej'),
+      klawisz: `${text('klawisz.types-char', { znak: '-' })} ${text('klawisz.types-speed')}`,
+    });
+    const saved = await warnings();
+    if (!saved.includes(toggleWarning)) problems.push(`brak ostrzeżenia przy klawiszu włączania „]”: ${JSON.stringify(saved)}`);
+    if (!saved.includes(slowerWarning)) problems.push(`brak ostrzeżenia przy klawiszu wolniej „-”: ${JSON.stringify(saved)}`);
+    if (saved.length !== 2) problems.push(`${saved.length} ostrzeżeń zamiast 2 (szybciej F7 nie pisze znaku)`);
+
+    // F8: no warning; choosing "]" shows it, choosing F9 hides it again
+    await open(page, address, 'ekran=settings&stan=ustawienia');
+    if ((await warnings()).length) problems.push(`ostrzeżenie przy F8: ${JSON.stringify(await warnings())}`);
+    await toggle('F8').click();
+    await page.keyboard.press('BracketRight');
+    await page.waitForTimeout(300);
+    const chosen = await warnings();
+    const expected = `${text('klawisz.types-char', { znak: ']' })} ${text('klawisz.types-toggle')}`;
+    if (!chosen.includes(expected)) problems.push(`po wyborze „]” brak ostrzeżenia: ${JSON.stringify(chosen)}`);
+    await toggle(']').click();
+    await page.keyboard.press('F9');
+    await page.waitForTimeout(300);
+    if ((await warnings()).length) problems.push(`ostrzeżenie zostaje po wyborze F9: ${JSON.stringify(await warnings())}`);
+    // Ctrl+] does not type
+    await toggle('F9').click();
+    await page.keyboard.press('Control+BracketRight');
+    await page.waitForTimeout(300);
+    if ((await warnings()).length) problems.push(`ostrzeżenie przy Ctrl+]: ${JSON.stringify(await warnings())}`);
+  } catch (e) {
+    problems.push(String(e));
+  } finally {
+    await page.close();
+  }
+  return { nazwa: 'interakcje-klawisz-pisze-znak', problemy: problems };
+}
+
 export async function checkInteractions(browser: Browser, address: string): Promise<Result[]> {
   return [
     ...(await panelHeader(browser, address)),
@@ -523,5 +572,6 @@ export async function checkInteractions(browser: Browser, address: string): Prom
     await focusRing(browser, address),
     await footerMyProfile(browser, address),
     await languageCategory(browser, address),
+    await typingHotkey(browser, address),
   ];
 }

@@ -54,7 +54,8 @@ export interface KeyBinding {
   name: string;        // „W”, „Shift”, „F8”
   vk: number;          // kod wirtualny (do skrótu globalnego)
   mods: Array<'ctrl' | 'alt' | 'shift' | 'win'>;
-  label: string;       // tylko do odczytu (rdzeń liczy), nie zapisywane
+  label: string;       // tylko do odczytu (rdzeń liczy), nie zapisywane; skróty w bieżącym układzie klawiatury
+  typingWarning: string; // skrót, który pisze znak (włączanie, szybciej, wolniej): ostrzeżenie, inaczej ''
 }
 
 /** To, co UI przekazuje po wciśnięciu klawisza w trybie przypisywania (KeyboardEvent). */
