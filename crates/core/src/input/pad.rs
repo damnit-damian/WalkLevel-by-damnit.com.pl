@@ -1,8 +1,9 @@
-//! Pad: wychylenie lewej gałki zamienione na skoki prędkości taśmy - port bieznia/pad.py.
+//! Pad: left stick deflection turned into belt speed steps. Port of bieznia/pad.py.
 //!
-//! Odczyt bez fokusu (gra może być na wierzchu): DualSense i DualShock 4 wprost przez HID
-//! (kabel i Bluetooth), XInput (pady Xbox i to, co Steam/DS4Windows udaje jako pad Xbox),
-//! winmm (pozostałe pady). Program tylko czyta gałkę i przyciski, niczego nie wysyła do gry.
+//! Reads without focus (a game can be in front): DualSense and DualShock 4 directly over HID
+//! (cable and Bluetooth), XInput (Xbox pads and whatever Steam/DS4Windows presents as an Xbox
+//! pad), winmm (all other pads). The program only reads the stick and buttons and sends nothing
+//! to the game.
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -13,22 +14,22 @@ use serde_json::Value;
 
 use crate::compat::{py_float, py_int, round_tenth};
 
-/// Gałka w spoczynku potrafi stać na kilku procentach...
+/// A stick at rest can sit at a few percent...
 pub const INNER_DEADZONE: f64 = 0.08;
-/// ...a do końca rzadko dochodzi równe 100%.
+/// ...and at full tilt it rarely reaches exactly 100%.
 pub const OUTER_DEADZONE: f64 = 0.95;
-/// Bez pada szukamy go co tyle sekund, nie co klatkę.
+/// Without a pad, look for one this often (seconds) instead of every frame.
 pub const RESCAN_S: f64 = 2.0;
 
 pub const STEPS_MIN: usize = 2;
 pub const STEPS_MAX: usize = 5;
-/// Skoki muszą różnić się co najmniej o tyle punktów procentowych.
+/// Steps must be at least this many percentage points apart.
 pub const MIN_GAP: i64 = 5;
 
-/// Skok: (wychylenie w %, prędkość km/h). Pierwszy zawsze od 0% = gałka puszczona.
+/// Step: (deflection in %, speed in km/h). The first always starts at 0% = stick released.
 pub type PadStep = (i64, f64);
 
-/// Gotowe skoki dla 2-5 skoków (inna liczba - 4 skoki).
+/// Preset steps for 2-5 steps (any other count gives 4 steps).
 pub fn preset(count: usize) -> Vec<PadStep> {
     match count {
         2 => vec![(0, 1.0), (100, 2.5)],
@@ -38,7 +39,7 @@ pub fn preset(count: usize) -> Vec<PadStep> {
     }
 }
 
-/// Podpisy przycisków pada Sony pod wspólnymi nazwami (układ dół/prawo/lewo/góra).
+/// Sony pad button labels under the common names (south/east/west/north layout).
 const BUTTONS_SONY: &[(&str, &str)] = &[
     ("south", "Krzyżyk"),
     ("east", "Kółko"),
@@ -60,7 +61,7 @@ const BUTTONS_SONY: &[(&str, &str)] = &[
     ("right", "Strzałka w prawo"),
 ];
 
-/// Różnice podpisów na padzie Xbox (reszta jak u Sony).
+/// Labels that differ on an Xbox pad (the rest as on Sony).
 const BUTTONS_XBOX: &[(&str, &str)] = &[
     ("south", "A"),
     ("east", "B"),
@@ -77,7 +78,8 @@ const BUTTONS_XBOX: &[(&str, &str)] = &[
     ("home", "Xbox"),
 ];
 
-/// Kolejność przy przypisywaniu przycisku (gdy naraz kilka): najpierw rzadko używane w grach.
+/// Order used when assigning a button (if several are down at once): those rarely used in games
+/// come first.
 pub fn button_order() -> Vec<String> {
     let mut order: Vec<String> = ["touchpad", "select", "home", "l3", "r3", "start"]
         .iter()
@@ -91,7 +93,7 @@ pub fn button_order() -> Vec<String> {
     order
 }
 
-/// Przycisk do przypisania spośród właśnie wciśniętych (według [`button_order`]).
+/// Button to assign out of those just pressed (by [`button_order`]).
 pub fn pick_button(pressed: &BTreeSet<String>) -> Option<String> {
     button_order()
         .into_iter()
@@ -99,8 +101,8 @@ pub fn pick_button(pressed: &BTreeSet<String>) -> Option<String> {
         .or_else(|| pressed.iter().next().cloned())
 }
 
-/// Podpis przycisku jak na padzie (Krzyżyk na DualSense, A na padzie Xbox). Bez nazwy pada
-/// - podpisy Sony.
+/// Button label as printed on the pad (cross on a DualSense, A on an Xbox pad). Without a pad
+/// name it uses the Sony labels.
 pub fn button_label(button: &str, pad_name: Option<&str>) -> String {
     if let Some(num) = button.strip_prefix('b')
         && !num.is_empty()
@@ -123,15 +125,15 @@ pub fn button_label(button: &str, pad_name: Option<&str>) -> String {
     label.map_or_else(|| button.to_string(), str::to_string)
 }
 
-/// Stan pada w jednej chwili.
+/// Pad state at one moment.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PadState {
     pub name: String,
-    /// -1..1, w prawo dodatnie
+    /// -1..1, positive to the right
     pub x: f64,
-    /// -1..1, do przodu dodatnie
+    /// -1..1, positive forward
     pub y: f64,
-    /// wciśnięte teraz (nazwy jak "south", "touchpad", "b5")
+    /// pressed right now (names like "south", "touchpad", "b5")
     pub buttons: BTreeSet<String>,
 }
 
@@ -145,7 +147,7 @@ impl PadState {
         }
     }
 
-    /// Wychylenie 0..1 w dowolną stronę - postać idzie także w bok i do tyłu.
+    /// Deflection 0..1 in any direction, since the character also walks sideways and backwards.
     pub fn deflection(&self) -> f64 {
         let r = self.x.hypot(self.y);
         if r <= INNER_DEADZONE {
@@ -155,10 +157,10 @@ impl PadState {
     }
 }
 
-// --- skoki ---------------------------------------------------------------------
+// --- steps ---------------------------------------------------------------------
 
-/// Skoki z ustawień (`pad_steps`, lista par [wychylenie %, km/h]) sprawdzone jak w Pythonie;
-/// błędne - gotowe 4 skoki.
+/// Steps from the settings (`pad_steps`, a list of [deflection %, km/h] pairs), validated as in
+/// Python; invalid ones give the 4-step preset.
 pub fn parse_steps(data: &Value) -> Vec<PadStep> {
     try_parse_steps(data).unwrap_or_else(|| preset(4))
 }
@@ -191,7 +193,7 @@ fn try_parse_steps(data: &Value) -> Option<Vec<PadStep>> {
     }
     for pair in steps.windows(2) {
         let (a, b) = (pair[0].0, pair[1].0);
-        // saturating: w Pythonie liczby nie mają zakresu (np. -1e30 po int() nie przepełnia)
+        // saturating: Python ints have no range (e.g. -1e30 after int() does not overflow)
         if b.saturating_sub(a) < MIN_GAP || b > 100 {
             return None;
         }
@@ -205,7 +207,7 @@ fn try_parse_steps(data: &Value) -> Option<Vec<PadStep>> {
     Some(steps)
 }
 
-/// Który skok teraz obowiązuje. Przy cofaniu gałki mały zapas, żeby skok nie migał.
+/// Which step applies now. A small margin on the way back keeps the step from flickering.
 #[derive(Debug, Clone, Default)]
 pub struct StepPicker {
     pub index: usize,
@@ -218,7 +220,7 @@ impl StepPicker {
         StepPicker::default()
     }
 
-    /// Numer obowiązującego skoku (od 0) dla wychylenia 0..1.
+    /// Index of the step that applies (from 0) for a deflection of 0..1.
     pub fn update(&mut self, steps: &[PadStep], deflection: f64) -> usize {
         if steps.is_empty() {
             self.index = 0;
@@ -244,18 +246,18 @@ impl StepPicker {
     }
 }
 
-// --- raporty pada ------------------------------------------------------------------
+// --- pad reports -------------------------------------------------------------------
 
-/// Lewa gałka z raportu DualSense/DualShock 4 (USB i oba tryby Bluetooth).
+/// Left stick from a DualSense/DualShock 4 report (USB and both Bluetooth modes).
 pub fn parse_sony(report: &[u8]) -> Option<(f64, f64)> {
     let (lx, ly) = match (report.first()?, report.len()) {
-        (0x01, n) if n >= 3 => (report[1], report[2]), // USB albo Bluetooth w trybie podstawowym
-        (0x31, n) if n >= 4 => (report[2], report[3]), // DualSense, Bluetooth, pełny raport
-        (0x11, n) if n >= 5 => (report[3], report[4]), // DualShock 4, Bluetooth, pełny raport
+        (0x01, n) if n >= 3 => (report[1], report[2]), // USB or Bluetooth in basic mode
+        (0x31, n) if n >= 4 => (report[2], report[3]), // DualSense, Bluetooth, full report
+        (0x11, n) if n >= 5 => (report[3], report[4]), // DualShock 4, Bluetooth, full report
         _ => return None,
     };
     let x = ((f64::from(lx) - 127.5) / 127.5).clamp(-1.0, 1.0);
-    let y = ((127.5 - f64::from(ly)) / 127.5).clamp(-1.0, 1.0); // w raporcie oś Y rośnie w dół
+    let y = ((127.5 - f64::from(ly)) / 127.5).clamp(-1.0, 1.0); // Y grows downwards in the report
     Some((x, y))
 }
 
@@ -287,8 +289,9 @@ const SONY_B1: [(u8, &str); 8] = [
 ];
 const SONY_B2: [(u8, &str); 2] = [(0x01, "home"), (0x02, "touchpad")];
 
-/// Przyciski z raportu DualSense/DualShock 4. DualSense USB i Bluetooth (pełny raport) mają
-/// przyciski za spustami, DualShock 4 i podstawowy raport Bluetooth - zaraz za gałkami.
+/// Buttons from a DualSense/DualShock 4 report. DualSense USB and Bluetooth (full report) keep
+/// the buttons after the triggers; DualShock 4 and the basic Bluetooth report right after the
+/// sticks.
 pub fn parse_sony_buttons(report: &[u8], dualsense: bool) -> BTreeSet<String> {
     let mut pressed = BTreeSet::new();
     let start = match report.first() {
@@ -335,7 +338,7 @@ const XINPUT_BITS: [(u16, &str); 14] = [
     (0x8000, "north"),
 ];
 
-/// Przyciski pada XInput (`wButtons`, spusty wciśnięte powyżej połowy).
+/// Buttons of an XInput pad (`wButtons`, triggers count as pressed past halfway).
 pub fn xinput_buttons(buttons: u16, left_trigger: u8, right_trigger: u8) -> BTreeSet<String> {
     let mut pressed: BTreeSet<String> = XINPUT_BITS
         .iter()
@@ -351,7 +354,7 @@ pub fn xinput_buttons(buttons: u16, left_trigger: u8, right_trigger: u8) -> BTre
     pressed
 }
 
-/// Oś joysticka winmm (lo..hi) na -1..1.
+/// winmm joystick axis (lo..hi) mapped to -1..1.
 pub fn axis(value: u32, lo: u32, hi: u32) -> f64 {
     if hi <= lo {
         return 0.0;
@@ -360,22 +363,22 @@ pub fn axis(value: u32, lo: u32, hi: u32) -> f64 {
         .clamp(-1.0, 1.0)
 }
 
-// --- czytanie pada -------------------------------------------------------------------
+// --- reading the pad ----------------------------------------------------------------
 
-/// Źródło stanu jednego pada (XInput, winmm, HID; w testach - udawany pad).
+/// State source for one pad (XInput, winmm, HID; a fake pad in tests).
 pub trait PadSource: Send {
     fn name(&self) -> &str;
-    /// Stan teraz; None = pad odłączony albo nie odpowiada.
+    /// State right now; None = pad unplugged or not responding.
     fn read(&mut self) -> Option<PadState>;
-    /// Zatrzymuje wątek odczytu (tylko HID), gdy źródło nie będzie używane.
+    /// Stops the reading thread (HID only) when the source will not be used.
     fn stop(&mut self) {}
 }
 
-/// Szukanie padów: zwraca podłączone źródła w kolejności pierwszeństwa.
+/// Pad discovery: returns the connected sources in order of priority.
 pub type PadFinder = Arc<dyn Fn() -> Vec<Box<dyn PadSource>> + Send + Sync>;
 
-/// Podłączone pady: Sony przez HID, potem XInput, potem pozostałe przez winmm. Poza Windows
-/// - pusta lista.
+/// Connected pads: Sony over HID, then XInput, then the rest over winmm. Outside Windows the
+/// list is empty.
 pub fn discover() -> Vec<Box<dyn PadSource>> {
     #[cfg(windows)]
     {
@@ -389,10 +392,10 @@ pub fn discover() -> Vec<Box<dyn PadSource>> {
 
 type Found = Arc<Mutex<Option<Vec<Box<dyn PadSource>>>>>;
 
-/// Pierwszy podłączony pad. Bez pada sprawdza co [`RESCAN_S`], nie co klatkę.
+/// The first connected pad. Without a pad it checks every [`RESCAN_S`], not every frame.
 ///
-/// `background = true`: szukanie (10-40 ms: SetupAPI, winmm) idzie w osobnym wątku, żeby nie
-/// przycinać okna; wynik odbiera następne [`PadReader::read`].
+/// `background = true`: discovery (10-40 ms: SetupAPI, winmm) runs on its own thread so the
+/// window does not stutter; the next [`PadReader::read`] picks up the result.
 pub struct PadReader {
     find: PadFinder,
     clock: Box<dyn Fn() -> f64 + Send>,
@@ -404,7 +407,7 @@ pub struct PadReader {
 }
 
 impl PadReader {
-    /// Prawdziwe pady, szukanie w tle (jak w oknie aplikacji).
+    /// Real pads, discovery in the background (as in the app window).
     pub fn system() -> PadReader {
         PadReader::new(
             Arc::new(discover),
@@ -413,7 +416,7 @@ impl PadReader {
         )
     }
 
-    /// Czytnik z własnym szukaniem i zegarem (sekundy, monotoniczny) - do testów.
+    /// Reader with its own discovery and clock (seconds, monotonic), for tests.
     pub fn new(find: PadFinder, clock: Box<dyn Fn() -> f64 + Send>, background: bool) -> PadReader {
         PadReader {
             find,
@@ -426,12 +429,12 @@ impl PadReader {
         }
     }
 
-    /// Nazwa używanego pada albo None.
+    /// Name of the pad in use, or None.
     pub fn name(&self) -> Option<String> {
         self.source.as_ref().map(|s| s.name().to_string())
     }
 
-    /// Stan pada teraz (wywoływane co klatkę). None - brak pada.
+    /// Pad state right now (called every frame). None when there is no pad.
     pub fn read(&mut self) -> Option<PadState> {
         if let Some(source) = self.source.as_mut() {
             if let Some(state) = source.read() {
@@ -456,8 +459,8 @@ impl PadReader {
             let spawned = std::thread::Builder::new()
                 .name("pad-szukanie".into())
                 .spawn(move || {
-                    // Jak w Pythonie: błąd szukania = pusta lista, a `scanning` zawsze wraca na
-                    // false (inaczej po jednym błędzie pad nie byłby już nigdy szukany).
+                    // As in Python: a failed discovery gives an empty list, and `scanning` always
+                    // goes back to false (otherwise one failure would stop the search for good).
                     let list = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| find()))
                         .unwrap_or_else(|_| {
                             log::error!("Szukanie pada nie powiodło się");
@@ -492,7 +495,7 @@ impl PadReader {
                     self.source = Some(source);
                     chosen = Some(state);
                 }
-                None => source.stop(), // nieużywany - nie trzymamy wątku
+                None => source.stop(), // unused, so do not keep its thread
             }
         }
         chosen
@@ -536,7 +539,7 @@ mod tests {
             serde_json::json!([[10, 1.0], [50, 2.0]]),
             serde_json::json!([[0, 1.0], [52, 2.0], [50, 3.0]]),
             serde_json::json!([[0, 1.0], [50, 20.0]]),
-            serde_json::json!("zepsute"),
+            serde_json::json!("broken"),
         ] {
             assert_eq!(parse_steps(&bad), preset(4), "{bad}");
         }
@@ -664,7 +667,7 @@ mod tests {
                 *n
             };
             if n == 1 {
-                panic!("błąd szukania (test)");
+                panic!("discovery failed (test)");
             }
             vec![fake("DualSense (USB)").0]
         });

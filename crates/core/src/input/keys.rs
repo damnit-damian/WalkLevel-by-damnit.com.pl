@@ -1,11 +1,12 @@
-//! Klawisze sterowania (chód, bieg, start/stop) - port bieznia/klawisze.py.
+//! Control keys (walk, run, start/stop): port of bieznia/klawisze.py.
 //!
-//! Klawisz to fizyczny kod skanowania + flaga „rozszerzony” (strzałki, prawy Ctrl/Alt). Kod
-//! nie zależy od układu klawiatury i widzą go też gry z DirectInput.
+//! A key is a physical scan code plus an "extended" flag (arrows, right Ctrl/Alt). The code does
+//! not depend on the keyboard layout, and DirectInput games see it as well.
 //!
-//! Klawisz włączania sterowania może być kombinacją Ctrl / Alt / Shift + klawisz. Niedozwolone
-//! są skróty Windows (z klawiszem Windows, F12), systemowe (Alt+Tab, Alt+F4...), nakładek gier
-//! (Steam Shift+Tab, NVIDIA Alt+Z) oraz Ctrl+Alt+litera, czyli AltGr z polskimi znakami.
+//! The key that switches control on can be a combination of Ctrl / Alt / Shift + a key. Not
+//! allowed are Windows hotkeys (with the Windows key, F12), system ones (Alt+Tab, Alt+F4...), game
+//! overlay ones (Steam Shift+Tab, NVIDIA Alt+Z) and Ctrl+Alt+letter, which is AltGr typing Polish
+//! characters.
 
 use serde::{Deserialize, Serialize};
 
@@ -13,22 +14,22 @@ use crate::compat::truthy;
 use crate::texts::t;
 use serde_json::{Map, Value};
 
-/// Modyfikator kombinacji. W JSON małymi literami: "ctrl", "alt", "shift", "win".
+/// Modifier of a combination. In JSON in lower case: "ctrl", "alt", "shift", "win".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Mod {
     Ctrl,
     Alt,
     Shift,
-    /// Tylko do odrzucenia - skróty z klawiszem Windows są zarezerwowane.
+    /// Only used to reject a combination: hotkeys with the Windows key are reserved.
     Win,
 }
 
 impl Mod {
-    /// Kolejność zapisu i wyświetlania: Ctrl, Alt, Shift, Win.
+    /// Order for saving and display: Ctrl, Alt, Shift, Win.
     pub const ORDER: [Mod; 4] = [Mod::Ctrl, Mod::Alt, Mod::Shift, Mod::Win];
 
-    /// Nazwa do pokazania („Ctrl”).
+    /// Name to show ("Ctrl").
     pub fn label(self) -> &'static str {
         match self {
             Mod::Ctrl => "Ctrl",
@@ -38,7 +39,7 @@ impl Mod {
         }
     }
 
-    /// Kod wirtualny stanu lewego albo prawego modyfikatora (do GetAsyncKeyState).
+    /// Virtual key code covering the left or right modifier (for GetAsyncKeyState).
     pub fn vk(self) -> u32 {
         match self {
             Mod::Ctrl => 0x11,
@@ -48,7 +49,7 @@ impl Mod {
         }
     }
 
-    /// Modyfikator z nazwy zapisanej w JSON ("ctrl"); inne nazwy - None.
+    /// Modifier from its name as saved in JSON ("ctrl"); None for any other name.
     pub fn from_name(name: &str) -> Option<Mod> {
         match name {
             "ctrl" => Some(Mod::Ctrl),
@@ -60,7 +61,7 @@ impl Mod {
     }
 }
 
-/// Modyfikatory bez powtórzeń w stałej kolejności Ctrl, Alt, Shift, Win.
+/// Modifiers without repeats in the fixed order Ctrl, Alt, Shift, Win.
 pub fn order_mods(mods: impl IntoIterator<Item = Mod>) -> Vec<Mod> {
     let chosen: Vec<Mod> = mods.into_iter().collect();
     Mod::ORDER
@@ -69,8 +70,8 @@ pub fn order_mods(mods: impl IntoIterator<Item = Mod>) -> Vec<Mod> {
         .collect()
 }
 
-/// Modyfikatory z flag zdarzenia klawiatury (np. `KeyboardEvent` z okna: ctrlKey, altKey,
-/// shiftKey, metaKey), w stałej kolejności.
+/// Modifiers from the flags of a keyboard event (e.g. a `KeyboardEvent` from the window: ctrlKey,
+/// altKey, shiftKey, metaKey), in the fixed order.
 pub fn mods_from_flags(ctrl: bool, alt: bool, shift: bool, win: bool) -> Vec<Mod> {
     let flags = [ctrl, alt, shift, win];
     Mod::ORDER
@@ -81,11 +82,11 @@ pub fn mods_from_flags(ctrl: bool, alt: bool, shift: bool, win: bool) -> Vec<Mod
         .collect()
 }
 
-/// Klawisz: kod skanowania, flaga rozszerzonego, nazwa do pokazania, kod wirtualny
-/// (potrzebny skrótom globalnym; 0 = nieznany, zapis sprzed 0.3) i modyfikatory.
+/// Key: scan code, extended flag, name to show, virtual key code (needed by global hotkeys;
+/// 0 = unknown, saved before 0.3) and modifiers.
 ///
-/// Serializuje się jak w Pythonie (`Key.to_dict`): `mods` tylko przy kombinacji.
-/// Do odczytu zapisanych ustawień służy pobłażliwe [`Key::from_value`].
+/// Serializes as in Python (`Key.to_dict`): `mods` only for a combination.
+/// Saved settings are read with the lenient [`Key::from_value`].
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Key {
     pub scan: u16,
@@ -98,7 +99,7 @@ pub struct Key {
 }
 
 impl Key {
-    /// Klawisz bez modyfikatorów.
+    /// Key without modifiers.
     pub fn new(scan: u16, extended: bool, name: &str, vk: i64) -> Key {
         Key {
             scan,
@@ -109,38 +110,38 @@ impl Key {
         }
     }
 
-    /// Ten sam klawisz z modyfikatorami (kolejność zostaje taka, jak podana).
+    /// The same key with modifiers (kept in the order given).
     pub fn with_mods(mut self, mods: Vec<Mod>) -> Key {
         self.mods = mods;
         self
     }
 
-    /// Domyślny klawisz chodu: W.
+    /// Default walk key: W.
     pub fn walk_default() -> Key {
         Key::new(0x11, false, "W", 0x57)
     }
 
-    /// Domyślny klawisz biegu: lewy Shift.
+    /// Default run key: left Shift.
     pub fn run_default() -> Key {
         Key::new(0x2A, false, "Shift", 0xA0)
     }
 
-    /// Domyślny klawisz włączania sterowania: F8.
+    /// Default key that switches control on: F8.
     pub fn toggle_default() -> Key {
         Key::new(0x42, false, "F8", 0x77)
     }
 
-    /// Domyślny klawisz „szybciej” (symulator i poziom Treningu): F7.
+    /// Default "faster" key (simulator and Training level): F7.
     pub fn faster_default() -> Key {
         Key::new(0x41, false, "F7", 0x76)
     }
 
-    /// Domyślny klawisz „wolniej” (symulator i poziom Treningu): F6.
+    /// Default "slower" key (simulator and Training level): F6.
     pub fn slower_default() -> Key {
         Key::new(0x40, false, "F6", 0x75)
     }
 
-    /// Klawisz F1-F12 z nazwy w config.toml `[hotkeys]` (wielkość liter bez znaczenia).
+    /// Key F1-F12 from its name in config.toml `[hotkeys]` (case-insensitive).
     pub fn from_hotkey_name(name: &str) -> Option<Key> {
         let upper = name.trim().to_uppercase();
         let n: u32 = upper.strip_prefix('F')?.parse().ok()?;
@@ -150,8 +151,9 @@ impl Key {
         key_from_code(&upper, "")
     }
 
-    /// Zapisany klawisz szybciej/wolniej z ustawień; brak, błąd albo zapis bez kodu
-    /// wirtualnego - nazwa z config.toml (`config_name`), a bez niej `default` (F7/F6).
+    /// Saved faster/slower key from the settings. When it is missing, invalid or saved without a
+    /// virtual key code, the name from config.toml (`config_name`) is used, and without that
+    /// `default` (F7/F6).
     pub fn speed_from_value(data: &Value, config_name: Option<&str>, default: &Key) -> Key {
         parse_key(data)
             .filter(|k| k.vk != 0)
@@ -159,19 +161,19 @@ impl Key {
             .unwrap_or_else(|| default.clone())
     }
 
-    /// Ten sam fizyczny klawisz (bez względu na nazwę, kod wirtualny i modyfikatory).
+    /// The same physical key (whatever the name, virtual key code and modifiers).
     pub fn same_key(&self, other: &Key) -> bool {
         (self.scan, self.extended) == (other.scan, other.extended)
     }
 
-    /// Nazwa do pokazania z modyfikatorami, np. „Ctrl+Shift+F8”.
+    /// Name to show with modifiers, e.g. "Ctrl+Shift+F8".
     pub fn label(&self) -> String {
         let mut parts: Vec<&str> = self.mods.iter().map(|m| m.label()).collect();
         parts.push(&self.name);
         parts.join("+")
     }
 
-    /// Zapis do JSON jak `Key.to_dict` w Pythonie.
+    /// JSON as written by `Key.to_dict` in Python.
     pub fn to_value(&self) -> Value {
         let mut map = Map::new();
         map.insert("scan".into(), Value::from(self.scan));
@@ -189,8 +191,8 @@ impl Key {
         Value::Object(map)
     }
 
-    /// Odczyt zapisanego klawisza 1:1 z `Key.from_dict`: błędny albo brakujący - `default`.
-    /// Modyfikatory po odczycie zawsze w kolejności Ctrl, Alt, Shift (nieznane pomijane).
+    /// Reads a saved key exactly like `Key.from_dict`: `default` when invalid or missing.
+    /// Modifiers come back in the order Ctrl, Alt, Shift (unknown ones are skipped).
     pub fn from_value(data: &Value, default: &Key) -> Key {
         parse_key(data).unwrap_or_else(|| default.clone())
     }
@@ -223,7 +225,7 @@ fn parse_key(data: &Value) -> Option<Key> {
                 .collect(),
             Value::String(s) => s.chars().map(String::from).collect(),
             Value::Object(o) => o.keys().cloned().collect(),
-            _ => return None, // liczba albo true - w Pythonie TypeError
+            _ => return None, // a number or true: TypeError in Python
         },
         _ => Vec::new(),
     };
@@ -242,7 +244,7 @@ fn parse_key(data: &Value) -> Option<Key> {
     })
 }
 
-/// `int(value)` z Pythona: liczba (ułamek obcięty), napis z liczbą całkowitą, bool.
+/// Python `int(value)`: a number (fraction truncated), a string holding an integer, a bool.
 fn py_int(v: &Value) -> Option<i64> {
     match v {
         Value::Bool(b) => Some(i64::from(*b)),
@@ -262,7 +264,7 @@ fn py_int(v: &Value) -> Option<i64> {
     }
 }
 
-/// `str(value)` z Pythona dla wartości z JSON.
+/// Python `str(value)` for a JSON value.
 fn py_str(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
@@ -274,12 +276,12 @@ fn py_str(v: &Value) -> String {
     }
 }
 
-/// `repr(float)` z Pythona: najkrótszy zapis, notacja wykładnicza poniżej 1e-4 i od 1e16
-/// („1e+16”, „1.5e-07”), liczby całkowite z „.0”.
+/// Python `repr(float)`: the shortest form, exponent notation below 1e-4 and from 1e16 up
+/// ("1e+16", "1.5e-07"), whole numbers with ".0".
 fn py_float_repr(f: f64) -> String {
     let abs = f.abs();
     if f != 0.0 && !(1e-4..1e16).contains(&abs) {
-        let sci = format!("{f:e}"); // np. "1.5e-7"
+        let sci = format!("{f:e}"); // e.g. "1.5e-7"
         let (mantissa, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
         let exp: i32 = exp.parse().unwrap_or(0);
         let sign = if exp < 0 { '-' } else { '+' };
@@ -292,7 +294,7 @@ fn py_float_repr(f: f64) -> String {
     }
 }
 
-/// Polskie nazwy klawiszy, których tekst nie mówi sam za siebie: (scan, rozszerzony) -> nazwa.
+/// Polish names of keys whose text does not speak for itself: (scan, extended) -> name.
 const NAMES: &[((u16, bool), &str)] = &[
     ((0x48, true), "Strzałka w górę"),
     ((0x50, true), "Strzałka w dół"),
@@ -317,15 +319,15 @@ const NAMES: &[((u16, bool), &str)] = &[
     ((0x51, true), "Page Down"),
 ];
 
-/// Esc: anulowanie wyboru, F12: debuger Windows, Print Screen (wartości: klucze powodów
-/// w docs/texts.md). Klawisze szybciej/wolniej (domyślnie F7/F6) sprawdza [`problem_with`].
+/// Esc: cancels the choice, F12: Windows debugger, Print Screen (values are reason keys in
+/// docs/texts.md). The faster/slower keys (F7/F6 by default) are checked by [`problem_with`].
 const RESERVED: &[((u16, bool), &str)] = &[
     ((0x01, false), "key.reason.esc"),
     ((0x58, false), "key.reason.f12"),
     ((0x37, true), "key.reason.print-screen"),
 ];
 
-/// Kombinacje zajęte przez Windows, gry i nakładki: (modyfikatory, scan) -> klucz powodu.
+/// Combinations taken by Windows, games and overlays: (modifiers, scan) -> reason key.
 const TAKEN_COMBOS: &[(&[Mod], u16, &str)] = &[
     (&[Mod::Alt], 0x0F, "key.reason.alt-tab"),
     (&[Mod::Alt], 0x3E, "key.reason.alt-f4"),
@@ -349,10 +351,10 @@ const TAKEN_COMBOS: &[(&[Mod], u16, &str)] = &[
     (&[Mod::Ctrl], 0x1F, "key.reason.ctrl-s"),
 ];
 
-/// Litery, z których AltGr (= Ctrl+Alt) robi polskie znaki: ą ć ę ł ń ó ś ź ż.
+/// Letters that AltGr (= Ctrl+Alt) turns into Polish characters: ą ć ę ł ń ó ś ź ż.
 const ALTGR_LETTERS: [u16; 9] = [0x1E, 0x2E, 0x12, 0x26, 0x31, 0x18, 0x1F, 0x2D, 0x2C];
 
-/// Same modyfikatory (Shift, Ctrl, Alt, Win) - nie mogą być klawiszem kombinacji.
+/// Bare modifiers (Shift, Ctrl, Alt, Win), which cannot be the key of a combination.
 const MODIFIER_SCANS: [(u16, bool); 8] = [
     (0x2A, false),
     (0x36, false),
@@ -364,7 +366,7 @@ const MODIFIER_SCANS: [(u16, bool); 8] = [
     (0x5C, true),
 ];
 
-/// Litery i cyfry (Shift + taki klawisz pisze w czacie zamiast działać jak skrót).
+/// Letters and digits (Shift + such a key types in chat instead of acting as a hotkey).
 fn is_typing_key(scan: u16) -> bool {
     matches!(scan, 0x02..0x0C | 0x10..0x1A | 0x1E..0x27 | 0x2C..0x33)
 }
@@ -373,12 +375,12 @@ fn lookup<'a>(table: &'a [((u16, bool), &'a str)], key: (u16, bool)) -> Option<&
     table.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
 }
 
-/// Polska nazwa klawisza z tabeli (strzałki, Shift, Spacja...), jeśli jest.
+/// Polish name of the key from the table (arrows, Shift, Spacja...), if it has one.
 pub fn polish_name(scan: u16, extended: bool) -> Option<&'static str> {
     lookup(NAMES, (scan, extended))
 }
 
-/// Czy kombinacja nie koliduje z Windows, grami albo pisaniem. None = w porządku.
+/// Whether the combination clashes with Windows, games or typing. None = fine.
 pub fn combo_problem(key: &Key) -> Option<String> {
     if key.mods.contains(&Mod::Win) {
         return Some(t("key.error.win", &[]));
@@ -405,8 +407,8 @@ pub fn combo_problem(key: &Key) -> Option<String> {
     None
 }
 
-/// Klawisz z kodu podanego przez Windows (bit 0x100 = klawisz rozszerzony, jak
-/// `nativeScanCode` w Qt). Kod 0 - None.
+/// Key from a code given by Windows (bit 0x100 = extended key, as `nativeScanCode` in Qt).
+/// Code 0 gives None.
 pub fn key_from_native(native_scan: u32, fallback_name: &str, vk: i64) -> Option<Key> {
     let scan = (native_scan & 0xFF) as u16;
     if scan == 0 {
@@ -421,8 +423,8 @@ pub fn key_from_native(native_scan: u32, fallback_name: &str, vk: i64) -> Option
     Some(Key::new(scan, extended, &name, vk))
 }
 
-/// Opis problemu z wybranymi klawiszami albo None, gdy wszystko w porządku (klawisze
-/// szybciej/wolniej domyślne: F7/F6, jak w 0.5.x).
+/// Description of a problem with the chosen keys, or None when all is fine (faster/slower keys
+/// at their defaults F7/F6, as in 0.5.x).
 pub fn problem(walk: &Key, run: &Key, toggle: &Key) -> Option<String> {
     problem_with(
         walk,
@@ -433,8 +435,8 @@ pub fn problem(walk: &Key, run: &Key, toggle: &Key) -> Option<String> {
     )
 }
 
-/// Problem z klawiszami chodu, biegu i włączania przy danych klawiszach szybciej/wolniej
-/// (te są zajęte: zmieniają prędkość symulatora i poziom Treningu).
+/// Problem with the walk, run and toggle keys given the faster/slower keys (those are taken:
+/// they change the simulator speed and the Training level).
 pub fn problem_with(
     walk: &Key,
     run: &Key,
@@ -461,7 +463,7 @@ pub fn problem_with(
         return Some(t("key.error.same", &[]));
     }
     if toggle.same_key(walk) || toggle.same_key(run) {
-        // aplikacja sama naciska klawisze chodu i biegu - skrót wyłączałby sam siebie
+        // the app itself presses the walk and run keys, so the hotkey would switch itself off
         return Some(t("key.error.toggle-collides", &[]));
     }
     if toggle.vk == 0 {
@@ -473,8 +475,8 @@ pub fn problem_with(
     combo_problem(toggle)
 }
 
-/// Problem z nowymi klawiszami szybciej/wolniej (kombinacje dozwolone, skróty Windows nie):
-/// muszą być różne i inne niż klawisze włączania, chodu i biegu.
+/// Problem with new faster/slower keys (combinations are allowed, Windows hotkeys are not):
+/// they must differ from each other and from the toggle, walk and run keys.
 pub fn speed_problem(
     faster: &Key,
     slower: &Key,
@@ -495,7 +497,7 @@ pub fn speed_problem(
         .iter()
         .any(|k| k.same_key(faster) || k.same_key(slower))
     {
-        // naciśnięcie chodu (robi to też sama aplikacja) albo włączania zmieniałoby prędkość
+        // pressing walk (which the app also does) or the toggle would change the speed
         return Some(t("key.error.pace-collides", &[]));
     }
     if faster.vk == 0 || slower.vk == 0 {
@@ -504,9 +506,9 @@ pub fn speed_problem(
     combo_problem(faster).or_else(|| combo_problem(slower))
 }
 
-/// Fizyczne klawisze po `KeyboardEvent.code` z okna aplikacji: (code, scan, rozszerzony,
-/// kod wirtualny, nazwa). Okno (WebView2) nie podaje kodów skanowania, tylko `code`, który
-/// opisuje to samo położenie klawisza niezależnie od układu.
+/// Physical keys by `KeyboardEvent.code` from the app window: (code, scan, extended, virtual key
+/// code, name). The window (WebView2) gives no scan codes, only `code`, which describes the same
+/// key position whatever the layout.
 const CODES: &[(&str, u16, bool, i64, &str)] = &[
     ("Escape", 0x01, false, 0x1B, "Esc"),
     ("Digit1", 0x02, false, 0x31, "1"),
@@ -627,9 +629,10 @@ const CODES: &[(&str, u16, bool, i64, &str)] = &[
     ("ContextMenu", 0x5D, true, 0x5D, "Menu"),
 ];
 
-/// Klawisz z `KeyboardEvent.code` i `KeyboardEvent.key` z okna aplikacji (zamiennik
-/// `nativeScanCode` z Qt). Nazwa: polska z tabeli, inaczej znak z `key_text` wielką literą
-/// (np. „W”, „Ś” w układzie polskim), inaczej nazwa z tabeli. Nieznany `code` - None.
+/// Key from `KeyboardEvent.code` and `KeyboardEvent.key` in the app window (replaces
+/// `nativeScanCode` from Qt). Name: the Polish one from the table, else the character from
+/// `key_text` in upper case (e.g. "W", "Ś" in the Polish layout), else the name from the code
+/// table. An unknown `code` gives None.
 pub fn key_from_code(code: &str, key_text: &str) -> Option<Key> {
     let &(_, scan, extended, vk, table_name) = CODES.iter().find(|(c, ..)| *c == code)?;
     let mut chars = key_text.chars();
@@ -647,8 +650,8 @@ pub fn key_from_code(code: &str, key_text: &str) -> Option<Key> {
     Some(Key::new(scan, extended, &name, vk))
 }
 
-/// Czy `KeyboardEvent.code` to sam modyfikator (przy wyborze kombinacji czekamy wtedy na
-/// właściwy klawisz).
+/// Whether `KeyboardEvent.code` is a bare modifier (while choosing a combination we then wait
+/// for the actual key).
 pub fn is_modifier_code(code: &str) -> bool {
     matches!(
         code,
@@ -739,7 +742,7 @@ mod tests {
         let (faster, slower) = (Key::faster_default(), Key::slower_default());
         assert_eq!(key_from_code("F7", "F7"), Some(faster.clone()));
         assert_eq!(key_from_code("F6", "F6"), Some(slower.clone()));
-        // brak klucza w danych (osoby.json sprzed 0.6.0) - F7/F6 albo nazwa z config.toml
+        // no key in the data (osoby.json from before 0.6.0): F7/F6 or the name from config.toml
         assert_eq!(Key::speed_from_value(&Value::Null, None, &faster), faster);
         assert_eq!(
             Key::speed_from_value(&Value::Null, Some("f9"), &faster),
@@ -752,13 +755,13 @@ mod tests {
                 "{bad}"
             );
         }
-        // zapis wygrywa z config.toml; kombinacja przeżywa zapis i odczyt
+        // the saved key wins over config.toml; a combination survives saving and loading
         let saved = combo(0x49, "Page Up", 0x21, &[Mod::Ctrl]);
         assert_eq!(
             Key::speed_from_value(&saved.to_value(), Some("F9"), &faster),
             saved
         );
-        // zapis bez kodu wirtualnego nie zadziała jako skrót - jak bez zapisu
+        // a key saved without a virtual key code cannot work as a hotkey, so it counts as unsaved
         let old = serde_json::json!({"scan": 0x43, "name": "F9"});
         assert_eq!(Key::speed_from_value(&old, None, &faster), faster);
     }
@@ -778,7 +781,7 @@ mod tests {
         assert_eq!(speed_problem(&ctrl_up, &f6, &walk, &run, &toggle), None);
         let text = |found: Option<String>| found.unwrap_or_default();
         assert!(text(speed_problem(&f6, &f6, &walk, &run, &toggle)).contains("różne"));
-        // ten sam klawisz co włączanie (też z innym modyfikatorem), chód albo bieg
+        // the same key as the toggle (also with another modifier), walk or run
         let ctrl_f8 = combo(0x42, "F8", 0x77, &[Mod::Ctrl]);
         for taken in [&toggle, &ctrl_f8, &walk, &run] {
             assert!(
@@ -788,7 +791,7 @@ mod tests {
             );
             assert!(text(speed_problem(&f7, taken, &walk, &run, &toggle)).contains("włączania"));
         }
-        // skróty Windows i klawisze zajęte - jak przy włączaniu
+        // Windows hotkeys and taken keys, as for the toggle
         let alt_tab = combo(0x0F, "Tab", 0x09, &[Mod::Alt]);
         assert!(text(speed_problem(&alt_tab, &f6, &walk, &run, &toggle)).contains("Alt+Tab"));
         let esc = Key::new(0x01, false, "Esc", 0x1B);
@@ -806,7 +809,7 @@ mod tests {
         );
         let f9 = Key::new(0x43, false, "F9", 0x78);
         let pgdn = Key::new(0x51, true, "Page Down", 0x22);
-        // F6 i F7 wolne, gdy szybciej/wolniej mają inne klawisze
+        // F6 and F7 are free when faster/slower use other keys
         let f6 = Key::slower_default();
         assert_eq!(problem_with(&walk, &run, &f6, &f9, &pgdn), None);
         assert!(problem(&walk, &run, &f6).is_some());
@@ -896,7 +899,7 @@ mod tests {
         assert_eq!(saved.mods, [Mod::Ctrl, Mod::Shift]);
         let plain = Key::toggle_default().to_value();
         assert!(plain.get("mods").is_none());
-        // serde daje ten sam zapis co to_value (aplikacja może zapisywać przez serde)
+        // serde gives the same JSON as to_value (the app may save through serde)
         assert_eq!(
             serde_json::to_value(Key::toggle_default()).ok(),
             Some(plain)
@@ -920,13 +923,13 @@ mod tests {
             key_from_code("Space", " ").map(|k| k.name),
             Some("Spacja".into())
         );
-        assert_eq!(key_from_code("Nieznany", "x"), None);
+        assert_eq!(key_from_code("NoSuchCode", "x"), None);
         assert!(is_modifier_code("AltRight") && !is_modifier_code("KeyA"));
         assert_eq!(
             mods_from_flags(true, false, true, false),
             [Mod::Ctrl, Mod::Shift]
         );
-        // każdy kod z tabeli tłumaczy się z powrotem przez key_from_native na ten sam klawisz
+        // every code in the table maps back to the same key through key_from_native
         for (code, scan, ext, vk, _) in CODES {
             let k = key_from_code(code, "");
             let native = u32::from(*scan) | if *ext { 0x100 } else { 0 };

@@ -1,13 +1,13 @@
-//! Globalne skróty (F6/F7/F8, Ctrl+Shift+F8) - port bieznia/hotkeys.py.
+//! Global hotkeys (F6/F7/F8, Ctrl+Shift+F8): port of bieznia/hotkeys.py.
 //!
-//! Wykrywa moment wciśnięcia klawisza także wtedy, gdy gra ma fokus. Sprawdza wyłącznie
-//! klawisze z konfiguracji, niczego nie zapisuje.
+//! Detects the moment a key goes down, also while a game has focus. It checks only the keys
+//! from the config and records nothing.
 //!
-//! Działa przez odpytywanie stanu klawiszy (GetAsyncKeyState), jak w Pythonie, a nie przez
-//! RegisterHotKey: RegisterHotKey zabiera klawisz grze, nie działa, gdy inny program zajął
-//! ten sam skrót, i wymaga dokładnego zestawu modyfikatorów (Shift trzymany do biegu
-//! blokowałby F8). Aplikacja Tauri odpytuje [`Hotkeys::poll`] w swojej pętli albo uruchamia
-//! [`HotkeyWatcher`], który robi to w osobnym wątku.
+//! Works by polling key state (GetAsyncKeyState) as the Python version did. RegisterHotKey is
+//! avoided because it takes the key away from the game, fails when another program has taken
+//! the same hotkey, and needs the exact set of modifiers (Shift held for running would block
+//! F8). The Tauri app calls [`Hotkeys::poll`] in its loop or starts a [`HotkeyWatcher`], which
+//! does it on its own thread.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -18,28 +18,28 @@ use super::InputError;
 use super::keys::{Key, Mod};
 use super::system;
 
-/// Kod wirtualny F1 (F2 = 0x71 ... F12 = 0x7B).
+/// Virtual key code of F1 (F2 = 0x71 ... F12 = 0x7B).
 pub const VK_F1: u32 = 0x70;
 
-/// Klawisz skrótu: nazwa F1-F12 (z config.toml), kod wirtualny albo kod z modyfikatorami.
+/// Hotkey binding: a name F1-F12 (from config.toml), a virtual key code, or a code with modifiers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Binding {
-    /// "F8" (wielkość liter bez znaczenia)
+    /// "F8" (case-insensitive)
     Name(String),
-    /// kod wirtualny, np. 0x24 = Home
+    /// virtual key code, e.g. 0x24 = Home
     Vk(i64),
-    /// kod wirtualny z wymaganymi modyfikatorami (Ctrl+Shift+F8)
+    /// virtual key code with required modifiers (Ctrl+Shift+F8)
     Combo(i64, Vec<Mod>),
 }
 
 impl Binding {
-    /// Skrót z wybranego klawisza start/stop (kod wirtualny + modyfikatory).
+    /// Binding for the chosen start/stop key (virtual key code + modifiers).
     pub fn from_key(key: &Key) -> Binding {
         Binding::Combo(key.vk, key.mods.clone())
     }
 }
 
-/// Stan klawiszy: czy kod wirtualny jest teraz wciśnięty.
+/// Key state: whether a virtual key code is down right now.
 pub trait KeyState {
     fn is_down(&self, vk: u32) -> bool;
 }
@@ -50,7 +50,7 @@ impl<F: Fn(u32) -> bool> KeyState for F {
     }
 }
 
-/// Prawdziwa klawiatura (GetAsyncKeyState; poza Windows nic nie jest wciśnięte).
+/// The real keyboard (GetAsyncKeyState; outside Windows nothing is ever down).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SystemKeys;
 
@@ -67,14 +67,14 @@ struct Action {
     was_down: bool,
 }
 
-/// Skróty: akcja -> klawisz. [`Hotkeys::poll`] zwraca akcje, których klawisz został właśnie
-/// wciśnięty (jeden raz na naciśnięcie).
+/// Hotkeys: action -> key. [`Hotkeys::poll`] returns the actions whose key has just gone down
+/// (once per press).
 pub struct Hotkeys<K: KeyState = SystemKeys> {
     actions: Vec<Action>,
     keys: K,
 }
 
-/// `repr()` napisu z Pythona (do komunikatów jak w 0.5.x).
+/// Python `repr()` of a string (for messages worded as in 0.5.x).
 fn py_repr(s: &str) -> String {
     if s.contains('\'') && !s.contains('"') {
         format!("\"{s}\"")
@@ -92,7 +92,7 @@ fn vk_of(action: &str, binding: &Binding) -> Result<u32, InputError> {
                 .strip_prefix('F')
                 .and_then(|n| n.parse::<u32>().ok())
                 .filter(|n| (1..=12).contains(n));
-            // tylko „F” + numer bez zer z przodu i znaków ("F08" i "F+8" nie są nazwami)
+            // only "F" + a number without leading zeros or signs ("F08" and "F+8" are not names)
             return match f {
                 Some(n) if upper == format!("F{n}") => Ok(VK_F1 + n - 1),
                 _ => Err(InputError::BadHotkey(format!(
@@ -113,8 +113,8 @@ fn vk_of(action: &str, binding: &Binding) -> Result<u32, InputError> {
 }
 
 impl<K: KeyState> Hotkeys<K> {
-    /// Skróty z listy (akcja, klawisz). Zła nazwa albo kod - błąd z opisem.
-    /// Klawisze trzymane przy starcie nie liczą się jako wciśnięcie.
+    /// Hotkeys from a list of (action, key). A bad name or code gives an error with a description.
+    /// Keys held at startup do not count as a press.
     pub fn new(bindings: Vec<(String, Binding)>, keys: K) -> Result<Hotkeys<K>, InputError> {
         let mut actions = Vec::with_capacity(bindings.len());
         for (name, binding) in bindings {
@@ -129,7 +129,7 @@ impl<K: KeyState> Hotkeys<K> {
                 mods,
                 was_down: false,
             };
-            // powtórzona akcja zastępuje wcześniejszą (jak klucz słownika w Pythonie)
+            // a repeated action replaces the earlier one (like a dict key in Python)
             match actions.iter().position(|a: &Action| a.name == action.name) {
                 Some(i) => actions[i] = action,
                 None => actions.push(action),
@@ -142,14 +142,14 @@ impl<K: KeyState> Hotkeys<K> {
         Ok(hotkeys)
     }
 
-    /// Klawisz wciśnięty razem z wymaganymi modyfikatorami (inne nie przeszkadzają - np.
-    /// Shift trzymany do biegu nie blokuje pojedynczego F8).
+    /// The key is down together with its required modifiers. Other modifiers do not matter, so
+    /// Shift held for running does not block a plain F8.
     fn down(&self, i: usize) -> bool {
         let action = &self.actions[i];
         self.keys.is_down(action.vk) && action.mods.iter().all(|m| self.keys.is_down(*m))
     }
 
-    /// Akcje, których klawisz został właśnie wciśnięty (w kolejności z konfiguracji).
+    /// Actions whose key has just gone down (in config order).
     pub fn poll(&mut self) -> Vec<String> {
         let mut pressed = Vec::new();
         for i in 0..self.actions.len() {
@@ -164,9 +164,9 @@ impl<K: KeyState> Hotkeys<K> {
     }
 }
 
-/// Wątek odpytujący skróty co `every` i wołający `on_press(akcja)` przy wciśnięciu.
-/// Zatrzymuje się przy [`HotkeyWatcher::stop`] albo przy porzuceniu (Drop). Zmiana skrótów
-/// = zatrzymać i uruchomić nowy (trzymany właśnie klawisz się nie liczy).
+/// Thread that polls the hotkeys every `every` and calls `on_press(action)` on a press.
+/// It stops on [`HotkeyWatcher::stop`] or when dropped. To change the hotkeys, stop it and start
+/// a new one (a key held at that moment does not count).
 pub struct HotkeyWatcher {
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
@@ -201,7 +201,7 @@ impl HotkeyWatcher {
         })
     }
 
-    /// Zatrzymuje wątek i czeka na jego koniec.
+    /// Stops the thread and waits for it to finish.
     pub fn stop(mut self) {
         self.shutdown();
     }
