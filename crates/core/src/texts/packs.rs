@@ -1,8 +1,8 @@
 //! Language packs (docs/i18n.md). The built-in pack (English, with Polish texts for keys not
 //! translated yet) is compiled in from src/lib/texts-built-in.json. Other languages are folders
 //! `locales/<BCP 47 tag>/<namespace>.json`: installed next to the exe by the installer, or
-//! downloaded to the data folder from the repository on GitHub. A pack is data only: texts of
-//! known keys whose variables match the built-in text; anything else is dropped.
+//! downloaded to the data folder from the release of this version on GitHub. A pack is data
+//! only: texts of known keys whose variables match the built-in text; anything else is dropped.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -178,13 +178,13 @@ pub struct LanguageEntry {
     pub availability: Availability,
 }
 
-/// Folder of a pack on this computer: downloaded first, then installed.
-pub fn local_pack(paths: &AppPaths, code: &str) -> Option<(PathBuf, Availability)> {
+/// Folders of a pack on this computer: downloaded first, then installed.
+pub fn local_packs(paths: &AppPaths, code: &str) -> Vec<(PathBuf, Availability)> {
     let dirs = pack_dirs(paths);
     [(0, Availability::Downloaded), (1, Availability::Installed)]
         .into_iter()
         .map(|(i, a)| (dirs[i].join(code), a))
-        .find(|(dir, _)| {
+        .filter(|(dir, _)| {
             std::fs::read_dir(dir).is_ok_and(|mut d| {
                 d.any(|e| {
                     e.ok().is_some_and(|e| {
@@ -195,6 +195,12 @@ pub fn local_pack(paths: &AppPaths, code: &str) -> Option<(PathBuf, Availability
                 })
             })
         })
+        .collect()
+}
+
+/// Folder of a pack on this computer: downloaded first, then installed.
+pub fn local_pack(paths: &AppPaths, code: &str) -> Option<(PathBuf, Availability)> {
+    local_packs(paths, code).into_iter().next()
 }
 
 /// Built-in manifest, manifests of downloaded packs and the remote one (if fetched), with what
@@ -390,12 +396,13 @@ pub fn windows_languages() -> Vec<String> {
 
 // --- download ------------------------------------------------------------------------------
 
-/// Packs in the repository (branch main), the same place as treadmill profiles.
+/// Packs in the repository at the release tag of this version (`v<version>`), not on a branch: a
+/// tag never changes, so keys renamed or removed later cannot reach this version.
 pub fn default_base_url() -> String {
     format!(
-        "https://raw.githubusercontent.com/{}/{}/{LOCALES_DIR}",
+        "https://raw.githubusercontent.com/{}/v{}/{LOCALES_DIR}",
         crate::treadmill::profiles::REPOSITORY,
-        crate::treadmill::profiles::BRANCH
+        crate::version()
     )
 }
 
@@ -589,6 +596,38 @@ mod tests {
             direction: "ltr".into(),
             number: None,
         }
+    }
+
+    #[test]
+    fn packs_come_from_the_release_of_this_version() {
+        assert_eq!(
+            default_base_url(),
+            format!(
+                "https://raw.githubusercontent.com/{}/v{}/locales",
+                crate::treadmill::profiles::REPOSITORY,
+                env!("CARGO_PKG_VERSION")
+            )
+        );
+    }
+
+    #[test]
+    fn downloaded_pack_comes_before_the_installed_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = AppPaths::new(dir.path().join("res"), dir.path().join("data"));
+        assert!(local_packs(&paths, "pl").is_empty());
+        for root in pack_dirs(&paths) {
+            std::fs::create_dir_all(root.join("pl")).unwrap();
+            std::fs::write(root.join("pl/app.json"), r#"{"app.back":"Wróć"}"#).unwrap();
+        }
+        let found: Vec<Availability> = local_packs(&paths, "pl")
+            .into_iter()
+            .map(|(_, a)| a)
+            .collect();
+        assert_eq!(found, [Availability::Downloaded, Availability::Installed]);
+        assert_eq!(
+            local_pack(&paths, "pl").map(|(_, a)| a),
+            Some(Availability::Downloaded)
+        );
     }
 
     #[test]

@@ -96,18 +96,20 @@ pub struct Switched {
     pub missing: bool,
 }
 
-/// Shows texts in `code` (BCP 47) from the packs on this computer.
+/// Shows texts in `code` (BCP 47) from the packs on this computer. A downloaded pack comes
+/// before the installed one of the same language, which still gives the keys the downloaded
+/// pack does not have (a pack downloaded by an older version has older keys).
 pub fn set_language(paths: &AppPaths, code: &str) -> Switched {
     let mut overlays = Vec::new();
     for tag in packs::chain(code) {
-        if let Some((dir, _)) = packs::local_pack(paths, &tag)
-            && let Some(texts) = packs::read_pack(&dir)
-        {
-            overlays.push(Overlay {
-                format: format_for(&tag),
-                code: tag,
-                texts,
-            });
+        for (dir, _) in packs::local_packs(paths, &tag) {
+            if let Some(texts) = packs::read_pack(&dir) {
+                overlays.push(Overlay {
+                    format: format_for(&tag),
+                    code: tag.clone(),
+                    texts,
+                });
+            }
         }
     }
     let own = packs::chain(code);
