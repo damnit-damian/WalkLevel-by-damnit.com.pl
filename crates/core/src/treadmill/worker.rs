@@ -98,15 +98,15 @@ impl BeltOutcome {
         }
     }
 
-    /// Komunikat dla użytkownika (docs/texts.md, tasma.*).
+    /// Komunikat dla użytkownika (docs/texts.md, belt.*).
     pub fn message(self) -> String {
         let key = match self {
-            BeltOutcome::Started => "tasma.rusza",
-            BeltOutcome::Stopped => "tasma.zatrzymana",
-            BeltOutcome::Refused => "tasma.odmowa",
-            BeltOutcome::Unknown => "tasma.bez_odpowiedzi",
-            BeltOutcome::Unsupported => "tasma.nieobslugiwane",
-            BeltOutcome::NotConnected => "tasma.brak_polaczenia",
+            BeltOutcome::Started => "belt.started",
+            BeltOutcome::Stopped => "belt.stopped",
+            BeltOutcome::Refused => "belt.refused",
+            BeltOutcome::Unknown => "belt.no-response",
+            BeltOutcome::Unsupported => "belt.unsupported",
+            BeltOutcome::NotConnected => "belt.no-connection",
         };
         t(key, &[])
     }
@@ -125,32 +125,29 @@ impl From<StartResult> for BeltOutcome {
 
 /// Komunikat: bieżnia nie potwierdziła zatrzymania (pokazać, nie tylko w logu).
 pub fn stop_not_confirmed() -> String {
-    t("ble.stop_niepotwierdzony", &[])
+    t("ble.stop-unconfirmed", &[])
 }
 
 /// Message: the stop on quit did not go out ([`StopNow::NotSent`]); shown in a system dialog,
 /// because the window is closing.
 pub fn stop_not_sent() -> String {
-    t("ble.stop_nie_zdazyl", &[])
+    t("ble.stop-not-sent", &[])
 }
 
 /// Raport diagnostyczny w toku, zapisany i nieudany (docs/texts.md, dziennik.raport_*).
 pub fn report_busy() -> String {
-    t("dziennik.raport_trwa", &[])
+    t("log.report-busy", &[])
 }
 pub fn report_done() -> String {
-    t("dziennik.raport_gotowy", &[])
+    t("log.report-ready", &[])
 }
 pub fn report_failed() -> String {
-    t("dziennik.raport_blad", &[])
+    t("log.report-error", &[])
 }
 
 /// Komunikat: bieżnia nie przyjmuje prędkości.
 pub fn speed_refused_text(kmh: f64) -> String {
-    t(
-        "ble.predkosc_nieprzyjeta",
-        &[("kmh", &crate::texts::kmh(kmh))],
-    )
+    t("ble.speed-refused", &[("kmh", &crate::texts::kmh(kmh))])
 }
 
 /// Zdarzenie dla interfejsu (kanał z [`BleWorker::spawn`]).
@@ -492,7 +489,7 @@ enum Resume {
     Simulator,
 }
 
-/// Komunikat i stan połączenia dla błędu (docs/texts.md, ble.powod.*).
+/// Komunikat i stan połączenia dla błędu (docs/texts.md, ble.reason.*).
 pub fn friendly_error(error: &BleError) -> (Link, String) {
     let link = match error {
         BleError::BluetoothOff => Link::BluetoothOff,
@@ -598,7 +595,7 @@ impl Worker {
             handle.abort();
         }
         *lock(&self.ctx.streaming) = false;
-        self.ctx.link(Link::Idle, t("ble.rozlaczono", &[]));
+        self.ctx.link(Link::Idle, t("ble.disconnected", &[]));
     }
 
     async fn start_session(&mut self, address: String, name: String) {
@@ -700,7 +697,7 @@ impl Worker {
     async fn scan(&mut self) {
         let resume = self.pause_session().await;
         self.ctx
-            .link(Link::Searching, t("glowny.status.skanowanie.tytul", &[]));
+            .link(Link::Searching, t("main.status.scanning.title", &[]));
         let found = match self.backend.scan(secs(self.ctx.timing.scan_s)).await {
             Ok(found) => found,
             Err(e) => {
@@ -744,7 +741,7 @@ impl Worker {
             devices.iter().filter(|d| d.treadmill).count()
         );
         self.ctx.emit(WorkerEvent::Devices(devices));
-        self.resume(resume, t("ble.wybierz_z_listy", &[])).await;
+        self.resume(resume, t("ble.choose-from-list", &[])).await;
     }
 
     async fn diagnose(&mut self, path: PathBuf) {
@@ -900,7 +897,7 @@ async fn connect_once(
 ) -> Option<Result<(), BleError>> {
     ctx.link(
         Link::Searching,
-        t("glowny.status.szukanie.tytul", &[("model", model)]),
+        t("main.status.searching.title", &[("model", model)]),
     );
     let found = unless_closed(
         closed,
@@ -920,7 +917,7 @@ async fn connect_once(
     }
     ctx.link(
         Link::Connecting,
-        t("glowny.status.laczenie.tytul", &[("model", model)]),
+        t("main.status.connecting.title", &[("model", model)]),
     );
     let link = match unless_closed(
         closed,
@@ -1036,7 +1033,7 @@ async fn drive(
     ctx.link(
         Link::Connected,
         t(
-            "glowny.status.polaczono.tytul",
+            "main.status.connected.title",
             &[("model", &driver.info().model)],
         ),
     );
@@ -1055,7 +1052,7 @@ async fn drive(
     ctx.link(
         Link::Streaming,
         t(
-            "glowny.status.polaczono.tytul",
+            "main.status.connected.title",
             &[("model", &driver.info().model)],
         ),
     );

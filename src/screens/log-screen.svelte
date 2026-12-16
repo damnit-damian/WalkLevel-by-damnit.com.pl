@@ -101,20 +101,20 @@
   async function kopiuj() {
     try {
       await navigator.clipboard.writeText(ui.dziennik.join('\n'));
-      komunikat(t('dziennik.skopiowano'));
+      komunikat(t('log.copied'));
     } catch {
-      komunikat(t('dziennik.kopiuj_blad'), 'error');
+      komunikat(t('log.copy-error'), 'error');
     }
   }
 </script>
 
-<Strona tytul={t('dziennik.tytul')} podpis={wpisy.length ? t('dziennik.podpis', { liczba: wpisy.length }) : ''}>
+<Strona tytul={t('log.title')} podpis={wpisy.length ? t('log.caption', { liczba: wpisy.length }) : ''}>
   <div class="dziennik" bind:this={blok}>
     <div class="gora">
-      <p class="opis">{t('dziennik.opis')}</p>
+      <p class="opis">{t('log.about')}</p>
       <div class="akcje">
-        <Przycisk napis={t('dziennik.kopiuj')} disabled={!wpisy.length} onclick={kopiuj} />
-        <Przycisk napis={t('dziennik.folder')} onclick={() => wykonaj(api.openFolder('logi'))} />
+        <Przycisk napis={t('log.copy')} disabled={!wpisy.length} onclick={kopiuj} />
+        <Przycisk napis={t('log.folder')} onclick={() => wykonaj(api.openFolder('logi'))} />
       </div>
     </div>
 
@@ -128,7 +128,7 @@
       tabindex="0"
       role="log"
       aria-live="off"
-      aria-label={t('dziennik.dostepnosc')}
+      aria-label={t('log.aria')}
     >
       {#each wpisy as w (w.id)}
         <div class="wiersz">
@@ -136,13 +136,13 @@
           <span class="tresc" class:bez-czasu={!w.czas}>{w.tresc}</span>
         </div>
       {:else}
-        <p class="pusty">{t('dziennik.pusty')}</p>
+        <p class="pusty">{t('log.empty')}</p>
       {/each}
     </div>
 
     <div class="dol">
       <Przycisk
-        napis={t('dziennik.raport')}
+        napis={t('log.report')}
         disabled={diagnostyka.running}
         onclick={() => wykonaj(api.diagnosticsRun())}
       />

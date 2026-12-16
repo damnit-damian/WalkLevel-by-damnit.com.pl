@@ -90,7 +90,7 @@ fn invalid(message: &str) -> BackupError {
 
 fn damaged<E: std::fmt::Display>(err: E) -> BackupError {
     log::warn!("Kopia: uszkodzony plik ({err})");
-    invalid(&t("kopia.blad.uszkodzony", &[]))
+    invalid(&t("backup.error.corrupt", &[]))
 }
 
 // --- eksport ----------------------------------------------------------------------------------
@@ -309,10 +309,10 @@ pub fn export(
 ) -> Result<ExportSummary, BackupError> {
     let people = selected(store, choice);
     if people.is_empty() {
-        return Err(invalid(&t("kopia.blad.brak_osoby", &[])));
+        return Err(invalid(&t("backup.error.no-person", &[])));
     }
     if !(choice.settings || choice.results || choice.logs) {
-        return Err(invalid(&t("kopia.blad.brak_tresci", &[])));
+        return Err(invalid(&t("backup.error.no-content", &[])));
     }
     let mut summary = summarize(store, history, choice)?;
     if let Some(dir) = out.parent().filter(|d| !d.as_os_str().is_empty()) {
@@ -719,7 +719,7 @@ fn py_str(v: &Value) -> String {
 /// Sprawdza i wczytuje plik kopii (bez zmian w danych). Zły plik - [`BackupError::Invalid`]
 /// z komunikatem dla użytkownika.
 pub fn read(path: &Path) -> Result<Preview, BackupError> {
-    let missing = || invalid(&t("kopia.blad.brak_pliku", &[]));
+    let missing = || invalid(&t("backup.error.no-file", &[]));
     let meta = fs::metadata(path).map_err(|_| missing())?;
     if !meta.is_file() || meta.len() > MAX_FILE_BYTES {
         return Err(missing());
@@ -731,19 +731,19 @@ pub fn read(path: &Path) -> Result<Preview, BackupError> {
         .collect::<Result<_, _>>()
         .map_err(damaged)?;
     if names.iter().any(|n| !matches(&SAFE_NAME, n)) {
-        return Err(invalid(&t("kopia.blad.nieznane_pliki", &[])));
+        return Err(invalid(&t("backup.error.unknown-files", &[])));
     }
     let mut budget = MAX_UNPACKED_BYTES;
     let manifest = json_object(&entry(&mut zip, "manifest.json", &mut budget)?)?;
     if manifest.get("format").and_then(Value::as_str) != Some(FORMAT) {
-        return Err(invalid(&t("kopia.blad.nie_kopia", &[])));
+        return Err(invalid(&t("backup.error.not-backup", &[])));
     }
     let version = match manifest.get("wersja") {
         None => 0,
         Some(v) => json_i64(v).ok_or_else(|| damaged("wersja nie jest liczbą"))?,
     };
     if version > FORMAT_VERSION {
-        return Err(invalid(&t("kopia.blad.nowsza", &[])));
+        return Err(invalid(&t("backup.error.newer", &[])));
     }
     let raw_people = json_object(&entry(&mut zip, "osoby.json", &mut budget)?)?;
     let people = match raw_people.get("osoby") {
@@ -1019,11 +1019,11 @@ pub fn apply_import(
     }
     let mut data = match store.to_json()? {
         Value::Object(m) => m,
-        _ => return Err(invalid(&t("kopia.blad.polaczenie", &[]))),
+        _ => return Err(invalid(&t("backup.error.merge", &[]))),
     };
     data.insert("osoby".into(), serde_json::to_value(&people)?);
     let Some(merged) = Store::from_json(store.path(), &data) else {
-        return Err(invalid(&t("kopia.blad.polaczenie", &[])));
+        return Err(invalid(&t("backup.error.merge", &[])));
     };
     *store = merged;
     store.save()?;

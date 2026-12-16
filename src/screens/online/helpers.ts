@@ -34,9 +34,9 @@ export function wersjaRegulaminu(wersja: string): string {
 export function kiedy(sekundy: number): string {
   const dzien = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const dni = Math.round((dzien(new Date()) - dzien(new Date(sekundy * 1000))) / 86_400_000);
-  if (dni <= 0) return t('profil_online.zdobyte_dzis');
-  if (dni === 1) return t('profil_online.zdobyte_wczoraj');
-  return t('poziomy.osiagniecie.dni_temu', { dni });
+  if (dni <= 0) return t('online-profile.earned-today');
+  if (dni === 1) return t('online-profile.earned-yesterday');
+  return t('leveling.achievement.days-ago', { dni });
 }
 
 /** Dystans z jedną cyfrą po przecinku („12,3”). */
@@ -47,18 +47,18 @@ export const km1 = (x: number) => liczba(x, 1);
 // ---------------------------------------------------------------------------
 
 export function bladPseudonimu(nazwa: string, z: K.AccountRules): string {
-  if (nazwa !== nazwa.trim()) return t('konto.blad.pseudonim_spacje');
-  if (nazwa.length < z.nameMin || nazwa.length > z.nameMax) return t('konto.blad.pseudonim_dlugosc', { min: z.nameMin, max: z.nameMax });
-  if (!new RegExp(z.nameRe).test(nazwa)) return t('konto.blad.pseudonim_znaki');
-  if (z.reservedNames.includes(nazwa.toLowerCase())) return t('konto.blad.pseudonim_zarezerwowany');
+  if (nazwa !== nazwa.trim()) return t('account.error.nickname-spaces');
+  if (nazwa.length < z.nameMin || nazwa.length > z.nameMax) return t('account.error.nickname-length', { min: z.nameMin, max: z.nameMax });
+  if (!new RegExp(z.nameRe).test(nazwa)) return t('account.error.nickname-characters');
+  if (z.reservedNames.includes(nazwa.toLowerCase())) return t('account.error.nickname-reserved');
   return '';
 }
 
 export const bladEmaila = (email: string, z: K.AccountRules) =>
-  new RegExp(z.emailRe).test(email.trim()) ? '' : t('konto.blad.email');
+  new RegExp(z.emailRe).test(email.trim()) ? '' : t('account.error.email');
 
 export const bladHasla = (haslo: string, z: K.AccountRules) =>
-  haslo.length >= z.passwordMin ? '' : t('konto.blad.haslo_krotkie', { liczba: z.passwordMin });
+  haslo.length >= z.passwordMin ? '' : t('account.error.password-short', { liczba: z.passwordMin });
 
 // ---------------------------------------------------------------------------
 // Komendy z błędem pokazywanym na ekranie
@@ -83,7 +83,7 @@ export async function sprobuj<T>(obietnica: Promise<T>): Promise<Wynik<T>> {
   } catch (e) {
     if (!jestBledemKomendy(e)) {
       console.error(e);
-      return { ok: false, blad: t('wspolne.blad_nieznany'), pola: {} };
+      return { ok: false, blad: t('common.unknown-error'), pola: {} };
     }
     const pola = e.fields ?? {};
     const cichy = e.code === 'loggedOut' || e.code === 'cancelled';

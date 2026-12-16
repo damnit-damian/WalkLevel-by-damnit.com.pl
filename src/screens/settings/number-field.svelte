@@ -22,7 +22,7 @@
   let lokalna = $state<number | null>(null);
   let edycja = $state<string | null>(null);
   const biezaca = $derived(lokalna ?? wartosc);
-  const pokazana = $derived(edycja ?? t('pole.kmh', { kmh: liczba(biezaca, 1) }));
+  const pokazana = $derived(edycja ?? t('field.kmh', { kmh: liczba(biezaca, 1) }));
 
   $effect(() => {
     void wartosc;
@@ -114,7 +114,7 @@
     <button
       type="button"
       class="pm"
-      aria-label={t('pole.mniej', { nazwa: tytul })}
+      aria-label={t('field.less', { nazwa: tytul })}
       disabled={!!stala || biezaca <= min}
       onpointerdown={() => trzymaj(-1)}
       onpointerup={pusc}
@@ -129,8 +129,8 @@
         class="wartosc liczba"
         value={pokazana}
         inputmode="decimal"
-        aria-label={t('pole.wpisz', { nazwa: tytul })}
-        title={t('pole.wpisz_podpowiedz')}
+        aria-label={t('field.type', { nazwa: tytul })}
+        title={t('field.type-hint')}
         onfocus={(e) => {
           edycja = liczba(biezaca, 1);
           const pole = e.currentTarget;
@@ -144,7 +144,7 @@
     <button
       type="button"
       class="pm"
-      aria-label={t('pole.wiecej', { nazwa: tytul })}
+      aria-label={t('field.more', { nazwa: tytul })}
       disabled={!!stala || biezaca >= max}
       onpointerdown={() => trzymaj(1)}
       onpointerup={pusc}

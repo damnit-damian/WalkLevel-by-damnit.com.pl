@@ -1,0 +1,52 @@
+{
+  "@@locale": "pl",
+  "trail.title": "Twój szlak",
+  "trail.title-km": "Twój szlak · {km} km",
+  "@trail.title-km": {
+    "placeholders": {
+      "km": {
+        "description": "dystans w km"
+      }
+    }
+  },
+  "trail.km": "{km} km",
+  "@trail.km": {
+    "placeholders": {
+      "km": {
+        "description": "dystans w km"
+      }
+    }
+  },
+  "trail.total": "przebyte łącznie · {liczba} z {razem} przystanków",
+  "@trail.total": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "razem": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "trail.you-are-here": "TU JESTEŚ",
+  "trail.next": "następny przystanek za {km} km, to ok. {dni} {dni, plural, one {dzień} few {dni} many {dni} other {dni}} po 5 km dziennie",
+  "@trail.next": {
+    "description": "Odmiana.",
+    "placeholders": {
+      "km": {
+        "description": "dystans w km"
+      },
+      "dni": {
+        "description": "liczby czasu"
+      }
+    }
+  },
+  "trail.end": "Cały szlak jest już za Tobą.",
+  "@trail.end": {
+    "description": "Wiersz „TU JESTEŚ” po ostatnim przystanku."
+  },
+  "trail.stops": "Przystanki szlaku",
+  "@trail.stops": {
+    "description": "Nazwa listy dla czytnika ekranu."
+  }
+}

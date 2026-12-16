@@ -19,7 +19,7 @@ const root = document.documentElement;
 // Motyw przed pierwszym malowaniem; potem z wycinka „bubble” (motyw osoby).
 root.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 root.classList.add('okno-przezroczyste');
-document.title = t('dymek.tytul_okna');
+document.title = t('bubble.window-title');
 if (wTauri) addEventListener('contextmenu', (e) => e.preventDefault());
 // Podgląd: przycisk na środku strony na neutralnym tle (jak nad grą).
 else if (new URLSearchParams(location.search).has('demo')) root.classList.add('podglad-okna');

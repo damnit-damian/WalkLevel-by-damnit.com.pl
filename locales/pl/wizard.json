@@ -1,0 +1,89 @@
+{
+  "@@locale": "pl",
+  "wizard.step": "Krok {liczba} z 3",
+  "@wizard.step": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "wizard.back": "Wstecz",
+  "wizard.cancel": "Anuluj",
+  "wizard.next": "Dalej",
+  "wizard.done": "Gotowe",
+  "wizard.name.title-migration": "WalkLevel ma teraz osoby",
+  "@wizard.name.title-migration": {
+    "description": "Po aktualizacji z bardzo starej wersji (0.2)."
+  },
+  "wizard.name.about-migration": "Każda osoba ma własne profile gier i kroki. Wpisz swoją nazwę, a dotychczasowe ustawienia trafią do Twojej osoby.",
+  "wizard.name.title": "Jak się nazywasz?",
+  "wizard.name.about": "Ta nazwa będzie widoczna w aplikacji. Jest wylosowana: losuj dalej albo wpisz własną.",
+  "@wizard.name.about": {
+    "description": "Bez „wylosowaliśmy”."
+  },
+  "wizard.name.field": "Nazwa osoby",
+  "wizard.name.random": "Losuj inną nazwę",
+  "wizard.name.suggestions": "Albo jedna z tych:",
+  "wizard.name.color": "Kolor osoby",
+  "wizard.name.default": "Gracz",
+  "@wizard.name.default": {
+    "description": "Gdy pole puste."
+  },
+  "wizard.game.title": "Pierwszy profil gry",
+  "wizard.game.about": "Profil gry to ustawienia sterowania dla jednej gry. Kolejne dodasz w dowolnej chwili.",
+  "wizard.game.browse": "Wskaż folder gry / Nazwę, ikonę i kolor WalkLevel weźmie z pliku gry",
+  "wizard.game.change": "Zmień",
+  "wizard.game.name": "Nazwa profilu, dowolna",
+  "@wizard.game.name": {
+    "description": "Placeholder."
+  },
+  "wizard.game.name-aria": "Nazwa profilu gry",
+  "wizard.game.color-from-icon": "Kolor {kolor} jest z ikony gry. Inny wybierzesz przyciskiem Kolor.",
+  "@wizard.game.color-from-icon": {
+    "placeholders": {
+      "kolor": {}
+    }
+  },
+  "wizard.game.keep": "Zostaw moje obecne ustawienia / Profil Domyślny z dotychczasowymi ustawieniami",
+  "@wizard.game.keep": {
+    "description": "Migracja."
+  },
+  "wizard.game.default": "Profil Domyślny / Dla dowolnej gry. Nazwę i ikonę zmienisz później.",
+  "wizard.game.copy": "Skopiuj moje profile gier",
+  "wizard.game.copy-from": "Skopiuj profile gier osoby {osoba}",
+  "@wizard.game.copy-from": {
+    "placeholders": {
+      "osoba": {
+        "description": "nazwa osoby na tym komputerze"
+      }
+    }
+  },
+  "wizard.game.copy-about": "Z ikonami i ustawieniami. Historia kroków nowej osoby zacznie się od zera.",
+  "wizard.game.no-file": "Nie ma pliku gry w tym folderze. Wskaż folder z plikiem .exe gry.",
+  "wizard.mode.title": "Jak chcesz sterować?",
+  "wizard.mode.about": "Dla profilu {profil}. Zmienisz to w Ustawienia > Gry i sterowanie.",
+  "@wizard.mode.about": {
+    "placeholders": {
+      "profil": {
+        "description": "nazwa profilu gry"
+      }
+    }
+  },
+  "wizard.mode.keys": "Klawisze / Trzymasz W, a taśma przyspiesza. Puszczasz, a zwalnia.",
+  "wizard.mode.pad": "Pad / Wychylenie gałki ustawia prędkość taśmy w kilku stopniach.",
+  "wizard.mode.walking": "Chodzenie / Chodzisz po bieżni, a postać idzie w grze. Gra dostaje W, przy szybszym tempie W + Shift.",
+  "wizard.mode.training": "Trening / Cztery stałe tempa bez gry. Poziom wybierasz kliknięciem albo F7 i F6.",
+  "@wizard.mode.training": {
+    "description": "Nowy (26.11): w 0.5 tryb Trening nie był do wyboru w kreatorze."
+  },
+  "wizard.mode.selected": "{tryb}, wybrany",
+  "@wizard.mode.selected": {
+    "description": "Dostępność.",
+    "placeholders": {
+      "tryb": {
+        "description": "nazwa trybu: Chodzenie, Klawisze, Pad, Trening"
+      }
+    }
+  }
+}

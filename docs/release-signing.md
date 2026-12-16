@@ -84,12 +84,12 @@ Run these in PowerShell in the repository folder, after `npm ci`.
    `https://github.com/damnit-damian/WalkLevel-by-damnit.com.pl/releases/download/<tag>/<file>`
    (redirects only to GitHub's download servers).
 2. It downloads `<installer>.sig` first. No `.sig` in the release: nothing is downloaded and the
-   app shows `aktualizacja.powod.signature-missing`.
+   app shows `update.reason.signature-missing`.
 3. It downloads the installer and checks the SHA-256 from GitHub.
 4. It checks the minisign signature (Ed25519 over the BLAKE2b hash of the file) with
    `SIGNING_PUBLIC_KEY`, and that the trusted comment names the release's version. A damaged
    signature, another key, another file or another version: the file is deleted and the app
-   shows `aktualizacja.powod.signature-invalid`.
+   shows `update.reason.signature-invalid`.
 5. Only then does it start the installer.
 
 ## Signing by hand

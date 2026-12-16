@@ -1,0 +1,145 @@
+{
+  "@@locale": "pl",
+  "models.title": "Obsługiwane bieżnie",
+  "models.about": "WalkLevel rozpoznaje bieżnię po nazwie Bluetooth. Profil bieżni opisuje zakres prędkości i czas startu. Nowy model działa od razu po pobraniu jego profilu.",
+  "@models.about": {
+    "description": "Zdanie „nie program” to wiedza dla programisty."
+  },
+  "models.kind.kingsmith": "KingSmith",
+  "models.kind.ftms": "Standard Bluetooth FTMS",
+  "models.built-in": "wbudowany",
+  "models.range": "{min_kmh}–{max_kmh} km/h",
+  "@models.range": {
+    "placeholders": {
+      "min_kmh": {
+        "description": "prędkość, zakres prędkości"
+      },
+      "max_kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "models.brand-others": "pozostałe modele marki",
+  "models.start-delay": "start ok. {sekundy} s",
+  "@models.start-delay": {
+    "placeholders": {
+      "sekundy": {
+        "description": "liczby czasu"
+      }
+    }
+  },
+  "models.names": "nazwy Bluetooth: {lista}",
+  "@models.names": {
+    "placeholders": {
+      "lista": {}
+    }
+  },
+  "models.yours": "{model} · Twoja bieżnia",
+  "@models.yours": {
+    "placeholders": {
+      "model": {
+        "description": "nazwa modelu bieżni („KingSmith X21”)"
+      }
+    }
+  },
+  "models.remove": "Usuń",
+  "models.remove-aria": "Usuń profil bieżni {model}",
+  "@models.remove-aria": {
+    "placeholders": {
+      "model": {
+        "description": "nazwa modelu bieżni („KingSmith X21”)"
+      }
+    }
+  },
+  "models.add": "Dodaj z pliku…",
+  "models.add-hint": "Plik profilu bieżni od autora albo innej osoby",
+  "models.add-dialog": "Dodaj profil bieżni",
+  "@models.add-dialog": {
+    "description": "Tytuł okna systemowego."
+  },
+  "models.add-filter": "Profil bieżni (*.json)",
+  "models.check": "Sprawdź nowe modele",
+  "models.checking": "Sprawdzam listę modeli…",
+  "models.error": "Nie udało się pobrać listy modeli. {powod}",
+  "@models.error": {
+    "description": "`{powod}` z `models.reason.*`.",
+    "placeholders": {
+      "powod": {}
+    }
+  },
+  "models.new": "Nowe modele: {lista}.",
+  "@models.new": {
+    "placeholders": {
+      "lista": {}
+    }
+  },
+  "models.updated": "Zaktualizowane: {lista}.",
+  "@models.updated": {
+    "placeholders": {
+      "lista": {}
+    }
+  },
+  "models.rejected": "Pominięte, bo plik był uszkodzony: {liczba}.",
+  "@models.rejected": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "models.up-to-date": "Masz wszystkie znane modele.",
+  "models.added": "Dodano profil bieżni {model}.",
+  "@models.added": {
+    "placeholders": {
+      "model": {
+        "description": "nazwa modelu bieżni („KingSmith X21”)"
+      }
+    }
+  },
+  "models.removed": "Usunięto profil bieżni.",
+  "models.reason.address": "Pobieranie przerwane dla bezpieczeństwa (nieznany adres).",
+  "models.reason.redirect": "Pobieranie przerwane dla bezpieczeństwa (nieznany adres).",
+  "@models.reason.redirect": {
+    "description": "Jeden tekst dla obu przypadków."
+  },
+  "models.reason.no-list": "Lista modeli jest jeszcze niedostępna. Spróbuj po aktualizacji WalkLevel.",
+  "models.reason.code": "Serwer nie odpowiada poprawnie. Spróbuj później. (kod {kod})",
+  "@models.reason.code": {
+    "placeholders": {
+      "kod": {
+        "description": "kod zaproszenia, numer zgłoszenia"
+      }
+    }
+  },
+  "models.reason.internet": "Brak połączenia z internetem. Sprawdź połączenie i spróbuj ponownie.",
+  "models.reason.too-large": "To nie jest profil bieżni: plik jest za duży.",
+  "models.reason.format": "Ta lista modeli wymaga nowszej wersji. Zaktualizuj WalkLevel.",
+  "models.reason.bad-entry": "Lista modeli jest uszkodzona. Spróbuj później.",
+  "models.file.unreadable": "Nie da się odczytać tego pliku.",
+  "@models.file.unreadable": {
+    "description": "Dodawanie z pliku."
+  },
+  "models.file.too-large": "To nie jest profil bieżni: plik jest za duży.",
+  "models.file.wrong": "To nie jest poprawny profil bieżni. ({szczegoly})",
+  "@models.file.wrong": {
+    "description": "Szczegóły z walidacji (`sterowniki/profile.py`) zostają techniczne, w nawiasie.",
+    "placeholders": {
+      "szczegoly": {
+        "description": "techniczny dopisek z błędu (zawsze na końcu, w nawiasie)"
+      }
+    }
+  },
+  "models.extra": "dodatkowy",
+  "@models.extra": {
+    "description": "Profil bieżni spoza aplikacji (pobrany albo dodany z pliku), można go usunąć."
+  },
+  "models.folder-error": "Nie da się zapisać profilu bieżni: brak folderu danych.",
+  "models.save-error": "Nie da się zapisać profilu bieżni. ({szczegoly})",
+  "@models.save-error": {
+    "placeholders": {
+      "szczegoly": {
+        "description": "techniczny dopisek z błędu (zawsze na końcu, w nawiasie)"
+      }
+    }
+  }
+}

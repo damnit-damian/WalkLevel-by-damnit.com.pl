@@ -6,19 +6,19 @@
   import OdznakaRzadkosci from '../../lib/ui/rarity-badge.svelte';
   import type { Achievement } from '../../lib/contract';
   import { stan } from '../../lib/state.svelte';
-  import { t } from '../../lib/texts';
+  import { rarityName, t } from '../../lib/texts';
   import { kiedy } from './helpers';
 
   let { osiagniecie: a, zdobyte }: { osiagniecie: Achievement; zdobyte: number | null } = $props();
   const stopka = $derived(
     [
-      zdobyte === null ? '' : t('poziomy.osiagniecie.zdobyte', { kiedy: kiedy(zdobyte) }),
-      t('poziomy.osiagniecie.xp', { xp: stan.statics.definitions.rarityXp[a.rarity] }),
+      zdobyte === null ? '' : t('leveling.achievement.earned', { kiedy: kiedy(zdobyte) }),
+      t('leveling.achievement.xp', { xp: stan.statics.definitions.rarityXp[a.rarity] }),
     ]
       .filter(Boolean)
       .join(' · '),
   );
-  const nazwaRzadkosci = $derived(t(`rzadkosc.${a.rarity}`));
+  const nazwaRzadkosci = $derived(rarityName(a.rarity));
 </script>
 
 <li class="wiersz">

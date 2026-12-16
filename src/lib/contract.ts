@@ -219,7 +219,7 @@ export interface StaticData {
   palette: PaletteColor[];     // 20 kolorów w kolejności z paleta.py
   defaultColor: ColorName;     // 'Mięta'
   runAltColor: ColorName;      // 'Malina' (kolor biegu, gdy profil ma kolor zbliżony do biegu)
-  glyphs: Array<{ name: string; code: string }>; // ICON_GLYPHS (komponenty.py), 12 pozycji
+  glyphs: Array<{ name: string; code: string }>; // ICON_GLYPHS (komponenty.py), 12 pozycji; name: klucz profile.icon.<name>
   defaultGlyph: string;        // '' (postać idąca, profil Domyślny)
   modeNames: Record<Direction, string>; // Klawisze, Pad, Chodzenie, Trening
   maxSpeed: number;            // mapping.max_speed z config.toml (12.0) - górna krawędź wskaźnika w trybie Chodzenie

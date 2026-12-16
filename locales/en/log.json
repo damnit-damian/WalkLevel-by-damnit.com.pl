@@ -1,0 +1,17 @@
+{
+  "@@locale": "en",
+  "log.title": "Event log",
+  "log.about": "When something does not work, the easiest way is Settings > Help and diagnostics > Report a problem. A diagnostic report helps when the treadmill does not connect.",
+  "log.aria": "Event log",
+  "log.folder": "Open log folder",
+  "log.report": "Save diagnostic report",
+  "log.report-busy": "Collecting the report, this takes about 30 s…",
+  "log.report-ready": "Report saved. It is attached to your next problem report automatically.",
+  "log.report-error": "Could not collect the report. Check that Bluetooth is on.",
+  "log.report-no-treadmill": "The report did not find the treadmill. Turn it on and close its phone app.",
+  "log.caption": "Live · {liczba} {liczba, plural, one {entry} other {entries}}",
+  "log.empty": "The log is empty. Entries appear here when something happens.",
+  "log.copy": "Copy log",
+  "log.copied": "Log copied. You can paste it into a message.",
+  "log.copy-error": "Could not copy the log. Select the entries with the mouse and press Ctrl+C."
+}

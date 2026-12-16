@@ -104,23 +104,23 @@
     paletaGry = false;
   }
 
-  const nazwaProfilu = $derived(uzyjGry && gra ? nazwaGry.trim() || gra.name : t('nazwy.profil_domyslny'));
-  const [graTytul, graOpis] = $derived(tl('kreator.gra.wskaz'));
-  const [domTytul, domOpis] = $derived(tl(migracja ? 'kreator.gra.zostaw' : 'kreator.gra.domyslny'));
+  const nazwaProfilu = $derived(uzyjGry && gra ? nazwaGry.trim() || gra.name : t('names.default-profile'));
+  const [graTytul, graOpis] = $derived(tl('wizard.game.browse'));
+  const [domTytul, domOpis] = $derived(tl(migracja ? 'wizard.game.keep' : 'wizard.game.default'));
 
   // ---------------- krok 3: tryb sterowania ----------------
   const TRYBY: Array<{ kierunek: Direction; ikona: NazwaIkony; klucz: Klucz }> = [
-    { kierunek: 'keyboard', ikona: 'klawiatura', klucz: 'kreator.tryb.klawisze' },
-    { kierunek: 'gamepad', ikona: 'pad', klucz: 'kreator.tryb.pad' },
-    { kierunek: 'treadmill', ikona: 'chod', klucz: 'kreator.tryb.chodzenie' },
-    { kierunek: 'training', ikona: 'trening', klucz: 'kreator.tryb.trening' },
+    { kierunek: 'keyboard', ikona: 'klawiatura', klucz: 'wizard.mode.keys' },
+    { kierunek: 'gamepad', ikona: 'pad', klucz: 'wizard.mode.pad' },
+    { kierunek: 'treadmill', ikona: 'chod', klucz: 'wizard.mode.walking' },
+    { kierunek: 'training', ikona: 'trening', klucz: 'wizard.mode.training' },
   ];
 
   // ---------------- nawigacja ----------------
   const tytul = $derived(
     krok === 1
-      ? t(migracja ? 'kreator.imie.tytul_migracja' : 'kreator.imie.tytul')
-      : krok === 2 ? t('kreator.gra.tytul') : t('kreator.tryb.tytul'),
+      ? t(migracja ? 'wizard.name.title-migration' : 'wizard.name.title')
+      : krok === 2 ? t('wizard.game.title') : t('wizard.mode.title'),
   );
 
   function wstecz() {
@@ -134,7 +134,7 @@
 
   async function dalej() {
     if (krok === 1) {
-      nazwa = nazwa.trim() || nazwaStartowa || t('kreator.imie.domyslna');
+      nazwa = nazwa.trim() || nazwaStartowa || t('wizard.name.default');
       naKrok(2);
     } else if (krok === 2) {
       naKrok(3);
@@ -150,7 +150,7 @@
     const ok = await wykonaj(
       api.wizardFinish({
         mode: tryb,
-        name: nazwa.trim() || t('kreator.imie.domyslna'),
+        name: nazwa.trim() || t('wizard.name.default'),
         color: kolor,
         copyProfiles: tryb === 'add' && kopiuj,
         game: g,
@@ -164,31 +164,31 @@
   }
 </script>
 
-<Strona {tytul} podpis={t('kreator.krok', { liczba: krok })} glowny={pierwszy}>
+<Strona {tytul} podpis={t('wizard.step', { liczba: krok })} glowny={pierwszy}>
   <div class="postep" aria-hidden="true" bind:this={postep}>
     {#each [1, 2, 3] as n (n)}<span class="odcinek" class:zrobiony={n <= krok}></span>{/each}
   </div>
 
   {#if krok === 1}
-    <p class="opis">{t(migracja ? 'kreator.imie.opis_migracja' : 'kreator.imie.opis')}</p>
+    <p class="opis">{t(migracja ? 'wizard.name.about-migration' : 'wizard.name.about')}</p>
     <div class="awatar" style:--probka={probka(kolor, stan.statics.palette)} aria-hidden="true">{inicjal}</div>
     <div class="nazwa">
-      <Pole bind:wartosc={nazwa} etykietaDostepna={t('kreator.imie.pole')} maxlength={40} onenter={() => void dalej()} />
-      <Przycisk wariant="ikona" ikona="losuj" etykieta={t('kreator.imie.losuj')} onclick={() => void losuj()} />
+      <Pole bind:wartosc={nazwa} etykietaDostepna={t('wizard.name.field')} maxlength={40} onenter={() => void dalej()} />
+      <Przycisk wariant="ikona" ikona="losuj" etykieta={t('wizard.name.random')} onclick={() => void losuj()} />
     </div>
     {#if sugestie.length}
-      <p class="maly">{t('kreator.imie.propozycje')}</p>
+      <p class="maly">{t('wizard.name.suggestions')}</p>
       <div class="sugestie">
         {#each sugestie as s (s)}
           <span class="sugestia"><Przycisk napis={s} szeroki onclick={() => (nazwa = s)} /></span>
         {/each}
       </div>
     {/if}
-    <h2 class="sekcja">{t('kreator.imie.kolor')}</h2>
-    <Paleta paleta={stan.statics.palette} wartosc={kolor} etykieta={t('kreator.imie.kolor')} onzmiana={(k) => (kolor = k)} />
+    <h2 class="sekcja">{t('wizard.name.color')}</h2>
+    <Paleta paleta={stan.statics.palette} wartosc={kolor} etykieta={t('wizard.name.color')} onzmiana={(k) => (kolor = k)} />
   {:else if krok === 2}
-    <p class="opis">{t('kreator.gra.opis')}</p>
-    <div class="opcje" role="radiogroup" aria-label={t('kreator.gra.tytul')}>
+    <p class="opis">{t('wizard.game.about')}</p>
+    <div class="opcje" role="radiogroup" aria-label={t('wizard.game.title')}>
       <Opcja
         ikona="folder"
         tytul={graTytul}
@@ -213,19 +213,19 @@
             </span>
             <span class="gra-akcje">
               <Przycisk
-                etykieta={t('kolor.dostepnosc', { kolor: kolorGry })}
-                title={t('kolor.dostepnosc', { kolor: kolorGry })}
+                etykieta={t('color.aria', { kolor: kolorGry })}
+                title={t('color.aria', { kolor: kolorGry })}
                 onclick={() => (paletaGry = !paletaGry)}
               >
-                <span class="kolor-przycisk"><span class="kropka-koloru" style:--probka={probka(kolorGry, stan.statics.palette)}></span>{t('kolor.przycisk')}</span>
+                <span class="kolor-przycisk"><span class="kropka-koloru" style:--probka={probka(kolorGry, stan.statics.palette)}></span>{t('color.button')}</span>
               </Przycisk>
-              <Przycisk napis={t('kreator.gra.zmien')} onclick={() => void wskazGre()} />
+              <Przycisk napis={t('wizard.game.change')} onclick={() => void wskazGre()} />
             </span>
           </div>
           <Pole
             bind:wartosc={nazwaGry}
-            etykietaDostepna={t('kreator.gra.nazwa_dostepnosc')}
-            podpowiedz={t('kreator.gra.nazwa')}
+            etykietaDostepna={t('wizard.game.name-aria')}
+            podpowiedz={t('wizard.game.name')}
             maxlength={stan.statics.account.gameNameMax}
           />
           {#if paletaGry}
@@ -233,13 +233,13 @@
               <Paleta
                 paleta={stan.statics.palette}
                 wartosc={kolorGry}
-                etykieta={t('kolor.przycisk')}
-                dopisek={kolorGry === gra.iconColor ? t('kolor.z_ikony') : t('kolor.recznie', { kolor: gra.iconColor })}
+                etykieta={t('color.button')}
+                dopisek={kolorGry === gra.iconColor ? t('color.from-icon') : t('color.manual', { kolor: gra.iconColor })}
                 onzmiana={(k) => (kolorGry = k)}
               />
             </div>
           {:else if kolorGry === gra.iconColor}
-            <p class="maly">{t('kreator.gra.kolor_z_ikony', { kolor: kolorGry })}</p>
+            <p class="maly">{t('wizard.game.color-from-icon', { kolor: kolorGry })}</p>
           {/if}
         {/if}
       </Opcja>
@@ -248,15 +248,15 @@
     {#if tryb === 'add' && osoba}
       <div class="kopiuj">
         <Przelacznik
-          tytul={t('kreator.gra.kopiuj_od', { osoba: osoba.name })}
-          opis={t('kreator.gra.kopiuj_opis')}
+          tytul={t('wizard.game.copy-from', { osoba: osoba.name })}
+          opis={t('wizard.game.copy-about')}
           bind:wlaczony={kopiuj}
         />
       </div>
     {/if}
   {:else}
-    <p class="opis">{t('kreator.tryb.opis', { profil: nazwaProfilu })}</p>
-    <div class="opcje" role="radiogroup" aria-label={t('kreator.tryb.tytul')}>
+    <p class="opis">{t('wizard.mode.about', { profil: nazwaProfilu })}</p>
+    <div class="opcje" role="radiogroup" aria-label={t('wizard.mode.title')}>
       {#each TRYBY as o (o.kierunek)}
         {@const [nazwaTrybu, opisTrybu] = tl(o.klucz)}
         <Opcja ikona={o.ikona} tytul={nazwaTrybu} opis={opisTrybu} wybrany={kierunek === o.kierunek} onclick={() => (kierunek = o.kierunek)} />
@@ -267,14 +267,14 @@
   <div class="nawigacja">
     {#if krok > 1 || !pierwszy}
       <span class="wstecz">
-        <Przycisk napis={krok > 1 ? t('kreator.wstecz') : t('kreator.anuluj')} szeroki onclick={wstecz} />
+        <Przycisk napis={krok > 1 ? t('wizard.back') : t('wizard.cancel')} szeroki onclick={wstecz} />
       </span>
     {/if}
     <span class="dalej">
       <Przycisk
         wariant="glowny"
-        napis={krok === 3 ? t('kreator.gotowe') : t('kreator.dalej')}
-        napisy={[t('kreator.dalej'), t('kreator.gotowe')]}
+        napis={krok === 3 ? t('wizard.done') : t('wizard.next')}
+        napisy={[t('wizard.next'), t('wizard.done')]}
         szeroki
         disabled={pracuje}
         onclick={() => void dalej()}

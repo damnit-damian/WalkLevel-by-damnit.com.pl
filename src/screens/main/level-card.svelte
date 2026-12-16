@@ -15,25 +15,25 @@
   const najwyzszy = $derived(poziomy.level >= poziomy.maxLevel);
   const xp = $derived(
     najwyzszy
-      ? t('glowny.poziom.xp_max', { xp: poziomy.xp })
-      : t('glowny.poziom.xp', { xp: poziomy.xp, xp_max: poziomy.levelCeilingXp }),
+      ? t('main.level.xp-max', { xp: poziomy.xp })
+      : t('main.level.xp', { xp: poziomy.xp, xp_max: poziomy.levelCeilingXp }),
   );
   const podpowiedz = $derived(
     stan.settings.simulator
-      ? t('glowny.poziom.symulator')
+      ? t('main.level.simulator')
       : najwyzszy
-        ? t('glowny.poziom.najwyzszy')
-        : t('glowny.poziom.do_nastepnego', { km: liczba(poziomy.kmToNextLevel, 1), poziom: poziomy.level + 1 }),
+        ? t('main.level.highest')
+        : t('main.level.to-next', { km: liczba(poziomy.kmToNextLevel, 1), poziom: poziomy.level + 1 }),
   );
-  const ranga = $derived(t('glowny.poziom.podpowiedz', { ranga: poziomy.rank.name, opis_rangi: poziomy.rank.about }));
+  const ranga = $derived(t('main.level.hint', { ranga: poziomy.rank.name, opis_rangi: poziomy.rank.about }));
 </script>
 
-<Karta etykieta={t('glowny.poziom.dostepnosc')} onclick={() => idz('achievements')}>
+<Karta etykieta={t('main.level.aria')} onclick={() => idz('achievements')}>
   <span class="poziom" title={ranga}>
     <OdznakaRzadkosci rzadkosc={rzadkoscPoziomu(poziomy.level)} liczba={poziomy.level} rozmiar={62} />
     <span class="srodek">
       <span class="gora">
-        <span class="hud wyciszony">{t('glowny.poziom.naglowek', { poziom: poziomy.level })}</span>
+        <span class="hud wyciszony">{t('main.level.heading', { poziom: poziomy.level })}</span>
         <span class="xp liczba wyciszony">{xp}</span>
       </span>
       <span class="ranga jedna-linia">{poziomy.rank.name}</span>
@@ -42,7 +42,7 @@
     </span>
     <span class="puchar">
       <OdznakaRzadkosci rzadkosc="legendarne" znak="korona" rozmiar={40} />
-      <span class="licznik liczba">{t('glowny.poziom.licznik', { liczba: poziomy.earnedCount, razem: poziomy.total })}</span>
+      <span class="licznik liczba">{t('main.level.counter', { liczba: poziomy.earnedCount, razem: poziomy.total })}</span>
     </span>
   </span>
 </Karta>

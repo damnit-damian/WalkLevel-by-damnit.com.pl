@@ -27,7 +27,7 @@ fn cases<'a>(data: &'a Value, key: &str) -> &'a Vec<Value> {
 
 /// Tekst z fixtury 0.5.2 w brzmieniu 0.6.0 (docs/texts.md).
 fn old(text: &str) -> String {
-    walklevel_core::texts::from_052(text, &["konto.blad."])
+    walklevel_core::texts::from_052(text, &["account.error."])
 }
 
 #[test]
@@ -83,9 +83,9 @@ fn friendly_messages_and_field_errors_match_python() {
     for case in cases(&data, "friendly") {
         let status = case["status"].as_u64().expect("kod") as u16;
         let got = friendly(status, &case["body"], s(&case["path"]));
-        // 426 bez komunikatu serwera: w 0.6.0 tekst zastępczy konto.blad.aktualizacja
+        // 426 bez komunikatu serwera: w 0.6.0 tekst zastępczy account.error.update
         let want = if status == 426 && s(&case["out"]).contains("426") {
-            walklevel_core::texts::t("konto.blad.aktualizacja", &[])
+            walklevel_core::texts::t("account.error.update", &[])
         } else {
             old(s(&case["out"]))
         };

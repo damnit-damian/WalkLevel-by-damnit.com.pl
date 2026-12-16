@@ -1,0 +1,153 @@
+{
+  "@@locale": "pl",
+  "profile.title-edit": "Edytuj profil gry",
+  "profile.title-new": "Nowy profil gry",
+  "profile.game": "Gra",
+  "profile.browse-folder": "Wskaż folder gry…",
+  "@profile.browse-folder": {
+    "description": "Otwiera okno wyboru."
+  },
+  "profile.browse-file-dialog": "Wskaż plik gry",
+  "@profile.browse-file-dialog": {
+    "description": "Tytuł okna systemowego."
+  },
+  "profile.file-filter": "Gry (*.exe, *.lnk) / Wszystkie pliki",
+  "@profile.file-filter": {
+    "description": "Filtr okna wyboru (format zależny od API Tauri)."
+  },
+  "profile.browse-about": "Wskaż folder gry, a WalkLevel weźmie z niej nazwę, ikonę i kolor.",
+  "profile.browse-hint": "Wybierz plik gry (.exe) albo jej skrót.",
+  "profile.from-game": "Ikona i kolor są z pliku gry. Możesz je zmienić niżej.",
+  "profile.change": "Zmień",
+  "profile.no-file": "Nie ma pliku gry w tym folderze. Wskaż folder z plikiem .exe gry.",
+  "@profile.no-file": {
+    "description": "Bez rodzaju i z działaniem."
+  },
+  "profile.name": "Nazwa profilu",
+  "profile.name-example": "Np. Cyberpunk 2077",
+  "@profile.name-example": {
+    "description": "Placeholder."
+  },
+  "profile.online": "Pokazuj tę grę na koncie online",
+  "profile.online-about": "Gdy wyłączone, sesje trafiają na konto bez nazwy gry.",
+  "profile.color": "Kolor",
+  "profile.icon": "Ikona",
+  "profile.duplicate": "Duplikuj",
+  "profile.remove": "Usuń profil",
+  "@profile.remove": {
+    "description": "Przycisk z przytrzymaniem."
+  },
+  "profile.start-from": "Zacznij od",
+  "profile.start-copy": "Kopii obecnego",
+  "@profile.start-copy": {
+    "description": "Druga forma pasuje do „Zacznij od”."
+  },
+  "profile.start-default": "Ustawień domyślnych",
+  "profile.start-about": "Kopia przejmie tryb, klawisze, stopnie pada i prędkości z profilu {profil}.",
+  "@profile.start-about": {
+    "placeholders": {
+      "profil": {
+        "description": "nazwa profilu gry"
+      }
+    }
+  },
+  "profile.create": "Utwórz profil i przełącz na niego",
+  "profile.default-name": "Profil",
+  "@profile.default-name": {
+    "description": "Nazwa nowego profilu, gdy pole puste."
+  },
+  "profile.default": "Domyślny",
+  "@profile.default": {
+    "description": "Nazwa pierwszego profilu."
+  },
+  "profile.copy-name": "{profil} (kopia)",
+  "@profile.copy-name": {
+    "placeholders": {
+      "profil": {
+        "description": "nazwa profilu gry"
+      }
+    }
+  },
+  "profile.icon.pad": "Pad",
+  "@profile.icon.pad": {
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+  },
+  "profile.icon.shield": "Tarcza",
+  "@profile.icon.shield": {
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+  },
+  "profile.icon.fire": "Ogień",
+  "@profile.icon.fire": {
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+  },
+  "profile.icon.star": "Gwiazda",
+  "@profile.icon.star": {
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+  },
+  "profile.icon.auto": "Auto",
+  "@profile.icon.auto": {
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+  },
+  "profile.icon.plane": "Samolot",
+  "@profile.icon.plane": {
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+  },
+  "profile.icon.world": "Świat",
+  "@profile.icon.world": {
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+  },
+  "profile.icon.flag": "Flaga",
+  "@profile.icon.flag": {
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+  },
+  "profile.icon.robot": "Robot",
+  "@profile.icon.robot": {
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+  },
+  "profile.icon.brick": "Klocek",
+  "@profile.icon.brick": {
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+  },
+  "profile.icon.sparkles": "Iskry",
+  "@profile.icon.sparkles": {
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+  },
+  "profile.icon.heart": "Serce",
+  "@profile.icon.heart": {
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+  },
+  "profile.browse-file": "Wskaż plik gry…",
+  "@profile.browse-file": {
+    "description": "Drugi przycisk obok „Wskaż folder gry…”: plik .exe albo skrót (podpowiedź `profile.browse-hint`)."
+  },
+  "profile.game-folder": "…\\{folder}",
+  "@profile.game-folder": {
+    "description": "Pod nazwą pliku gry: folder, w którym leży.",
+    "placeholders": {
+      "folder": {
+        "description": "nazwa pliku, ścieżka folderu"
+      }
+    }
+  },
+  "profile.icon-aria": "Ikona {nazwa}",
+  "@profile.icon-aria": {
+    "description": "Nazwa pola w siatce ikon dla czytnika ekranu (nazwy w `profile.icon.*`).",
+    "placeholders": {
+      "nazwa": {}
+    }
+  },
+  "profile.start-default-about": "Tryb, klawisze, stopnie pada i prędkości będą takie jak po instalacji.",
+  "@profile.start-default-about": {
+    "description": "Pod „Zacznij od”, gdy wybrane „Ustawień domyślnych”."
+  },
+  "profile.browse-folder-dialog": "Wskaż folder gry",
+  "@profile.browse-folder-dialog": {
+    "description": "Tytuł okna systemowego (`profile.browse-folder` to przycisk z „…”)."
+  },
+  "profile.choose-again": "Wybierz grę jeszcze raz: wskaż jej folder albo plik.",
+  "@profile.choose-again": {
+    "description": "Wybór gry wygasł."
+  },
+  "profile.error.none": "Nie ma takiego profilu gry.",
+  "profile.error.last": "Ostatniego profilu gry nie da się usunąć."
+}

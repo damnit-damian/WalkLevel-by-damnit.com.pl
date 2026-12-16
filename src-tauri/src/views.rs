@@ -50,14 +50,14 @@ impl CmdError {
     pub fn io(e: impl std::fmt::Display) -> Self {
         Self::new(
             ErrorCode::Io,
-            crate::texts::t("wspolne.blad_zapisu", &[("szczegoly", &e.to_string())]),
+            crate::texts::t("common.save-error", &[("szczegoly", &e.to_string())]),
         )
     }
     /// Polecenie, którego interfejs nie powinien wysłać (nieznana wartość) - szczegół do logu,
-    /// użytkownik dostaje ogólny komunikat (wspolne.blad_nieznany).
+    /// użytkownik dostaje ogólny komunikat (common.unknown-error).
     pub fn unexpected(detail: &str) -> Self {
         log::warn!("Nieoczekiwane polecenie: {detail}");
-        Self::invalid(crate::texts::t("wspolne.blad_nieznany", &[]))
+        Self::invalid(crate::texts::t("common.unknown-error", &[]))
     }
 }
 
@@ -90,7 +90,7 @@ impl From<walklevel_core::history::HistoryError> for CmdError {
     fn from(e: walklevel_core::history::HistoryError) -> Self {
         Self::new(
             ErrorCode::Io,
-            format!("{} ({e})", crate::texts::t("historia.niedostepna", &[])),
+            format!("{} ({e})", crate::texts::t("history.unavailable", &[])),
         )
     }
 }

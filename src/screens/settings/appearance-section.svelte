@@ -14,26 +14,26 @@
 
   const osoba = $derived(stan.people.people.find((o) => o.id === stan.people.activePersonId));
   const profil = $derived(osoba?.profiles.find((p) => p.id === stan.people.activeProfileId));
-  const kolor = $derived(tytulIPodpis(t('ustawienia.wyglad.kolor', { profil: profil?.name ?? '' })));
+  const kolor = $derived(tytulIPodpis(t('settings.appearance.color', { profil: profil?.name ?? '' })));
 
   const motywy: { wartosc: ThemeChoice; napis: string }[] = [
-    { wartosc: 'system', napis: t('ustawienia.wyglad.motyw.system') },
-    { wartosc: 'light', napis: t('ustawienia.wyglad.motyw.jasny') },
-    { wartosc: 'dark', napis: t('ustawienia.wyglad.motyw.ciemny') },
+    { wartosc: 'system', napis: t('settings.appearance.theme.system') },
+    { wartosc: 'light', napis: t('settings.appearance.theme.light') },
+    { wartosc: 'dark', napis: t('settings.appearance.theme.dark') },
   ];
   const strony: { wartosc: PanelSide; napis: string }[] = [
-    { wartosc: 'left', napis: t('ustawienia.wyglad.panel_strona.lewa') },
-    { wartosc: 'right', napis: t('ustawienia.wyglad.panel_strona.prawa') },
+    { wartosc: 'left', napis: t('settings.appearance.panel-side.left') },
+    { wartosc: 'right', napis: t('settings.appearance.panel-side.right') },
   ];
   const PRZELACZNIKI = [
-    ['largeText', 'ustawienia.wyglad.duzy_tekst', 'ustawienia.wyglad.duzy_tekst_opis'],
-    ['alwaysOnTop', 'ustawienia.wyglad.na_wierzchu', 'ustawienia.wyglad.na_wierzchu_opis'],
-    ['floatingButton', 'ustawienia.wyglad.przycisk', 'ustawienia.wyglad.przycisk_opis'],
-    ['showPersonSwitch', 'ustawienia.wyglad.zmiana_osoby', 'ustawienia.wyglad.zmiana_osoby_opis'],
+    ['largeText', 'settings.appearance.large-text', 'settings.appearance.large-text-about'],
+    ['alwaysOnTop', 'settings.appearance.on-top', 'settings.appearance.on-top-about'],
+    ['floatingButton', 'settings.appearance.button', 'settings.appearance.button-about'],
+    ['showPersonSwitch', 'settings.appearance.person-switch', 'settings.appearance.person-switch-about'],
   ] as const satisfies ReadonlyArray<readonly [SettingKey, string, string]>;
 </script>
 
-<Karta tytul={t('ustawienia.wyglad.tytul')}>
+<Karta tytul={t('settings.appearance.title')}>
   {#if profil}
     <div class="grupa">
       <span class="etykieta">{kolor.tytul}</span>
@@ -42,17 +42,17 @@
         paleta={stan.statics.palette}
         wybrany={profil.color}
         zIkony={profil.iconColor}
-        etykieta={t('kolor.dostepnosc', { kolor: profil.color })}
+        etykieta={t('color.aria', { kolor: profil.color })}
         onwybor={(k) => wykonaj(api.profileUpdate(profil.id, { color: k }))}
       />
     </div>
   {/if}
   <div class="grupa">
-    <span class="etykieta">{t('ustawienia.wyglad.motyw')}</span>
+    <span class="etykieta">{t('settings.appearance.theme')}</span>
     <Segmentowy
       opcje={motywy}
       wartosc={stan.settings.theme}
-      etykieta={t('ustawienia.wyglad.motyw')}
+      etykieta={t('settings.appearance.theme')}
       onzmiana={(v) => {
         // od razu, bez czekania na rdzeń (zapis idzie w tle, stan wróci tym samym motywem)
         ustawMotyw(rozwinMotyw(v, ui.ciemnySystem));
@@ -70,24 +70,24 @@
   {/each}
   <!-- panel znajomych (0.6.2): wł./wył., strona, powiadomienie (domyślnie wyłączone) -->
   <Przelacznik
-    tytul={t('ustawienia.wyglad.panel')}
-    opis={t('ustawienia.wyglad.panel_opis')}
+    tytul={t('settings.appearance.panel')}
+    opis={t('settings.appearance.panel-about')}
     wlaczony={stan.settings.friendsPanel}
     onzmiana={(v) => zmienPanel('friendsPanel', v)}
   />
   {#if stan.settings.friendsPanel}
     <div class="grupa">
-      <span class="etykieta">{t('ustawienia.wyglad.panel_strona')}</span>
+      <span class="etykieta">{t('settings.appearance.panel-side')}</span>
       <Segmentowy
         opcje={strony}
         wartosc={stan.settings.friendsPanelSide}
-        etykieta={t('ustawienia.wyglad.panel_strona')}
+        etykieta={t('settings.appearance.panel-side')}
         onzmiana={(v) => succeeded(api.settingsSet('friendsPanelSide', v))}
       />
     </div>
     <Przelacznik
-      tytul={t('ustawienia.wyglad.panel_powiadom')}
-      opis={t('ustawienia.wyglad.panel_powiadom_opis')}
+      tytul={t('settings.appearance.panel-notify')}
+      opis={t('settings.appearance.panel-notify-about')}
       wlaczony={stan.settings.friendsNotify}
       onzmiana={(v) => succeeded(api.settingsSet('friendsNotify', v))}
     />

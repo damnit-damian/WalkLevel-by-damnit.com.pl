@@ -25,13 +25,13 @@ export function podpisPostepu(a: Achievement, p: AchievementProgress): string {
     case 'dystans':
     case 'sesja_km':
     case 'gra_km':
-      return t('poziomy.postep.km', { liczba: kmKrotko(p.current), razem: kmKrotko(p.target) });
+      return t('leveling.progress.km', { liczba: kmKrotko(p.current), razem: kmKrotko(p.target) });
     case 'dzien_kroki':
-      return t('poziomy.postep.kroki', { liczba: Math.floor(p.current), razem: Math.round(p.target) });
+      return t('leveling.progress.steps', { liczba: Math.floor(p.current), razem: Math.round(p.target) });
     case 'seria':
-      return t('poziomy.postep.dni', { liczba: Math.floor(p.current), razem: Math.round(p.target) });
+      return t('leveling.progress.days', { liczba: Math.floor(p.current), razem: Math.round(p.target) });
     case 'gry_km':
-      return t('poziomy.postep.gry', { liczba: Math.floor(p.current), razem: Math.round(p.target) });
+      return t('leveling.progress.games', { liczba: Math.floor(p.current), razem: Math.round(p.target) });
     default:
       return '';
   }
@@ -42,8 +42,8 @@ export function kiedy(utcS: number, teraz = new Date()): string {
   const dzien = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const data = new Date(utcS * 1000);
   const dni = Math.round((dzien(teraz) - dzien(data)) / 86_400_000);
-  if (dni <= 0) return t('osiagniecia.dzis');
-  if (dni === 1) return t('osiagniecia.wczoraj');
-  if (dni <= 30) return t('poziomy.osiagniecie.dni_temu', { dni });
+  if (dni <= 0) return t('achievements.today');
+  if (dni === 1) return t('achievements.yesterday');
+  if (dni <= 30) return t('leveling.achievement.days-ago', { dni });
   return dataDnia(utcS);
 }

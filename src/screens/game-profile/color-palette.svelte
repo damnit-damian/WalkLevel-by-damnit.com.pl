@@ -29,8 +29,8 @@
     !zIkony
       ? wybrany
       : zIkony === wybrany
-        ? `${wybrany} ${t('kolor.z_ikony')}`
-        : `${wybrany} ${t('kolor.recznie', { kolor: zIkony })}`,
+        ? `${wybrany} ${t('color.from-icon')}`
+        : `${wybrany} ${t('color.manual', { kolor: zIkony })}`,
   );
 
   function wybierz(i: number) {
@@ -64,7 +64,7 @@
         role="radio"
         class="probka"
         aria-checked={i === indeks}
-        aria-label={t('kolor.probka', { kolor: k.name })}
+        aria-label={t('color.swatch', { kolor: k.name })}
         title={k.name}
         tabindex={i === indeks ? 0 : -1}
         style:background={probka(k.name, kolory)}

@@ -1,0 +1,208 @@
+{
+  "@@locale": "pl",
+  "key.button": "{rola}: {klawisz}",
+  "@key.button": {
+    "placeholders": {
+      "rola": {},
+      "klawisz": {}
+    }
+  },
+  "key.waiting": "{rola}: naciśnij klawisz…",
+  "@key.waiting": {
+    "placeholders": {
+      "rola": {}
+    }
+  },
+  "key.waiting-combination": "{rola}: {wcisniete}+…",
+  "@key.waiting-combination": {
+    "description": "Trzymane modyfikatory.",
+    "placeholders": {
+      "rola": {},
+      "wcisniete": {}
+    }
+  },
+  "key.hint": "Kliknij i naciśnij nowy klawisz. Esc anuluje.",
+  "key.aria": "{rola}: {klawisz}. Kliknij, żeby zmienić.",
+  "@key.aria": {
+    "placeholders": {
+      "rola": {},
+      "klawisz": {}
+    }
+  },
+  "key.error.generic": "Tego klawisza nie da się użyć: {powod}. Wybierz inny.",
+  "@key.error.generic": {
+    "placeholders": {
+      "powod": {}
+    }
+  },
+  "key.reason.slower": "{klawisz_wolniej} zwalnia symulator i trening",
+  "@key.reason.slower": {
+    "description": "Klawisz wolniej z Ustawień (domyślnie F6). Do 0.6.0 klucz `klawisz.powod.f6` ze stałym F6.",
+    "placeholders": {
+      "klawisz_wolniej": {
+        "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
+      }
+    }
+  },
+  "key.reason.faster": "{klawisz_szybciej} przyspiesza symulator i trening",
+  "@key.reason.faster": {
+    "description": "Jw. dla klawisza szybciej (domyślnie F7).",
+    "placeholders": {
+      "klawisz_szybciej": {
+        "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
+      }
+    }
+  },
+  "key.reason.esc": "Esc anuluje wybór klawisza",
+  "key.reason.f12": "F12 jest zajęty przez Windows",
+  "key.reason.print-screen": "Print Screen robi zrzut ekranu",
+  "key.reason.alt-tab": "Alt+Tab przełącza okna",
+  "key.reason.alt-f4": "Alt+F4 zamyka okno",
+  "key.reason.alt-esc": "Alt+Esc przełącza okna",
+  "key.reason.alt-space": "Alt+Spacja otwiera menu okna",
+  "key.reason.alt-enter": "Alt+Enter przełącza pełny ekran w grach",
+  "key.reason.alt-z": "Alt+Z otwiera nakładkę NVIDIA",
+  "key.reason.alt-f1": "Alt+F1 robi zrzut ekranu w NVIDIA",
+  "key.reason.alt-f9": "Alt+F9 nagrywa w NVIDIA",
+  "key.reason.alt-f10": "Alt+F10 zapisuje powtórkę w NVIDIA",
+  "key.reason.shift-tab": "Shift+Tab otwiera nakładkę Steam",
+  "key.reason.ctrl-esc": "Ctrl+Esc otwiera menu Start",
+  "key.reason.ctrl-shift-esc": "Ctrl+Shift+Esc otwiera Menedżera zadań",
+  "@key.reason.ctrl-shift-esc": {
+    "description": "Dopełniacz."
+  },
+  "key.reason.ctrl-alt-del": "Ctrl+Alt+Delete jest zajęty przez Windows",
+  "key.reason.ctrl-c": "Ctrl+C kopiuje",
+  "@key.reason.ctrl-c": {
+    "description": "Analogicznie Ctrl+V wkleja, Ctrl+X wycina, Ctrl+Z cofa, Ctrl+Y ponawia, Ctrl+A zaznacza wszystko, Ctrl+S zapisuje."
+  },
+  "key.error.win": "Skrótów z klawiszem Windows nie da się użyć. Wybierz inną kombinację.",
+  "key.error.single": "Ten klawisz zadziała tylko z Ctrl, Alt albo Shift, np. Ctrl+Shift+F8.",
+  "key.error.taken": "{powod}. Wybierz inną kombinację.",
+  "@key.error.taken": {
+    "placeholders": {
+      "powod": {}
+    }
+  },
+  "key.error.altgr": "{klawisz} działa jak AltGr i pisze polskie znaki. Wybierz inną kombinację.",
+  "@key.error.altgr": {
+    "placeholders": {
+      "klawisz": {}
+    }
+  },
+  "key.error.shift-letter": "Shift z literą pisze wielką literę. Dodaj Ctrl albo Alt, np. Ctrl+Shift+K.",
+  "key.error.same": "Chód i bieg muszą mieć różne klawisze.",
+  "key.error.toggle-collides": "Klawisz włączania musi być inny niż klawisze chodu i biegu.",
+  "key.error.toggle-forbidden": "Tego klawisza nie da się użyć jako klawisza włączania. Wybierz inny.",
+  "key.error.pace-same": "Szybciej i wolniej muszą mieć różne klawisze.",
+  "key.error.pace-collides": "Klawisze szybciej i wolniej muszą być inne niż klawisze włączania, chodu i biegu.",
+  "@key.error.pace-collides": {
+    "description": "Ten sam klawisz z innym modyfikatorem też się liczy."
+  },
+  "key.error.pace-forbidden": "Tego klawisza nie da się użyć do zmiany prędkości. Wybierz inny.",
+  "@key.error.pace-forbidden": {
+    "description": "Klawisz bez kodu wirtualnego."
+  },
+  "key.error.walk-with-modifier": "Chód i bieg to pojedyncze klawisze, bez kombinacji z Ctrl, Alt albo Shift.",
+  "@key.error.walk-with-modifier": {
+    "description": "Sam Shift jako klawisz biegu jest dozwolony (domyślny), zabronione są tylko kombinacje. Stare zdanie sugerowało, że Shift w ogóle odpada."
+  },
+  "key.code": "Klawisz nr {liczba}",
+  "@key.code": {
+    "description": "Klawisz bez nazwy.",
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "key.error.unknown": "Tego klawisza nie da się użyć. Wybierz inny.",
+  "@key.error.unknown": {
+    "description": "Klawisz bez kodu Windows."
+  },
+  "key.reason.ctrl-v": "Ctrl+V wkleja",
+  "@key.reason.ctrl-v": {
+    "description": "Rodzeństwo `key.reason.ctrl-c`."
+  },
+  "key.reason.ctrl-x": "Ctrl+X wycina",
+  "key.reason.ctrl-z": "Ctrl+Z cofa",
+  "key.reason.ctrl-y": "Ctrl+Y ponawia",
+  "key.reason.ctrl-a": "Ctrl+A zaznacza wszystko",
+  "key.reason.ctrl-s": "Ctrl+S zapisuje",
+  "key.types-char": "Ten klawisz pisze znak „{znak}”.",
+  "@key.types-char": {
+    "placeholders": {
+      "znak": {}
+    }
+  },
+  "key.types-char-other-layout": "Ten klawisz pisze znak „{znak}”, a w innym układzie klawiatury na tym komputerze „{inny_znak}”.",
+  "@key.types-char-other-layout": {
+    "description": "Np. „]” w układzie Polski (programisty) i „ś” w układzie Polski (214).",
+    "placeholders": {
+      "znak": {},
+      "inny_znak": {}
+    }
+  },
+  "key.types-space": "Ten klawisz pisze odstęp między wyrazami.",
+  "@key.types-space": {
+    "description": "Spacja."
+  },
+  "key.types-toggle": "Przy każdym wpisaniu tego znaku, także w czacie gry, sterowanie się włączy albo wyłączy. Wybierz klawisz F1–F11 albo kombinację z Ctrl lub Alt.",
+  "@key.types-toggle": {
+    "description": "Pod klawiszem włączania. F12 jest zajęty przez Windows."
+  },
+  "key.types-speed": "Przy każdym wpisaniu tego znaku, także w czacie gry, zmieni się poziom Treningu albo prędkość symulatora. Wybierz klawisz F1–F11 albo kombinację z Ctrl lub Alt.",
+  "@key.types-speed": {
+    "description": "Pod klawiszami szybciej i wolniej."
+  },
+  "key.collides-hotkey": "To także klawisz {rola, select, toggle {włączania} faster {szybciej} other {wolniej}}.",
+  "@key.collides-hotkey": {
+    "description": "Dwa skróty na tym samym klawiszu (np. z zapisu sprzed sprawdzania).",
+    "placeholders": {
+      "rola": {}
+    }
+  },
+  "key.collides-walk": "{liczba, plural, one {W profilu gry {profile}} few {W profilach gier {profile}} many {W profilach gier {profile}} other {W profilach gier {profile}}} to także klawisz chodu.",
+  "@key.collides-walk": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "profile": {}
+    }
+  },
+  "key.collides-run": "{liczba, plural, one {W profilu gry {profile}} few {W profilach gier {profile}} many {W profilach gier {profile}} other {W profilach gier {profile}}} to także klawisz biegu.",
+  "@key.collides-run": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "profile": {}
+    }
+  },
+  "key.collides-profile": "„{profil}”",
+  "@key.collides-profile": {
+    "description": "Nazwa profilu w ostrzeżeniu.",
+    "placeholders": {
+      "profil": {
+        "description": "nazwa profilu gry"
+      }
+    }
+  },
+  "key.collides-profile-person": "„{profil}” ({osoba})",
+  "@key.collides-profile-person": {
+    "description": "Profil innej osoby.",
+    "placeholders": {
+      "profil": {
+        "description": "nazwa profilu gry"
+      },
+      "osoba": {
+        "description": "nazwa osoby na tym komputerze"
+      }
+    }
+  },
+  "key.collides-effect": "Jedno naciśnięcie zrobi wtedy dwie rzeczy naraz. Wybierz inny klawisz.",
+  "@key.collides-effect": {
+    "description": "Na końcu ostrzeżenia."
+  }
+}

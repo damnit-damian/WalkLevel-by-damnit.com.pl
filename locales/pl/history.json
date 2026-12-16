@@ -1,0 +1,172 @@
+{
+  "@@locale": "pl",
+  "history.title": "Historia kroków",
+  "history.no-person": "Historia pojawi się, gdy dodasz pierwszą osobę.",
+  "history.unavailable": "Historia kroków jest chwilowo niedostępna. Uruchom WalkLevel ponownie. Jeśli to nie pomoże, zgłoś problem.",
+  "@history.unavailable": {
+    "description": "Baza zablokowana albo uszkodzona. Dziś gracz nic nie widzi, a sesje się nie zapisują."
+  },
+  "history.whose": "Czyja historia",
+  "history.whose.mine": "Moja",
+  "history.whose.everyone": "Wszystkie osoby",
+  "history.range": "Zakres",
+  "history.range.today": "Dziś",
+  "history.range.7": "Ten tydzień",
+  "@history.range.7": {
+    "description": "0.6.2: tydzień od poniedziałku (kalendarzowy, strefa komputera)."
+  },
+  "history.range.30": "Ten miesiąc",
+  "@history.range.30": {
+    "description": "0.6.2: od 1. dnia miesiąca."
+  },
+  "history.range.all": "Wszystko",
+  "history.totals.steps": "Kroki",
+  "history.totals.distance": "Dystans",
+  "history.totals.time": "Czas ruchu",
+  "history.totals.average": "Średnie tempo",
+  "history.chart.day": "Kroki w ciągu dnia",
+  "history.chart.days": "Kroki dziennie",
+  "history.chart.thousands": "{liczba} tys.",
+  "@history.chart.thousands": {
+    "description": "Oś wykresu.",
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "history.chart.today": "dziś",
+  "history.empty": "Brak kroków w tym okresie. Wejdź na bieżnię, a wyniki pojawią się tu same.",
+  "history.breakdown.people": "Osoby",
+  "history.breakdown.profiles": "Profile gier",
+  "history.breakdown.row": "{kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} / {km} km · {czas} · {procent}%",
+  "@history.breakdown.row": {
+    "placeholders": {
+      "kroki": {
+        "description": "liczba kroków"
+      },
+      "km": {
+        "description": "dystans w km"
+      },
+      "czas": {
+        "description": "czas ruchu sformatowany („1 h 05 min”, „12 min”)"
+      },
+      "procent": {
+        "description": "liczba procent bez znaku %"
+      }
+    }
+  },
+  "history.sessions.title": "Ostatnie sesje",
+  "history.sessions.today": "Dziś",
+  "history.sessions.yesterday": "Wczoraj",
+  "history.sessions.row": "{dzien} {godzina} · {osoba} · {profil} / {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {czas} · {kmh} km/h",
+  "@history.sessions.row": {
+    "placeholders": {
+      "dzien": {
+        "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
+      },
+      "godzina": {
+        "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
+      },
+      "osoba": {
+        "description": "nazwa osoby na tym komputerze"
+      },
+      "profil": {
+        "description": "nazwa profilu gry"
+      },
+      "kroki": {
+        "description": "liczba kroków"
+      },
+      "czas": {
+        "description": "czas ruchu sformatowany („1 h 05 min”, „12 min”)"
+      },
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "history.sessions.aria": "Sesja {dzien} {godzina}. Kliknij, żeby zobaczyć szczegóły.",
+  "@history.sessions.aria": {
+    "placeholders": {
+      "dzien": {
+        "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
+      },
+      "godzina": {
+        "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
+      }
+    }
+  },
+  "history.sessions.empty": "Jeszcze nie ma sesji. Pierwsza zapisze się sama po kilku krokach na bieżni.",
+  "@history.sessions.empty": {
+    "description": "Pusta lista sesji."
+  },
+  "history.time.hours": "{godziny} h {minuty} min",
+  "@history.time.hours": {
+    "placeholders": {
+      "godziny": {},
+      "minuty": {
+        "description": "liczby czasu"
+      }
+    }
+  },
+  "history.time.minutes": "{minuty} min",
+  "@history.time.minutes": {
+    "placeholders": {
+      "minuty": {
+        "description": "liczby czasu"
+      }
+    }
+  },
+  "history.sessions.row-mine": "{dzien} {godzina} · {profil} / {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {czas} · {kmh} km/h",
+  "@history.sessions.row-mine": {
+    "description": "Wiersz sesji w historii jednej osoby (bez nazwy osoby).",
+    "placeholders": {
+      "dzien": {
+        "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
+      },
+      "godzina": {
+        "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
+      },
+      "profil": {
+        "description": "nazwa profilu gry"
+      },
+      "kroki": {
+        "description": "liczba kroków"
+      },
+      "czas": {
+        "description": "czas ruchu sformatowany („1 h 05 min”, „12 min”)"
+      },
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "history.chart.now": "teraz",
+  "@history.chart.now": {
+    "description": "Oś wykresu godzinowego, bieżąca godzina. W 0.5.2 wpisane w kod."
+  },
+  "history.chart.weekdays": "pn wt śr cz pt sb nd",
+  "@history.chart.weekdays": {
+    "description": "Oś wykresu 7 dni. Skróty od poniedziałku, rozdzielone spacją."
+  },
+  "history.chart.column": "{kiedy} · {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
+  "@history.chart.column": {
+    "description": "Podpowiedź po najechaniu na słupek, np. „13:00 · 1 234 kroki”.",
+    "placeholders": {
+      "kiedy": {},
+      "kroki": {
+        "description": "liczba kroków"
+      }
+    }
+  },
+  "history.chart.about": "Razem {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}, najwięcej: {kiedy}.",
+  "@history.chart.about": {
+    "description": "Opis wykresu dla czytnika ekranu.",
+    "placeholders": {
+      "kroki": {
+        "description": "liczba kroków"
+      },
+      "kiedy": {}
+    }
+  }
+}

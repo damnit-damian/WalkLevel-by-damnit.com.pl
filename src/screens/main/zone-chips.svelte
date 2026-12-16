@@ -20,10 +20,10 @@
   const poziomy = $derived(
     POZIOMY.map((i) => {
       const kmh = liczba(stan.settings.trainingLevels[i], 1);
-      const [numer, predkosc = ''] = t('glowny.trening.poziom', { poziom: i + 1, kmh }).split('\n');
+      const [numer, predkosc = ''] = t('main.training.level', { poziom: i + 1, kmh }).split('\n');
       // jednostka osobno: w wąskim pasku zostaje sama liczba (km/h jest pod liczbą wskaźnika)
       const podzial = predkosc.indexOf(kmh) + kmh.length;
-      return { i, numer, liczba: predkosc.slice(0, podzial), jednostka: predkosc.slice(podzial), opis: t('glowny.trening.poziom_dostepnosc', { poziom: i + 1, kmh }) };
+      return { i, numer, liczba: predkosc.slice(0, podzial), jednostka: predkosc.slice(podzial), opis: t('main.training.level-aria', { poziom: i + 1, kmh }) };
     }),
   );
   const wybrany = $derived(stan.control.enabled ? stan.settings.trainingLevel : -1);
@@ -48,11 +48,11 @@
       <button
         type="button"
         class="stop"
-        aria-label={t('glowny.trening.stop_dostepnosc')}
-        title={t('glowny.trening.stop_dostepnosc')}
+        aria-label={t('main.training.stop-aria')}
+        title={t('main.training.stop-aria')}
         onclick={() => wykonaj(api.trainingStop())}
       >
-        <span class="jedna-linia">{t('glowny.trening.stop')}</span>
+        <span class="jedna-linia">{t('main.training.stop')}</span>
       </button>
     </div>
   {:else}

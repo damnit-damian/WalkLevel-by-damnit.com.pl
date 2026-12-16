@@ -314,16 +314,16 @@ fn unreadable_store(handle: &tauri::AppHandle, e: &store::LoadError) {
     );
     let text = match &e.copy {
         Some(copy) => texts::t(
-            "osoby.nieczytelne",
+            "people.unreadable",
             &[("powod", &e.reason), ("kopia", &copy.display().to_string())],
         ),
-        None => texts::t("osoby.nieczytelne_bez_kopii", &[("powod", &e.reason)]),
+        None => texts::t("people.unreadable-no-copy", &[("powod", &e.reason)]),
     };
     let exit = handle.clone();
     handle
         .dialog()
         .message(text)
-        .title(texts::t("app.nazwa", &[]))
+        .title(texts::t("app.name", &[]))
         .kind(MessageDialogKind::Error)
         .show(move |_| {
             log_exit("nieczytelny osoby.json");

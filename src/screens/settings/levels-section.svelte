@@ -8,18 +8,18 @@
   import * as api from '../../lib/api';
 </script>
 
-<Karta tytul={t('ustawienia.poziomy.tytul')}>
+<Karta tytul={t('settings.levels.title')}>
   <Przelacznik
-    tytul={t('ustawienia.poziomy.wlacz')}
-    opis={t('ustawienia.poziomy.wlacz_opis')}
+    tytul={t('settings.levels.enable')}
+    opis={t('settings.levels.enable-about')}
     wlaczony={stan.settings.achievementPopups}
     onzmiana={(v) => succeeded(api.settingsSet('achievementPopups', v))}
   />
   <Przelacznik
-    tytul={t('ustawienia.poziomy.dzwiek')}
-    opis={t('ustawienia.poziomy.dzwiek_opis')}
+    tytul={t('settings.levels.sound')}
+    opis={t('settings.levels.sound-about')}
     wlaczony={stan.settings.achievementSound}
     onzmiana={(v) => succeeded(api.settingsSet('achievementSound', v))}
   />
-  <Przycisk szeroki napis={t('ustawienia.poziomy.przyklad')} onclick={() => wykonaj(api.levelsSamplePopup())} />
+  <Przycisk szeroki napis={t('settings.levels.sample-popup')} onclick={() => wykonaj(api.levelsSamplePopup())} />
 </Karta>

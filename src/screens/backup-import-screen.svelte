@@ -81,7 +81,7 @@
 
   const plikOpis = $derived(
     podglad
-      ? t('kopia.import.plik_opis', {
+      ? t('backup.import.file-about', {
           wersja: podglad.appVersion,
           liczba: podglad.people.length,
           profile: podglad.people.reduce((s, o) => s + o.profiles, 0),
@@ -92,7 +92,7 @@
   const istniejace = $derived(podglad?.people.filter((o) => o.exists) ?? []);
   const laczone = $derived(istniejace.filter((o) => wybraneOsoby.includes(o.id) && !jakoNowe.includes(o.id)));
   // tytuł karty w jednej linii; nazwy osób są w wierszach pod opisem
-  const tytulKonfliktu = $derived(t(istniejace.length === 1 ? 'kopia.import.osoba_jest_tytul' : 'kopia.import.osoby_sa'));
+  const tytulKonfliktu = $derived(t(istniejace.length === 1 ? 'backup.import.person-exists-title' : 'backup.import.people-exist'));
   const brakOsoby = $derived(wybraneOsoby.length === 0);
 
   function przelaczOsobe(id: string, wlacz: boolean) {
@@ -128,28 +128,28 @@
     if (ok) wroc();
   }
 
-  const [ustawieniaTytul, ustawieniaOpis] = tl('kopia.import.ustawienia');
-  const [wynikiTytul, wynikiOpis] = tl('kopia.import.wyniki');
-  const [zachowajTytul, zachowajOpis] = tl('kopia.import.zachowaj');
+  const [ustawieniaTytul, ustawieniaOpis] = tl('backup.import.settings');
+  const [wynikiTytul, wynikiOpis] = tl('backup.import.results');
+  const [zachowajTytul, zachowajOpis] = tl('backup.import.keep');
   const tryby: { wartosc: Tryb; napis: string }[] = [
-    { wartosc: 'polacz', napis: t('kopia.import.polacz') },
-    { wartosc: 'nowa', napis: t('kopia.import.jako_nowa') },
+    { wartosc: 'polacz', napis: t('backup.import.merge') },
+    { wartosc: 'nowa', napis: t('backup.import.as-new') },
   ];
 </script>
 
-<Strona tytul={t('kopia.import.tytul')}>
+<Strona tytul={t('backup.import.title')}>
   <div class="etap" bind:this={etapEl}>
     {#if etap === 'wybor'}
-      <Karta tytul={t('kopia.import.plik')}>
-        <p class="opis">{t('kopia.import.wybierz_opis')}</p>
+      <Karta tytul={t('backup.import.file')}>
+        <p class="opis">{t('backup.import.choose-about')}</p>
         <div class="prawo">
           <span class="akcja">
-            <Przycisk wariant="glowny" szeroki napis={t('kopia.import.wybierz')} disabled={otwiera} onclick={() => otworz()} />
+            <Przycisk wariant="glowny" szeroki napis={t('backup.import.choose')} disabled={otwiera} onclick={() => otworz()} />
           </span>
         </div>
       </Karta>
     {:else if etap === 'podglad' && podglad}
-      <Karta tytul={t('kopia.import.plik')}>
+      <Karta tytul={t('backup.import.file')}>
         <div class="plik">
           <span class="znak-pliku"><Ikona nazwa="plik" rozmiar={20} /></span>
           <span class="plik-tekst">
@@ -157,19 +157,19 @@
             <span class="opis">{plikOpis}</span>
           </span>
           <span class="inny">
-            <Przycisk napis={t('kopia.import.inny_plik')} disabled={otwiera || wczytuje} onclick={() => otworz()} />
+            <Przycisk napis={t('backup.import.other-file')} disabled={otwiera || wczytuje} onclick={() => otworz()} />
           </span>
         </div>
       </Karta>
 
-      <Karta tytul={t('kopia.import.co')}>
+      <Karta tytul={t('backup.import.what')}>
         <div class="lista">
           {#each podglad.people as o (o.id)}
             <PoleWyboru
               zaznaczenie={wybraneOsoby.includes(o.id) ? 'tak' : 'nie'}
               tytul={o.name}
-              opis={t('kopia.import.osoba_opis', {
-                stan: t(o.exists ? 'kopia.import.osoba_jest' : 'kopia.import.osoba_nowa'),
+              opis={t('backup.import.person-about', {
+                stan: t(o.exists ? 'backup.import.person-exists' : 'backup.import.person-new'),
                 profile: o.profiles,
                 sesje: o.sessions,
               })}
@@ -192,8 +192,8 @@
 
       {#if istniejace.length > 0}
         <Karta tytul={tytulKonfliktu}>
-          <p class="opis">{t('kopia.import.polacz_opis')}</p>
-          <p class="opis">{t('kopia.import.jako_nowa_opis')}</p>
+          <p class="opis">{t('backup.import.merge-about')}</p>
+          <p class="opis">{t('backup.import.as-new-about')}</p>
           {#each istniejace as o (o.id)}
             {@const wybrana = wybraneOsoby.includes(o.id)}
             <div class="konflikt" class:pominieta={!wybrana}>
@@ -205,7 +205,7 @@
                 <Segmentowy
                   opcje={tryby}
                   wartosc={jakoNowe.includes(o.id) ? 'nowa' : 'polacz'}
-                  etykieta={t('kopia.import.konflikt_dostepnosc', { osoba: o.name })}
+                  etykieta={t('backup.import.conflict-aria', { osoba: o.name })}
                   disabled={!wybrana}
                   onzmiana={(w) => ustawTryb(o.id, w)}
                 />
@@ -226,23 +226,23 @@
 
       <div class="stopka">
         <p class="podsumowanie" class:blad={brakOsoby} aria-live="polite">
-          {brakOsoby ? t('kopia.blad.brak_osoby') : t('kopia.import.kopia_przed')}
+          {brakOsoby ? t('backup.error.no-person') : t('backup.import.backup-before')}
         </p>
         <span class="akcja">
-          <Przycisk wariant="glowny" szeroki napis={t('kopia.import.wczytaj')} disabled={brakOsoby || wczytuje || otwiera} onclick={wczytaj} />
+          <Przycisk wariant="glowny" szeroki napis={t('backup.import.load')} disabled={brakOsoby || wczytuje || otwiera} onclick={wczytaj} />
         </span>
       </div>
     {:else if etap === 'wynik' && raport}
-      <Karta tytul={t('kopia.import.wynik.tytul')}>
+      <Karta tytul={t('backup.import.result.title')}>
         <SiatkaKafelkow>
-          <KafelekStatystyki tytul={t('kopia.import.wynik.nowe_osoby')} wartosc={liczba(raport.peopleAdded)} />
-          <KafelekStatystyki tytul={t('kopia.import.wynik.polaczone')} wartosc={liczba(raport.peopleMerged)} />
-          <KafelekStatystyki tytul={t('kopia.import.wynik.nowe_profile')} wartosc={liczba(raport.profilesAdded)} />
-          <KafelekStatystyki tytul={t('kopia.import.wynik.nowe_sesje')} wartosc={liczba(raport.sessionsAdded)} />
+          <KafelekStatystyki tytul={t('backup.import.result.new-people')} wartosc={liczba(raport.peopleAdded)} />
+          <KafelekStatystyki tytul={t('backup.import.result.merged')} wartosc={liczba(raport.peopleMerged)} />
+          <KafelekStatystyki tytul={t('backup.import.result.new-profiles')} wartosc={liczba(raport.profilesAdded)} />
+          <KafelekStatystyki tytul={t('backup.import.result.new-sessions')} wartosc={liczba(raport.sessionsAdded)} />
         </SiatkaKafelkow>
         <div class="prawo">
           <span class="akcja">
-            <Przycisk wariant="glowny" szeroki napis={t('kopia.import.zakoncz')} onclick={wroc} />
+            <Przycisk wariant="glowny" szeroki napis={t('backup.import.finish')} onclick={wroc} />
           </span>
         </div>
       </Karta>
@@ -250,11 +250,11 @@
   </div>
 
   {#if etap !== 'podglad' && stan.app?.latestBackup}
-    <Karta tytul={t('kopia.import.przed.tytul')}>
-      <p class="opis">{t('kopia.import.przed.opis')}</p>
+    <Karta tytul={t('backup.import.before.title')}>
+      <p class="opis">{t('backup.import.before.about')}</p>
       <div class="prawo">
         <span class="akcja">
-          <Przycisk wariant="potwierdz" szeroki napis={t('kopia.import.przed.przywroc')} disabled={przywraca} onclick={przywroc} />
+          <Przycisk wariant="potwierdz" szeroki napis={t('backup.import.before.restore')} disabled={przywraca} onclick={przywroc} />
         </span>
       </div>
     </Karta>

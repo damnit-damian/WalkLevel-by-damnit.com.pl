@@ -337,7 +337,7 @@ export interface StaticData {
   palette: PaletteColor[];     // 20 kolorów w kolejności z paleta.py
   defaultColor: ColorName;     // 'Mięta'
   runAltColor: ColorName;      // 'Malina' (kolor biegu, gdy profil ma kolor zbliżony do biegu)
-  glyphs: Array<{ name: string; code: string }>; // ICON_GLYPHS (komponenty.py), 12 pozycji
+  glyphs: Array<{ name: string; code: string }>; // ICON_GLYPHS (komponenty.py), 12 pozycji; name: klucz profile.icon.<name>
   defaultGlyph: string;        // '' (postać idąca, profil Domyślny)
   modeNames: Record<Direction, string>; // Klawisze, Pad, Chodzenie, Trening
   maxSpeed: number;            // mapping.max_speed z config.toml (12.0) - górna krawędź wskaźnika w trybie Chodzenie
@@ -552,7 +552,7 @@ export interface LinkStatus {    // karta statusu na ekranie głównym (render_l
   title: string;
   sub: string;
   action: StatusAction;        // co zrobi device_status_action
-  actionLabel: string;         // glowny.status.<stan>.akcja (rozdz. 9.1)
+  actionLabel: string;         // main.status.<stan>.action (rozdz. 9.1)
   primary: boolean;            // przycisk wyróżniony
 }
 export interface DeviceView {
@@ -564,7 +564,7 @@ export interface DeviceView {
   remembered: boolean;         // jest zapamiętana bieżnia (przycisk „Zapomnij” aktywny)
   label: string;               // render_device_label (2 linie, '\n')
   scanning: boolean;
-  scanText: string;            // bieznia.lista.szukam | bieznia.lista.znalezione | błąd skanowania (ble.powod.*)
+  scanText: string;            // treadmill.list.searching | treadmill.list.found | błąd skanowania (ble.reason.*)
   devices: FoundDevice[];      // bieżnie pierwsze; inne najwyżej 12
   bluetoothOff: boolean;       // pusta lista: instrukcja włączenia Bluetooth zamiast „Nie widzę bieżni”
   diagnostics: { running: boolean; text: string }; // 'Zbieram raport (ok. 30 s)…' / 'Raport: <ścieżka>'
@@ -1323,7 +1323,7 @@ Poniżej `T` to typ wyniku; `()` = `void`.
 |---|---|---|---|
 | `app_snapshot` | - | `AppSnapshot` | pełny stan + `statics` + `logTail` |
 | `ui_ready` | `window: String` (`"main"`/`"popup"`/`"bubble"`) | `()` | `main`: pokazuje okno główne w zapamiętanym miejscu (`window_geometry`), potem rusza połączenie z bieżnią/skan; przy `firstRun` wysyła `wl:navigation {to:'wizard', reason:'firstRun'}` |
-| `app_quit` | - | `()` | zamykanie jak `App.quit()`: chowa okno, puszcza klawisze, **zatrzymuje taśmę** (`stop_belt_now`, do 8 s; gdy stop nie wyszedł, a taśma mogła jechać: okno systemowe `ble.stop_nie_zdazyl`, czeka na OK), zapisuje geometrię, zamyka historię, `WindowRequest::Quit` |
+| `app_quit` | - | `()` | zamykanie jak `App.quit()`: chowa okno, puszcza klawisze, **zatrzymuje taśmę** (`stop_belt_now`, do 8 s; gdy stop nie wyszedł, a taśma mogła jechać: okno systemowe `ble.stop-not-sent`, czeka na OK), zapisuje geometrię, zamyka historię, `WindowRequest::Quit` |
 | `window_show_main` | - | `()` | z przycisku (prawy klik) albo z popupu - `showNormal` + raise + focus |
 | `window_theme` | `dark: bool` | `()` | 0.6.2: tło okna głównego i WebView2 = `--bg` motywu (`WindowRequest::MainBackground`); UI woła przy starcie i każdej zmianie motywu |
 | `open_folder` | `kind: FolderKind` | `()` | `dane` / `logi` / `zgloszenia` / `nagrania` w folderze danych (tworzy, jeśli brak) |
@@ -1959,8 +1959,8 @@ Token nigdy nie trafia do plików, kopii danych ani logów; w żądaniach tylko 
   `Bieznia.exe`). Aktualizator szuka najpierw nowej nazwy, potem `Bieznia-Setup-…`; wydania
   od 0.6.4 do 0.6.6 miały kopię pod starą nazwą, bo 0.6.3 zna tylko ją.
 - Obok instalatora `<nazwa>.sig` (minisign, `tauri signer sign --app-version X.Y.Z`). Brak
-  podpisu → `aktualizacja.powod.signature-missing`, zły podpis, inny klucz, inny plik albo inna
-  wersja w podpisie → `aktualizacja.powod.signature-invalid`. Szczegóły:
+  podpisu → `update.reason.signature-missing`, zły podpis, inny klucz, inny plik albo inna
+  wersja w podpisie → `update.reason.signature-invalid`. Szczegóły:
   [docs/release-signing.pl.md](release-signing.pl.md).
 - Dane w `%LOCALAPPDATA%\Bieznia` nie są ruszane przez instalator; 0.6.0 czyta je jak wyżej.
 - 0.5.1 przed uruchomieniem instalatora sam zatrzymuje taśmę i się zamyka - 0.6.0 robi to
@@ -1986,52 +1986,52 @@ nowo.
 
 ### 9.1 Karta statusu bieżni (`device.status`)
 
-Tytuł, podtytuł i napis przycisku: `glowny.status.<stan>.{tytul,podtytul,akcja}`.
+Tytuł, podtytuł i napis przycisku: `main.status.<stan>.{title,subtitle,action}`.
 
 | Stan | tone | busy | `<stan>` | action | primary |
 |---|---|---|---|---|---|
-| symulator włączony | accent | nie | `symulator` | simulatorOff | nie |
-| streaming, dane świeże | accent | nie | `polaczono` | disconnect | nie |
-| streaming, brak świeżych danych | run | tak | `czekam` (przycisk jak `polaczono`) | disconnect | nie |
-| searching, bieżnia zapamiętana | accent | tak | `szukanie` | cancel | nie |
-| searching, bez zapamiętanej (skan) | accent | tak | `skanowanie` | cancel (wynik skanu nie otwiera listy) | nie |
-| searching w trakcie raportu diagnostycznego | accent | tak | tytuł `dziennik.raport_trwa` | cancel | nie |
-| connecting / connected | accent | tak | `laczenie` | cancel | nie |
-| retrying | run | tak | `ponawiam`, podtytuł: powód `ble.powod.*` | disconnect | nie |
-| bluetoothOff | danger | nie | `bt_wylaczony` | retry | tak |
-| unsupported | danger | nie | `nieobslugiwane` | scan | tak |
-| idle, bieżnia zapamiętana | muted | nie | `rozlaczona` | retry (łączy bez skanu) | tak |
-| idle, bez zapamiętanej | muted | nie | `brak` | scan | tak |
+| symulator włączony | accent | nie | `simulator` | simulatorOff | nie |
+| streaming, dane świeże | accent | nie | `connected` | disconnect | nie |
+| streaming, brak świeżych danych | run | tak | `waiting` (przycisk jak `connected`) | disconnect | nie |
+| searching, bieżnia zapamiętana | accent | tak | `searching` | cancel | nie |
+| searching, bez zapamiętanej (skan) | accent | tak | `scanning` | cancel (wynik skanu nie otwiera listy) | nie |
+| searching w trakcie raportu diagnostycznego | accent | tak | tytuł `log.report-busy` | cancel | nie |
+| connecting / connected | accent | tak | `connecting` | cancel | nie |
+| retrying | run | tak | `retrying`, podtytuł: powód `ble.reason.*` | disconnect | nie |
+| bluetoothOff | danger | nie | `bt-off` | retry | tak |
+| unsupported | danger | nie | `unsupported` | scan | tak |
+| idle, bieżnia zapamiętana | muted | nie | `disconnected` | retry (łączy bez skanu) | tak |
+| idle, bez zapamiętanej | muted | nie | `none` | scan | tak |
 
 `{model}`: `device.model` (prawdziwa bieżnia) albo `model_name(deviceName)` albo „bieżnia”.
 
 ### 9.2 Podpis wskaźnika (`Telemetry.caption`, `mode`, `active`)
 
-Wyłączone sterowanie: `glowny.wskaznik.wylaczone`.
+Wyłączone sterowanie: `main.gauge.disabled`.
 
 | Tryb | Warunek | mode | active | caption |
 |---|---|---|---|---|
-| treadmill | brak świeżych danych | offline | -1 | `glowny.wskaznik.brak_danych` (link ≠ streaming) / `glowny.wskaznik.czekam` |
-| gamepad | włączone | idle/walk/run (stopień 0 / ostatni / pozostałe) | indeks stopnia | `glowny.wskaznik.pad.brak` albo `glowny.wskaznik.pad.stan`; `{tasma}` = `glowny.wskaznik.tasma_stoi` / `glowny.wskaznik.tasma_kmh` |
-| training | włączone | walk (poziom 1-2) / run (3-4) | poziom | `glowny.wskaznik.trening` |
-| keyboard | włączone | idle/walk/run (trzymane klawisze) | 0/1/2 | `glowny.wskaznik.klawisze.{bez,chod,bieg}` |
-| treadmill | włączone | z mapowania | 0/1/2 | `glowny.wskaznik.chodzenie.{stoisz,chod,bieg}`; przy `output = dry` `glowny.wskaznik.chodzenie.proba` / `proba_bieg` |
-| dowolny | wyłączone | idle | -1 | `glowny.wskaznik.wylaczone` |
+| treadmill | brak świeżych danych | offline | -1 | `main.gauge.no-data` (link ≠ streaming) / `main.gauge.waiting` |
+| gamepad | włączone | idle/walk/run (stopień 0 / ostatni / pozostałe) | indeks stopnia | `main.gauge.pad.none` albo `main.gauge.pad.state`; `{tasma}` = `main.gauge.belt-stopped` / `main.gauge.belt-kmh` |
+| training | włączone | walk (poziom 1-2) / run (3-4) | poziom | `main.gauge.training` |
+| keyboard | włączone | idle/walk/run (trzymane klawisze) | 0/1/2 | `main.gauge.keys.{none,walk,run}` |
+| treadmill | włączone | z mapowania | 0/1/2 | `main.gauge.walking.{standing,walk,run}`; przy `output = dry` `main.gauge.walking.trial` / `trial-run` |
+| dowolny | wyłączone | idle | -1 | `main.gauge.disabled` |
 
 Na końcu: brak świeżych danych → `mode = offline` niezależnie od trybu (liczba na wskaźniku szara).
-`PadTelemetry.statusText`: `ustawienia.pad.brak` albo `ustawienia.pad.stan`.
+`PadTelemetry.statusText`: `settings.pad.none` albo `settings.pad.state`.
 
 ### 9.3 Podpowiedź pod trybami (`control.hint`) i zdarzenia taśmy
 
-Domyślnie wg trybu: gamepad `glowny.podpowiedz.pad`, keyboard `glowny.podpowiedz.klawisze`,
-training `glowny.podpowiedz.trening`, treadmill + keys `glowny.podpowiedz.chodzenie`,
-treadmill + dry `glowny.podpowiedz.chodzenie_proba`.
+Domyślnie wg trybu: gamepad `main.hint.pad`, keyboard `main.hint.keys`,
+training `main.hint.training`, treadmill + keys `main.hint.walking`,
+treadmill + dry `main.hint.walking-trial`.
 
-Zastępowane (do następnej zmiany trybu/klawiszy) przez: błąd klawisza (`klawisz.blad.*`),
-`tasma.uruchamiam_odliczanie` (gdy `startDelayS ≥ 2`) albo `tasma.uruchamiam` przy włączaniu,
-oraz wynik polecenia taśmy: started `tasma.rusza`, stopped `tasma.zatrzymana`, refused
-`tasma.odmowa`, unknown `tasma.bez_odpowiedzi`, unsupported `tasma.nieobslugiwane`,
-not_connected `tasma.brak_polaczenia`.
+Zastępowane (do następnej zmiany trybu/klawiszy) przez: błąd klawisza (`key.error.*`),
+`belt.starting-countdown` (gdy `startDelayS ≥ 2`) albo `belt.starting` przy włączaniu,
+oraz wynik polecenia taśmy: started `belt.started`, stopped `belt.stopped`, refused
+`belt.refused`, unknown `belt.no-response`, unsupported `belt.unsupported`,
+not_connected `belt.no-connection`.
 
 Logika `set_control(on)` (do przeniesienia 1:1): przy wyłączeniu najpierw puszczenie
 klawiszy, potem: `beltCommands || padStop || training` → stop taśmy, w innym razie, gdy tryb
@@ -2041,15 +2041,15 @@ ustawia prędkość → prędkość bezczynna (`idle_target`). Przy włączeniu:
 
 ### 9.4 Podtytuł karty sterowania (`control.subtitle`)
 
-`{opis}` = `glowny.sterowanie.opis.tasma` (beltControl) albo `glowny.sterowanie.opis.bez_tasmy`;
-z przyciskiem pada: `glowny.sterowanie.opis.z_padem`. Dalej wg trybu:
-`glowny.sterowanie.opis.{trening,klawisze,pad,chodzenie}`.
+`{opis}` = `main.control.about.belt` (beltControl) albo `main.control.about.without-belt`;
+z przyciskiem pada: `main.control.about.with-pad`. Dalej wg trybu:
+`main.control.about.{training,keys,pad,walking}`.
 
 ### 9.5 Etykieta zapamiętanej bieżni (`device.label`)
 
-Symulator: `ustawienia.bieznia.symulator_opis`. Zapamiętana: `ustawienia.bieznia.opis` (linia 1
+Symulator: `settings.treadmill.simulator-about`. Zapamiętana: `settings.treadmill.about` (linia 1
 model, linia 2 części „start ok.” i „oprogramowanie” tylko gdy są). Brak:
-`ustawienia.bieznia.brak`. Nazwa Bluetooth nie jest w treści (UI może ją pokazać w podpowiedzi
+`settings.treadmill.none`. Nazwa Bluetooth nie jest w treści (UI może ją pokazać w podpowiedzi
 z `device.device.name` albo `settings.deviceName`).
 
 ---

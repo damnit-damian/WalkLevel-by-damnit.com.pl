@@ -110,7 +110,7 @@
       </div>
     {/each}
   {:else if bladStartu}
-    <p class="blad-startu">{t('wspolne.blad_nieznany')}</p>
+    <p class="blad-startu">{t('common.unknown-error')}</p>
   {/if}
 </main>
 {#if zSlotem}

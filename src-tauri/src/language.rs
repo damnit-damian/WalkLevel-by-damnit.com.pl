@@ -179,7 +179,7 @@ pub async fn language_pack() -> CmdResult<texts::PackView> {
 pub async fn language_set(core: State<'_, Core>, code: String) -> CmdResult<()> {
     let core = core.inner().clone();
     if entry(&core, &code).is_none() {
-        return Err(CmdError::invalid(texts::t("wspolne.blad_nieznany", &[])));
+        return Err(CmdError::invalid(texts::t("common.unknown-error", &[])));
     }
     // one download at a time; the row of the language being downloaded shows the progress
     let busy = lock(&core.0.app).language.download.is_some();

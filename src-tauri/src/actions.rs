@@ -184,7 +184,7 @@ impl App {
 
     pub fn pad_steps_count(&mut self, count: usize) -> CmdResult<()> {
         let steps = walklevel_core::mapping::pad_preset(count)
-            .ok_or_else(|| CmdError::invalid(crate::texts::t("ustawienia.pad.blad.liczba", &[])))?;
+            .ok_or_else(|| CmdError::invalid(crate::texts::t("settings.pad.error.count", &[])))?;
         if count != self.pad_steps().len() {
             self.change("pad_steps", json!(steps));
             self.belt_target = None;
@@ -202,7 +202,7 @@ impl App {
         let mut steps = self.pad_steps();
         let Some(step) = steps.get_mut(index) else {
             return Err(CmdError::invalid(crate::texts::t(
-                "ustawienia.pad.blad.brak",
+                "settings.pad.error.none",
                 &[],
             )));
         };
@@ -215,7 +215,7 @@ impl App {
         let candidate = json!(steps);
         if walklevel_core::mapping::parse_pad_steps(&candidate) != steps {
             return Err(CmdError::invalid(crate::texts::t(
-                "ustawienia.pad.blad.progi",
+                "settings.pad.error.thresholds",
                 &[],
             )));
         }
@@ -230,7 +230,7 @@ impl App {
     pub fn training_speed_set(&mut self, index: usize, kmh: f64) -> CmdResult<()> {
         if index > 3 || !(0.5..=20.0).contains(&kmh) {
             return Err(CmdError::invalid(crate::texts::t(
-                "ustawienia.trening.blad_predkosc",
+                "settings.training.speed-error",
                 &[],
             )));
         }
@@ -262,7 +262,7 @@ impl App {
         let Some(mut key) = input::key_from_code(&cap.code, &cap.key) else {
             return Err(CmdError::new(
                 ErrorCode::Key,
-                crate::texts::t("klawisz.blad.nieznany", &[]),
+                crate::texts::t("key.error.unknown", &[]),
             ));
         };
         // skróty globalne (włączanie, szybciej, wolniej) mogą być kombinacjami; odpytuje się je
@@ -394,11 +394,11 @@ impl App {
         if self.models.busy {
             return Err(CmdError::new(
                 ErrorCode::Busy,
-                crate::texts::t("modele.sprawdzam", &[]),
+                crate::texts::t("models.checking", &[]),
             ));
         }
         self.models.busy = true;
-        self.models.status = crate::texts::t("modele.sprawdzam", &[]);
+        self.models.status = crate::texts::t("models.checking", &[]);
         self.mark(&[SliceName::Models]);
         Ok(self.registry.clone())
     }
@@ -416,7 +416,7 @@ impl App {
                 driver: p.driver.as_str().into(),
                 driver_name: match p.driver {
                     treadmill::DriverKind::KingSmith => "KingSmith".into(),
-                    treadmill::DriverKind::Ftms => crate::texts::t("modele.rodzaj.ftms", &[]),
+                    treadmill::DriverKind::Ftms => crate::texts::t("models.kind.ftms", &[]),
                     treadmill::DriverKind::Simulator => "Symulator".into(),
                 },
                 r#match: p.match_prefixes.clone(),
@@ -524,7 +524,7 @@ impl App {
         let Some(h) = self.history.as_ref() else {
             return Err(CmdError::new(
                 ErrorCode::Unavailable,
-                crate::texts::t("historia.niedostepna", &[]),
+                crate::texts::t("history.unavailable", &[]),
             ));
         };
         let many = self.store.as_ref().is_some_and(|s| s.people().len() > 1);
@@ -711,7 +711,7 @@ impl App {
         let gone = h.session(id)?;
         h.delete(id)?;
         log::info!("Usunięto sesję z historii");
-        self.toast(crate::texts::t("sesja.usunieta", &[]));
+        self.toast(crate::texts::t("session.removed", &[]));
         self.levels_key = None;
         self.mark(&[SliceName::History, SliceName::People]);
         Ok(gone
@@ -762,14 +762,14 @@ impl App {
         let history_path = walklevel_core::history::History::default_path(&self.paths.data);
         let Some(preview) = self.import_preview.as_ref() else {
             return Err(CmdError::invalid(crate::texts::t(
-                "kopia.blad.brak_wyboru",
+                "backup.error.no-selection",
                 &[],
             )));
         };
         let (Some(store), Some(history)) = (self.store.as_mut(), self.history.as_ref()) else {
             return Err(CmdError::new(
                 ErrorCode::Unavailable,
-                crate::texts::t("historia.niedostepna", &[]),
+                crate::texts::t("history.unavailable", &[]),
             ));
         };
         let report = backup::apply_import(store, history, preview, choice, &history_path)
@@ -785,7 +785,7 @@ impl App {
         let folder = backup::latest_backup(&self.paths.data_files()).ok_or_else(|| {
             CmdError::new(
                 ErrorCode::NotFound,
-                crate::texts::t("kopia.blad.brak_przed", &[]),
+                crate::texts::t("backup.error.no-pre-import", &[]),
             )
         })?;
         let store_path = walklevel_core::store::Store::default_path(&self.paths.data_files());
@@ -796,7 +796,7 @@ impl App {
         let restored = backup::restore(&folder, &store_path, &history_path);
         self.reload_store();
         restored.map_err(backup_error)?;
-        self.toast(crate::texts::t("kopia.import.przywrocono", &[]));
+        self.toast(crate::texts::t("backup.import.restored", &[]));
         Ok(())
     }
 
@@ -877,11 +877,11 @@ pub fn report(
         if app.report.busy {
             return Err(CmdError::new(
                 ErrorCode::Busy,
-                crate::texts::t("zgloszenie.trwa", &[]),
+                crate::texts::t("report.busy", &[]),
             ));
         }
         app.report.busy = true;
-        app.report.status = crate::texts::t("zgloszenie.przygotowuje", &[]);
+        app.report.status = crate::texts::t("report.preparing", &[]);
         app.mark(&[SliceName::Report]);
         (
             app.paths.data.clone(),
@@ -893,7 +893,7 @@ pub fn report(
     };
     core.flush();
     let description = if trimmed.is_empty() {
-        crate::texts::t("zgloszenie.bez_opisu", &[])
+        crate::texts::t("report.no-description", &[])
     } else {
         trimmed
     };
@@ -916,7 +916,7 @@ pub fn report(
             Ok((
                 name.clone(),
                 crate::texts::t(
-                    "zgloszenie.zapisano",
+                    "report.saved",
                     &[
                         ("plik", &name),
                         ("email_autora", walklevel_core::reports::CONTACT),
@@ -947,7 +947,7 @@ pub fn report(
             let _ = walklevel_core::reports::show_in_folder(&path);
             Ok((
                 name.clone(),
-                crate::texts::t("zgloszenie.email_gotowy", &[("plik", &name)]),
+                crate::texts::t("report.email-ready", &[("plik", &name)]),
                 None,
             ))
         }
@@ -989,7 +989,7 @@ pub fn update_check(core: &Core, install: bool) -> CmdResult<()> {
         if install {
             return Err(CmdError::new(
                 ErrorCode::Unavailable,
-                crate::texts::t("glowny.pasek.aktualizuj_niedostepne", &[]),
+                crate::texts::t("main.bar.update-unavailable", &[]),
             ));
         }
         return Ok(());
@@ -999,11 +999,11 @@ pub fn update_check(core: &Core, install: bool) -> CmdResult<()> {
         if app.update.busy {
             return Err(CmdError::new(
                 ErrorCode::Busy,
-                crate::texts::t("aktualizacja.trwa", &[]),
+                crate::texts::t("update.busy", &[]),
             ));
         }
         app.update.busy = true;
-        app.update.status = crate::texts::t("aktualizacja.sprawdzam", &[]);
+        app.update.status = crate::texts::t("update.checking", &[]);
         app.mark(&[SliceName::Update]);
     }
     core.flush();
@@ -1013,10 +1013,8 @@ pub fn update_check(core: &Core, install: bool) -> CmdResult<()> {
         if !updates::is_newer(&release.version, env!("CARGO_PKG_VERSION")) {
             if install {
                 set_update(core, |u| {
-                    u.status = crate::texts::t(
-                        "aktualizacja.najnowsza",
-                        &[("wersja", env!("CARGO_PKG_VERSION"))],
-                    )
+                    u.status =
+                        crate::texts::t("update.latest", &[("wersja", env!("CARGO_PKG_VERSION"))])
                 });
             }
             return Ok(None);
@@ -1034,7 +1032,7 @@ pub fn update_check(core: &Core, install: bool) -> CmdResult<()> {
                 last = percent;
                 set_update(core, |u| {
                     u.status = crate::texts::t(
-                        "aktualizacja.pobieram",
+                        "update.downloading",
                         &[("nowa_wersja", &version), ("procent", &percent.to_string())],
                     )
                 });
@@ -1050,14 +1048,14 @@ pub fn update_check(core: &Core, install: bool) -> CmdResult<()> {
                 .clone()
                 .unwrap_or_default();
             set_update(core, |u| {
-                u.status = crate::texts::t("aktualizacja.instaluje", &[("nowa_wersja", &version)]);
+                u.status = crate::texts::t("update.installing", &[("nowa_wersja", &version)]);
                 u.installing = true;
             });
             quit_prepare(core); // zatrzymanie taśmy i zapis stanu przed instalatorem
             if let Err(e) = updates::run_installer(&installer) {
                 log::error!("Instalator: {e}");
                 set_update(core, |u| {
-                    u.status = crate::texts::t("aktualizacja.instalator_blad", &[]);
+                    u.status = crate::texts::t("update.installer-error", &[]);
                     u.installing = false;
                     u.busy = false;
                 });
@@ -1132,7 +1130,7 @@ pub fn quit_prepare(core: &Core) {
             .handle
             .dialog()
             .message(text)
-            .title(crate::texts::t("app.nazwa", &[]))
+            .title(crate::texts::t("app.name", &[]))
             .kind(MessageDialogKind::Warning)
             .blocking_show();
     }

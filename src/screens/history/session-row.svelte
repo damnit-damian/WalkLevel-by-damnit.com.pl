@@ -23,7 +23,7 @@
 
   const kiedy = $derived({ dzien: dzien(sesja.start, teraz), godzina: godzina(sesja.start) });
   const teksty = $derived(
-    tl(wszyscy ? 'historia.sesje.wiersz' : 'historia.sesje.wiersz_moja', {
+    tl(wszyscy ? 'history.sessions.row' : 'history.sessions.row-mine', {
       ...kiedy,
       osoba: sesja.personName,
       profil: sesja.profileName,
@@ -33,11 +33,11 @@
     }),
   );
   const ukryta = $derived(sesja.online?.hidden ?? false);
-  const opisOka = $derived(t(ukryta ? 'sesja.online.pokaz' : 'sesja.online.ukryj'));
+  const opisOka = $derived(t(ukryta ? 'session.online.show' : 'session.online.hide'));
 </script>
 
 <li class="wiersz wiersz-sesji">
-  <button type="button" class="otworz" aria-label={t('historia.sesje.dostepnosc', kiedy)} onclick={onotworz}>
+  <button type="button" class="otworz" aria-label={t('history.sessions.aria', kiedy)} onclick={onotworz}>
     <IkonaProfilu ikona={sesja.icon} rozmiar={32} />
     <span class="tekst">
       <span class="tytul jedna-linia dane" title={teksty[0]}>{teksty[0]}</span>

@@ -76,14 +76,14 @@ fn held_mode(h: Held) -> GaugeMode {
     }
 }
 
-/// Tryb Chodzenie: kolor wskaźnika, strefa i klucz podpisu (glowny.wskaznik.chodzenie.*).
+/// Tryb Chodzenie: kolor wskaźnika, strefa i klucz podpisu (main.gauge.walking.*).
 fn treadmill_caption(run: bool, walk: bool, dry: bool) -> (GaugeMode, i32, &'static str) {
     match (run, walk, dry) {
-        (true, _, true) => (GaugeMode::Run, 2, "glowny.wskaznik.chodzenie.proba_bieg"),
-        (true, _, false) => (GaugeMode::Run, 2, "glowny.wskaznik.chodzenie.bieg"),
-        (false, true, true) => (GaugeMode::Walk, 1, "glowny.wskaznik.chodzenie.proba"),
-        (false, true, false) => (GaugeMode::Walk, 1, "glowny.wskaznik.chodzenie.chod"),
-        (false, false, _) => (GaugeMode::Idle, 0, "glowny.wskaznik.chodzenie.stoisz"),
+        (true, _, true) => (GaugeMode::Run, 2, "main.gauge.walking.trial-run"),
+        (true, _, false) => (GaugeMode::Run, 2, "main.gauge.walking.run"),
+        (false, true, true) => (GaugeMode::Walk, 1, "main.gauge.walking.trial"),
+        (false, true, false) => (GaugeMode::Walk, 1, "main.gauge.walking.walk"),
+        (false, false, _) => (GaugeMode::Idle, 0, "main.gauge.walking.standing"),
     }
 }
 
@@ -170,11 +170,11 @@ impl App {
                 let delay = self.caps.start_delay_s;
                 self.hint_override = Some(if delay >= 2.0 {
                     texts::t(
-                        "tasma.uruchamiam_odliczanie",
+                        "belt.starting-countdown",
                         &[("sekundy", &format!("{delay:.0}"))],
                     )
                 } else {
-                    texts::t("tasma.uruchamiam", &[])
+                    texts::t("belt.starting", &[])
                 });
             }
             self.belt(cmd);
@@ -269,7 +269,7 @@ impl App {
         self.devices.clear();
         self.scanning = true;
         self.scan_cancelled = false;
-        self.scan_text = texts::t("bieznia.lista.szukam", &[]);
+        self.scan_text = texts::t("treadmill.list.searching", &[]);
         self.bieznia.worker().scan();
         self.mark(&[SliceName::Device]);
     }
@@ -303,7 +303,7 @@ impl App {
                     String::new()
                 } else {
                     texts::t(
-                        "bieznia.lista.znalezione",
+                        "treadmill.list.found",
                         &[
                             ("liczba", &treadmills.len().to_string()),
                             ("razem", &others.to_string()),
@@ -316,7 +316,7 @@ impl App {
                 } else if self.auto_connect && treadmills.len() == 1 {
                     self.auto_connect = false;
                     log::info!("Znaleziono jedną bieżnię - łączę automatycznie");
-                    self.toast(texts::t("bieznia.lista.automatycznie", &[]));
+                    self.toast(texts::t("treadmill.list.automatic", &[]));
                     let d = &treadmills[0];
                     self.connect_device(d.address.clone(), d.name.clone());
                 } else {
@@ -457,7 +457,7 @@ impl App {
         );
         if button == "south" || button == "east" {
             self.toast(texts::t(
-                "ustawienia.wlaczanie.pad_ostrzezenie",
+                "settings.toggle.pad-warning",
                 &[("przycisk_pada", &label)],
             ));
         }
@@ -538,7 +538,7 @@ impl App {
 
         // podpis i kolor wskaźnika (app.py tick)
         let off = texts::t(
-            "glowny.wskaznik.wylaczone",
+            "main.gauge.disabled",
             &[(
                 "klawisz_wlaczania",
                 &walklevel_core::input::layout::shown_label(&self.toggle_key),
@@ -549,9 +549,9 @@ impl App {
         let target = frame.target;
         let (mut mode, active, caption) = if offline && direction == "treadmill" {
             let text = if self.link == Link::Streaming {
-                "glowny.wskaznik.czekam"
+                "main.gauge.waiting"
             } else {
-                "glowny.wskaznik.brak_danych"
+                "main.gauge.no-data"
             };
             (GaugeMode::Offline, -1, texts::t(text, &[]))
         } else if !state.enabled {
@@ -569,14 +569,14 @@ impl App {
                     let idle = frame.pad_step == 0 && settings.pad_idle != PadIdle::Slow;
                     let belt = if frame.pad_stopped || (idle && settings.pad_idle == PadIdle::Stop)
                     {
-                        texts::t("glowny.wskaznik.tasma_stoi", &[])
+                        texts::t("main.gauge.belt-stopped", &[])
                     } else {
-                        texts::t("glowny.wskaznik.tasma_kmh", &vars)
+                        texts::t("main.gauge.belt-kmh", &vars)
                     };
                     let caption = match &self.pad_state {
-                        None => texts::t("glowny.wskaznik.pad.brak", &[("tasma", &belt)]),
+                        None => texts::t("main.gauge.pad.none", &[("tasma", &belt)]),
                         Some(_) => texts::t(
-                            "glowny.wskaznik.pad.stan",
+                            "main.gauge.pad.state",
                             &[
                                 ("procent", &format!("{}", (deflection * 100.0).round())),
                                 ("stopien", &(frame.pad_step + 1).to_string()),
@@ -590,7 +590,7 @@ impl App {
                     held_mode(frame.held),
                     settings.training_level as i32,
                     texts::t(
-                        "glowny.wskaznik.trening",
+                        "main.gauge.training",
                         &[
                             ("poziom", &(settings.training_level + 1).to_string()),
                             ("kmh", &kmh),
@@ -599,10 +599,10 @@ impl App {
                 ),
                 "keyboard" => {
                     let (zone, key) = match frame.held {
-                        Held::Run => (2, "glowny.wskaznik.klawisze.bieg"),
-                        Held::Walk => (1, "glowny.wskaznik.klawisze.chod"),
-                        Held::Idle if frame.pad_stopped => (0, "glowny.wskaznik.klawisze.stoi"),
-                        Held::Idle => (0, "glowny.wskaznik.klawisze.bez"),
+                        Held::Run => (2, "main.gauge.keys.run"),
+                        Held::Walk => (1, "main.gauge.keys.walk"),
+                        Held::Idle if frame.pad_stopped => (0, "main.gauge.keys.stopped"),
+                        Held::Idle => (0, "main.gauge.keys.none"),
                     };
                     (held_mode(frame.held), zone, texts::t(key, &vars))
                 }

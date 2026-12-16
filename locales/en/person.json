@@ -1,0 +1,16 @@
+{
+  "@@locale": "en",
+  "person.edit.title": "Edit person",
+  "person.edit.name": "Name",
+  "person.edit.color": "Person colour",
+  "person.edit.remove-about": "Deleting a person deletes their game profiles. Their results stay in the history as “Deleted people”.",
+  "person.edit.remove": "Delete person",
+  "person.removed": "Deleted people",
+  "person.edit.account": "Online account",
+  "person.edit.has-account": "This person has the online account {pseudonim}.",
+  "person.edit.no-account": "This person has no online account. Without an account everything works on this computer.",
+  "person.edit.choose-account": "You can manage the online account when this person is selected.",
+  "person.edit.choose": "Switch to this person",
+  "person.error.last": "The last person cannot be deleted.",
+  "person.error.none": "Add a person first."
+}

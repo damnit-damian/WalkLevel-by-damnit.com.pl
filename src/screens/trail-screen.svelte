@@ -8,7 +8,7 @@
   import WierszSzlaku from './trail/trail-row.svelte';
   import { kmKrotko } from './achievements/achievement-progress';
   import type { Achievement } from '../lib/contract';
-  import { t } from '../lib/texts';
+  import { rarityName, t } from '../lib/texts';
   import { liczba } from '../lib/format';
   import { stan, type PropsEkranu } from '../lib/state.svelte';
 
@@ -56,9 +56,9 @@
   };
 
   function zdanieTu(nastepny: number | null): string {
-    if (nastepny === null) return t('szlak.koniec');
+    if (nastepny === null) return t('trail.end');
     const zostalo = nastepny - kmTeraz;
-    return t('szlak.nastepny', { km: kmKrotko(zostalo), dni: Math.max(1, Math.round(zostalo / 5)) });
+    return t('trail.next', { km: kmKrotko(zostalo), dni: Math.max(1, Math.round(zostalo / 5)) });
   }
 
   let lista = $state<HTMLElement>();
@@ -77,22 +77,22 @@
   });
 </script>
 
-<Strona tytul={t('szlak.tytul')} podpis={poziomy ? t('szlak.km', { km: kmKrotko(kmTeraz) }) : ''}>
+<Strona tytul={t('trail.title')} podpis={poziomy ? t('trail.km', { km: kmKrotko(kmTeraz) }) : ''}>
   <section class="naglowek">
-    <span class="suma">{t('szlak.km', { km: liczba(kmTeraz, 1) })}</span>
-    <span class="opis">{t('szlak.lacznie', { liczba: przebyte, razem: szlak.length })}</span>
+    <span class="suma">{t('trail.km', { km: liczba(kmTeraz, 1) })}</span>
+    <span class="opis">{t('trail.total', { liczba: przebyte, razem: szlak.length })}</span>
   </section>
 
-  <ol class="szlak" bind:this={lista} aria-label={t('szlak.przystanki')}>
+  <ol class="szlak" bind:this={lista} aria-label={t('trail.stops')}>
     {#each wiersze as w, i (w.typ === 'tu' ? 'tu' : w.a.id)}
       {#if w.typ === 'tu'}
-        <WierszSzlaku km={t('szlak.km', { km: kmKrotko(w.km) })} wezel="tu" gora={odcinek(i - 1, i)} dol={odcinek(i, i + 1)}>
-          <p class="tu-jestes hud">{t('szlak.tu_jestes')}</p>
+        <WierszSzlaku km={t('trail.km', { km: kmKrotko(w.km) })} wezel="tu" gora={odcinek(i - 1, i)} dol={odcinek(i, i + 1)}>
+          <p class="tu-jestes hud">{t('trail.you-are-here')}</p>
           <p class="zdanie">{zdanieTu(w.nastepny)}</p>
         </WierszSzlaku>
       {:else}
         <WierszSzlaku
-          km={t('szlak.km', { km: kmKrotko(w.km) })}
+          km={t('trail.km', { km: kmKrotko(w.km) })}
           wezel={w.przebyty ? 'przebyty' : 'przyszly'}
           rzadkosc={w.a.rarity}
           gora={odcinek(i - 1, i)}
@@ -104,11 +104,11 @@
               znak={w.a.mark}
               rozmiar={44}
               zablokowana={!w.przebyty}
-              etykieta={w.przebyty ? t('osiagniecia.zdobyte') : t('poziomy.osiagniecie.do_zdobycia')}
+              etykieta={w.przebyty ? t('achievements.earned') : t('leveling.achievement.to-earn')}
             />
             <div class="tekst">
               <p class="nazwa" title={w.a.name}>{w.a.name}</p>
-              <p class="rzadkosc hud" style:color="var(--rarity-{w.a.rarity}-text)">{t(`rzadkosc.${w.a.rarity}`)}</p>
+              <p class="rzadkosc hud" style:color="var(--rarity-{w.a.rarity}-text)">{rarityName(w.a.rarity)}</p>
               <p class="opis-przystanku" class:przebyty={w.przebyty}>{w.a.flavor}</p>
             </div>
           </div>

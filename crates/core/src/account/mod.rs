@@ -80,7 +80,7 @@ pub const RESERVED_NAMES: [&str; 6] = [
 ];
 /// Komunikat po „Przypomnij hasło” (zawsze ten sam - nie zdradza, czy konto istnieje).
 pub fn remind_message() -> String {
-    t("konto.reset.wyslano", &[])
+    t("account.reset.sent", &[])
 }
 
 static NAME: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(NAME_RE).ok());
@@ -156,14 +156,14 @@ impl KontoError {
 impl From<HistoryError> for KontoError {
     fn from(e: HistoryError) -> Self {
         log::warn!("Konto: błąd historii: {e}");
-        Self::new(KontoErrorKind::Io, &t("historia.niedostepna", &[]), 0)
+        Self::new(KontoErrorKind::Io, &t("history.unavailable", &[]), 0)
     }
 }
 
 impl From<std::io::Error> for KontoError {
     fn from(e: std::io::Error) -> Self {
         log::warn!("Konto: błąd zapisu: {e}");
-        Self::new(KontoErrorKind::Io, &t("konto.blad.zapis", &[]), 0)
+        Self::new(KontoErrorKind::Io, &t("account.error.save", &[]), 0)
     }
 }
 
@@ -174,12 +174,12 @@ pub type Result<T> = std::result::Result<T, KontoError>;
 /// Pusty tekst = poprawny; inaczej podpowiedź do pola.
 pub fn check_name(name: &str) -> String {
     if name != name.trim() {
-        return t("konto.blad.pseudonim_spacje", &[]);
+        return t("account.error.nickname-spaces", &[]);
     }
     let len = name.chars().count();
     if !(NAME_MIN..=NAME_MAX).contains(&len) {
         return t(
-            "konto.blad.pseudonim_dlugosc",
+            "account.error.nickname-length",
             &[
                 ("min", &NAME_MIN.to_string()),
                 ("max", &NAME_MAX.to_string()),
@@ -187,10 +187,10 @@ pub fn check_name(name: &str) -> String {
         );
     }
     if !NAME.as_ref().is_some_and(|re| re.is_match(name)) {
-        return t("konto.blad.pseudonim_znaki", &[]);
+        return t("account.error.nickname-characters", &[]);
     }
     if RESERVED_NAMES.contains(&name.to_lowercase().as_str()) {
-        return t("konto.blad.pseudonim_zarezerwowany", &[]);
+        return t("account.error.nickname-reserved", &[]);
     }
     String::new()
 }
@@ -199,7 +199,7 @@ pub fn check_code(code: &str) -> String {
     if code.trim().chars().count() >= CODE_MIN {
         String::new()
     } else {
-        t("konto.blad.kod", &[])
+        t("account.error.code", &[])
     }
 }
 
@@ -207,14 +207,14 @@ pub fn check_email(email: &str) -> String {
     if EMAIL.as_ref().is_some_and(|re| re.is_match(email.trim())) {
         String::new()
     } else {
-        t("konto.blad.email", &[])
+        t("account.error.email", &[])
     }
 }
 
 pub fn check_password(password: &str) -> String {
     if password.chars().count() < PASSWORD_MIN {
         t(
-            "konto.blad.haslo_krotkie",
+            "account.error.password-short",
             &[("liczba", &PASSWORD_MIN.to_string())],
         )
     } else {
@@ -563,7 +563,7 @@ impl Account {
             return Err(KontoError::invalid_field(
                 "description",
                 &t(
-                    "konto.blad.opis_dlugosc",
+                    "account.error.about-length",
                     &[("liczba", &DESCRIPTION_MAX.to_string())],
                 ),
             ));
@@ -653,7 +653,7 @@ impl Account {
 
     pub fn set_games_visibility(&mut self, value: &str) -> Result<()> {
         if !GAMES_VISIBILITY.contains(&value) {
-            return Err(KontoError::invalid(&t("wspolne.blad_nieznany", &[])));
+            return Err(KontoError::invalid(&t("common.unknown-error", &[])));
         }
         let patch = ProfilePatch {
             games_visibility: Some(value.to_string()),
@@ -667,7 +667,7 @@ impl Account {
 
     pub fn set_profile_visibility(&mut self, value: &str) -> Result<()> {
         if !PROFILE_VISIBILITY.contains(&value) {
-            return Err(KontoError::invalid(&t("wspolne.blad_nieznany", &[])));
+            return Err(KontoError::invalid(&t("common.unknown-error", &[])));
         }
         let patch = ProfilePatch {
             visibility: Some(value.to_string()),
@@ -703,7 +703,7 @@ impl Account {
     /// widocznością i nowszym `zmieniono_utc_s` = `now` (serwer nadpisuje tylko nowszą wersją).
     pub fn set_visibility(&mut self, history: &History, visibility: &str, now: f64) -> Result<()> {
         if !VISIBILITY.contains(&visibility) {
-            return Err(KontoError::invalid(&t("wspolne.blad_nieznany", &[])));
+            return Err(KontoError::invalid(&t("common.unknown-error", &[])));
         }
         self.state.visibility = visibility.to_string();
         self.save()?;
@@ -722,7 +722,7 @@ impl Account {
     /// Status dla znajomych ([`LIVE_STATUS`]); „niewidoczny” czyści stan na serwerze.
     pub fn set_live_status(&mut self, value: &str) -> Result<()> {
         if !LIVE_STATUS.contains(&value) {
-            return Err(KontoError::invalid(&t("wspolne.blad_nieznany", &[])));
+            return Err(KontoError::invalid(&t("common.unknown-error", &[])));
         }
         self.state.set_live_status(value);
         self.save()?;
@@ -769,7 +769,7 @@ impl Account {
         let formatter = serde_json::ser::PrettyFormatter::with_indent(b" ");
         let mut ser = serde_json::Serializer::with_formatter(&mut out, formatter);
         data.serialize(&mut ser)
-            .map_err(|_| KontoError::server(&t("konto.blad.format", &[]), 0))?;
+            .map_err(|_| KontoError::server(&t("account.error.format", &[]), 0))?;
         std::fs::write(&target, out)?;
         Ok(target)
     }

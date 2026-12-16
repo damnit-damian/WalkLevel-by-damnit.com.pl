@@ -72,9 +72,9 @@ pub fn built_in() -> &'static BuiltIn {
     &PACK
 }
 
-/// File of a namespace: kebab-case (profil_online -> profil-online.json).
+/// File of a namespace (namespaces are kebab-case: online-profile -> online-profile.json).
 pub fn namespace_file(namespace: &str) -> String {
-    format!("{}.json", namespace.replace('_', "-"))
+    format!("{namespace}.json")
 }
 
 /// BCP 47 lookup chain without the built-in language: pt-BR -> [pt-BR, pt].
@@ -599,7 +599,7 @@ mod tests {
         let mut files = HashMap::new();
         files.insert(
             format!("{base}/de/app.json"),
-            Ok(r#"{"@@locale":"de","app.wroc":"Zurück","app.wersja":"Version {falsch}","x.y":"?"}"#.to_string()),
+            Ok(r#"{"@@locale":"de","app.back":"Zurück","app.version":"Version {falsch}","x.y":"?"}"#.to_string()),
         );
         files.insert(
             format!("{base}/de/language.json"),
@@ -613,12 +613,12 @@ mod tests {
         assert_eq!(count, 2);
         assert_eq!(steps, built_in().namespaces.len());
         let texts = read_pack(&paths.data.join("locales/de")).unwrap();
-        assert_eq!(texts.get("app.wroc").map(String::as_str), Some("Zurück"));
+        assert_eq!(texts.get("app.back").map(String::as_str), Some("Zurück"));
         assert_eq!(
             texts.get("language.title").map(String::as_str),
             Some("Sprache")
         );
-        assert!(!texts.contains_key("app.wersja"));
+        assert!(!texts.contains_key("app.version"));
         let list = languages(&paths, &[]);
         let de = list.iter().find(|l| l.language.code == "de").unwrap();
         assert_eq!(de.availability, Availability::Downloaded);

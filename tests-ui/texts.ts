@@ -47,11 +47,6 @@ interface SourceText {
   sameEverywhere: boolean;
 }
 
-/** Key from a name on screen: lower case, no Polish letters, spaces -> _. */
-const slug = (s: string) =>
-  s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L')
-    .toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-
 function cells(line: string): string[] {
   const out: string[] = [];
   let current = '';
@@ -88,26 +83,12 @@ function readSourceTexts(): { texts: Map<string, SourceText>; variables: Map<str
     if (section.startsWith('## 0.') || section.startsWith('### 0.') || section.startsWith('## 28.')) continue;
     const [keyCell, before, after, note = ''] = cells(line);
     const text = after === 'bez zmian' ? before : after;
-    const same = SAME_EVERYWHERE.test(note);
-    const range = keyCell.match(/^`([a-z0-9_.-]+)\.[a-z0-9_-]+` … `[a-z0-9_.-]+`$/);
-    const star = keyCell.match(/^`([a-z0-9_.-]+)\.\*`$/);
-    if (range || star) {
-      const parent = (range ?? star)![1];
-      for (const name of before.split(',').map((s) => s.trim())) add(`${parent}.${slug(name)}`, name, note, same);
-      continue;
-    }
     const single = keyCell.match(/^`([a-z0-9_.-]+)`$/);
     if (!single) throw new Error(`Unknown key: ${keyCell}`);
     const key = single[1];
-    // descriptions instead of a text (e.g. „{jeden z ble.powod.*}”, „(nazwy.py: …)”)
+    // descriptions instead of a text (e.g. „{jeden z ble.reason.*}”, „(nazwy.py: …)”)
     if (/^\{jeden z /.test(text) || /^\(`/.test(text)) continue;
-    add(key, text, note, same);
-    // „Analogicznie: Kółko, Kwadrat, …” in the note - siblings of the key
-    const analog = note.match(/^Analogicznie: (.+?)\.?$/);
-    if (analog) {
-      const parent = key.slice(0, key.lastIndexOf('.'));
-      for (const name of analog[1].split(',').map((s) => s.trim())) add(`${parent}.${slug(name)}`, name, '', same);
-    }
+    add(key, text, note, SAME_EVERYWHERE.test(note));
   }
   return { texts, variables };
 }
@@ -137,8 +118,15 @@ function readDefinitionTexts(): Map<string, SourceText> {
 }
 
 export const namespaceOf = (key: string) => key.slice(0, key.indexOf('.'));
-/** File of a namespace: kebab-case name (profil_online -> profil-online.json). */
-export const namespaceFile = (namespace: string) => `${namespace.replace(/_/g, '-')}.json`;
+/** File of a namespace (namespaces are kebab-case: online-profile -> online-profile.json). */
+export const namespaceFile = (namespace: string) => `${namespace}.json`;
+/**
+ * Keys are English kebab-case segments split by dots. Only achievement ids from definicje.json
+ * (shared with the account server) keep their spelling inside `levels.achievement.<id>`.
+ */
+const KEY = /^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)+$/;
+const keyProblem = (key: string) =>
+  KEY.test(key.replace(/^levels\.achievement\.[a-z0-9_]+\./, 'levels.achievement.id.')) ? null : `${key}: keys are English kebab-case (docs/i18n.md)`;
 
 function parse(key: string, text: string, problems: string[]): Part[] | null {
   try {
@@ -262,6 +250,8 @@ export function generate(): Result {
   for (const [key, { text, note }] of keys) {
     const ns = namespaceOf(key);
     if (!ns) problems.push(`${key}: a key needs a namespace (text before the first dot)`);
+    const badKey = keyProblem(key);
+    if (badKey) problems.push(badKey);
     const parts = parse(key, text, problems);
     if (!parts) continue;
     parsed.set(key, parts);

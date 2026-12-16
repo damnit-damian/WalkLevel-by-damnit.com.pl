@@ -42,20 +42,20 @@
   });
 
   const wszyscy = $derived(widok?.everyone ?? false);
-  const podpis = $derived(wiele ? (czyja === 'all' ? t('historia.czyja.wszyscy') : (osoba?.name ?? '')) : '');
+  const podpis = $derived(wiele ? (czyja === 'all' ? t('history.whose.everyone') : (osoba?.name ?? '')) : '');
   const sumy = $derived(widok?.totals ?? null);
   /** Tytuł wykresu z pokazanych danych (nie z wybranego zakresu - do odpowiedzi zostaje stary wykres). */
   const godzinowy = $derived(widok ? widok.chart.hourly : zakres === 'day');
 
   const ZAKRESY: Array<{ wartosc: K.HistoryRange; napis: string }> = [
-    { wartosc: 'day', napis: t('historia.zakres.dzis') },
-    { wartosc: 'week', napis: t('historia.zakres.7') },
-    { wartosc: 'month', napis: t('historia.zakres.30') },
-    { wartosc: 'all', napis: t('historia.zakres.wszystko') },
+    { wartosc: 'day', napis: t('history.range.today') },
+    { wartosc: 'week', napis: t('history.range.7') },
+    { wartosc: 'month', napis: t('history.range.30') },
+    { wartosc: 'all', napis: t('history.range.all') },
   ];
   const CZYJA: Array<{ wartosc: K.HistoryScope; napis: string }> = [
-    { wartosc: 'me', napis: t('historia.czyja.moja') },
-    { wartosc: 'all', napis: t('historia.czyja.wszyscy') },
+    { wartosc: 'me', napis: t('history.whose.mine') },
+    { wartosc: 'all', napis: t('history.whose.everyone') },
   ];
 
   /** Osoba grupy (podział na osoby) - kolor awatara z kontraktu, nazwa z grupy. */
@@ -66,27 +66,27 @@
   }
 </script>
 
-<Strona tytul={t('historia.tytul')} {podpis}>
+<Strona tytul={t('history.title')} {podpis}>
   {#if !stan.people.ready}
-    <p class="info">{t('historia.brak_osoby')}</p>
+    <p class="info">{t('history.no-person')}</p>
   {:else if !stan.history.available}
-    <p class="info">{t('historia.niedostepna')}</p>
+    <p class="info">{t('history.unavailable')}</p>
   {:else}
     <div class="wybor">
       {#if wiele}
-        <Segmentowy etykieta={t('historia.czyja')} opcje={CZYJA} bind:wartosc={czyja} />
+        <Segmentowy etykieta={t('history.whose')} opcje={CZYJA} bind:wartosc={czyja} />
       {/if}
-      <Segmentowy etykieta={t('historia.zakres')} opcje={ZAKRESY} bind:wartosc={zakres} />
+      <Segmentowy etykieta={t('history.range')} opcje={ZAKRESY} bind:wartosc={zakres} />
     </div>
 
     <SiatkaKafelkow>
-      <KafelekStatystyki tytul={t('historia.suma.kroki')} wartosc={sumy ? liczba(sumy.steps) : null} />
-      <KafelekStatystyki tytul={t('historia.suma.dystans')} wartosc={sumy ? zJednostka(sumy.distanceKm, 'km', 2) : null} />
-      <KafelekStatystyki tytul={t('historia.suma.czas')} wartosc={sumy ? czas(sumy.activeS) : null} />
-      <KafelekStatystyki tytul={t('historia.suma.srednio')} wartosc={sumy ? zJednostka(sumy.avgKmh, 'km/h', 1) : null} />
+      <KafelekStatystyki tytul={t('history.totals.steps')} wartosc={sumy ? liczba(sumy.steps) : null} />
+      <KafelekStatystyki tytul={t('history.totals.distance')} wartosc={sumy ? zJednostka(sumy.distanceKm, 'km', 2) : null} />
+      <KafelekStatystyki tytul={t('history.totals.time')} wartosc={sumy ? czas(sumy.activeS) : null} />
+      <KafelekStatystyki tytul={t('history.totals.average')} wartosc={sumy ? zJednostka(sumy.avgKmh, 'km/h', 1) : null} />
     </SiatkaKafelkow>
 
-    <Karta tytul={t(godzinowy ? 'historia.wykres.dzien' : 'historia.wykres.dni')}>
+    <Karta tytul={t(godzinowy ? 'history.chart.day' : 'history.chart.days')}>
       {#if widok}
         <WykresKrokow wykres={widok.chart} {teraz} />
       {:else}
@@ -95,10 +95,10 @@
     </Karta>
 
     {#if widok?.groups.length}
-      <Karta tytul={t(widok.groupKey === 'person' ? 'historia.podzial.osoby' : 'historia.podzial.profile')}>
+      <Karta tytul={t(widok.groupKey === 'person' ? 'history.breakdown.people' : 'history.breakdown.profiles')}>
         <ul class="grupy">
           {#each widok.groups as g (g.name)}
-            {@const [kroki, reszta] = tl('historia.podzial.wiersz', {
+            {@const [kroki, reszta] = tl('history.breakdown.row', {
               kroki: g.totals.steps,
               km: liczba(g.totals.distanceKm, 1),
               czas: czas(g.totals.activeS),
@@ -125,7 +125,7 @@
     <!-- „Jeszcze nie ma sesji” tylko dla zakresu Wszystko - w krótszym zakresie starsze sesje mogą
          być (np. Dziś bez sesji po wczorajszym spacerze), a pusty okres opisuje już wykres -->
     {#if widok && (widok.recent.length || widok.query.range === 'all')}
-      <Karta tytul={t('historia.sesje.tytul')}>
+      <Karta tytul={t('history.sessions.title')}>
         {#if widok.recent.length}
           <ul class="sesje">
             {#each widok.recent as s (s.id)}
@@ -139,7 +139,7 @@
             {/each}
           </ul>
         {:else}
-          <p class="wyciszony opis-karty">{t('historia.sesje.pusto')}</p>
+          <p class="wyciszony opis-karty">{t('history.sessions.empty')}</p>
         {/if}
       </Karta>
     {/if}

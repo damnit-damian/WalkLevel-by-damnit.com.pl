@@ -645,31 +645,31 @@ pub fn default_base_url() -> String {
 /// Błąd pobierania albo dodawania profilu - komunikat dla użytkownika.
 #[derive(Debug, thiserror::Error)]
 pub enum DownloadError {
-    #[error("{}", crate::texts::t("modele.powod.adres", &[]))]
+    #[error("{}", crate::texts::t("models.reason.address", &[]))]
     UnexpectedAddress,
-    #[error("{}", crate::texts::t("modele.powod.przekierowanie", &[]))]
+    #[error("{}", crate::texts::t("models.reason.redirect", &[]))]
     Redirected,
-    #[error("{}", crate::texts::t("modele.powod.brak_listy", &[]))]
+    #[error("{}", crate::texts::t("models.reason.no-list", &[]))]
     NotPublished,
-    #[error("{}", crate::texts::t("modele.powod.kod", &[("kod", &.0.to_string())]))]
+    #[error("{}", crate::texts::t("models.reason.code", &[("kod", &.0.to_string())]))]
     Status(u16),
-    #[error("{}", crate::texts::t("modele.powod.internet", &[]))]
+    #[error("{}", crate::texts::t("models.reason.internet", &[]))]
     Offline,
-    #[error("{}", crate::texts::t("modele.powod.za_duzy", &[]))]
+    #[error("{}", crate::texts::t("models.reason.too-large", &[]))]
     TooLarge,
-    #[error("{}", crate::texts::t("modele.powod.format", &[]))]
+    #[error("{}", crate::texts::t("models.reason.format", &[]))]
     BadIndex,
-    #[error("{}", crate::texts::t("modele.powod.zly_wpis", &[]))]
+    #[error("{}", crate::texts::t("models.reason.bad-entry", &[]))]
     BadEntry,
-    #[error("{}", crate::texts::t("modele.plik.nieczytelny", &[]))]
+    #[error("{}", crate::texts::t("models.file.unreadable", &[]))]
     Unreadable,
-    #[error("{}", crate::texts::t("modele.plik.za_duzy", &[]))]
+    #[error("{}", crate::texts::t("models.file.too-large", &[]))]
     FileTooLarge,
-    #[error("{}", crate::texts::t("modele.plik.zly", &[("szczegoly", .0)]))]
+    #[error("{}", crate::texts::t("models.file.wrong", &[("szczegoly", .0)]))]
     InvalidProfile(String),
-    #[error("{}", crate::texts::t("modele.blad_folder", &[]))]
+    #[error("{}", crate::texts::t("models.folder-error", &[]))]
     NoUserDir,
-    #[error("{}", crate::texts::t("modele.blad_zapisu", &[("szczegoly", &.0.to_string())]))]
+    #[error("{}", crate::texts::t("models.save-error", &[("szczegoly", &.0.to_string())]))]
     Write(std::io::Error),
 }
 
@@ -994,9 +994,9 @@ mod tests {
             let mut expected = case.clone();
             if let Some(obj) = expected.as_object_mut() {
                 obj.remove("hex");
-                // komunikat z 0.5.2 w brzmieniu 0.6.0 (docs/texts.md, modele.*)
+                // komunikat z 0.5.2 w brzmieniu 0.6.0 (docs/texts.md, models.*)
                 if let Some(Value::String(e)) = obj.get_mut("error") {
-                    *e = crate::texts::from_052(e, &["modele."]);
+                    *e = crate::texts::from_052(e, &["models."]);
                 }
             }
             assert_eq!(actual, expected, "{}", String::from_utf8_lossy(&raw));

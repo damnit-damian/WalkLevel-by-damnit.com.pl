@@ -38,7 +38,7 @@
         role="radio"
         class="probka"
         aria-checked={k.name === wartosc}
-        aria-label={t('kolor.probka', { kolor: k.name })}
+        aria-label={t('color.swatch', { kolor: k.name })}
         title={k.name}
         tabindex={k.name === wartosc ? 0 : -1}
         style:--probka={k.dark}

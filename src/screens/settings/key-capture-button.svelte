@@ -27,17 +27,17 @@
 
   const napis = $derived(
     !czeka
-      ? t('klawisz.przycisk', { rola: nazwaRoli, klawisz })
+      ? t('key.button', { rola: nazwaRoli, klawisz })
       : wcisniete
-        ? t('klawisz.czekam_kombinacja', { rola: nazwaRoli, wcisniete })
-        : t('klawisz.czekam', { rola: nazwaRoli }),
+        ? t('key.waiting-combination', { rola: nazwaRoli, wcisniete })
+        : t('key.waiting', { rola: nazwaRoli }),
   );
   const napisy = $derived([
     ...new Set([
       napis,
-      t('klawisz.przycisk', { rola: nazwaRoli, klawisz }),
-      t('klawisz.czekam', { rola: nazwaRoli }),
-      t('klawisz.przycisk', { rola: nazwaRoli, klawisz: kombinacje ? 'Ctrl+Shift+F10' : 'Shift' }),
+      t('key.button', { rola: nazwaRoli, klawisz }),
+      t('key.waiting', { rola: nazwaRoli }),
+      t('key.button', { rola: nazwaRoli, klawisz: kombinacje ? 'Ctrl+Shift+F10' : 'Shift' }),
     ]),
   ]);
 
@@ -105,8 +105,8 @@
     szeroki
     {napis}
     {napisy}
-    etykieta={czeka ? napis : t('klawisz.dostepnosc', { rola: nazwaRoli, klawisz })}
-    title={t('klawisz.podpowiedz')}
+    etykieta={czeka ? napis : t('key.aria', { rola: nazwaRoli, klawisz })}
+    title={t('key.hint')}
     onclick={zacznij}
   />
 </div>

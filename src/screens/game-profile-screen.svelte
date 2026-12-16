@@ -161,7 +161,7 @@
     pracuje = true;
     const id = await wykonaj(
       api.profileCreate({
-        name: nazwa.trim() || t('profil.domyslna_nazwa'),
+        name: nazwa.trim() || t('profile.default-name'),
         color: kolor,
         iconColor: kolorZIkony,
         glyph: znak,
@@ -193,31 +193,31 @@
 </script>
 
 <Strona
-  tytul={nowy ? t('profil.tytul_nowy') : t('profil.tytul_edycja')}
+  tytul={nowy ? t('profile.title-new') : t('profile.title-edit')}
   podpis={nowy ? (osoba?.name ?? '') : (edytowany?.name ?? '')}
 >
   {#if nowy || edytowany}
-    <Karta tytul={t('profil.gra')}>
+    <Karta tytul={t('profile.game')}>
       {#if gra}
         <div class="gra">
           <span class="plik"><Ikona nazwa="plik" rozmiar={20} /></span>
           <span class="gra-tekst">
             <span class="gra-plik jedna-linia dane" title={gra.plik}>{gra.plik}</span>
             {#if gra.folder}
-              <span class="gra-folder jedna-linia" title={gra.folder}>{t('profil.folder_gry', { folder: gra.folder })}</span>
+              <span class="gra-folder jedna-linia" title={gra.folder}>{t('profile.game-folder', { folder: gra.folder })}</span>
             {/if}
           </span>
-          <Przycisk napis={t('profil.zmien')} disabled={pracuje} onclick={() => wskazGre('folder')} />
+          <Przycisk napis={t('profile.change')} disabled={pracuje} onclick={() => wskazGre('folder')} />
         </div>
-        {#if zGry}<p class="podpowiedz">{t('profil.z_gry')}</p>{/if}
+        {#if zGry}<p class="podpowiedz">{t('profile.from-game')}</p>{/if}
       {:else}
-        <p class="podpowiedz">{t('profil.wskaz_opis')}</p>
+        <p class="podpowiedz">{t('profile.browse-about')}</p>
         <div class="rzad szerokie">
-          <Przycisk ikona="folder" napis={t('profil.wskaz_folder')} disabled={pracuje} onclick={() => wskazGre('folder')} />
+          <Przycisk ikona="folder" napis={t('profile.browse-folder')} disabled={pracuje} onclick={() => wskazGre('folder')} />
           <Przycisk
             ikona="plik"
-            napis={t('profil.wskaz_plik')}
-            title={t('profil.wskaz_podpowiedz')}
+            napis={t('profile.browse-file')}
+            title={t('profile.browse-hint')}
             disabled={pracuje}
             onclick={() => wskazGre('file')}
           />
@@ -225,14 +225,14 @@
       {/if}
     </Karta>
 
-    <Karta tytul={t('profil.nazwa')}>
+    <Karta tytul={t('profile.name')}>
       <div class="nazwa">
         <IkonaProfilu kolor={widokKolor} znak={widokZnak} url={widokUrl} />
         <div class="pole">
           <Pole
             bind:wartosc={nazwa}
-            etykietaDostepna={t('profil.nazwa')}
-            podpowiedz={t('profil.nazwa_przyklad')}
+            etykietaDostepna={t('profile.name')}
+            podpowiedz={t('profile.name-example')}
             oninput={wpisanoNazwe}
             onblur={skonczonoNazwe}
             onenter={skonczonoNazwe}
@@ -242,43 +242,43 @@
       {#if !nowy && edytowany && stan.app.accountsEnabled}
         <Przelacznik
           wlaczony={edytowany.online}
-          tytul={t('profil.online')}
-          opis={t('profil.online_opis')}
+          tytul={t('profile.online')}
+          opis={t('profile.online-about')}
           onzmiana={(v) => zmien({ online: v })}
         />
       {/if}
     </Karta>
 
-    <Karta tytul={t('profil.kolor')}>
-      <Paleta wartosc={widokKolor} zIkony={widokZIkony} etykieta={t('profil.kolor')} onzmiana={zmienKolor} />
+    <Karta tytul={t('profile.color')}>
+      <Paleta wartosc={widokKolor} zIkony={widokZIkony} etykieta={t('profile.color')} onzmiana={zmienKolor} />
     </Karta>
 
-    <Karta tytul={t('profil.ikona')}>
-      <SiatkaIkon wartosc={wybranyZnak} etykieta={t('profil.ikona')} onzmiana={zmienZnak} />
+    <Karta tytul={t('profile.icon')}>
+      <SiatkaIkon wartosc={wybranyZnak} etykieta={t('profile.icon')} onzmiana={zmienZnak} />
     </Karta>
 
     {#if nowy}
-      <Karta tytul={t('profil.zacznij_od')}>
+      <Karta tytul={t('profile.start-from')}>
         <Segmentowy
-          etykieta={t('profil.zacznij_od')}
+          etykieta={t('profile.start-from')}
           bind:wartosc={zacznij}
           opcje={[
-            { wartosc: 'kopia', napis: t('profil.zacznij_kopia') },
-            { wartosc: 'domyslne', napis: t('profil.zacznij_domyslne') },
+            { wartosc: 'kopia', napis: t('profile.start-copy') },
+            { wartosc: 'domyslne', napis: t('profile.start-default') },
           ]}
         />
         <p class="podpowiedz warianty">
-          <span class:ukryty={zacznij !== 'kopia'}>{t('profil.zacznij_opis', { profil: aktywnyProfil?.name ?? '' })}</span>
-          <span class:ukryty={zacznij !== 'domyslne'}>{t('profil.zacznij_domyslne_opis')}</span>
+          <span class:ukryty={zacznij !== 'kopia'}>{t('profile.start-about', { profil: aktywnyProfil?.name ?? '' })}</span>
+          <span class:ukryty={zacznij !== 'domyslne'}>{t('profile.start-default-about')}</span>
         </p>
       </Karta>
-      <Przycisk wariant="glowny" szeroki napis={t('profil.utworz')} disabled={pracuje} onclick={utworz} />
+      <Przycisk wariant="glowny" szeroki napis={t('profile.create')} disabled={pracuje} onclick={utworz} />
     {:else}
       <Zapis licznik={zapisano} />
       <div class="rzad">
-        <Przycisk napis={t('profil.duplikuj')} disabled={pracuje} onclick={duplikuj} />
+        <Przycisk napis={t('profile.duplicate')} disabled={pracuje} onclick={duplikuj} />
         {#if (wlasciciel?.profiles.length ?? 0) > 1}
-          <Przycisk wariant="potwierdz" napis={t('profil.usun')} disabled={pracuje} onclick={usun} />
+          <Przycisk wariant="potwierdz" napis={t('profile.remove')} disabled={pracuje} onclick={usun} />
         {/if}
       </div>
     {/if}

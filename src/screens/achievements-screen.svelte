@@ -8,7 +8,7 @@
   import OdznakaRzadkosci from '../lib/ui/rarity-badge.svelte';
   import WierszOsiagniecia from './achievements/achievement-row.svelte';
   import { kmKrotko, type Pozycja } from './achievements/achievement-progress';
-  import { t } from '../lib/texts';
+  import { rarityName, t } from '../lib/texts';
   import * as api from '../lib/api';
   import { stan, ui, idz, wykonaj, type PropsEkranu } from '../lib/state.svelte';
 
@@ -74,7 +74,7 @@
   );
 
   const podpis = $derived(
-    poziomy ? t('osiagniecia.podpis', { liczba: poziomy.earnedCount, razem: poziomy.total }) : '',
+    poziomy ? t('achievements.caption', { liczba: poziomy.earnedCount, razem: poziomy.total }) : '',
   );
 </script>
 
@@ -97,33 +97,33 @@
   {/if}
 {/snippet}
 
-<Strona tytul={t('osiagniecia.tytul')} {podpis}>
+<Strona tytul={t('achievements.title')} {podpis}>
   <div class="ekran-osiagniec" bind:this={tresc}>
     {#if poziomy}
-      <ul class="rzadkosci karta" aria-label={t('osiagniecia.lista_rzadkosci')}>
+      <ul class="rzadkosci karta" aria-label={t('achievements.rarity-list')}>
         {#each rzadkosci as { r, zdobyte, razem } (r)}
-          {@const nazwa = t(`rzadkosc.${r}`)}
-          <li class="rzadkosc" aria-label={t('osiagniecia.rzadkosc_dostepnosc', { rzadkosc: nazwa, liczba: zdobyte, razem })}>
+          {@const nazwa = rarityName(r)}
+          <li class="rzadkosc" aria-label={t('achievements.rarity-aria', { rzadkosc: nazwa, liczba: zdobyte, razem })}>
             <OdznakaRzadkosci rzadkosc={r} liczba={zdobyte} rozmiar={34} zablokowana={zdobyte === 0} />
             <span class="nazwa-rzadkosci hud jedna-linia" style:color="var(--rarity-{r}-text)" aria-hidden="true">{nazwa}</span>
-            <span class="licznik" aria-hidden="true">{t('poziomy.grupa_licznik', { liczba: zdobyte, razem })}</span>
+            <span class="licznik" aria-hidden="true">{t('leveling.group-count', { liczba: zdobyte, razem })}</span>
           </li>
         {/each}
       </ul>
 
-      <Przycisk szeroki napis={t('szlak.tytul_km', { km: kmKrotko(poziomy.km) })} onclick={() => idz('trail')} />
+      <Przycisk szeroki napis={t('trail.title-km', { km: kmKrotko(poziomy.km) })} onclick={() => idz('trail')} />
 
       {#if poziomy.earnedCount === 0}
-        <p class="pusto">{t('poziomy.brak_osiagniec')}</p>
+        <p class="pusto">{t('leveling.no-achievements')}</p>
       {/if}
 
-      {@render grupa(t('poziomy.ostatnie'), ostatnie, false)}
-      {@render grupa(t('poziomy.najblizej'), najblizej, false)}
-      {@render grupa(t('poziomy.pozostale'), pozostale, true)}
+      {@render grupa(t('leveling.recent'), ostatnie, false)}
+      {@render grupa(t('leveling.closest'), najblizej, false)}
+      {@render grupa(t('leveling.remaining'), pozostale, true)}
 
-      <p class="uwaga">{t('poziomy.symulator')}</p>
+      <p class="uwaga">{t('leveling.simulator')}</p>
     {:else}
-      <p class="pusto">{t('poziomy.brak_osiagniec')}</p>
+      <p class="pusto">{t('leveling.no-achievements')}</p>
     {/if}
   </div>
 </Strona>

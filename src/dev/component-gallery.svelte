@@ -16,7 +16,7 @@
   import WierszListy from '../lib/ui/list-row.svelte';
   import Ikona, { IKONY, type NazwaIkony } from '../lib/ui/icon.svelte';
   import { NAZWY_ZNAKOW } from '../lib/ui/badge-glyphs';
-  import { t, tytulIPodpis } from '../lib/texts';
+  import { rarityName, t, tytulIPodpis } from '../lib/texts';
   import { liczba, zJednostka } from '../lib/format';
   import { komunikat, stan, type PropsEkranu } from '../lib/state.svelte';
   import type { Rarity, ThemeChoice, HistoryRange, RankingScope } from '../lib/contract';
@@ -26,8 +26,8 @@
   const RZADKOSCI: Rarity[] = ['pospolite', 'rzadkie', 'epickie', 'heroiczne', 'legendarne'];
   const STATUSY = ['brak', 'skanowanie', 'polaczono', 'ponawiam', 'symulator'] as const;
   const napisyStatusu = [
-    t('glowny.status.brak.akcja'), t('glowny.status.skanowanie.akcja'), t('glowny.status.polaczono.akcja'),
-    t('glowny.status.ponawiam.akcja'), t('glowny.status.symulator.akcja'),
+    t('main.status.none.action'), t('main.status.scanning.action'), t('main.status.connected.action'),
+    t('main.status.retrying.action'), t('main.status.simulator.action'),
   ];
   let status = $state(0);
   let wlaczony = $state(true);
@@ -39,112 +39,112 @@
   let opisZgloszenia = $state('Za');
   let haslo = $state('');
   const poziom = $derived(stan.levels?.level ?? 12);
-  const profile = $derived(tytulIPodpis(t('ustawienia.profile.tytul', { osoba: stan.people.people[0]?.name ?? '' })));
+  const profile = $derived(tytulIPodpis(t('settings.profiles.title', { osoba: stan.people.people[0]?.name ?? '' })));
 </script>
 
-<Strona tytul="Wzornik" podpis={t('app.haslo')}>
+<Strona tytul="Wzornik" podpis={t('app.tagline')}>
   <Karta tytul={profile.tytul} podpis={profile.podpis}>
     <div class="rzad">
-      <Przycisk wariant="glowny" napis={t('zgloszenie.wyslij')} />
-      <Przycisk napis={t('ustawienia.dane.eksport')} />
-      <Przycisk wariant="stop" napis={t('glowny.trening.stop')} />
-      <Przycisk wariant="potwierdz" napis={t('sesja.usun.przycisk')} onclick={() => komunikat(t('sesja.usunieta'))} />
-      <Przycisk wariant="link" napis={t('app.link.prywatnosc')} />
-      <Przycisk disabled napis={t('wspolne.anuluj')} />
-      <Przycisk ikona="dodaj" napis={t('ustawienia.osoby.dodaj_z_kontem')} />
+      <Przycisk wariant="glowny" napis={t('report.send')} />
+      <Przycisk napis={t('settings.data.export')} />
+      <Przycisk wariant="stop" napis={t('main.training.stop')} />
+      <Przycisk wariant="potwierdz" napis={t('session.remove.button')} onclick={() => komunikat(t('session.removed'))} />
+      <Przycisk wariant="link" napis={t('app.link.privacy')} />
+      <Przycisk disabled napis={t('common.cancel')} />
+      <Przycisk ikona="dodaj" napis={t('settings.people.add-with-account')} />
     </div>
     <div class="rzad">
       <Przycisk napisy={napisyStatusu} napis={napisyStatusu[status]} onclick={() => (status = (status + 1) % STATUSY.length)} />
-      <Przycisk wariant="ikona" ikona="ustawienia" etykieta={t('glowny.pasek.ustawienia')} />
-      <Przycisk wariant="ikona" ikona="wykres" etykieta={t('glowny.pasek.historia')} />
+      <Przycisk wariant="ikona" ikona="ustawienia" etykieta={t('main.bar.settings')} />
+      <Przycisk wariant="ikona" ikona="wykres" etykieta={t('main.bar.history')} />
     </div>
   </Karta>
 
   <Karta>
-    <Przelacznik bind:wlaczony tytul={t('ustawienia.wyglad.przycisk')} opis={t('ustawienia.wyglad.przycisk_opis')} />
-    <Przelacznik wlaczony={false} tytul={t('ustawienia.pomoc.logi_bt')} opis={t('ustawienia.pomoc.logi_bt_opis')} />
-    <Przelacznik wlaczony disabled tytul={t('ustawienia.wyglad.duzy_tekst')} opis={t('ustawienia.wyglad.duzy_tekst_opis')} />
+    <Przelacznik bind:wlaczony tytul={t('settings.appearance.button')} opis={t('settings.appearance.button-about')} />
+    <Przelacznik wlaczony={false} tytul={t('settings.help.bt-logs')} opis={t('settings.help.bt-logs-about')} />
+    <Przelacznik wlaczony disabled tytul={t('settings.appearance.large-text')} opis={t('settings.appearance.large-text-about')} />
   </Karta>
 
-  <Karta tytul={t('ustawienia.wyglad.motyw')}>
+  <Karta tytul={t('settings.appearance.theme')}>
     <Segmentowy
-      etykieta={t('ustawienia.wyglad.motyw')}
+      etykieta={t('settings.appearance.theme')}
       bind:wartosc={motyw}
       opcje={[
-        { wartosc: 'system', napis: t('ustawienia.wyglad.motyw.system') },
-        { wartosc: 'light', napis: t('ustawienia.wyglad.motyw.jasny') },
-        { wartosc: 'dark', napis: t('ustawienia.wyglad.motyw.ciemny') },
+        { wartosc: 'system', napis: t('settings.appearance.theme.system') },
+        { wartosc: 'light', napis: t('settings.appearance.theme.light') },
+        { wartosc: 'dark', napis: t('settings.appearance.theme.dark') },
       ]}
     />
     <Segmentowy
-      etykieta={t('historia.zakres')}
+      etykieta={t('history.range')}
       bind:wartosc={zakres}
       opcje={[
-        { wartosc: 'day', napis: t('historia.zakres.dzis') },
-        { wartosc: 'week', napis: t('historia.zakres.7') },
-        { wartosc: 'month', napis: t('historia.zakres.30') },
-        { wartosc: 'all', napis: t('historia.zakres.wszystko') },
+        { wartosc: 'day', napis: t('history.range.today') },
+        { wartosc: 'week', napis: t('history.range.7') },
+        { wartosc: 'month', napis: t('history.range.30') },
+        { wartosc: 'all', napis: t('history.range.all') },
       ]}
     />
     <Segmentowy
-      etykieta={t('ranking.zakres')}
+      etykieta={t('ranking.range')}
       bind:wartosc={ranking}
       opcje={[
-        { wartosc: 'tydzien', napis: t('ranking.zakres.tydzien'), aktywny: true },
-        { wartosc: 'miesiac', napis: t('ranking.zakres.miesiac') },
-        { wartosc: 'razem', napis: t('ranking.zakres.zawsze') },
-        { wartosc: 'poziom', napis: t('ranking.zakres.poziomy') },
+        { wartosc: 'tydzien', napis: t('ranking.range.week'), aktywny: true },
+        { wartosc: 'miesiac', napis: t('ranking.range.month') },
+        { wartosc: 'razem', napis: t('ranking.range.all-time') },
+        { wartosc: 'poziom', napis: t('ranking.range.levels') },
       ]}
     />
     <Segmentowy
-      etykieta={t('historia.czyja')}
+      etykieta={t('history.whose')}
       bind:wartosc={dwa}
       opcje={[
-        { wartosc: 'me', napis: t('historia.czyja.moja') },
-        { wartosc: 'all', napis: t('historia.czyja.wszyscy') },
+        { wartosc: 'me', napis: t('history.whose.mine') },
+        { wartosc: 'all', napis: t('history.whose.everyone') },
       ]}
     />
   </Karta>
 
   <div class="akordeony">
-    <NaglowekAkordeonu ikona="konto" tytul={t('ustawienia.kat.osoby.nazwa')} opis={t('ustawienia.kat.osoby.opis')} wartosc={t('ustawienia.wartosc.osoby', { osoba: 'Damianejro_bardzo_dlugi1', pseudonim: 'Damianejro_bardzo_dlugi1' })} bind:otwarty={otwarte[0]}>
+    <NaglowekAkordeonu ikona="konto" tytul={t('settings.category.people.name')} opis={t('settings.category.people.about')} wartosc={t('settings.value.people', { osoba: 'Damianejro_bardzo_dlugi1', pseudonim: 'Damianejro_bardzo_dlugi1' })} bind:otwarty={otwarte[0]}>
       <Karta>
-        <Przelacznik wlaczony tytul={t('ustawienia.wyglad.na_wierzchu')} opis={t('ustawienia.wyglad.na_wierzchu_opis')} />
+        <Przelacznik wlaczony tytul={t('settings.appearance.on-top')} opis={t('settings.appearance.on-top-about')} />
       </Karta>
     </NaglowekAkordeonu>
-    <NaglowekAkordeonu ikona="pad" tytul={t('ustawienia.kat.sterowanie.nazwa')} opis={t('ustawienia.kat.sterowanie.opis')} wartosc={t('ustawienia.wartosc.sterowanie', { profil: 'Gra o bardzo długiej nazwie, czterdzieści', tryb: t('tryb.trening.nazwa'), klawisz_wlaczania: 'Ctrl+Shift+F8' })} bind:otwarty={otwarte[1]}>
+    <NaglowekAkordeonu ikona="pad" tytul={t('settings.category.control.name')} opis={t('settings.category.control.about')} wartosc={t('settings.value.control', { profil: 'Gra o bardzo długiej nazwie, czterdzieści', tryb: t('mode.training.name'), klawisz_wlaczania: 'Ctrl+Shift+F8' })} bind:otwarty={otwarte[1]}>
       <Karta>
-        <Pole etykieta={t('zgloszenie.opis_etykieta')} podpowiedz={t('zgloszenie.opis_przyklad')} typ="wielowierszowe" bind:wartosc={opisZgloszenia} blad={opisZgloszenia.trim().length < 5 ? t('zgloszenie.blad.krotki', { liczba: 5 - opisZgloszenia.trim().length }) : ''} />
+        <Pole etykieta={t('report.about-label')} podpowiedz={t('report.about-example')} typ="wielowierszowe" bind:wartosc={opisZgloszenia} blad={opisZgloszenia.trim().length < 5 ? t('report.error.too-short', { liczba: 5 - opisZgloszenia.trim().length }) : ''} />
       </Karta>
     </NaglowekAkordeonu>
-    <NaglowekAkordeonu ikona="bieznia" tytul={t('ustawienia.kat.bieznia.nazwa')} opis={t('ustawienia.kat.bieznia.opis')} wartosc="WalkingPad X21 (KS-ST-X21C)" bind:otwarty={otwarte[2]} />
+    <NaglowekAkordeonu ikona="bieznia" tytul={t('settings.category.treadmill.name')} opis={t('settings.category.treadmill.about')} wartosc="WalkingPad X21 (KS-ST-X21C)" bind:otwarty={otwarte[2]} />
   </div>
 
   <Karta>
-    <Pole etykieta={t('konto.pole.email')} podpowiedz="imie@poczta.pl" typ="email" blad={t('konto.blad.email')} />
-    <Pole etykieta={t('konto.pole.haslo')} typ="password" bind:wartosc={haslo} etykietaPokaz={t('konto.pole.haslo')} opis={t('konto.haslo_zasady', { liczba: 10 })} />
-    <Pole etykietaDostepna={t('znajomi.dodaj_pole')} podpowiedz={t('znajomi.dodaj_pole')} />
+    <Pole etykieta={t('account.field.email')} podpowiedz="imie@poczta.pl" typ="email" blad={t('account.error.email')} />
+    <Pole etykieta={t('account.field.password')} typ="password" bind:wartosc={haslo} etykietaPokaz={t('account.field.password')} opis={t('account.password-rules', { liczba: 10 })} />
+    <Pole etykietaDostepna={t('friends.add-field')} podpowiedz={t('friends.add-field')} />
   </Karta>
 
   <SiatkaKafelkow>
-    <KafelekStatystyki tytul={t('glowny.licznik.kroki')} wartosc={liczba(123456)} />
-    <KafelekStatystyki tytul="Kroki/min" etykieta={t('glowny.licznik.kadencja')} wartosc={null} />
-    <KafelekStatystyki tytul={t('glowny.licznik.dystans')} wartosc={zJednostka(1234.56, 'km', 2)} />
-    <KafelekStatystyki tytul={t('glowny.licznik.czas')} wartosc="12 h 05 min" />
+    <KafelekStatystyki tytul={t('main.counter.steps')} wartosc={liczba(123456)} />
+    <KafelekStatystyki tytul="Kroki/min" etykieta={t('main.counter.cadence')} wartosc={null} />
+    <KafelekStatystyki tytul={t('main.counter.distance')} wartosc={zJednostka(1234.56, 'km', 2)} />
+    <KafelekStatystyki tytul={t('main.counter.time')} wartosc="12 h 05 min" />
   </SiatkaKafelkow>
 
-  <Karta tytul={t('poziomy.ranga_wiersz', { poziom, ranga: stan.levels?.rank.name ?? '' })} podpis={t('poziomy.xp', { xp: stan.levels?.xp ?? 0, xp_max: stan.levels?.levelCeilingXp ?? 0 })}>
+  <Karta tytul={t('leveling.rank-row', { poziom, ranga: stan.levels?.rank.name ?? '' })} podpis={t('leveling.xp', { xp: stan.levels?.xp ?? 0, xp_max: stan.levels?.levelCeilingXp ?? 0 })}>
     <div class="odznaki">
-      <OdznakaRzadkosci rzadkosc={rzadkoscPoziomu(poziom)} liczba={poziom} rozmiar={62} etykieta={t('poziomy.ranga_dostepnosc', { poziom, ranga: stan.levels?.rank.name ?? '' })} />
+      <OdznakaRzadkosci rzadkosc={rzadkoscPoziomu(poziom)} liczba={poziom} rozmiar={62} etykieta={t('leveling.rank-aria', { poziom, ranga: stan.levels?.rank.name ?? '' })} />
       <OdznakaRzadkosci rzadkosc="legendarne" liczba={100} rozmiar={62} />
       {#each RZADKOSCI as r, i (r)}
-        <OdznakaRzadkosci rzadkosc={r} znak="korona" rozmiar={44} etykieta={t(`rzadkosc.${r}`)} />
+        <OdznakaRzadkosci rzadkosc={r} znak="korona" rozmiar={44} etykieta={rarityName(r)} />
         <OdznakaRzadkosci rzadkosc={r} znak="stopy" rozmiar={44} zablokowana postep={(i + 1) / 6} />
       {/each}
     </div>
-    <PasekXP wartosc={stan.levels?.levelFraction ?? 0.62} opis={t('poziomy.xp', { xp: stan.levels?.xp ?? 0, xp_max: stan.levels?.levelCeilingXp ?? 0 })} />
-    <PasekXP wartosc={0.4} wysokosc={8} odcinki={0} kolor="var(--rarity-epickie)" opis={t('poziomy.postep.km', { liczba: '12,3', razem: 42 })} />
-    <p class="hud" style:color="var(--rarity-epickie-text)">{t('rzadkosc.epickie')}</p>
+    <PasekXP wartosc={stan.levels?.levelFraction ?? 0.62} opis={t('leveling.xp', { xp: stan.levels?.xp ?? 0, xp_max: stan.levels?.levelCeilingXp ?? 0 })} />
+    <PasekXP wartosc={0.4} wysokosc={8} odcinki={0} kolor="var(--rarity-epickie)" opis={t('leveling.progress.km', { liczba: '12,3', razem: 42 })} />
+    <p class="hud" style:color="var(--rarity-epickie-text)">{t('rarity.epic')}</p>
   </Karta>
 
   <Karta>
@@ -156,11 +156,11 @@
   </Karta>
 
   <div class="lista">
-    <WierszListy tytul="Damianejro_bardzo_dlugi1_bez_spacji" opis={t('ustawienia.osoby.wiersz', { liczba: 6, kroki: 12345, pseudonim: 'Damianejro' })} ikona="konto" wybrany />
-    <WierszListy tytul="Gra o bardzo długiej nazwie, czterdzieści" opis={t('historia.sesje.wiersz', { dzien: t('historia.sesje.dzis'), godzina: '18:20', osoba: 'Damian', profil: 'Skyrim', kroki: 5432, czas: '42 min', kmh: '3,1' })} znak={''} onclick={() => komunikat(t('wspolne.blad_nieznany'), 'error')} />
-    <WierszListy tytul={t('kopia.import.konflikt', { osoba: 'Damian' })} opis={t('kopia.import.polacz_opis')}>
+    <WierszListy tytul="Damianejro_bardzo_dlugi1_bez_spacji" opis={t('settings.people.row', { liczba: 6, kroki: 12345, pseudonim: 'Damianejro' })} ikona="konto" wybrany />
+    <WierszListy tytul="Gra o bardzo długiej nazwie, czterdzieści" opis={t('history.sessions.row', { dzien: t('history.sessions.today'), godzina: '18:20', osoba: 'Damian', profil: 'Skyrim', kroki: 5432, czas: '42 min', kmh: '3,1' })} znak={''} onclick={() => komunikat(t('common.unknown-error'), 'error')} />
+    <WierszListy tytul={t('backup.import.conflict', { osoba: 'Damian' })} opis={t('backup.import.merge-about')}>
       {#snippet koniec()}
-        <Przelacznik etykieta={t('kopia.import.polacz')} wlaczony />
+        <Przelacznik etykieta={t('backup.import.merge')} wlaczony />
       {/snippet}
     </WierszListy>
   </div>
@@ -171,7 +171,7 @@
         <span title={nazwa}><Ikona nazwa={nazwa as NazwaIkony} rozmiar={20} /></span>
       {/each}
     </div>
-    <Przycisk napis={t('app.zapis.zapisano')} onclick={() => komunikat(t('kopia.import.kopia_przed'))} />
+    <Przycisk napis={t('app.save.saved')} onclick={() => komunikat(t('backup.import.backup-before'))} />
   </Karta>
 </Strona>
 

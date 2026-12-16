@@ -324,8 +324,8 @@ fn overlay<'a>(
 
 fn build_popup(app: &AppHandle, dir: PathBuf) -> tauri::Result<WebviewWindow> {
     let title = crate::texts::t(
-        "powiadomienie.tytul_okna",
-        &[("tytul", &crate::texts::t("osiagniecia.tytul", &[]))],
+        "notification.window-title",
+        &[("tytul", &crate::texts::t("achievements.title", &[]))],
     );
     let popup = overlay(app, POPUP, "popup.html", title, dir)
         .inner_size(POPUP_W, POPUP_H)
@@ -337,7 +337,7 @@ fn build_popup(app: &AppHandle, dir: PathBuf) -> tauri::Result<WebviewWindow> {
 }
 
 fn build_bubble(app: &AppHandle, dir: PathBuf) -> tauri::Result<WebviewWindow> {
-    let title = crate::texts::t("dymek.tytul_okna", &[]);
+    let title = crate::texts::t("bubble.window-title", &[]);
     let bubble = overlay(app, BUBBLE, "bubble.html", title, dir)
         .inner_size(BUBBLE_SIZE, BUBBLE_SIZE)
         .build()?;

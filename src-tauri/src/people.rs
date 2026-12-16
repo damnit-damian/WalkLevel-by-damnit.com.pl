@@ -59,7 +59,7 @@ impl App {
         let Some(found) = icons::resolve(path) else {
             return Err(CmdError::new(
                 ErrorCode::NotFound,
-                crate::texts::t("profil.brak_pliku", &[]),
+                crate::texts::t("profile.no-file", &[]),
             ));
         };
         let dir = self.icons_dir();
@@ -126,7 +126,7 @@ impl App {
     fn attach_pick(&mut self, profile_id: &str, pick_id: &str) -> CmdResult<()> {
         let Some(w) = self.picks.remove(pick_id) else {
             return Err(CmdError::invalid(crate::texts::t(
-                "profil.wybierz_ponownie",
+                "profile.choose-again",
                 &[],
             )));
         };
@@ -239,10 +239,7 @@ impl App {
             return Ok(false);
         };
         if !store.remove_person(person_id)? {
-            return Err(CmdError::invalid(crate::texts::t(
-                "osoba.blad.ostatnia",
-                &[],
-            )));
+            return Err(CmdError::invalid(crate::texts::t("person.error.last", &[])));
         }
         if let Some(h) = self.history.as_ref()
             && let Err(e) = h.forget_person(person_id)
@@ -271,7 +268,7 @@ impl App {
 
     pub fn profile_create(&mut self, d: ProfileDraft) -> CmdResult<String> {
         let Some(store) = self.store.as_mut() else {
-            return Err(CmdError::invalid(crate::texts::t("osoba.blad.brak", &[])));
+            return Err(CmdError::invalid(crate::texts::t("person.error.none", &[])));
         };
         let copy = d.copy_from_active.then(|| store.profile().id.clone());
         let id = store
@@ -366,7 +363,7 @@ impl App {
         let Some(store) = self.store.as_mut() else {
             return Err(CmdError::new(
                 ErrorCode::NotFound,
-                crate::texts::t("profil.blad.brak", &[]),
+                crate::texts::t("profile.error.none", &[]),
             ));
         };
         let id = store
@@ -375,7 +372,7 @@ impl App {
             .ok_or_else(|| {
                 CmdError::new(
                     ErrorCode::NotFound,
-                    crate::texts::t("profil.blad.brak", &[]),
+                    crate::texts::t("profile.error.none", &[]),
                 )
             })?;
         self.people_rev += 1;
@@ -389,7 +386,7 @@ impl App {
         };
         if !store.remove_profile(profile_id)? {
             return Err(CmdError::invalid(crate::texts::t(
-                "profil.blad.ostatni",
+                "profile.error.last",
                 &[],
             )));
         }

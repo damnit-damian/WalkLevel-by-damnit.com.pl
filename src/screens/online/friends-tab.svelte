@@ -26,7 +26,7 @@
   const zajete = (a: (typeof konto.busy)[number]) => konto.busy.includes(a);
   const laduje = (co: (typeof online.loading)[number]) => online.loading.includes(co);
 
-  const wyniki = $derived(tytulIPodpis(t('znajomi.moje_wyniki')));
+  const wyniki = $derived(tytulIPodpis(t('friends.my-results')));
   let pokazGry = $state(false);
 
   // --- zaproszenie po pseudonimie ---
@@ -46,11 +46,11 @@
   }
 
   // --- kod na nowe konto ---
-  const [przedKodem, poKodzie] = t('znajomi.kod.kod', { kod: '\u0000' }).split('\u0000');
+  const [przedKodem, poKodzie] = t('friends.code.code', { kod: '\u0000' }).split('\u0000');
   async function kopiujKod(kod: string) {
     try {
       await navigator.clipboard.writeText(kod);
-      komunikat(t('znajomi.kod.skopiowano'));
+      komunikat(t('friends.code.copied'));
     } catch (e) {
       console.error('Schowek niedostępny', e);
     }
@@ -62,8 +62,8 @@
     <KartaPoziomu
       poziom={stan.levels.level}
       xp={stan.levels.xp}
-      podpowiedz={t('znajomi.moj_profil')}
-      etykieta={t('znajomi.moj_profil')}
+      podpowiedz={t('friends.my-profile')}
+      etykieta={t('friends.my-profile')}
       onclick={() => onotworz(konto.userId)}
     />
   {/if}
@@ -71,25 +71,25 @@
   <Karta tytul={wyniki.tytul} podpis={wyniki.podpis}>
     {#if online.stats}
       <p class="wiersz-wynikow">
-        {t('znajomi.moje_wyniki_wiersz', { kroki: online.stats.steps, km: liczba(online.stats.distanceKm, 2), czas: czas(online.stats.activeS) })}
+        {t('friends.my-results-row', { kroki: online.stats.steps, km: liczba(online.stats.distanceKm, 2), czas: czas(online.stats.activeS) })}
       </p>
       {#if online.stats.games?.length}
         <div class="przyciski">
           <Przycisk
-            napisy={[t('znajomi.podzial_pokaz'), t('znajomi.podzial_ukryj')]}
-            napis={pokazGry ? t('znajomi.podzial_ukryj') : t('znajomi.podzial_pokaz')}
+            napisy={[t('friends.breakdown-show'), t('friends.breakdown-hide')]}
+            napis={pokazGry ? t('friends.breakdown-hide') : t('friends.breakdown-show')}
             onclick={() => (pokazGry = !pokazGry)}
           />
         </div>
         {#if pokazGry}<div class="rozwiniete"><ListaGier gry={online.stats.games} /></div>{/if}
       {/if}
     {:else}
-      <p class="wyciszony">{laduje('stats') ? t('online.laduje') : '–'}</p>
+      <p class="wyciszony">{laduje('stats') ? t('online.loading') : '–'}</p>
     {/if}
   </Karta>
 
   {#if online.invitations?.incoming.length}
-    <Karta tytul={t('znajomi.zaproszenia_do_mnie')}>
+    <Karta tytul={t('friends.received-invitations')}>
       <ul class="lista">
         {#each online.invitations.incoming as z (z.id)}
           <li class="zaproszenie">
@@ -98,8 +98,8 @@
               {#if z.createdAt}<span class="kiedy">{data(z.createdAt)}</span>{/if}
             </span>
             <span class="odpowiedz">
-              <Przycisk napis={t('znajomi.odrzuc')} disabled={zajete('answer')} onclick={() => wykonaj(api.onlineInvitationAnswer(z.id, false))} />
-              <Przycisk napis={t('znajomi.przyjmij')} disabled={zajete('answer')} onclick={() => wykonaj(api.onlineInvitationAnswer(z.id, true))} />
+              <Przycisk napis={t('friends.decline')} disabled={zajete('answer')} onclick={() => wykonaj(api.onlineInvitationAnswer(z.id, false))} />
+              <Przycisk napis={t('friends.accept')} disabled={zajete('answer')} onclick={() => wykonaj(api.onlineInvitationAnswer(z.id, true))} />
             </span>
           </li>
         {/each}
@@ -107,20 +107,20 @@
     </Karta>
   {/if}
 
-  <Karta tytul={t('znajomi.lista')} podpis={online.friends?.length ? String(online.friends.length) : ''} podpisZPrawej>
+  <Karta tytul={t('friends.list')} podpis={online.friends?.length ? String(online.friends.length) : ''} podpisZPrawej>
     {#if online.friends === null}
-      <p class="wyciszony">{laduje('friends') ? t('online.laduje') : '–'}</p>
+      <p class="wyciszony">{laduje('friends') ? t('online.loading') : '–'}</p>
     {:else if online.friends.length === 0}
-      <p class="wyciszony">{t('znajomi.pusto')}</p>
+      <p class="wyciszony">{t('friends.empty')}</p>
     {:else}
       <ul class="lista osoby">
         {#each online.friends as f (f.id)}
           <WierszOsoby nazwa={f.name} poziom={f.level} onotworz={() => onotworz(f.id)}>
             {#snippet opis()}
               {#if f.live}
-                <span class="idzie">{t('znajomi.idzie', { kmh: liczba(f.live.kmh, 1), kroki: f.live.steps })}</span>
+                <span class="idzie">{t('friends.walking-now', { kmh: liczba(f.live.kmh, 1), kroki: f.live.steps })}</span>
               {:else}
-                <span class="linia">{t('znajomi.tydzien', { kroki: f.week.steps, czas: czas(f.week.activeS) })}</span>
+                <span class="linia">{t('friends.week', { kroki: f.week.steps, czas: czas(f.week.activeS) })}</span>
               {/if}
             {/snippet}
           </WierszOsoby>
@@ -129,14 +129,14 @@
     {/if}
   </Karta>
 
-  <Karta tytul={t('znajomi.dodaj')}>
-    <p class="opis">{t('znajomi.dodaj_opis')}</p>
+  <Karta tytul={t('friends.add')}>
+    <p class="opis">{t('friends.add-about')}</p>
     <div class="rzad-pola">
       <div class="pole">
         <Pole
           bind:wartosc={pseudonim}
-          etykietaDostepna={t('znajomi.dodaj_pole')}
-          podpowiedz={t('znajomi.dodaj_pole')}
+          etykietaDostepna={t('friends.add-field')}
+          podpowiedz={t('friends.add-field')}
           maxlength={stan.statics.account.nameMax}
           blad={bladZaproszenia}
           oninput={() => (bladZaproszenia = '')}
@@ -145,13 +145,13 @@
       </div>
       <Przycisk
         wariant={glowna ? 'glowny' : 'zwykly'}
-        napis={t('znajomi.zapros')}
+        napis={t('friends.invite')}
         disabled={zajete('invite')}
         onclick={zapros}
       />
     </div>
     {#if online.invitations?.sent.length}
-      <p class="podtytul">{t('znajomi.wyslane')}</p>
+      <p class="podtytul">{t('friends.sent')}</p>
       <ul class="lista">
         {#each online.invitations.sent as z (z.id)}
           <li class="zaproszenie">
@@ -160,7 +160,7 @@
               {#if z.createdAt}<span class="kiedy">{data(z.createdAt)}</span>{/if}
             </span>
             <span class="odpowiedz">
-              <Przycisk napis={t('znajomi.wycofaj')} disabled={zajete('answer')} onclick={() => wykonaj(api.onlineInvitationWithdraw(z.id))} />
+              <Przycisk napis={t('friends.withdraw')} disabled={zajete('answer')} onclick={() => wykonaj(api.onlineInvitationWithdraw(z.id))} />
             </span>
           </li>
         {/each}
@@ -168,18 +168,18 @@
     {/if}
   </Karta>
 
-  <Karta tytul={t('znajomi.kod.tytul')}>
-    <p class="opis">{t('znajomi.kod.opis')}</p>
+  <Karta tytul={t('friends.code.title')}>
+    <p class="opis">{t('friends.code.about')}</p>
     {#if online.regCode}
       <p class="kod-wiersz">{przedKodem}<span class="kod liczba">{online.regCode.code}</span>{poKodzie}</p>
-      <p class="opis">{t('znajomi.kod.zasady')}</p>
+      <p class="opis">{t('friends.code.rules')}</p>
       <div class="przyciski">
-        <Przycisk napis={t('znajomi.kod.kopiuj')} onclick={() => online.regCode && kopiujKod(online.regCode.code)} />
-        <Przycisk napis={t('znajomi.kod.kolejny')} disabled={zajete('regCode')} onclick={() => wykonaj(api.onlineRegistrationCode())} />
+        <Przycisk napis={t('friends.code.copy')} onclick={() => online.regCode && kopiujKod(online.regCode.code)} />
+        <Przycisk napis={t('friends.code.another')} disabled={zajete('regCode')} onclick={() => wykonaj(api.onlineRegistrationCode())} />
       </div>
     {:else}
       <div class="przyciski">
-        <Przycisk napis={t('znajomi.kod.pokaz')} disabled={zajete('regCode')} onclick={() => wykonaj(api.onlineRegistrationCode())} />
+        <Przycisk napis={t('friends.code.show')} disabled={zajete('regCode')} onclick={() => wykonaj(api.onlineRegistrationCode())} />
       </div>
     {/if}
   </Karta>

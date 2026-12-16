@@ -1,0 +1,16 @@
+{
+  "@@locale": "en",
+  "bubble.window-title": "WalkLevel · control",
+  "bubble.aria": "Control: {stan}",
+  "bubble.hint": "Control {stan}\nClick to {akcja}\nRight-click opens the WalkLevel window\nDrag to move",
+  "bubble.state.on": "on",
+  "bubble.state.off": "off",
+  "bubble.hint-on": "Control on\nClick to turn it off\nRight-click opens the WalkLevel window\nDrag to move",
+  "bubble.hint-off": "Control off\nClick to turn it on\nRight-click opens the WalkLevel window\nDrag to move",
+  "bubble.training.higher": "Higher level ({klawisz_szybciej})",
+  "bubble.training.lower": "Lower level ({klawisz_wolniej})",
+  "bubble.training.level": "Level {poziom} of {liczba}",
+  "bubble.training.stop": "Stop",
+  "bubble.training.stop-aria": "Stop the belt and turn control off",
+  "bubble.stop-aria": "Stop the belt"
+}

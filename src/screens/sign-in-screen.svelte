@@ -27,10 +27,10 @@
   const tryb = $derived<AccountFormMode>(parametry.accountMode ?? (zAdresu && TRYBY.includes(zAdresu) ? zAdresu : 'login'));
 
   const TYTULY: Record<AccountFormMode, string> = {
-    login: t('konto.logowanie.tytul'),
-    register: t('konto.rejestracja.tytul'),
-    reset: t('konto.reset.tytul'),
-    registered: t('konto.potwierdz.tytul'),
+    login: t('account.sign-in.title'),
+    register: t('account.sign-up.title'),
+    reset: t('account.reset.title'),
+    registered: t('account.confirm.title'),
   };
 
   const konto = $derived(stan.account);
@@ -76,7 +76,7 @@
   }
 
   async function zaloguj() {
-    bledy = { email: bladEmaila(email, zasady), password: haslo ? '' : t('konto.blad.logowanie') };
+    bledy = { email: bladEmaila(email, zasady), password: haslo ? '' : t('account.error.sign-in') };
     if (bledy.email || bledy.password) return;
     const w = await sprobuj(api.accountLogin(email.trim(), haslo, nowaOsoba));
     bledy = w.pola;
@@ -86,12 +86,12 @@
 
   async function zaloz() {
     bledy = {
-      code: kod.trim().length >= zasady.codeMin ? '' : t('konto.blad.kod'),
+      code: kod.trim().length >= zasady.codeMin ? '' : t('account.error.code'),
       email: bladEmaila(email, zasady),
       name: bladPseudonimu(pseudonim, zasady),
       password: bladHasla(haslo, zasady),
-      password2: haslo === haslo2 ? '' : t('konto.blad.hasla_rozne'),
-      terms: regulamin ? '' : t('konto.blad.regulamin'),
+      password2: haslo === haslo2 ? '' : t('account.error.passwords-differ'),
+      terms: regulamin ? '' : t('account.error.terms'),
     };
     if (Object.values(bledy).some(Boolean)) return;
     const w = await sprobuj(api.accountRegister(kod.trim(), email.trim(), haslo, pseudonim, nowaOsoba));
@@ -114,10 +114,10 @@
   const wyslij = () => (tryb === 'login' ? zaloguj() : tryb === 'register' ? zaloz() : przypomnij());
   const napisy = $derived(
     tryb === 'login'
-      ? [t('konto.przycisk.zaloguj'), t('konto.trwa.logowanie')]
+      ? [t('account.button.sign-in'), t('account.busy.sign-in')]
       : tryb === 'register'
-        ? [t('konto.przycisk.zaloz'), t('konto.trwa.zakladanie')]
-        : [t('konto.reset.wyslij'), t('konto.trwa.wysylanie')],
+        ? [t('account.button.sign-up'), t('account.busy.signing-up')]
+        : [t('account.reset.send'), t('account.busy.sending')],
   );
   const przejdz = (accountMode: AccountFormMode) => () => idz('account', { ...parametry, accountMode });
 </script>
@@ -125,72 +125,72 @@
 <Strona tytul={TYTULY[tryb]}>
   {#if tryb === 'registered'}
     <Karta>
-      <p class="tresc">{t('konto.rejestracja.gotowe')}</p>
+      <p class="tresc">{t('account.sign-up.done')}</p>
       <div class="przyciski">
-        <Przycisk wariant="glowny" napis={t('konto.link.przejdz')} onclick={przejdz('login')} />
+        <Przycisk wariant="glowny" napis={t('account.link.go')} onclick={przejdz('login')} />
       </div>
     </Karta>
   {:else}
     <Karta>
       <form class="formularz" novalidate onsubmit={(e) => { e.preventDefault(); wyslij(); }}>
         {#if tryb === 'reset'}
-          <p class="opis">{t('konto.reset.opis')}</p>
+          <p class="opis">{t('account.reset.about')}</p>
         {:else}
-          <p class="opis dane">{nowaOsoba ? t('konto.nowa_osoba_opis') : t('konto.dla_osoby', { osoba })}</p>
+          <p class="opis dane">{nowaOsoba ? t('account.new-person-about') : t('account.for-person', { osoba })}</p>
         {/if}
 
         {#if tryb === 'register'}
-          <Pole etykieta={t('konto.pole.kod')} bind:wartosc={kod} blad={bledy.code} opis={t('konto.kod_opis')} autocomplete="off" oninput={czysc('code')} />
+          <Pole etykieta={t('account.field.code')} bind:wartosc={kod} blad={bledy.code} opis={t('account.code-about')} autocomplete="off" oninput={czysc('code')} />
         {/if}
-        <Pole etykieta={t('konto.pole.email')} typ="email" autocomplete="email" bind:wartosc={email} blad={bledy.email} oninput={czysc('email')} />
+        <Pole etykieta={t('account.field.email')} typ="email" autocomplete="email" bind:wartosc={email} blad={bledy.email} oninput={czysc('email')} />
         {#if tryb === 'register'}
           <Pole
-            etykieta={t('konto.pole.pseudonim')}
+            etykieta={t('account.field.nickname')}
             bind:wartosc={pseudonim}
             maxlength={zasady.nameMax}
             autocomplete="off"
             blad={bledy.name}
-            opis={t('konto.pseudonim_zasady')}
+            opis={t('account.nickname-rules')}
             oninput={czysc('name')}
           />
         {/if}
         {#if tryb !== 'reset'}
           <Pole
-            etykieta={t('konto.pole.haslo')}
+            etykieta={t('account.field.password')}
             typ="password"
             autocomplete={tryb === 'register' ? 'new-password' : 'current-password'}
             bind:wartosc={haslo}
             blad={bledy.password}
-            opis={tryb === 'register' ? t('konto.haslo_zasady', { liczba: zasady.passwordMin }) : undefined}
-            etykietaPokaz={t('online.pokaz_haslo')}
+            opis={tryb === 'register' ? t('account.password-rules', { liczba: zasady.passwordMin }) : undefined}
+            etykietaPokaz={t('online.show-password')}
             oninput={czysc('password')}
           />
         {/if}
         {#if tryb === 'register'}
           <Pole
-            etykieta={t('konto.pole.haslo2')}
+            etykieta={t('account.field.password-2')}
             typ="password"
             autocomplete="new-password"
             bind:wartosc={haslo2}
             blad={bledy.password2}
-            etykietaPokaz={t('online.pokaz_haslo')}
+            etykietaPokaz={t('online.show-password')}
             oninput={czysc('password2')}
           />
         {/if}
 
         {#if tryb !== 'reset'}
-          <Przelacznik bind:wlaczony={zapamietaj} tytul={t('konto.zapamietaj')} opis={t('konto.zapamietaj_opis')} />
+          <Przelacznik bind:wlaczony={zapamietaj} tytul={t('account.remember')} opis={t('account.remember-about')} />
         {/if}
         {#if tryb === 'register'}
           <div class="regulamin">
             <Przelacznik
               bind:wlaczony={regulamin}
-              tytul={t('konto.regulamin_zgoda')}
-              opis={konto.termsCurrent ? t('konto.regulamin_wersja', { data: wersjaRegulaminu(konto.termsCurrent) }) : undefined}
+              tytul={t('account.terms-consent')}
+              opis={konto.termsCurrent ? t('account.terms-version', { data: wersjaRegulaminu(konto.termsCurrent) }) : undefined}
               onzmiana={() => czysc('terms')()}
             />
             {#if bledy.terms}<p class="blad" role="alert">{bledy.terms}</p>{/if}
-            <Przycisk wariant="link" napis={t('konto.regulamin_czytaj')} title={konto.termsUrl || undefined} onclick={() => wykonaj(api.openLink('regulamin'))} />
+            <Przycisk wariant="link" napis={t('account.terms-read')} title={konto.termsUrl || undefined} onclick={() => wykonaj(api.openLink('regulamin'))} />
           </div>
         {/if}
 
@@ -203,18 +203,18 @@
 
     <div class="linki">
       {#if tryb === 'login'}
-        <Przycisk wariant="link" napis={t('konto.link.nie_pamietam')} onclick={przejdz('reset')} />
-        <Przycisk wariant="link" napis={t('konto.link.zaloz')} onclick={przejdz('register')} />
+        <Przycisk wariant="link" napis={t('account.link.forgot-password')} onclick={przejdz('reset')} />
+        <Przycisk wariant="link" napis={t('account.link.sign-up')} onclick={przejdz('register')} />
       {:else if tryb === 'register'}
-        <Przycisk wariant="link" napis={t('konto.link.mam_konto')} onclick={przejdz('login')} />
+        <Przycisk wariant="link" napis={t('account.link.have-account')} onclick={przejdz('login')} />
       {:else}
-        <Przycisk wariant="link" napis={t('konto.link.do_logowania')} onclick={przejdz('login')} />
+        <Przycisk wariant="link" napis={t('account.link.to-sign-in')} onclick={przejdz('login')} />
       {/if}
     </div>
 
     {#if tryb !== 'reset'}
-      <Karta tytul={t('konto.co_wysylamy.tytul')}>
-        <p class="opis">{t('konto.co_wysylamy')}</p>
+      <Karta tytul={t('account.what-we-send.title')}>
+        <p class="opis">{t('account.what-we-send')}</p>
       </Karta>
     {/if}
   {/if}

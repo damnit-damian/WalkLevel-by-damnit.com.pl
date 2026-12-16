@@ -1,6 +1,6 @@
 //! User-facing texts in the current language (docs/i18n.md). Polish keys and texts come from
 //! docs/texts.md (`npm run texts`), messages are ICU MessageFormat:
-//! `t("glowny.podpowiedz.trening", &[("klawisz_szybciej", "F7"), ("klawisz_wolniej", "F6")])`.
+//! `t("main.hint.training", &[("klawisz_szybciej", "F7"), ("klawisz_wolniej", "F6")])`.
 //! Lookup order: packs of the language and its BCP 47 parents (pt-BR, pt), then the built-in
 //! English pack, which carries Polish texts for keys not translated yet.
 //! Numbers passed as variables are already formatted with [`number`] in the current language.
@@ -333,18 +333,18 @@ mod tests {
     #[test]
     fn substitutes_variables_and_plurals() {
         assert_eq!(
-            t("glowny.osoby.dzis", &[("kroki", "1\u{202f}234")]),
+            t("main.people.today", &[("kroki", "1\u{202f}234")]),
             "dziś 1\u{202f}234 kroki"
         );
-        assert_eq!(t("glowny.osoby.dzis", &[("kroki", "1")]), "dziś 1 krok");
-        assert_eq!(t("glowny.osoby.dzis", &[("kroki", "12")]), "dziś 12 kroków");
+        assert_eq!(t("main.people.today", &[("kroki", "1")]), "dziś 1 krok");
+        assert_eq!(t("main.people.today", &[("kroki", "12")]), "dziś 12 kroków");
         assert_eq!(
-            t("glowny.osoby.dzis", &[("kroki", "2,5")]),
+            t("main.people.today", &[("kroki", "2,5")]),
             "dziś 2,5 kroki"
         );
         // a missing variable stays visible
         assert_eq!(
-            t("glowny.osoby.dzis", &[]),
+            t("main.people.today", &[]),
             "dziś {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}"
         );
     }

@@ -1,0 +1,47 @@
+{
+  "@@locale": "pl",
+  "common.confirm": "Na pewno? Kliknij jeszcze raz",
+  "@common.confirm": {
+    "description": "Napis groźnego przycisku po pierwszym kliknięciu (26.11: zamiast przytrzymania, które nic nie zapowiadało). Po 4 s wraca."
+  },
+  "common.confirm-aria": "{tekst} - kliknij dwa razy, żeby potwierdzić",
+  "@common.confirm-aria": {
+    "description": "Nazwa dostępna groźnego przycisku.",
+    "placeholders": {
+      "tekst": {}
+    }
+  },
+  "common.checked": "zaznaczone / niezaznaczone / zaznaczone częściowo",
+  "@common.checked": {
+    "description": "Dostępność pola wyboru."
+  },
+  "common.edit": "Edytuj",
+  "common.edit-what": "Edytuj: {nazwa}",
+  "@common.edit-what": {
+    "placeholders": {
+      "nazwa": {}
+    }
+  },
+  "common.selected": "{nazwa}, wybrany. {opis}",
+  "@common.selected": {
+    "placeholders": {
+      "nazwa": {},
+      "opis": {}
+    }
+  },
+  "common.cancel": "Anuluj",
+  "common.remove": "Usuń",
+  "common.change": "Zmień",
+  "common.unknown-error": "Coś poszło nie tak. Spróbuj ponownie, a jeśli to wraca, zgłoś problem w Ustawienia > Pomoc i diagnostyka.",
+  "@common.unknown-error": {
+    "description": "Ostatnia deska dla nieprzewidzianych błędów z Rust. Nigdy surowy komunikat wyjątku."
+  },
+  "common.save-error": "Nie udało się zapisać na dysku. Sprawdź, czy jest wolne miejsce, i spróbuj ponownie. ({szczegoly})",
+  "@common.save-error": {
+    "placeholders": {
+      "szczegoly": {
+        "description": "techniczny dopisek z błędu (zawsze na końcu, w nawiasie)"
+      }
+    }
+  }
+}

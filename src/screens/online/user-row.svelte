@@ -35,16 +35,16 @@
 
 <li class="wiersz" class:ja class:z-miejscem={miejsce !== undefined}>
   {#if miejsce !== undefined}
-    <span class="miejsce liczba">{t('ranking.miejsce', { liczba: miejsce })}</span>
+    <span class="miejsce liczba">{t('ranking.place', { liczba: miejsce })}</span>
   {/if}
   {#if poziom === null}
-    <InitialAvatar name={nazwa} label={t('online.poziom_ukryty')} title={t('online.poziom_ukryty')} />
+    <InitialAvatar name={nazwa} label={t('online.level-hidden')} title={t('online.level-hidden')} />
   {:else}
     <OdznakaRzadkosci
       {rzadkosc}
       liczba={poziom}
       rozmiar={34}
-      etykieta={t('poziomy.ranga_dostepnosc', { poziom, ranga: ranga?.name ?? '' })}
+      etykieta={t('leveling.rank-aria', { poziom, ranga: ranga?.name ?? '' })}
     />
   {/if}
   <span class="osoba">
@@ -55,7 +55,7 @@
       {:else}
         <span class="tekst-nazwy jedna-linia" title={nazwa}>{nazwa}</span>
       {/if}
-      {#if ja}<span class="ty">{t('ranking.ty')}</span>{/if}
+      {#if ja}<span class="ty">{t('ranking.you')}</span>{/if}
     </span>
     {#if ranga}
       <span class="ranga hud jedna-linia" style:color="var(--rarity-{rzadkosc}-text)" title={ranga.name}>{ranga.name}</span>

@@ -1,0 +1,46 @@
+{
+  "@@locale": "pl",
+  "log.title": "Dziennik zdarzeń",
+  "log.about": "Gdy coś nie działa, najprościej użyć Ustawienia > Pomoc i diagnostyka > Zgłoś problem. Raport diagnostyczny pomaga, gdy bieżnia się nie łączy.",
+  "@log.about": {
+    "description": "Zamiast „wyślij plik z folderu logs” (nie wiadomo, dokąd)."
+  },
+  "log.aria": "Dziennik zdarzeń",
+  "log.folder": "Otwórz folder dziennika",
+  "log.report": "Zapisz raport diagnostyczny",
+  "log.report-busy": "Zbieram raport, to potrwa ok. 30 s…",
+  "log.report-ready": "Raport zapisany. Dołączy się sam do następnego zgłoszenia.",
+  "@log.report-ready": {
+    "description": "Dziś „Raport: Raport gotowy” (zdublowane słowo)."
+  },
+  "log.report-error": "Nie udało się zebrać raportu. Sprawdź, czy Bluetooth jest włączony.",
+  "log.report-no-treadmill": "Raport nie znalazł bieżni. Włącz ją i zamknij jej aplikację w telefonie.",
+  "@log.report-no-treadmill": {
+    "description": "Ostatni wiersz raportu widoczny jako stan."
+  },
+  "log.caption": "Na żywo · {liczba} {liczba, plural, one {wpis} few {wpisy} many {wpisów} other {wpisy}}",
+  "@log.caption": {
+    "description": "Podpis tytułu strony; najwyżej 500 ostatnich wpisów.",
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "log.empty": "Dziennik jest pusty. Wpisy pojawią się tutaj, gdy coś się wydarzy.",
+  "@log.empty": {
+    "description": "W miejscu listy wpisów."
+  },
+  "log.copy": "Kopiuj dziennik",
+  "@log.copy": {
+    "description": "Przycisk: wszystkie wpisy z listy do schowka."
+  },
+  "log.copied": "Skopiowano dziennik. Możesz go wkleić do wiadomości.",
+  "@log.copied": {
+    "description": "Komunikat na dole okna."
+  },
+  "log.copy-error": "Nie udało się skopiować dziennika. Zaznacz wpisy myszą i naciśnij Ctrl+C.",
+  "@log.copy-error": {
+    "description": "Komunikat na dole okna, gdy schowek jest niedostępny."
+  }
+}

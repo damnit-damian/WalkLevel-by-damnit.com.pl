@@ -73,7 +73,7 @@ function powiadomONowych(lista: Friend[] | null) {
   const teraz = new Set(lista.filter((f) => f.live).map((f) => f.id));
   if (chodzili && stan.settings.friendsNotify) {
     const nowi = lista.filter((f) => f.live && !chodzili?.has(f.id));
-    if (nowi.length) komunikat(nowi.map((f) => t('panel.zaczyna', { pseudonim: f.name })).join(' '));
+    if (nowi.length) komunikat(nowi.map((f) => t('panel.started-walking', { pseudonim: f.name })).join(' '));
   }
   chodzili = teraz;
 }

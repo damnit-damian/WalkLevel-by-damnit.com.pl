@@ -83,7 +83,7 @@ function naBlad(komenda: string, e: unknown): K.CmdError {
   // surowy komunikat dla gracza.
   console.error('Błąd komendy', e);
   logUiError('command', `${komenda}: ${describeError(e)}`);
-  const blad: K.CmdError = { code: 'server', message: t('wspolne.blad_nieznany') };
+  const blad: K.CmdError = { code: 'server', message: t('common.unknown-error') };
   loggedErrors.add(blad);
   return blad;
 }

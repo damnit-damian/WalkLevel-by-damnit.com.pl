@@ -39,7 +39,7 @@ fn close(a: f64, b: f64) -> bool {
 
 /// Tekst z fixtury 0.5.2 w brzmieniu 0.6.0 (docs/texts.md).
 fn old(text: &str) -> String {
-    walklevel_core::texts::from_052(text, &["klawisz.", "pad."])
+    walklevel_core::texts::from_052(text, &["key.", "pad."])
 }
 
 #[test]

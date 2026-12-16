@@ -1,0 +1,16 @@
+{
+  "@@locale": "en",
+  "online-people.search-field": "Search by username",
+  "online-people.search": "Search",
+  "online-people.title": "People with an account",
+  "online-people.previous": "Previous page",
+  "online-people.next": "Next page",
+  "online-people.page": "page {liczba}",
+  "online-people.empty": "No one has this username. Check the spelling.",
+  "online-people.row": "this week: {kroki} {kroki, plural, one {step} other {steps}} · place {liczba}",
+  "online-people.invite": "Invite",
+  "online-people.about": "The list shows only people who show their profile to everyone. No one sees e-mail addresses.",
+  "online-people.empty-list": "No one is on the list yet.",
+  "online-people.row-no-place": "this week: {kroki} {kroki, plural, one {step} other {steps}}",
+  "online-people.sent": "Sent"
+}

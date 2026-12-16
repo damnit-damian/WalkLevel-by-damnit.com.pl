@@ -1,15 +1,12 @@
 {
   "@@locale": "pl",
-  "pad.ps.krzyzyk": "Krzyżyk",
-  "@pad.ps.krzyzyk": {
-    "description": "Analogicznie: Kółko, Kwadrat, Trójkąt, Create, Options, Panel dotykowy."
-  },
-  "pad.ps.kolko": "Kółko",
-  "pad.ps.kwadrat": "Kwadrat",
-  "pad.ps.trojkat": "Trójkąt",
+  "pad.ps.cross": "Krzyżyk",
+  "pad.ps.circle": "Kółko",
+  "pad.ps.square": "Kwadrat",
+  "pad.ps.triangle": "Trójkąt",
   "pad.ps.create": "Create",
   "pad.ps.options": "Options",
-  "pad.ps.panel_dotykowy": "Panel dotykowy",
+  "pad.ps.touchpad": "Panel dotykowy",
   "pad.ps.l3": "L3 (wciśnięcie lewej gałki)",
   "pad.ps.r3": "R3 (wciśnięcie prawej gałki)",
   "pad.xbox.ls": "LS (wciśnięcie lewej gałki)",
@@ -23,9 +20,9 @@
   "pad.xbox.y": "Y",
   "pad.xbox.lb": "LB",
   "pad.xbox.rb": "RB",
-  "pad.strzalki": "Strzałka w górę / w dół / w lewo / w prawo",
-  "pad.przycisk_nr": "Przycisk {liczba}",
-  "@pad.przycisk_nr": {
+  "pad.arrows": "Strzałka w górę / w dół / w lewo / w prawo",
+  "pad.button-number": "Przycisk {liczba}",
+  "@pad.button-number": {
     "description": "Nieznany pad.",
     "placeholders": {
       "liczba": {
@@ -33,8 +30,8 @@
       }
     }
   },
-  "pad.nazwa.xbox": "Pad Xbox {liczba}",
-  "@pad.nazwa.xbox": {
+  "pad.name.xbox": "Pad Xbox {liczba}",
+  "@pad.name.xbox": {
     "description": "Bez „XInput”.",
     "placeholders": {
       "liczba": {
@@ -42,9 +39,9 @@
       }
     }
   },
-  "pad.nazwa.ps": "Pad PlayStation",
-  "pad.nazwa.ps_model": "{model} (Bluetooth/USB)",
-  "@pad.nazwa.ps_model": {
+  "pad.name.ps": "Pad PlayStation",
+  "pad.name.ps-model": "{model} (Bluetooth/USB)",
+  "@pad.name.ps-model": {
     "description": "DualSense, DualSense Edge, DualShock 4.",
     "placeholders": {
       "model": {
@@ -52,16 +49,16 @@
       }
     }
   },
-  "pad.nazwa.ogolna": "Pad {liczba}",
-  "@pad.nazwa.ogolna": {
+  "pad.name.generic": "Pad {liczba}",
+  "@pad.name.generic": {
     "placeholders": {
       "liczba": {
         "description": "liczby ogólne"
       }
     }
   },
-  "pad.brak": "brak",
-  "@pad.brak": {
+  "pad.none": "brak",
+  "@pad.none": {
     "description": "Gdy nie przypisano przycisku."
   }
 }

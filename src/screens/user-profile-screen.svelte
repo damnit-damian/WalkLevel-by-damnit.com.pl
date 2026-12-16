@@ -47,7 +47,7 @@
     return lista.every((x) => x.earnedAt !== null) ? wynik.sort((p, q) => (q.kiedy ?? 0) - (p.kiedy ?? 0)) : wynik;
   });
   const osiagnieciaNaglowek = $derived(
-    tytulIPodpis(t('poziomy.osiagniecia_tytul', { liczba: zdobyte?.length ?? 0, razem: defs.achievements.length })),
+    tytulIPodpis(t('leveling.achievements-title', { liczba: zdobyte?.length ?? 0, razem: defs.achievements.length })),
   );
 
   // Rozwinięcie listy, zaproszenie i usunięcie - stan lokalny jednego otwartego profilu
@@ -73,16 +73,16 @@
     if (wynik) usunieto = true;
   }
 
-  const wiersz = (s: PeriodTotals) => t('profil_online.wiersz', { kroki: s.steps, km: liczba(s.distanceKm, 2), czas: czas(s.activeS) });
-  const sesje = (s: PeriodTotals) => (s.sessions === null ? '' : t('profil_online.sesje', { liczba: s.sessions }));
-  const gry = $derived(tytulIPodpis(t('profil_online.gry')));
+  const wiersz = (s: PeriodTotals) => t('online-profile.row', { kroki: s.steps, km: liczba(s.distanceKm, 2), czas: czas(s.activeS) });
+  const sesje = (s: PeriodTotals) => (s.sessions === null ? '' : t('online-profile.sessions', { liczba: s.sessions }));
+  const gry = $derived(tytulIPodpis(t('online-profile.games')));
 </script>
 
-<Strona tytul={t('profil_online.tytul')} podpis={osoba?.name ?? ''}>
+<Strona tytul={t('online-profile.title')} podpis={osoba?.name ?? ''}>
   {#if !osoba}
-    <p class="opis uwaga">{stan.online.loading.includes('person') ? t('online.laduje') : '–'}</p>
+    <p class="opis uwaga">{stan.online.loading.includes('person') ? t('online.loading') : '–'}</p>
   {:else}
-    {#if osoba.me}<p class="opis uwaga">{t('profil_online.moj_opis')}</p>{/if}
+    {#if osoba.me}<p class="opis uwaga">{t('online-profile.my-about')}</p>{/if}
 
     {#if poziom !== null}
       <KartaPoziomu {poziom} {xp} rozmiar={70} podpowiedz={ranga?.about ?? ''} />
@@ -91,7 +91,7 @@
     {#if zdobyte}
       <Karta tytul={osiagnieciaNaglowek.tytul} podpis={osiagnieciaNaglowek.podpis}>
         {#if zdobyte.length === 0}
-          <p class="opis">{t('profil_online.brak_osiagniec')}</p>
+          <p class="opis">{t('online-profile.no-achievements')}</p>
         {:else}
           <ul class="osiagniecia">
             {#each wszystkie ? zdobyte : zdobyte.slice(0, NA_START) as z (z.a.id)}
@@ -99,7 +99,7 @@
             {/each}
           </ul>
           {#if !wszystkie && zdobyte.length > NA_START}
-            <Przycisk szeroki napis={t('poziomy.pokaz_wszystkie', { liczba: zdobyte.length })} onclick={() => (wszystkie = true)} />
+            <Przycisk szeroki napis={t('leveling.show-all', { liczba: zdobyte.length })} onclick={() => (wszystkie = true)} />
           {/if}
         {/if}
       </Karta>
@@ -108,19 +108,19 @@
     <Karta>
       <ul class="fakty">
         {#if osoba.description}<li class="opis-znajomego dane">{osoba.description}</li>{/if}
-        {#if osoba.since}<li>{t('profil_online.od', { data: data(osoba.since) })}</li>{/if}
-        {#if poziom === null && !osoba.me}<li>{t('online.poziom_ukryty')}</li>{/if}
-        {#if osoba.treadmillModel}<li class="dane">{t('profil_online.bieznia', { model: osoba.treadmillModel })}</li>{/if}
-        {#if !osoba.me}<li>{znajomy ? t('profil_online.znajomy') : t('profil_online.nieznajomy')}</li>{/if}
+        {#if osoba.since}<li>{t('online-profile.since', { data: data(osoba.since) })}</li>{/if}
+        {#if poziom === null && !osoba.me}<li>{t('online.level-hidden')}</li>{/if}
+        {#if osoba.treadmillModel}<li class="dane">{t('online-profile.treadmill', { model: osoba.treadmillModel })}</li>{/if}
+        {#if !osoba.me}<li>{znajomy ? t('online-profile.friend') : t('online-profile.stranger')}</li>{/if}
       </ul>
       {#if !osoba.me}
         <div class="przyciski">
           {#if znajomy}
-            <Przycisk wariant="potwierdz" napis={t('znajomi.usun')} disabled={zajete('removeFriend')} onclick={() => usun(osoba.id)} />
+            <Przycisk wariant="potwierdz" napis={t('friends.remove')} disabled={zajete('removeFriend')} onclick={() => usun(osoba.id)} />
           {:else}
             <Przycisk
-              napisy={[t('osoby_online.zapros'), t('osoby_online.wyslano')]}
-              napis={zaproszono ? t('osoby_online.wyslano') : t('osoby_online.zapros')}
+              napisy={[t('online-people.invite'), t('online-people.sent')]}
+              napis={zaproszono ? t('online-people.sent') : t('online-people.invite')}
               disabled={zaproszono || zajete('invite')}
               onclick={() => zapros(osoba.id)}
             />
@@ -130,32 +130,32 @@
     </Karta>
 
     {#if osoba.today}
-      <Karta tytul={t('profil_online.dzis')} podpis={sesje(osoba.today)} podpisZPrawej>
+      <Karta tytul={t('online-profile.today')} podpis={sesje(osoba.today)} podpisZPrawej>
         <p class="wynik">{wiersz(osoba.today)}</p>
       </Karta>
     {/if}
     {#if osoba.week}
-      <Karta tytul={t('profil_online.7dni')} podpis={sesje(osoba.week)} podpisZPrawej>
+      <Karta tytul={t('online-profile.7-days')} podpis={sesje(osoba.week)} podpisZPrawej>
         <p class="wynik">{wiersz(osoba.week)}</p>
       </Karta>
     {/if}
     {#if osoba.total}
-      <Karta tytul={t('profil_online.razem')} podpis={sesje(osoba.total)} podpisZPrawej>
+      <Karta tytul={t('online-profile.total')} podpis={sesje(osoba.total)} podpisZPrawej>
         <p class="wynik">{wiersz(osoba.total)}</p>
       </Karta>
     {/if}
 
     <Karta tytul={gry.tytul} podpis={gry.podpis}>
       {#if osoba.gamesHidden}
-        <p class="opis">{t('profil_online.gry_ukryte')}</p>
+        <p class="opis">{t('online-profile.games-hidden')}</p>
       {:else if osoba.games?.length || osoba.otherGames}
         <div class="gry"><ListaGier gry={osoba.games ?? []} inne={osoba.otherGames} /></div>
       {:else}
-        <p class="opis">{t('profil_online.gry_brak')}</p>
+        <p class="opis">{t('online-profile.no-games')}</p>
       {/if}
     </Karta>
 
-    <p class="opis uwaga">{osoba.me ? t('profil_online.moje_ukryte') : t('profil_online.cudze_ukryte')}</p>
+    <p class="opis uwaga">{osoba.me ? t('online-profile.mine-hidden') : t('online-profile.others-hidden')}</p>
   {/if}
 </Strona>
 

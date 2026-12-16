@@ -47,12 +47,12 @@
   const ileChodzi = $derived(wszyscy.filter((f) => f.live).length);
   const podpis = $derived(
     !konto.loggedIn
-      ? t('panel.bez_konta')
+      ? t('panel.no-account')
       : online.friends === null
         ? ''
         : ileChodzi
-        ? t('panel.chodza', { liczba: ileChodzi, razem: wszyscy.length })
-        : t('panel.na_liscie', { liczba: wszyscy.length }),
+        ? t('panel.walking-count', { liczba: ileChodzi, razem: wszyscy.length })
+        : t('panel.on-list', { liczba: wszyscy.length }),
   );
   const zaproszenia = $derived(fraza.trim() ? [] : (online.invitations?.incoming ?? []));
   const doZaproszenia = $derived.by(() => {
@@ -111,7 +111,7 @@
   function usun(f: Friend) {
     ukryci.add(f.id);
     komunikatPanelu(
-      t('panel.usunieto', { pseudonim: f.name }),
+      t('panel.removed', { pseudonim: f.name }),
       () => ukryci.delete(f.id),
       () => {
         void wykonaj(api.onlineFriendRemove(f.id)).finally(() => ukryci.delete(f.id));
@@ -132,7 +132,7 @@
       const byl = poziomy.get(f.id);
       poziomy.set(f.id, Math.max(byl ?? n, n));
       if (byl !== undefined && n > byl) {
-        komunikatPanelu(t('panel.osoba', { pseudonim: f.name, poziom: n, ranga: rangaPoziomu(defs, n)?.name ?? '' }));
+        komunikatPanelu(t('panel.person', { pseudonim: f.name, poziom: n, ranga: rangaPoziomu(defs, n)?.name ?? '' }));
       }
     }
   });
@@ -177,7 +177,7 @@
 
   // zwinięcie / rozwinięcie z przejściem bez drgań (lib/friends-panel.svelte.ts)
   const zwin = () => zmienPanel('friendsPanelCollapsed', !waski);
-  const tytulZwijania = $derived(waski ? t('panel.rozwin') : t('panel.zwin'));
+  const tytulZwijania = $derived(waski ? t('panel.expand') : t('panel.collapse'));
   const onRight = $derived(ukladPanelu.strona === 'right');
 </script>
 
@@ -187,12 +187,12 @@
   </button>
 {/snippet}
 
-<aside class="panel" class:waski class:right={onRight} bind:this={panel} aria-label={t('panel.tytul')}>
+<aside class="panel" class:waski class:right={onRight} bind:this={panel} aria-label={t('panel.title')}>
   <header class="naglowek">
     {#if waski}
       {@render collapseButton()}
       {#if konto.loggedIn && ileChodzi}
-        {@const walking = t('panel.pasek_licznik', { liczba: ileChodzi })}
+        {@const walking = t('panel.bar-count', { liczba: ileChodzi })}
         <span class="walking-count" role="img" aria-label={walking} title={walking}>
           <span class="status-dot"></span><span class="liczba">{ileChodzi}</span>
         </span>
@@ -201,12 +201,12 @@
       <!-- the collapse button sits at the edge next to the main column, where the strip has it -->
       {#if onRight}{@render collapseButton()}{/if}
       <div class="tytul">
-        <h2>{t('panel.tytul')}</h2>
+        <h2>{t('panel.title')}</h2>
         <p class="jedna-linia" title={podpis}>{podpis}</p>
       </div>
       <div class="ikony">
         {#if konto.loggedIn}
-          <button type="button" class="ib" aria-expanded={szukaj} aria-label={t('panel.szukaj')} title={t('panel.szukaj')} onclick={przelaczSzukaj}>
+          <button type="button" class="ib" aria-expanded={szukaj} aria-label={t('panel.search')} title={t('panel.search')} onclick={przelaczSzukaj}>
             <Ikona nazwa="dodaj" />
           </button>
         {/if}
@@ -218,9 +218,9 @@
   {#if !konto.loggedIn}
     {#if !waski}
       <div class="bez-konta">
-        <p>{t('panel.bez_konta_opis')}</p>
-        <p>{t('panel.bez_konta_opis2')}</p>
-        <Przycisk szeroki napis={t('panel.konto')} onclick={() => idz('account', { accountMode: 'login' })} />
+        <p>{t('panel.no-account-about')}</p>
+        <p>{t('panel.no-account-about-2')}</p>
+        <Przycisk szeroki napis={t('panel.account')} onclick={() => idz('account', { accountMode: 'login' })} />
       </div>
     {/if}
   {:else}
@@ -229,8 +229,8 @@
         <Pole
           bind:wartosc={fraza}
           typ="search"
-          etykietaDostepna={t('panel.pole_dostepnosc')}
-          podpowiedz={t('panel.pole')}
+          etykietaDostepna={t('panel.field-aria')}
+          podpowiedz={t('panel.field')}
           maxlength={stan.statics.account.nameMax}
           autocomplete="off"
           blad={bladZaproszenia}
@@ -238,19 +238,19 @@
           onenter={zapros}
         />
         {#if doZaproszenia}
-          <Przycisk szeroki napis={t('panel.zapros', { pseudonim: doZaproszenia })} disabled={konto.busy.includes('invite')} onclick={zapros} />
+          <Przycisk szeroki napis={t('panel.invite', { pseudonim: doZaproszenia })} disabled={konto.busy.includes('invite')} onclick={zapros} />
         {:else}
-          <p class="podpowiedz">{t('panel.pole_opis')}</p>
+          <p class="podpowiedz">{t('panel.field-about')}</p>
         {/if}
       </div>
     {/if}
 
     <div class="lista">
       {#if zaproszenia.length}
-        {#if !waski}<p class="grupa">{t('znajomi.zaproszenia_do_mnie')}</p>{/if}
+        {#if !waski}<p class="grupa">{t('friends.received-invitations')}</p>{/if}
         {#each zaproszenia as z (z.id)}
           {#if waski}
-            <button type="button" class="zapr-waski" title={`${z.person.name} · ${t('panel.zaprasza')}`} onclick={zwin}>
+            <button type="button" class="zapr-waski" title={`${z.person.name} · ${t('panel.invites')}`} onclick={zwin}>
               <OdznakaRzadkosci rzadkosc="pospolite" liczba="?" rozmiar={34} />
             </button>
           {:else}
@@ -258,13 +258,13 @@
               <InitialAvatar name={z.person.name} />
               <span class="tresc">
                 <span class="nick jedna-linia dane" title={z.person.name}>{z.person.name}</span>
-                <span class="linia">{t('panel.zaprasza')}</span>
+                <span class="linia">{t('panel.invites')}</span>
               </span>
               <span class="odpowiedz">
-                <button type="button" class="ib mala" aria-label={t('znajomi.odrzuc')} title={t('znajomi.odrzuc')} disabled={konto.busy.includes('answer')} onclick={() => wykonaj(api.onlineInvitationAnswer(z.id, false))}>
+                <button type="button" class="ib mala" aria-label={t('friends.decline')} title={t('friends.decline')} disabled={konto.busy.includes('answer')} onclick={() => wykonaj(api.onlineInvitationAnswer(z.id, false))}>
                   <Ikona nazwa="zamknij" rozmiar={14} />
                 </button>
-                <button type="button" class="ib mala" aria-label={t('znajomi.przyjmij')} title={t('znajomi.przyjmij')} disabled={konto.busy.includes('answer')} onclick={() => wykonaj(api.onlineInvitationAnswer(z.id, true))}>
+                <button type="button" class="ib mala" aria-label={t('friends.accept')} title={t('friends.accept')} disabled={konto.busy.includes('answer')} onclick={() => wykonaj(api.onlineInvitationAnswer(z.id, true))}>
                   <Ikona nazwa="zaznacz" rozmiar={14} />
                 </button>
               </span>
@@ -275,14 +275,14 @@
       {/if}
 
       {#if chodza.length}
-        {#if !waski}<p class="grupa">{t('panel.chodza_teraz', { liczba: chodza.length })}</p>{/if}
+        {#if !waski}<p class="grupa">{t('panel.walking-now', { liczba: chodza.length })}</p>{/if}
         {#each chodza as f (f.id)}
           <WierszZnajomego {f} {waski} rozwiniety={menu?.f.id === f.id} onotworz={otworz} onmenu={otworzMenu} />
         {/each}
         {#if waski && pozostali.length}<span class="rozdzielacz"></span>{/if}
       {/if}
       {#if pozostali.length}
-        {#if !waski}<p class="grupa">{t('panel.pozostali', { liczba: pozostali.length })}</p>{/if}
+        {#if !waski}<p class="grupa">{t('panel.others', { liczba: pozostali.length })}</p>{/if}
         {#each pozostali as f (f.id)}
           <WierszZnajomego {f} {waski} rozwiniety={menu?.f.id === f.id} onotworz={otworz} onmenu={otworzMenu} />
         {/each}
@@ -291,7 +291,7 @@
         <div class="blad-panelu">
           <KartaBledu
             zwarta
-            tytul={t('online.blad.znajomi')}
+            tytul={t('online.error.friends')}
             opis={znajomi.blad}
             ponowiZa={znajomi.nastepna ? (znajomi.nastepna - znajomi.teraz) / 1000 : null}
             onponow={() => odswiezZnajomych(true)}
@@ -299,7 +299,7 @@
         </div>
       {/if}
       {#if !waski && online.friends !== null && !chodza.length && !pozostali.length}
-        <p class="podpowiedz pusto">{fraza.trim() ? t('panel.nikt', { fraza: fraza.trim() }) : t('panel.pusto')}</p>
+        <p class="podpowiedz pusto">{fraza.trim() ? t('panel.nobody', { fraza: fraza.trim() }) : t('panel.empty')}</p>
       {/if}
     </div>
 
@@ -316,7 +316,7 @@
 
   {#if menu}
     <div class="menu-znajomego" role="menu" style:left="{menu.x}px" style:top="{menu.y}px">
-      <button type="button" role="menuitem" class="pozycja" onclick={() => menu && otworz(menu.f)}>{t('panel.menu.profil')}</button>
+      <button type="button" role="menuitem" class="pozycja" onclick={() => menu && otworz(menu.f)}>{t('panel.menu.profile')}</button>
       <button
         type="button"
         role="menuitem"
@@ -326,14 +326,14 @@
           menu = null;
           if (f) usun(f);
         }}
-      >{t('panel.menu.usun')}</button>
+      >{t('panel.menu.remove')}</button>
     </div>
   {/if}
 
   {#if toast && !waski}
     <div class="toast" role="status">
       <span class="dane">{toast.tekst}</span>
-      {#if toast.cofnij}<button type="button" onclick={cofnij}>{t('panel.cofnij')}</button>{/if}
+      {#if toast.cofnij}<button type="button" onclick={cofnij}>{t('panel.undo')}</button>{/if}
     </div>
   {/if}
 </aside>

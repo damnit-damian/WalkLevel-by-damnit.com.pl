@@ -1,0 +1,160 @@
+{
+  "@@locale": "pl",
+  "report.title": "Zgłoś problem",
+  "report.intro": "Opisz, co się stało. Razem z opisem wyślemy dziennik aplikacji, żeby autor szybciej znalazł przyczynę.",
+  "@report.intro": {
+    "description": "„wyślemy” jest bez rodzaju."
+  },
+  "report.about-label": "Co się stało?",
+  "report.about-example": "Np. bieżnia rozłącza się po kilku minutach albo postać nie biegnie w grze.",
+  "report.about-aria": "Opis problemu",
+  "report.error.empty": "Opisz, co się stało. Wystarczy jedno zdanie.",
+  "@report.error.empty": {
+    "description": "Pod polem."
+  },
+  "report.error.too-short": "Opis jest za krótki. Dopisz jeszcze {liczba} {liczba, plural, one {znak} few {znaki} many {znaków} other {znaki}}, np. co poszło nie tak.",
+  "@report.error.too-short": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "report.contact-label": "Kontakt (opcjonalnie)",
+  "report.contact-example": "Np. nick na Discordzie albo e-mail",
+  "report.contact-aria": "Kontakt",
+  "report.period-label": "Kiedy był problem",
+  "report.period-aria": "Z jakiego okresu dołączyć dziennik",
+  "report.period.1h": "W ciągu godziny",
+  "report.period.6h": "W ciągu 6 godzin",
+  "report.period.24h": "W ciągu doby",
+  "report.period.7d": "W ciągu tygodnia",
+  "report.period-about": "Paczka ma najwyżej 2 MB. Przy dłuższym okresie trafi do niej najnowsza część dziennika.",
+  "report.included-title": "Co zostanie dołączone",
+  "report.included-1": "dziennik aplikacji i Bluetooth z wybranego okresu,",
+  "@report.included-1": {
+    "description": "Lista punktowana w HTML zamiast myślników w tekście."
+  },
+  "report.included-2": "ostatni raport diagnostyczny, jeśli jest,",
+  "report.included-3": "wersja aplikacji i Windows, ustawienia sterowania i model bieżni.",
+  "report.not-included": "Nie dołączamy haseł, plików z komputera, naciśniętych klawiszy ani historii kroków. Nazwa użytkownika Windows i adresy innych urządzeń Bluetooth są usuwane.",
+  "report.route": "Zgłoszenie trafia przez serwer {serwer} prosto na skrzynkę autora. Serwer niczego nie przechowuje.",
+  "@report.route": {
+    "description": "Adres serwera jako zmienna (konfiguracja).",
+    "placeholders": {
+      "serwer": {}
+    }
+  },
+  "report.send": "Wyślij zgłoszenie",
+  "report.prepare-email": "Przygotuj e-mail ze zgłoszeniem",
+  "@report.prepare-email": {
+    "description": "Gdy brak serwera zgłoszeń."
+  },
+  "report.save": "Zapisz paczkę na dysk",
+  "report.save-hint": "Zapisuje paczkę z dziennikiem do pliku, żeby wysłać ją samodzielnie, np. e-mailem.",
+  "report.preparing": "Przygotowuję zgłoszenie…",
+  "report.sent": "Wysłano zgłoszenie nr {numer}. Dziękujemy, autor dostał opis i dziennik.",
+  "@report.sent": {
+    "description": "Bez wykrzyknika. Bez numeru: „Wysłano zgłoszenie. Dziękujemy, autor dostał opis i dziennik.”",
+    "placeholders": {
+      "numer": {
+        "description": "kod zaproszenia, numer zgłoszenia"
+      }
+    }
+  },
+  "report.email-ready": "Otworzył się e-mail do autora i folder z paczką {plik}. Przeciągnij plik do wiadomości i wyślij ją.",
+  "@report.email-ready": {
+    "placeholders": {
+      "plik": {
+        "description": "nazwa pliku, ścieżka folderu"
+      }
+    }
+  },
+  "report.saved": "Zapisano paczkę {plik}. Folder z nią otworzył się obok. Wyślij ją e-mailem na {email_autora}.",
+  "@report.saved": {
+    "placeholders": {
+      "plik": {
+        "description": "nazwa pliku, ścieżka folderu"
+      },
+      "email_autora": {}
+    }
+  },
+  "report.no-description": "(bez opisu)",
+  "@report.no-description": {
+    "description": "Treść zgłoszenia, gdy zapis paczki bez opisu."
+  },
+  "report.error.package": "Nie udało się przygotować zgłoszenia. Spróbuj ponownie. ({szczegoly})",
+  "@report.error.package": {
+    "placeholders": {
+      "szczegoly": {
+        "description": "techniczny dopisek z błędu (zawsze na końcu, w nawiasie)"
+      }
+    }
+  },
+  "report.error.too-large": "Paczka jest za duża. Wybierz krótszy okres w polu Kiedy był problem i spróbuj ponownie.",
+  "@report.error.too-large": {
+    "description": "Gracz nie wie, jak „usunąć stare logi”."
+  },
+  "report.error.address": "Adres serwera zgłoszeń w konfiguracji jest błędny.",
+  "@report.error.address": {
+    "description": "Błąd konfiguracji, rzadki."
+  },
+  "report.error.rejected": "Serwer nie przyjął zgłoszenia. Zapisz paczkę na dysk i wyślij ją e-mailem. (kod {kod})",
+  "@report.error.rejected": {
+    "placeholders": {
+      "kod": {
+        "description": "kod zaproszenia, numer zgłoszenia"
+      }
+    }
+  },
+  "report.error.too-large-server": "Paczka jest za duża, żeby ją wysłać. Zapisz ją na dysk i wyślij e-mailem.",
+  "report.error.limit": "Wysłano już dużo zgłoszeń. Spróbuj za godzinę albo zapisz paczkę na dysk.",
+  "report.error.mail": "Serwer nie mógł teraz wysłać zgłoszenia. Zapisz paczkę na dysk i wyślij ją e-mailem na {email_autora}.",
+  "@report.error.mail": {
+    "placeholders": {
+      "email_autora": {}
+    }
+  },
+  "report.error.internet": "Nie udało się wysłać zgłoszenia. Sprawdź połączenie z internetem albo zapisz paczkę na dysk.",
+  "report.email.subject": "WalkLevel {wersja}: zgłoszenie problemu",
+  "@report.email.subject": {
+    "placeholders": {
+      "wersja": {
+        "description": "numer wersji aplikacji"
+      }
+    }
+  },
+  "report.email.body": "{opis}\n\nPaczka do dołączenia: {plik}\nFolder z paczką otworzył się obok. Przeciągnij plik do tej wiadomości.",
+  "@report.email.body": {
+    "placeholders": {
+      "opis": {},
+      "plik": {
+        "description": "nazwa pliku, ścieżka folderu"
+      }
+    }
+  },
+  "report.route-generic": "Zgłoszenie trafia przez serwer WalkLevel prosto na skrzynkę autora. Serwer niczego nie przechowuje.",
+  "@report.route-generic": {
+    "description": "Zamiast `report.route`, dopóki rdzeń nie podaje adresu serwera zgłoszeń (w `statics` nie ma takiego pola)."
+  },
+  "report.route-email": "Otworzy się e-mail do autora i folder z paczką. Wystarczy przeciągnąć plik do wiadomości.",
+  "@report.route-email": {
+    "description": "Gdy brak serwera zgłoszeń (`app.reportEndpoint = false`), przy przycisku „Przygotuj e-mail ze zgłoszeniem”."
+  },
+  "report.sent-no-number": "Wysłano zgłoszenie. Dziękujemy, autor dostał opis i dziennik.",
+  "@report.sent-no-number": {
+    "description": "`report.sent`, gdy serwer nie podał numeru."
+  },
+  "report.error.mail-server": "{powod} Zapisz paczkę na dysk i wyślij ją e-mailem na {email_autora}.",
+  "@report.error.mail-server": {
+    "description": "`report.error.mail`, gdy serwer podał własny powód.",
+    "placeholders": {
+      "powod": {},
+      "email_autora": {}
+    }
+  },
+  "report.busy": "Zgłoszenie już się przygotowuje…",
+  "@report.busy": {
+    "description": "Drugie kliknięcie w trakcie."
+  }
+}

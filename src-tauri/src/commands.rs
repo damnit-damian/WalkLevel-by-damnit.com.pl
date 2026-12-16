@@ -321,26 +321,23 @@ pub async fn models_fetch(core: State<'_, Core>) -> CmdResult<String> {
             Ok(r) => {
                 let mut parts = Vec::new();
                 if !r.added.is_empty() {
-                    parts.push(t("modele.nowe", &[("lista", &r.added.join(", "))]));
+                    parts.push(t("models.new", &[("lista", &r.added.join(", "))]));
                 }
                 if !r.updated.is_empty() {
-                    parts.push(t(
-                        "modele.zaktualizowane",
-                        &[("lista", &r.updated.join(", "))],
-                    ));
+                    parts.push(t("models.updated", &[("lista", &r.updated.join(", "))]));
                 }
                 if parts.is_empty() {
-                    parts.push(t("modele.aktualne", &[]));
+                    parts.push(t("models.up-to-date", &[]));
                 }
                 if !r.rejected.is_empty() {
                     parts.push(t(
-                        "modele.odrzucone",
+                        "models.rejected",
                         &[("liczba", &r.rejected.len().to_string())],
                     ));
                 }
                 parts.join(" ")
             }
-            Err(e) => t("modele.blad", &[("powod", &e.to_string())]),
+            Err(e) => t("models.error", &[("powod", &e.to_string())]),
         };
         c.with(|app| {
             if result.is_ok() {
@@ -361,8 +358,8 @@ pub async fn models_add_file(app: AppHandle, core: State<'_, Core>) -> CmdResult
         let picked = into_path(
             app.dialog()
                 .file()
-                .set_title(crate::texts::t("modele.dodaj_okno", &[]))
-                .add_filter(crate::texts::t("modele.dodaj_filtr", &[]), &["json"])
+                .set_title(crate::texts::t("models.add-dialog", &[]))
+                .add_filter(crate::texts::t("models.add-filter", &[]), &["json"])
                 .blocking_pick_file(),
         );
         let Some(path) = picked else { return Ok(None) };
@@ -472,9 +469,9 @@ pub async fn game_pick(
         let path = if kind == "file" {
             into_path(
                 dialog
-                    .set_title(crate::texts::t("profil.wskaz_plik_okno", &[]))
+                    .set_title(crate::texts::t("profile.browse-file-dialog", &[]))
                     .add_filter(
-                        crate::texts::t("profil.filtr_plikow", &[])
+                        crate::texts::t("profile.file-filter", &[])
                             .split(" / ")
                             .next()
                             .unwrap_or_default(),
@@ -485,7 +482,7 @@ pub async fn game_pick(
         } else {
             into_path(
                 dialog
-                    .set_title(crate::texts::t("profil.wskaz_folder_okno", &[]))
+                    .set_title(crate::texts::t("profile.browse-folder-dialog", &[]))
                     .blocking_pick_folder(),
             )
         };
@@ -775,9 +772,9 @@ pub async fn online_invitation_answer(
     blocking(&core, move |c| {
         let toast = crate::texts::t(
             if accept {
-                "znajomi.przyjeto_zaproszenie"
+                "friends.invitation-accepted"
             } else {
-                "znajomi.odrzucono_zaproszenie"
+                "friends.invitation-declined"
             },
             &[],
         );
@@ -794,7 +791,7 @@ pub async fn online_invitation_withdraw(
     invitation_id: String,
 ) -> CmdResult<()> {
     blocking(&core, move |c| {
-        let toast = crate::texts::t("znajomi.wycofano", &[]);
+        let toast = crate::texts::t("friends.withdrawn", &[]);
         account::friends_action(&c, "answer", &toast, move |a| {
             a.client_mut().withdraw_invitation(&invitation_id)
         })
@@ -805,7 +802,7 @@ pub async fn online_invitation_withdraw(
 #[tauri::command]
 pub async fn online_friend_remove(core: State<'_, Core>, friend_id: String) -> CmdResult<()> {
     blocking(&core, move |c| {
-        let toast = crate::texts::t("znajomi.usunieto", &[]);
+        let toast = crate::texts::t("friends.removed", &[]);
         account::friends_action(&c, "removeFriend", &toast, move |a| {
             a.client_mut().remove_friend(&friend_id)
         })
@@ -830,7 +827,7 @@ pub async fn backup_export_summary(
         let store = app
             .store
             .as_ref()
-            .ok_or_else(|| CmdError::invalid(crate::texts::t("kopia.blad.brak_danych", &[])))?;
+            .ok_or_else(|| CmdError::invalid(crate::texts::t("backup.error.no-data", &[])))?;
         backup::summarize(
             store,
             app.history.as_ref(),
@@ -853,10 +850,10 @@ pub async fn backup_export(
             app_handle
                 .dialog()
                 .file()
-                .set_title(crate::texts::t("kopia.eksport.okno", &[]))
+                .set_title(crate::texts::t("backup.export.dialog", &[]))
                 .set_file_name(backup::default_name())
                 .add_filter(
-                    crate::texts::t("kopia.filtr", &[])
+                    crate::texts::t("backup.filter", &[])
                         .split(" (")
                         .next()
                         .unwrap_or_default(),
@@ -872,7 +869,7 @@ pub async fn backup_export(
             let store = app
                 .store
                 .as_ref()
-                .ok_or_else(|| CmdError::invalid(crate::texts::t("kopia.blad.brak_danych", &[])))?;
+                .ok_or_else(|| CmdError::invalid(crate::texts::t("backup.error.no-data", &[])))?;
             backup::export(
                 store,
                 app.history.as_ref(),
@@ -884,7 +881,7 @@ pub async fn backup_export(
         };
         c.with(|a| {
             a.toast(crate::texts::t(
-                "kopia.eksport.gotowe",
+                "backup.export.done",
                 &[
                     ("liczba", &result.people.to_string()),
                     ("profile", &result.profiles.to_string()),
@@ -907,9 +904,9 @@ pub async fn backup_import_open(
             app_handle
                 .dialog()
                 .file()
-                .set_title(crate::texts::t("kopia.import.okno", &[]))
+                .set_title(crate::texts::t("backup.import.dialog", &[]))
                 .add_filter(
-                    crate::texts::t("kopia.filtr", &[])
+                    crate::texts::t("backup.filter", &[])
                         .split(" (")
                         .next()
                         .unwrap_or_default(),

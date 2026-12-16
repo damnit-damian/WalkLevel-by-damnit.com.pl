@@ -1,0 +1,50 @@
+{
+  "@@locale": "pl",
+  "online-people.search-field": "Szukaj po pseudonimie",
+  "online-people.search": "Szukaj",
+  "online-people.title": "Osoby z kontem",
+  "online-people.previous": "Poprzednia strona",
+  "online-people.next": "Następna strona",
+  "online-people.page": "strona {liczba}",
+  "@online-people.page": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "online-people.empty": "Nie ma nikogo o takim pseudonimie. Sprawdź pisownię.",
+  "@online-people.empty": {
+    "description": "Wariant bez wyszukiwania: „Na liście nie ma jeszcze nikogo.” (`online-people.empty-list`)."
+  },
+  "online-people.row": "w tym tygodniu: {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {liczba}. miejsce",
+  "@online-people.row": {
+    "placeholders": {
+      "kroki": {
+        "description": "liczba kroków"
+      },
+      "liczba": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "online-people.invite": "Zaproś",
+  "online-people.about": "Na liście są tylko osoby, które pokazują swój profil wszystkim. Adresów e-mail nikt nie widzi.",
+  "online-people.empty-list": "Na liście nie ma jeszcze nikogo.",
+  "@online-people.empty-list": {
+    "description": "Lista osób bez wyszukiwania."
+  },
+  "online-people.row-no-place": "w tym tygodniu: {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
+  "@online-people.row-no-place": {
+    "description": "Osoba bez miejsca w rankingu tygodnia.",
+    "placeholders": {
+      "kroki": {
+        "description": "liczba kroków"
+      }
+    }
+  },
+  "online-people.sent": "Wysłano",
+  "@online-people.sent": {
+    "description": "Napis przycisku „Zaproś” po wysłaniu zaproszenia (lista osób, profil)."
+  }
+}

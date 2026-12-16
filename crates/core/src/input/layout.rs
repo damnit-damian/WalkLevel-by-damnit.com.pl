@@ -58,19 +58,19 @@ pub fn typed_chars(key: &Key) -> Vec<String> {
 pub fn typing_warning_for(chars: &[String], role: HotkeyRole) -> Option<String> {
     let first = chars.first()?;
     let what = if first.trim().is_empty() {
-        t("klawisz.types-space", &[])
+        t("key.types-space", &[])
     } else {
         match chars.iter().skip(1).find(|c| !c.trim().is_empty()) {
             Some(other) => t(
-                "klawisz.types-char-other-layout",
+                "key.types-char-other-layout",
                 &[("znak", first), ("inny_znak", other)],
             ),
-            None => t("klawisz.types-char", &[("znak", first)]),
+            None => t("key.types-char", &[("znak", first)]),
         }
     };
     let effect = match role {
-        HotkeyRole::Toggle => t("klawisz.types-toggle", &[]),
-        HotkeyRole::Speed => t("klawisz.types-speed", &[]),
+        HotkeyRole::Toggle => t("key.types-toggle", &[]),
+        HotkeyRole::Speed => t("key.types-speed", &[]),
     };
     Some(format!("{what} {effect}"))
 }

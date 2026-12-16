@@ -34,14 +34,14 @@
 
   const pokazPredkosc = $derived(naZywo && predkosc > 0.05);
   const tekstPredkosci = $derived(liczba(predkosc, 1));
-  const stanSlowo = $derived(t(wlaczone ? 'dymek.stan.wl' : 'dymek.stan.wyl'));
+  const stanSlowo = $derived(t(wlaczone ? 'bubble.state.on' : 'bubble.state.off'));
   const trening = $derived(wyglad?.training ?? false);
   const zeStopem = $derived(!trening && (wyglad?.stop ?? false));
   const poziom = $derived(wyglad?.trainingLevel ?? 0);
   const POZIOMY = 4;
-  const tekstWyzej = $derived(t('dymek.trening.wyzej', { klawisz_szybciej: wyglad?.fasterLabel ?? '' }));
-  const tekstNizej = $derived(t('dymek.trening.nizej', { klawisz_wolniej: wyglad?.slowerLabel ?? '' }));
-  const tekstPoziomu = $derived(t('dymek.trening.poziom', { poziom: String(poziom + 1), liczba: String(POZIOMY) }));
+  const tekstWyzej = $derived(t('bubble.training.higher', { klawisz_szybciej: wyglad?.fasterLabel ?? '' }));
+  const tekstNizej = $derived(t('bubble.training.lower', { klawisz_wolniej: wyglad?.slowerLabel ?? '' }));
+  const tekstPoziomu = $derived(t('bubble.training.level', { poziom: String(poziom + 1), liczba: String(POZIOMY) }));
 
   /** Błąd komendy z przycisku nie ma gdzie się pokazać - tylko do konsoli (dziennik okna). */
   const wyslij = (obietnica: Promise<unknown>) =>
@@ -179,8 +179,8 @@
   class:bieg={wlaczone && tryb === 'run'}
   class:przeciaga
   aria-pressed={wlaczone}
-  aria-label={t('dymek.dostepnosc', { stan: stanSlowo })}
-  title={t(wlaczone ? 'dymek.podpowiedz_wl' : 'dymek.podpowiedz_wyl')}
+  aria-label={t('bubble.aria', { stan: stanSlowo })}
+  title={t(wlaczone ? 'bubble.hint-on' : 'bubble.hint-off')}
   onpointerdown={nacisnij}
   onpointermove={rusz}
   onpointerup={pusc}
@@ -221,18 +221,18 @@
   <button
     type="button"
     class="stop"
-    aria-label={t('dymek.trening.stop_dostepnosc')}
-    title={t('dymek.trening.stop_dostepnosc')}
+    aria-label={t('bubble.training.stop-aria')}
+    title={t('bubble.training.stop-aria')}
     onclick={() => wyslij(api.trainingStop())}
-  >{t('dymek.trening.stop')}</button>
+  >{t('bubble.training.stop')}</button>
 {:else if zeStopem}
   <button
     type="button"
     class="stop"
-    aria-label={t('dymek.stop_dostepnosc')}
-    title={t('dymek.stop_dostepnosc')}
+    aria-label={t('bubble.stop-aria')}
+    title={t('bubble.stop-aria')}
     onclick={() => wyslij(api.deviceBeltStop())}
-  >{t('dymek.trening.stop')}</button>
+  >{t('bubble.training.stop')}</button>
 {/if}
 </div>
 

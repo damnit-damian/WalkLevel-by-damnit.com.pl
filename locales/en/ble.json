@@ -1,14 +1,14 @@
 {
   "@@locale": "en",
-  "ble.powod.bt_wylaczony": "Bluetooth is off or unavailable. Turn it on in Start > Settings > Bluetooth & devices.",
-  "ble.powod.nie_widze": "Cannot see the treadmill. Turn it on and close its phone app.",
-  "ble.powod.timeout": "The treadmill is not responding. If this keeps happening, turn it off and on again.",
-  "ble.powod.rozlaczyla": "The treadmill disconnected. Reconnecting…",
-  "ble.powod.inny": "Bluetooth problem. Reconnecting… ({szczegoly})",
-  "ble.powod.nieobslugiwane": "This device does not look like a treadmill. If it is one, report it in Settings > Help and diagnostics > Report a problem.",
-  "ble.rozlaczono": "Disconnected",
-  "ble.wybierz_z_listy": "Choose a treadmill from the list.",
-  "ble.stop_nie_zdazyl": "While closing, the app could not send the stop command to the treadmill. If the belt is still moving, stop it with the remote or remove the safety key.",
-  "ble.stop_niepotwierdzony": "The treadmill did not confirm the stop. Stop the belt with the remote or remove the safety key.",
-  "ble.predkosc_nieprzyjeta": "The treadmill does not accept {kmh} km/h. Check that the belt is moving and try again."
+  "ble.reason.bt-off": "Bluetooth is off or unavailable. Turn it on in Start > Settings > Bluetooth & devices.",
+  "ble.reason.not-seen": "Cannot see the treadmill. Turn it on and close its phone app.",
+  "ble.reason.timeout": "The treadmill is not responding. If this keeps happening, turn it off and on again.",
+  "ble.reason.dropped": "The treadmill disconnected. Reconnecting…",
+  "ble.reason.other": "Bluetooth problem. Reconnecting… ({szczegoly})",
+  "ble.reason.unsupported": "This device does not look like a treadmill. If it is one, report it in Settings > Help and diagnostics > Report a problem.",
+  "ble.disconnected": "Disconnected",
+  "ble.choose-from-list": "Choose a treadmill from the list.",
+  "ble.stop-not-sent": "While closing, the app could not send the stop command to the treadmill. If the belt is still moving, stop it with the remote or remove the safety key.",
+  "ble.stop-unconfirmed": "The treadmill did not confirm the stop. Stop the belt with the remote or remove the safety key.",
+  "ble.speed-refused": "The treadmill does not accept {kmh} km/h. Check that the belt is moving and try again."
 }

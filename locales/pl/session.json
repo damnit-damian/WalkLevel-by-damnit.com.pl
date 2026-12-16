@@ -1,0 +1,92 @@
+{
+  "@@locale": "pl",
+  "session.title-aria": "Szczegóły sesji",
+  "session.title": "Sesja",
+  "session.none": "Tej sesji już nie ma. Mogła zostać usunięta.",
+  "session.when": "{data} · {godzina}–{godzina_koniec}",
+  "@session.when": {
+    "placeholders": {
+      "data": {
+        "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
+      },
+      "godzina": {
+        "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
+      },
+      "godzina_koniec": {}
+    }
+  },
+  "session.who": "{osoba} · {profil}",
+  "@session.who": {
+    "placeholders": {
+      "osoba": {
+        "description": "nazwa osoby na tym komputerze"
+      },
+      "profil": {
+        "description": "nazwa profilu gry"
+      }
+    }
+  },
+  "session.steps": "Kroki",
+  "session.distance": "Dystans",
+  "session.time": "Czas ruchu",
+  "session.average": "Średnie tempo",
+  "session.cadence": "Kroki/min",
+  "session.chart": "Cała sesja",
+  "session.source": "Źródło",
+  "session.source.simulator": "Symulator bieżni",
+  "session.source.treadmill": "Bieżnia",
+  "@session.source.treadmill": {
+    "description": "Gdy model nieznany."
+  },
+  "session.source.firmware": "oprogramowanie bieżni {wersja_bt}",
+  "@session.source.firmware": {
+    "placeholders": {
+      "wersja_bt": {}
+    }
+  },
+  "session.source.app": "WalkLevel {wersja}",
+  "@session.source.app": {
+    "placeholders": {
+      "wersja": {
+        "description": "numer wersji aplikacji"
+      }
+    }
+  },
+  "session.online.label": "Konto online: {stan}",
+  "@session.online.label": {
+    "placeholders": {
+      "stan": {}
+    }
+  },
+  "session.online.hidden": "ukryta, widać ją tylko tutaj",
+  "session.online.sent": "wysłana",
+  "session.online.pending": "czeka na wysłanie",
+  "session.online.rejected": "serwer jej nie przyjął, WalkLevel spróbuje ponownie za dobę",
+  "@session.online.rejected": {
+    "description": "Od 0.5.2 odrzucone sesje są ponawiane po dobie, ale gracz tego nie widzi."
+  },
+  "session.online.hide": "Ukryj na koncie online",
+  "@session.online.hide": {
+    "description": "Podpowiedź ikony oka."
+  },
+  "session.online.show": "Ukryta na koncie online. Kliknij, żeby pokazać.",
+  "session.online.simulator": "Sesje z symulatora nie trafiają na konto online.",
+  "session.remove.title": "Usuń sesję",
+  "session.remove.about": "Sesja zniknie z historii na tym komputerze i z konta online. Tego nie da się cofnąć. Przytrzymaj przycisk, żeby usunąć.",
+  "@session.remove.about": {
+    "description": "Wariant bez konta: bez „i z konta online”."
+  },
+  "session.remove.button": "Usuń sesję",
+  "session.removed": "Usunięto sesję.",
+  "session.online.who": "Kto ją widzi: {kto}. Zmienisz to w Konto online > Moje konto.",
+  "@session.online.who": {
+    "description": "`{kto}` z `my-account.visibility.*`. Tylko dla wybranej osoby z kontem.",
+    "placeholders": {
+      "kto": {}
+    }
+  },
+  "session.remove.about-local": "Sesja zniknie z historii na tym komputerze. Tego nie da się cofnąć. Przytrzymaj przycisk, żeby usunąć.",
+  "@session.remove.about-local": {
+    "description": "Wariant `session.remove.about` dla osoby bez konta online."
+  }
+}

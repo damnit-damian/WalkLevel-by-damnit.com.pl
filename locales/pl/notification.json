@@ -1,0 +1,104 @@
+{
+  "@@locale": "pl",
+  "notification.window-title": "{tytul} · WalkLevel",
+  "@notification.window-title": {
+    "placeholders": {
+      "tytul": {}
+    }
+  },
+  "notification.aria": "Powiadomienie o osiągnięciu",
+  "notification.achievement.kicker": "OSIĄGNIĘCIE · {rzadkosc}",
+  "@notification.achievement.kicker": {
+    "description": "Wersaliki przez CSS.",
+    "placeholders": {
+      "rzadkosc": {}
+    }
+  },
+  "notification.achievement.line": "+{xp} XP · {warunek}",
+  "@notification.achievement.line": {
+    "description": "Jedna spacja wokół kropki.",
+    "placeholders": {
+      "xp": {
+        "description": "punkty doświadczenia"
+      },
+      "warunek": {}
+    }
+  },
+  "notification.level-up.kicker": "AWANS · POZIOM {poziom}",
+  "@notification.level-up.kicker": {
+    "placeholders": {
+      "poziom": {
+        "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
+      }
+    }
+  },
+  "notification.level-up.title": "Poziom {poziom}",
+  "@notification.level-up.title": {
+    "description": "Bez nowej rangi; z nową rangą tytułem jest `{ranga}`.",
+    "placeholders": {
+      "poziom": {
+        "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
+      }
+    }
+  },
+  "notification.level-up.line": "Następny poziom za {km} km",
+  "@notification.level-up.line": {
+    "placeholders": {
+      "km": {
+        "description": "dystans w km"
+      }
+    }
+  },
+  "notification.level-up.rank-line": "Nowa ranga · następny poziom za {km} km",
+  "@notification.level-up.rank-line": {
+    "placeholders": {
+      "km": {
+        "description": "dystans w km"
+      }
+    }
+  },
+  "notification.many.kicker": "OSIĄGNIĘCIA",
+  "notification.many.title": "I {liczba} {liczba, plural, one {kolejne} few {kolejne} many {kolejnych} other {kolejne}}",
+  "@notification.many.title": {
+    "description": "„+1 kolejnych” było błędne.",
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "notification.many.line": "Wszystkie są w Poziomy i osiągnięcia.",
+  "@notification.many.line": {
+    "description": "Ścieżka do ekranu."
+  },
+  "notification.history.kicker": "Z TWOJEJ HISTORII",
+  "@notification.history.kicker": {
+    "description": "Po pierwszym przeliczeniu historii."
+  },
+  "notification.history.title": "Poziom {poziom} · {ranga}",
+  "@notification.history.title": {
+    "placeholders": {
+      "poziom": {
+        "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
+      },
+      "ranga": {
+        "description": "nazwa i opis rangi"
+      }
+    }
+  },
+  "notification.history.line": "{liczba} {liczba, plural, one {osiągnięcie} few {osiągnięcia} many {osiągnięć} other {osiągnięcia}} · {km} km za Tobą",
+  "@notification.history.line": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "km": {
+        "description": "dystans w km"
+      }
+    }
+  },
+  "notification.no-sound": "bez tekstu",
+  "@notification.no-sound": {
+    "description": "Brak dźwięku nie wymaga komunikatu."
+  }
+}

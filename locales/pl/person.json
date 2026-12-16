@@ -1,0 +1,38 @@
+{
+  "@@locale": "pl",
+  "person.edit.title": "Edytuj osobę",
+  "person.edit.name": "Nazwa",
+  "person.edit.color": "Kolor osoby",
+  "person.edit.remove-about": "Usunięcie osoby usuwa jej profile gier. Jej wyniki zostaną w historii pod nazwą „Usunięte osoby”.",
+  "person.edit.remove": "Usuń osobę",
+  "@person.edit.remove": {
+    "description": "Przycisk z przytrzymaniem."
+  },
+  "person.removed": "Usunięte osoby",
+  "@person.removed": {
+    "description": "Nazwa w historii."
+  },
+  "person.edit.account": "Konto online",
+  "@person.edit.account": {
+    "description": "Tytuł karty konta osoby."
+  },
+  "person.edit.has-account": "Ta osoba ma konto online {pseudonim}.",
+  "@person.edit.has-account": {
+    "placeholders": {
+      "pseudonim": {
+        "description": "dane konta online"
+      }
+    }
+  },
+  "person.edit.no-account": "Ta osoba nie ma konta online. Bez konta wszystko działa na tym komputerze.",
+  "person.edit.choose-account": "Kontem online zarządzasz, gdy ta osoba jest wybrana.",
+  "@person.edit.choose-account": {
+    "description": "Edycja osoby, która nie jest teraz wybrana."
+  },
+  "person.edit.choose": "Wybierz tę osobę",
+  "@person.edit.choose": {
+    "description": "Przełącza aplikację na tę osobę."
+  },
+  "person.error.last": "Ostatniej osoby nie da się usunąć.",
+  "person.error.none": "Najpierw dodaj osobę."
+}

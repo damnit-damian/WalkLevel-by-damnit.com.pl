@@ -54,15 +54,15 @@
   });
 
   const kiedy = $derived(
-    sesja ? t('sesja.kiedy', { data: data(sesja.start), godzina: godzina(sesja.start), godzina_koniec: godzina(sesja.end) }) : '',
+    sesja ? t('session.when', { data: data(sesja.start), godzina: godzina(sesja.start), godzina_koniec: godzina(sesja.end) }) : '',
   );
 
   const zrodlo = $derived.by(() => {
     if (!sesja) return '';
-    if (sesja.source === 'symulator') return t('sesja.skad.symulator');
-    const czesci = [sesja.deviceModel || t('sesja.skad.bieznia')];
-    if (sesja.firmware) czesci.push(t('sesja.skad.oprogramowanie', { wersja_bt: sesja.firmware }));
-    if (sesja.appVersion) czesci.push(t('sesja.skad.aplikacja', { wersja: sesja.appVersion }));
+    if (sesja.source === 'symulator') return t('session.source.simulator');
+    const czesci = [sesja.deviceModel || t('session.source.treadmill')];
+    if (sesja.firmware) czesci.push(t('session.source.firmware', { wersja_bt: sesja.firmware }));
+    if (sesja.appVersion) czesci.push(t('session.source.app', { wersja: sesja.appVersion }));
     return czesci.join(' · ');
   });
 
@@ -70,19 +70,19 @@
     const o = sesja?.online;
     if (!o) return '';
     const s = o.hidden
-      ? t('sesja.online.ukryta')
+      ? t('session.online.hidden')
       : o.rejected
-        ? t('sesja.online.odrzucona')
-        : o.sent ? t('sesja.online.wyslana') : t('sesja.online.czeka');
-    return t('sesja.online.etykieta', { stan: s });
+        ? t('session.online.rejected')
+        : o.sent ? t('session.online.sent') : t('session.online.pending');
+    return t('session.online.label', { stan: s });
   });
 
   /** Kto widzi sesję - ustawienie konta, gdy sesja należy do wybranej osoby z kontem. */
   const kto = $derived.by(() => {
     const a = stan.account;
     if (!sesja?.online || sesja.online.hidden || !a.loggedIn || a.personId !== sesja.personId) return '';
-    const nazwa = { prywatna: 'moje.widocznosc.ja', znajomi: 'moje.widocznosc.znajomi', publiczna: 'moje.widocznosc.wszyscy' } as const;
-    return t('sesja.online.kto', { kto: t(nazwa[a.visibility]) });
+    const nazwa = { prywatna: 'my-account.visibility.me', znajomi: 'my-account.visibility.friends', publiczna: 'my-account.visibility.everyone' } as const;
+    return t('session.online.who', { kto: t(nazwa[a.visibility]) });
   });
 
   function ukryj(ukryta: boolean) {
@@ -99,7 +99,7 @@
   }
 </script>
 
-<Strona tytul={t('sesja.tytul')} podpis={kiedy}>
+<Strona tytul={t('session.title')} podpis={kiedy}>
   {#if sesja}
     <div class="kto">
       <IkonaProfilu ikona={sesja.icon} rozmiar={38} />
@@ -111,23 +111,23 @@
 
     <div class="kafelki">
       <div class="siatka">
-        <KafelekStatystyki tytul={t('sesja.kroki')} wartosc={liczba(sesja.steps)} />
-        <KafelekStatystyki tytul={t('sesja.dystans')} wartosc={zJednostka(sesja.distanceKm, 'km', 2)} />
-        <KafelekStatystyki tytul={t('sesja.czas')} wartosc={czas(sesja.activeS)} />
-        <KafelekStatystyki tytul={t('sesja.srednio')} wartosc={zJednostka(sesja.avgKmh, 'km/h', 1)} />
+        <KafelekStatystyki tytul={t('session.steps')} wartosc={liczba(sesja.steps)} />
+        <KafelekStatystyki tytul={t('session.distance')} wartosc={zJednostka(sesja.distanceKm, 'km', 2)} />
+        <KafelekStatystyki tytul={t('session.time')} wartosc={czas(sesja.activeS)} />
+        <KafelekStatystyki tytul={t('session.average')} wartosc={zJednostka(sesja.avgKmh, 'km/h', 1)} />
         <KafelekStatystyki
-          tytul={t('sesja.kadencja')}
-          etykieta={t('glowny.licznik.kadencja')}
+          tytul={t('session.cadence')}
+          etykieta={t('main.counter.cadence')}
           wartosc={sesja.cadence === null ? null : liczba(sesja.cadence)}
         />
-        <KafelekStatystyki tytul={t('sesja.wykres')} wartosc={czas(sesja.wholeS)} />
+        <KafelekStatystyki tytul={t('session.chart')} wartosc={czas(sesja.wholeS)} />
       </div>
     </div>
 
-    <Karta tytul={t('sesja.skad')}>
+    <Karta tytul={t('session.source')}>
       <p class="opis dane">{zrodlo}</p>
       {#if sesja.source === 'symulator'}
-        <p class="opis">{t('sesja.online.symulator')}</p>
+        <p class="opis">{t('session.online.simulator')}</p>
       {/if}
     </Karta>
 
@@ -135,7 +135,7 @@
       <Karta>
         <Przelacznik
           wlaczony={sesja.online.hidden}
-          tytul={t('sesja.online.ukryj')}
+          tytul={t('session.online.hide')}
           opis={stanOnline}
           onzmiana={ukryj}
         />
@@ -150,14 +150,14 @@
       </Karta>
     {/if}
 
-    <Karta tytul={t('sesja.usun.tytul')}>
-      <p class="opis">{t(sesja.linked && sesja.source === 'bieznia' ? 'sesja.usun.opis' : 'sesja.usun.opis_lokalnie')}</p>
+    <Karta tytul={t('session.remove.title')}>
+      <p class="opis">{t(sesja.linked && sesja.source === 'bieznia' ? 'session.remove.about' : 'session.remove.about-local')}</p>
       <div class="akcja">
-        <Przycisk wariant="potwierdz" napis={t('sesja.usun.przycisk')} onclick={usun} />
+        <Przycisk wariant="potwierdz" napis={t('session.remove.button')} onclick={usun} />
       </div>
     </Karta>
   {:else if wczytana}
-    <p class="info">{t('sesja.brak')}</p>
+    <p class="info">{t('session.none')}</p>
   {/if}
 </Strona>
 

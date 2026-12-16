@@ -14,24 +14,24 @@
 
 <ul class="gry">
   {#each posortowane as g (g.gameId ?? g.game)}
-    {@const nazwa = g.game.trim() || t('profil_online.bez_gry')}
+    {@const nazwa = g.game.trim() || t('online-profile.no-game')}
     <li class="gra">
       <span class="nazwa jedna-linia" class:bez-nazwy={!g.game.trim()} title={nazwa}>{nazwa}</span>
       <Statystyki
         liczba={liczba(g.steps)}
-        jednostka={t('ranking.wiersz.kroki_slowo', { kroki: g.steps })}
-        dol={`${t('ranking.wiersz.km', { km: km1(g.distanceKm) })} · ${czas(g.activeS)}`}
+        jednostka={t('ranking.row.steps-word', { kroki: g.steps })}
+        dol={`${t('ranking.row.km', { km: km1(g.distanceKm) })} · ${czas(g.activeS)}`}
       />
     </li>
   {/each}
   {#if inne}
-    {@const nazwa = t('profil_online.inne_gry', { liczba: inne.games })}
+    {@const nazwa = t('online-profile.other-games', { liczba: inne.games })}
     <li class="gra">
       <span class="nazwa jedna-linia bez-nazwy" title={nazwa}>{nazwa}</span>
       <Statystyki
         liczba={liczba(inne.steps)}
-        jednostka={t('ranking.wiersz.kroki_slowo', { kroki: inne.steps })}
-        dol={`${t('ranking.wiersz.km', { km: km1(inne.distanceKm) })} · ${czas(inne.activeS)}`}
+        jednostka={t('ranking.row.steps-word', { kroki: inne.steps })}
+        dol={`${t('ranking.row.km', { km: km1(inne.distanceKm) })} · ${czas(inne.activeS)}`}
       />
     </li>
   {/if}

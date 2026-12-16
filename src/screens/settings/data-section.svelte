@@ -8,25 +8,25 @@
   import * as api from '../../lib/api';
 </script>
 
-<Karta tytul={t('ustawienia.dane.tytul')}>
-  <p class="opis">{t('ustawienia.dane.opis')}</p>
+<Karta tytul={t('settings.data.title')}>
+  <p class="opis">{t('settings.data.about')}</p>
   <Rzad>
-    <Przycisk napis={t('ustawienia.dane.eksport')} onclick={() => idz('export')} />
-    <Przycisk napis={t('ustawienia.dane.import')} onclick={() => idz('import')} />
+    <Przycisk napis={t('settings.data.export')} onclick={() => idz('export')} />
+    <Przycisk napis={t('settings.data.import')} onclick={() => idz('import')} />
   </Rzad>
   {#if stan.app.latestBackup}
     <Przycisk
       szeroki
       wariant="potwierdz"
-      napis={t('ustawienia.dane.przywroc')}
+      napis={t('settings.data.restore')}
       onclick={() => wykonaj(api.backupRestoreLatest())}
     />
   {/if}
   <Przycisk
     szeroki
     ikona="folder_otworz"
-    napis={t('ustawienia.dane.folder')}
-    title={t('ustawienia.dane.folder_podpowiedz')}
+    napis={t('settings.data.folder')}
+    title={t('settings.data.folder-hint')}
     onclick={() => wykonaj(api.openFolder('dane'))}
   />
 </Karta>

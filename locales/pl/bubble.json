@@ -1,0 +1,68 @@
+{
+  "@@locale": "pl",
+  "bubble.window-title": "WalkLevel · sterowanie",
+  "bubble.aria": "Sterowanie: {stan}",
+  "@bubble.aria": {
+    "description": "`{stan}` = włączone / wyłączone.",
+    "placeholders": {
+      "stan": {}
+    }
+  },
+  "bubble.hint": "Sterowanie {stan}\nKliknij, żeby {akcja}\nPrawy przycisk otwiera okno WalkLevel\nPrzeciągnij, żeby przesunąć",
+  "@bubble.hint": {
+    "description": "Usunięta stara nazwa „okno Bieżni”.",
+    "placeholders": {
+      "stan": {},
+      "akcja": {}
+    }
+  },
+  "bubble.state.on": "włączone",
+  "bubble.state.off": "wyłączone",
+  "bubble.hint-on": "Sterowanie włączone\nKliknij, żeby wyłączyć\nPrawy przycisk otwiera okno WalkLevel\nPrzeciągnij, żeby przesunąć",
+  "@bubble.hint-on": {
+    "description": "Gotowa forma `bubble.hint` dla włączonego sterowania (`{wyłączyć/włączyć}` nie jest zmienną słownika)."
+  },
+  "bubble.hint-off": "Sterowanie wyłączone\nKliknij, żeby włączyć\nPrawy przycisk otwiera okno WalkLevel\nPrzeciągnij, żeby przesunąć",
+  "@bubble.hint-off": {
+    "description": "Jw. dla wyłączonego sterowania."
+  },
+  "bubble.training.higher": "Poziom wyżej ({klawisz_szybciej})",
+  "@bubble.training.higher": {
+    "description": "Przycisk + przy kółku w trybie Trening (nazwa i podpowiedź).",
+    "placeholders": {
+      "klawisz_szybciej": {
+        "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
+      }
+    }
+  },
+  "bubble.training.lower": "Poziom niżej ({klawisz_wolniej})",
+  "@bubble.training.lower": {
+    "description": "Przycisk − w trybie Trening.",
+    "placeholders": {
+      "klawisz_wolniej": {
+        "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
+      }
+    }
+  },
+  "bubble.training.level": "Poziom {poziom} z {liczba}",
+  "@bubble.training.level": {
+    "description": "Numer poziomu między + i − (czytnik ekranu i podpowiedź).",
+    "placeholders": {
+      "poziom": {
+        "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
+      },
+      "liczba": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "bubble.training.stop": "Stop",
+  "@bubble.training.stop": {
+    "description": "Przycisk pod kółkiem w trybie Trening."
+  },
+  "bubble.training.stop-aria": "Zatrzymaj taśmę i wyłącz sterowanie",
+  "bubble.stop-aria": "Zatrzymaj taśmę",
+  "@bubble.stop-aria": {
+    "description": "Stop pod kółkiem poza Treningiem, gdy taśma jedzie (napis jak `bubble.training.stop`). Włączone sterowanie się wyłącza."
+  }
+}

@@ -48,12 +48,12 @@
   $effect(() => () => clearTimeout(zegar));
 
   const potwierdz = $derived(wariant === 'potwierdz');
-  const pytanie = t('wspolne.potwierdz');
+  const pytanie = t('common.confirm');
   const tekst = $derived(potwierdz && pyta ? pytanie : (napis ?? ''));
   // szerokość = dłuższy z napisów, żeby przycisk nie skakał przy pytaniu
   const wszystkie = $derived(potwierdz && !children ? [napis ?? '', pytanie] : napisy);
   const nazwaDostepna = $derived(
-    potwierdz && !pyta ? t('wspolne.potwierdz_dostepnosc', { tekst: etykieta ?? napis ?? '' }) : (etykieta ?? undefined),
+    potwierdz && !pyta ? t('common.confirm-aria', { tekst: etykieta ?? napis ?? '' }) : (etykieta ?? undefined),
   );
   const podpowiedz = $derived(title ?? (wariant === 'ikona' ? etykieta : tekst || undefined));
 </script>

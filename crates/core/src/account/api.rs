@@ -35,13 +35,13 @@ pub const BATCH: usize = 100;
 pub const RANKING_SCOPES: [&str; 4] = ["tydzien", "miesiac", "razem", "poziom"];
 
 fn bad_format() -> String {
-    t("konto.blad.format", &[])
+    t("account.error.format", &[])
 }
 fn redirected() -> String {
-    t("konto.blad.przekierowanie", &[])
+    t("account.error.redirect", &[])
 }
 fn offline() -> String {
-    t("konto.blad.internet", &[])
+    t("account.error.internet", &[])
 }
 
 // --- transport -------------------------------------------------------------------------------
@@ -156,7 +156,7 @@ impl Transport for ReqwestTransport {
 /// i końcowych ukośników.
 pub fn check_base_url(url: &str) -> Result<String, KontoError> {
     let url = url.trim().trim_end_matches('/');
-    let https_only = || KontoError::invalid(&t("konto.blad.adres_https", &[]));
+    let https_only = || KontoError::invalid(&t("account.error.address-https", &[]));
     let parsed = reqwest::Url::parse(url).map_err(|_| https_only())?;
     let host = parsed.host_str().unwrap_or("");
     let local = matches!(host, "127.0.0.1" | "localhost");
@@ -169,7 +169,7 @@ pub fn check_base_url(url: &str) -> Result<String, KontoError> {
         || parsed.query().is_some()
         || parsed.fragment().is_some()
     {
-        return Err(KontoError::invalid(&t("konto.blad.adres", &[])));
+        return Err(KontoError::invalid(&t("account.error.address", &[])));
     }
     Ok(url.to_string())
 }
@@ -183,12 +183,12 @@ fn host_of(url: &str) -> Option<String> {
 fn standard_message(status: u16) -> Option<String> {
     Some(match status {
         0 => offline(),
-        400 => t("konto.blad.400", &[]),
-        403 => t("konto.blad.403", &[]),
-        404 => t("konto.blad.404", &[]),
-        413 => t("konto.blad.413", &[]),
-        426 => t("konto.blad.aktualizacja", &[]),
-        429 => t("konto.blad.429", &[]),
+        400 => t("account.error.400", &[]),
+        403 => t("account.error.403", &[]),
+        404 => t("account.error.404", &[]),
+        413 => t("account.error.413", &[]),
+        426 => t("account.error.update", &[]),
+        429 => t("account.error.429", &[]),
         _ => return None,
     })
 }
@@ -205,7 +205,7 @@ fn accept_language() -> String {
 }
 
 /// Nasz tekst dla stałego kodu błędu z serwera (`code` w odpowiedzi, klucz
-/// `konto.serwer.<code>`) - wtedy język komunikatu nie zależy od serwera.
+/// `account.server.<code>` w kebab-case) - wtedy język komunikatu nie zależy od serwera.
 fn coded_message(body: &Value) -> Option<String> {
     let code = body.get("code")?.as_str()?;
     let valid = !code.is_empty()
@@ -213,7 +213,7 @@ fn coded_message(body: &Value) -> Option<String> {
         && code
             .chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-');
-    let key = format!("konto.serwer.{code}");
+    let key = format!("account.server.{}", code.replace('_', "-"));
     (valid && crate::texts::has(&key)).then(|| t(&key, &[]))
 }
 
@@ -223,14 +223,14 @@ pub fn friendly(status: u16, body: &Value, path: &str) -> String {
     let mut body = body;
     if !path.starts_with("/api/bieznia/") {
         if status == 400 && path.ends_with("auth-with-password") {
-            return t("konto.blad.logowanie", &[]);
+            return t("account.error.sign-in", &[]);
         }
         if status == 429 {
-            return t("konto.blad.429_logowanie", &[]);
+            return t("account.error.429-sign-in", &[]);
         }
         body = &Value::Null;
     } else if status == 404 {
-        return t("konto.blad.404_funkcja", &[]);
+        return t("account.error.404-feature", &[]);
     }
     if let Some(message) = coded_message(body) {
         return message;
@@ -242,11 +242,11 @@ pub fn friendly(status: u16, body: &Value, path: &str) -> String {
         return message.trim().to_string();
     }
     if status >= 500 {
-        return t("konto.blad.500", &[]);
+        return t("account.error.500", &[]);
     }
     match standard_message(status) {
         Some(m) => m,
-        None => t("konto.blad.kod_inny", &[("kod", &status.to_string())]),
+        None => t("account.error.other-code", &[("kod", &status.to_string())]),
     }
 }
 
@@ -724,7 +724,7 @@ impl Client {
         auth: bool,
     ) -> Result<Value, KontoError> {
         let mut url = reqwest::Url::parse(&format!("{}{path}", self.base))
-            .map_err(|_| KontoError::invalid(&t("konto.blad.adres", &[])))?;
+            .map_err(|_| KontoError::invalid(&t("account.error.address", &[])))?;
         if !query.is_empty() {
             url.query_pairs_mut().extend_pairs(query.iter().copied());
         }
@@ -747,7 +747,7 @@ impl Client {
             if self.token.is_empty() {
                 return Err(KontoError::new(
                     KontoErrorKind::LoggedOut,
-                    &t("konto.blad.niezalogowany", &[]),
+                    &t("account.error.signed-out", &[]),
                     401,
                 ));
             }
@@ -805,7 +805,7 @@ impl Client {
                 self.token.clear();
                 return Err(KontoError::new(
                     KontoErrorKind::LoggedOut,
-                    &t("konto.blad.sesja_wygasla", &[]),
+                    &t("account.error.session-expired", &[]),
                     401,
                 ));
             }
@@ -823,7 +823,7 @@ impl Client {
         write_lines(http_log().succeeded(Instant::now(), method, path, status, began.elapsed()));
         if reply.body.len() > MAX_RESPONSE {
             return Err(KontoError::server(
-                &t("konto.blad.za_duza_odpowiedz", &[]),
+                &t("account.error.response-too-large", &[]),
                 status,
             ));
         }
@@ -1180,7 +1180,7 @@ fn check_scope(scope: &str) -> Result<(), KontoError> {
     if RANKING_SCOPES.contains(&scope) {
         Ok(())
     } else {
-        Err(KontoError::invalid(&t("wspolne.blad_nieznany", &[])))
+        Err(KontoError::invalid(&t("common.unknown-error", &[])))
     }
 }
 

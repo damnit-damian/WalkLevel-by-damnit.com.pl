@@ -28,7 +28,7 @@
   const najwyzszy = $derived(granice.do <= granice.od);
   const ulamek = $derived(xp === null || najwyzszy ? 1 : (xp - granice.od) / (granice.do - granice.od));
   const tekstXp = $derived(
-    xp === null ? '' : najwyzszy ? t('glowny.poziom.xp_max', { xp }) : t('poziomy.xp', { xp, xp_max: granice.do }),
+    xp === null ? '' : najwyzszy ? t('main.level.xp-max', { xp }) : t('leveling.xp', { xp, xp_max: granice.do }),
   );
 </script>
 
@@ -38,11 +38,11 @@
       rzadkosc={rzadkoscPoziomu(poziom)}
       liczba={poziom}
       {rozmiar}
-      etykieta={t('poziomy.ranga_dostepnosc', { poziom, ranga: ranga?.name ?? '' })}
+      etykieta={t('leveling.rank-aria', { poziom, ranga: ranga?.name ?? '' })}
     />
     <span class="kolumna">
       <span class="gora">
-        <span class="hud wyciszony">{t('poziomy.naglowek', { poziom })}</span>
+        <span class="hud wyciszony">{t('leveling.heading', { poziom })}</span>
         {#if tekstXp}<span class="xp liczba wyciszony">{tekstXp}</span>{/if}
       </span>
       {#if ranga}<span class="ranga dane">{ranga.name}</span>{/if}

@@ -39,16 +39,16 @@ pub struct Notification {
     pub data: Vec<u8>,
 }
 
-/// Błędy Bluetooth z komunikatem dla użytkownika (docs/texts.md, ble.powod.*).
+/// Błędy Bluetooth z komunikatem dla użytkownika (docs/texts.md, ble.reason.*).
 #[derive(Debug, thiserror::Error)]
 pub enum BleError {
-    #[error("{}", t("ble.powod.bt_wylaczony", &[]))]
+    #[error("{}", t("ble.reason.bt-off", &[]))]
     BluetoothOff,
-    #[error("{}", t("ble.powod.nie_widze", &[]))]
+    #[error("{}", t("ble.reason.not-seen", &[]))]
     NotFound,
-    #[error("{}", t("ble.powod.timeout", &[]))]
+    #[error("{}", t("ble.reason.timeout", &[]))]
     Timeout,
-    #[error("{}", t("ble.powod.inny", &[("szczegoly", .0)]))]
+    #[error("{}", t("ble.reason.other", &[("szczegoly", .0)]))]
     Other(String),
     #[error(transparent)]
     Driver(#[from] DriverError),
@@ -550,7 +550,7 @@ async fn diagnose(
     });
     lines.push(String::new());
     let Some(address) = address else {
-        lines.push(t("dziennik.raport_brak_biezni", &[]));
+        lines.push(t("log.report-no-treadmill", &[]));
         return Ok(());
     };
     lines.push(format!("== Połączenie z {address} =="));

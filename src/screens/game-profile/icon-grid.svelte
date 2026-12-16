@@ -20,10 +20,10 @@
   const znaki = $derived(stan.statics.glyphs);
   const indeks = $derived(znaki.findIndex((g) => g.code === wybrany));
 
-  /** „Ogień” -> profil.ikona.ogien (docs/texts.md 11). */
+  /** Name of an icon on screen: "fire" -> profile.icon.fire (docs/texts.md 11). */
   function nazwa(n: string): string {
-    const klucz = `profil.ikona.${n.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').toLowerCase()}`;
-    return t('profil.ikona_dostepnosc', { nazwa: jestKlucz(klucz) ? t(klucz) : n });
+    const klucz = `profile.icon.${n}`;
+    return jestKlucz(klucz) ? t(klucz) : n;
   }
 
   function wybierz(i: number) {
@@ -59,8 +59,8 @@
         role="radio"
         class="pole"
         aria-checked={i === indeks}
-        aria-label={nazwa(g.name)}
-        title={g.name}
+        aria-label={t('profile.icon-aria', { nazwa: nazwa(g.name) })}
+        title={nazwa(g.name)}
         tabindex={i === indeks || (indeks < 0 && i === 0) ? 0 : -1}
         onclick={() => wybierz(i)}
         onkeydown={klawisz}

@@ -27,9 +27,9 @@
     <p class="opis dane">{opis}</p>
     {#if onponow || ponowiZa !== null}
       <div class="akcje">
-        {#if onponow}<Przycisk napis={t('online.ponow')} disabled={zajete} onclick={onponow} />{/if}
+        {#if onponow}<Przycisk napis={t('online.retry')} disabled={zajete} onclick={onponow} />{/if}
         {#if ponowiZa !== null}
-          <span class="ponowi" aria-live="off">{t('online.ponowi', { sekundy: Math.max(1, Math.ceil(ponowiZa)) })}</span>
+          <span class="ponowi" aria-live="off">{t('online.next-retry', { sekundy: Math.max(1, Math.ceil(ponowiZa)) })}</span>
         {/if}
       </div>
     {/if}

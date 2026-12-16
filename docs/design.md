@@ -916,7 +916,7 @@ podgląd profilu – dane), tło `--surface-2`.
   w zaproszeniach. Hover `--surface-2`.
 - Wąski pasek 64 px (0.6.3): przycisk rozwijania w tym samym miejscu co zwijania w pełnym panelu,
   pod nim licznik osób, które idą teraz: kropka 8 px `--zone-walk` + liczba 13/700 `--text`
-  (nazwa dostępna `panel.pasek_licznik`); gdy nikt nie idzie, licznika nie ma. Niżej same odznaki
+  (nazwa dostępna `panel.bar-count`); gdy nikt nie idzie, licznika nie ma. Niżej same odznaki
   (34) wyśrodkowane, rozdzielacz 1 px `--line` między grupami. Serwer zna tylko „idzie teraz”
   (`live`) - obecności w aplikacji nie pokazujemy.
   - Idzie teraz: kropka stanu w prawym dolnym rogu odznaki, 14 px z obwódką 2 px w kolorze
@@ -967,7 +967,7 @@ podgląd profilu – dane), tło `--surface-2`.
   mniejszy odstęp). Bez paska z lewej, bez pastylki, bez czerwonego tła.
 - Ikona ostrzeżenia E7BA 20 px w `--danger` (jedyny kolor), tytuł 15/700 („Nie udało się
   wczytać znajomych”), jedno-dwa zdania 13 `--text-2`: co się stało i co zrobić (teksty
-  `konto.blad.*`), pod spodem „Spróbuj ponownie” (zwykły przycisk) i - gdy aplikacja ponawia
+  `account.error.*`), pod spodem „Spróbuj ponownie” (zwykły przycisk) i - gdy aplikacja ponawia
   sama - „Kolejna próba za 10 s” 13 `--text-2`.
 - Pokazywana tylko, gdy nie ma czego pokazać: błąd odświeżenia w tle zostawia ostatnie dane bez
   komunikatu; „to już trwa” przy wczytywaniu nie jest błędem. `role="alert"`.

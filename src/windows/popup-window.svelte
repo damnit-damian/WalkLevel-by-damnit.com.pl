@@ -43,7 +43,7 @@
   // Tytuł okna (np. dla czytnika ekranu): najnowsze powiadomienie
   $effect(() => {
     const najnowszy = items.at(-1);
-    document.title = najnowszy ? t('powiadomienie.tytul_okna', { tytul: najnowszy.title }) : t('app.nazwa');
+    document.title = najnowszy ? t('notification.window-title', { tytul: najnowszy.title }) : t('app.name');
   });
 </script>
 
@@ -55,7 +55,7 @@
       <article
         class="karta"
         class:wychodzi={it.leaving}
-        aria-label={it.badgeText === null ? t('powiadomienie.dostepnosc') : undefined}
+        aria-label={it.badgeText === null ? t('notification.aria') : undefined}
         aria-hidden={it.leaving || undefined}
         style:--kolor={it.color}
       >

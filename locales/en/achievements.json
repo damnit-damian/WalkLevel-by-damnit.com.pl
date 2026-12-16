@@ -1,0 +1,12 @@
+{
+  "@@locale": "en",
+  "achievements.title": "Achievements",
+  "achievements.caption": "{liczba} of {razem} earned",
+  "achievements.today": "today",
+  "achievements.yesterday": "yesterday",
+  "achievements.earned": "earned",
+  "achievements.aria": "{nazwa}, {rzadkosc}, {stan}. {warunek}",
+  "achievements.rarity-aria": "{rzadkosc}: {liczba} of {razem}",
+  "achievements.rarity-list": "Earned by rarity",
+  "achievements.player-percent": "{procent}% of players have it"
+}

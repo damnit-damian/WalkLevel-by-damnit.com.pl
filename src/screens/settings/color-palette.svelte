@@ -18,9 +18,9 @@
 
   const opis = $derived(
     zIkony === wybrany
-      ? `${wybrany} ${t('kolor.z_ikony')}`
+      ? `${wybrany} ${t('color.from-icon')}`
       : zIkony
-        ? `${wybrany} ${t('kolor.recznie', { kolor: zIkony })}`
+        ? `${wybrany} ${t('color.manual', { kolor: zIkony })}`
         : wybrany,
   );
   const indeks = $derived(Math.max(0, paleta.findIndex((k) => k.name === wybrany)));
@@ -44,7 +44,7 @@
         role="radio"
         class="probka"
         aria-checked={k.name === wybrany}
-        aria-label={t('kolor.probka', { kolor: k.name })}
+        aria-label={t('color.swatch', { kolor: k.name })}
         title={k.name}
         tabindex={i === indeks ? 0 : -1}
         style:background={k.dark}

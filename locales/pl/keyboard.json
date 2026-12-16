@@ -1,0 +1,91 @@
+{
+  "@@locale": "pl",
+  "keyboard.arrow-up": "Strzałka w górę",
+  "@keyboard.arrow-up": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.arrow-down": "Strzałka w dół",
+  "@keyboard.arrow-down": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.arrow-left": "Strzałka w lewo",
+  "@keyboard.arrow-left": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.arrow-right": "Strzałka w prawo",
+  "@keyboard.arrow-right": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.shift": "Shift",
+  "@keyboard.shift": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.right-shift": "Prawy Shift",
+  "@keyboard.right-shift": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.ctrl": "Ctrl",
+  "@keyboard.ctrl": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.right-ctrl": "Prawy Ctrl",
+  "@keyboard.right-ctrl": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.alt": "Alt",
+  "@keyboard.alt": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.right-alt": "Prawy Alt",
+  "@keyboard.right-alt": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.space": "Spacja",
+  "@keyboard.space": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.tab": "Tab",
+  "@keyboard.tab": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.caps-lock": "Caps Lock",
+  "@keyboard.caps-lock": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.enter": "Enter",
+  "@keyboard.enter": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.backspace": "Backspace",
+  "@keyboard.backspace": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.insert": "Insert",
+  "@keyboard.insert": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.delete": "Delete",
+  "@keyboard.delete": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.home": "Home",
+  "@keyboard.home": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.end": "End",
+  "@keyboard.end": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.page-up": "Page Up",
+  "@keyboard.page-up": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.page-down": "Page Down",
+  "@keyboard.page-down": {
+    "description": "Nazwy jak na klawiaturze."
+  },
+  "keyboard.win": "Win",
+  "@keyboard.win": {
+    "description": "Nazwy jak na klawiaturze."
+  }
+}

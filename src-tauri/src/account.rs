@@ -128,7 +128,7 @@ pub fn job<T>(
         if !app.account_busy.insert(key.clone()) {
             return Err(CmdError::new(
                 ErrorCode::Busy,
-                crate::texts::t("konto.blad.trwa", &[]),
+                crate::texts::t("account.error.busy", &[]),
             ));
         }
         app.mark(&[SliceName::Account]);
@@ -151,7 +151,7 @@ pub fn job<T>(
                     app.online = OnlineView::default();
                 }
                 let name = app.person_name(person);
-                app.toast_text("konto.wygaslo", &[("osoba", &name)]);
+                app.toast_text("account.expired", &[("osoba", &name)]);
             } else if !quiet && mine {
                 app.account_message = e.message.clone();
             } else if quiet {
@@ -203,13 +203,13 @@ fn account_view(core: &Core) -> AccountView {
 }
 
 fn not_logged_in() -> KontoError {
-    KontoError::invalid(&crate::texts::t("konto.blad.niezalogowany", &[]))
+    KontoError::invalid(&crate::texts::t("account.error.signed-out", &[]))
 }
 
 fn history_missing() -> KontoError {
     KontoError::new(
         KontoErrorKind::Io,
-        &crate::texts::t("historia.niedostepna", &[]),
+        &crate::texts::t("history.unavailable", &[]),
         0,
     )
 }
@@ -414,7 +414,7 @@ fn signed_in(
         }
         let name = lock(&core.0.app).person_name(&taken);
         return Err(KontoError::invalid(&crate::texts::t(
-            "konto.przypiete",
+            "account.linked",
             &[("osoba", &name)],
         )));
     }
@@ -444,7 +444,7 @@ fn signed_in(
     let mut app = lock(&core.0.app);
     app.online = OnlineView::default();
     app.account_message.clear();
-    app.toast_text("konto.zalogowano", &[("pseudonim", &name)]);
+    app.toast_text("account.signed-in", &[("pseudonim", &name)]);
     app.account_timers.signed_in(now);
     app.nav("online", "signedIn", None);
     Ok(())
@@ -534,7 +534,7 @@ pub fn logout(core: &Core) -> CmdResult<()> {
         ctx.accounts.get(&p).logout();
         Ok(())
     })?;
-    after_logout(core, &crate::texts::t("konto.wylogowano", &[]));
+    after_logout(core, &crate::texts::t("account.signed-out", &[]));
     Ok(())
 }
 
@@ -544,7 +544,7 @@ pub fn delete(core: &Core, password: String) -> CmdResult<()> {
     job(core, &person, "delete", false, move |ctx| {
         ctx.accounts.get(&p).delete_account(&password)
     })?;
-    after_logout(core, &crate::texts::t("konto.usunieto", &[]));
+    after_logout(core, &crate::texts::t("account.removed", &[]));
     Ok(())
 }
 
@@ -554,7 +554,7 @@ pub fn change_password(core: &Core, old: String, new: String) -> CmdResult<()> {
     job(core, &person, "password", false, move |ctx| {
         ctx.accounts.get(&p).change_password(&old, &new)
     })?;
-    set_message(core, crate::texts::t("moje.haslo.zmienione", &[]));
+    set_message(core, crate::texts::t("my-account.password.changed", &[]));
     core.flush();
     Ok(())
 }
@@ -568,15 +568,15 @@ pub fn send_verification(core: &Core) -> CmdResult<String> {
     let now = core.now();
     let mut app = lock(&core.0.app);
     if answer == "potwierdzony" {
-        app.account_message = crate::texts::t("konto.email.juz", &[]);
+        app.account_message = crate::texts::t("account.email.already", &[]);
     } else {
         let email = app
             .konta
             .get(&person)
             .map(|k| k.state.email.clone())
             .unwrap_or_default();
-        app.toast_text("konto.email.wyslano_toast", &[("email", &email)]);
-        app.account_message = crate::texts::t("konto.email.wyslano", &[]);
+        app.toast_text("account.email.sent-toast", &[("email", &email)]);
+        app.account_message = crate::texts::t("account.email.sent", &[]);
         app.verify_until = now + account::sync::VERIFY_POLL_FOR_S;
         app.verify_at = now + account::sync::VERIFY_POLL_S;
     }
@@ -613,7 +613,7 @@ pub fn check_verified(core: &Core, force: bool) -> CmdResult<bool> {
     if verified {
         let mut app = lock(&core.0.app);
         if app.verify_until > 0.0 || force {
-            app.toast(crate::texts::t("konto.email.potwierdzony", &[]));
+            app.toast(crate::texts::t("account.email.confirmed", &[]));
         }
         app.verify_until = 0.0;
         app.mark(&[SliceName::Account]);
@@ -669,7 +669,7 @@ fn sessions_sent(core: &Core, sent: u32) {
 
 pub fn accept_terms(core: &Core) -> CmdResult<()> {
     simple(core, "terms", None, |acc, _| acc.accept_terms())?;
-    lock(&core.0.app).toast(crate::texts::t("konto.regulamin.dziekujemy", &[]));
+    lock(&core.0.app).toast(crate::texts::t("account.terms.thanks", &[]));
     core.flush();
     let _ = upload_now(core);
     Ok(())
@@ -686,7 +686,7 @@ pub fn export_my_data(core: &Core) -> CmdResult<String> {
     let text = path.to_string_lossy().into_owned();
     set_message(
         core,
-        crate::texts::t("moje.konto.pobrano", &[("plik", &text)]),
+        crate::texts::t("my-account.account.downloaded", &[("plik", &text)]),
     );
     core.flush();
     Ok(text)
@@ -916,7 +916,7 @@ pub fn person_open(core: &Core, user_id: String) -> CmdResult<OnlinePerson> {
     lock(&core.0.app).online.person.clone().ok_or_else(|| {
         CmdError::new(
             ErrorCode::NotFound,
-            crate::texts::t("profil_online.brak_osoby", &[]),
+            crate::texts::t("online-profile.no-person", &[]),
         )
     })
 }
@@ -934,9 +934,9 @@ fn invite(
     })?;
     let answer = online::invite_answer(&v);
     let key = if answer.accepted {
-        "znajomi.przyjeto"
+        "friends.accepted"
     } else {
-        "znajomi.zaproszono"
+        "friends.invited"
     };
     lock(&core.0.app).toast_text(key, &[("pseudonim", &answer.name)]);
     core.flush();

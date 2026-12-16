@@ -1,11 +1,11 @@
 {
   "@@locale": "pl",
-  "panel.tytul": "Znajomi",
-  "@panel.tytul": {
+  "panel.title": "Znajomi",
+  "@panel.title": {
     "description": "Nagłówek panelu i jego nazwa dostępna."
   },
-  "panel.chodza": "{liczba} z {razem} {liczba, plural, one {chodzi} few {chodzą} many {chodzi} other {chodzą}} teraz",
-  "@panel.chodza": {
+  "panel.walking-count": "{liczba} z {razem} {liczba, plural, one {chodzi} few {chodzą} many {chodzi} other {chodzą}} teraz",
+  "@panel.walking-count": {
     "description": "Podpis nagłówka.",
     "placeholders": {
       "liczba": {
@@ -16,8 +16,8 @@
       }
     }
   },
-  "panel.na_liscie": "Na liście: {liczba}",
-  "@panel.na_liscie": {
+  "panel.on-list": "Na liście: {liczba}",
+  "@panel.on-list": {
     "description": "Podpis nagłówka, gdy nikt nie chodzi.",
     "placeholders": {
       "liczba": {
@@ -25,33 +25,33 @@
       }
     }
   },
-  "panel.bez_konta": "bez konta online",
-  "@panel.bez_konta": {
+  "panel.no-account": "bez konta online",
+  "@panel.no-account": {
     "description": "Podpis nagłówka bez konta."
   },
-  "panel.bez_konta_opis": "Tu zobaczysz znajomych: kto teraz chodzi, w co gra i jak rośnie mu poziom.",
-  "panel.bez_konta_opis2": "Potrzebne konto online (darmowe, na kod zaproszenia).",
-  "panel.konto": "Konto online",
-  "@panel.konto": {
+  "panel.no-account-about": "Tu zobaczysz znajomych: kto teraz chodzi, w co gra i jak rośnie mu poziom.",
+  "panel.no-account-about-2": "Potrzebne konto online (darmowe, na kod zaproszenia).",
+  "panel.account": "Konto online",
+  "@panel.account": {
     "description": "Przycisk w panelu bez konta."
   },
-  "panel.szukaj": "Szukaj albo zaproś znajomego",
-  "@panel.szukaj": {
+  "panel.search": "Szukaj albo zaproś znajomego",
+  "@panel.search": {
     "description": "Podpowiedź ikony plusa."
   },
-  "panel.zwin": "Zwiń do paska",
-  "@panel.zwin": {
+  "panel.collapse": "Zwiń do paska",
+  "@panel.collapse": {
     "description": "Podpowiedź ikony; okno zwęża się razem z panelem."
   },
-  "panel.rozwin": "Rozwiń panel",
-  "panel.pole": "Pseudonim",
-  "@panel.pole": {
+  "panel.expand": "Rozwiń panel",
+  "panel.field": "Pseudonim",
+  "@panel.field": {
     "description": "Podpowiedź w polu."
   },
-  "panel.pole_dostepnosc": "Szukaj wśród znajomych albo zaproś po pseudonimie",
-  "panel.pole_opis": "Filtruje listę. Pseudonim spoza listy możesz od razu zaprosić.",
-  "panel.zapros": "Zaproś „{pseudonim}” do znajomych",
-  "@panel.zapros": {
+  "panel.field-aria": "Szukaj wśród znajomych albo zaproś po pseudonimie",
+  "panel.field-about": "Filtruje listę. Pseudonim spoza listy możesz od razu zaprosić.",
+  "panel.invite": "Zaproś „{pseudonim}” do znajomych",
+  "@panel.invite": {
     "description": "Pseudonim spoza listy, co najmniej 3 znaki.",
     "placeholders": {
       "pseudonim": {
@@ -59,19 +59,19 @@
       }
     }
   },
-  "panel.nikt": "Nikt z listy nie pasuje do „{fraza}”.",
-  "@panel.nikt": {
+  "panel.nobody": "Nikt z listy nie pasuje do „{fraza}”.",
+  "@panel.nobody": {
     "placeholders": {
       "fraza": {}
     }
   },
-  "panel.pusto": "Lista znajomych jest pusta. Kliknij plus i wpisz pseudonim.",
-  "panel.zaprasza": "zaprasza Cię",
-  "@panel.zaprasza": {
+  "panel.empty": "Lista znajomych jest pusta. Kliknij plus i wpisz pseudonim.",
+  "panel.invites": "zaprasza Cię",
+  "@panel.invites": {
     "description": "Wiersz zaproszenia do mnie."
   },
-  "panel.chodza_teraz": "Chodzą teraz · {liczba}",
-  "@panel.chodza_teraz": {
+  "panel.walking-now": "Chodzą teraz · {liczba}",
+  "@panel.walking-now": {
     "description": "Nagłówek grupy.",
     "placeholders": {
       "liczba": {
@@ -79,8 +79,8 @@
       }
     }
   },
-  "panel.pozostali": "Pozostali · {liczba}",
-  "@panel.pozostali": {
+  "panel.others": "Pozostali · {liczba}",
+  "@panel.others": {
     "description": "Nagłówek grupy (sortowani po krokach tygodnia).",
     "placeholders": {
       "liczba": {
@@ -88,8 +88,8 @@
       }
     }
   },
-  "panel.gra": "{gra} · {kmh} km/h",
-  "@panel.gra": {
+  "panel.game": "{gra} · {kmh} km/h",
+  "@panel.game": {
     "description": "Czynność: gra z włączonym „Pokazuj tę grę na koncie online”.",
     "placeholders": {
       "gra": {},
@@ -98,16 +98,16 @@
       }
     }
   },
-  "panel.trening": "Trening · {kmh} km/h",
-  "@panel.trening": {
+  "panel.training": "Trening · {kmh} km/h",
+  "@panel.training": {
     "placeholders": {
       "kmh": {
         "description": "prędkość, zakres prędkości"
       }
     }
   },
-  "panel.w_grze": "W grze · {kmh} km/h",
-  "@panel.w_grze": {
+  "panel.in-game": "W grze · {kmh} km/h",
+  "@panel.in-game": {
     "description": "Gra ukryta.",
     "placeholders": {
       "kmh": {
@@ -115,8 +115,8 @@
       }
     }
   },
-  "panel.chodzi": "Chodzi · {kmh} km/h",
-  "@panel.chodzi": {
+  "panel.walking-pace": "Chodzi · {kmh} km/h",
+  "@panel.walking-pace": {
     "description": "Osoba bez regulaminu z grami (serwer nie podaje trybu).",
     "placeholders": {
       "kmh": {
@@ -124,16 +124,16 @@
       }
     }
   },
-  "panel.tydzien": "w tym tygodniu {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
-  "@panel.tydzien": {
+  "panel.week": "w tym tygodniu {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
+  "@panel.week": {
     "placeholders": {
       "kroki": {
         "description": "liczba kroków"
       }
     }
   },
-  "panel.xp_sesja": "+{xp} XP",
-  "@panel.xp_sesja": {
+  "panel.xp-session": "+{xp} XP",
+  "@panel.xp-session": {
     "description": "Licznik przy pasku: XP z bieżącej sesji.",
     "placeholders": {
       "xp": {
@@ -141,8 +141,8 @@
       }
     }
   },
-  "panel.xp_procent": "{procent}%",
-  "@panel.xp_procent": {
+  "panel.xp-percent": "{procent}%",
+  "@panel.xp-percent": {
     "description": "Licznik przy pasku: postęp do następnego poziomu.",
     "placeholders": {
       "procent": {
@@ -150,8 +150,8 @@
       }
     }
   },
-  "panel.xp_dostepnosc": "{xp} XP, {procent}% do poziomu {nastepny}",
-  "@panel.xp_dostepnosc": {
+  "panel.xp-aria": "{xp} XP, {procent}% do poziomu {nastepny}",
+  "@panel.xp-aria": {
     "placeholders": {
       "xp": {
         "description": "punkty doświadczenia"
@@ -162,8 +162,8 @@
       "nastepny": {}
     }
   },
-  "panel.osoba": "{pseudonim} · poziom {poziom} · {ranga}",
-  "@panel.osoba": {
+  "panel.person": "{pseudonim} · poziom {poziom} · {ranga}",
+  "@panel.person": {
     "description": "Podpowiedź wiersza i komunikat awansu w panelu.",
     "placeholders": {
       "pseudonim": {
@@ -177,8 +177,8 @@
       }
     }
   },
-  "panel.zaczyna": "{pseudonim} zaczyna chodzić.",
-  "@panel.zaczyna": {
+  "panel.started-walking": "{pseudonim} zaczyna chodzić.",
+  "@panel.started-walking": {
     "description": "Komunikat w oknie WalkLevel przy „Powiadom, gdy znajomy zacznie chodzić”.",
     "placeholders": {
       "pseudonim": {
@@ -190,14 +190,14 @@
   "@panel.status": {
     "description": "Nazwa dostępna menu statusu i tytuł wyboru w Moje konto."
   },
-  "panel.status.wszystko": "Pokazuj grę i tempo",
-  "panel.status.wszystko_opis": "Znajomi widzą, że chodzisz, jak szybko i w co grasz (gry z przełącznikiem).",
-  "panel.status.chodze": "Pokazuj tylko, że chodzę",
-  "panel.status.chodze_opis": "Tempo i kroki tak, nazwa gry nie.",
-  "panel.status.niewidoczny": "Niewidoczny",
-  "panel.status.niewidoczny_opis": "Znajomi nie widzą, że teraz chodzisz. Wyniki tygodnia zostają.",
-  "panel.opis": "Opis dla znajomych (do {liczba} znaków)",
-  "@panel.opis": {
+  "panel.status.all": "Pokazuj grę i tempo",
+  "panel.status.all-about": "Znajomi widzą, że chodzisz, jak szybko i w co grasz (gry z przełącznikiem).",
+  "panel.status.walking": "Pokazuj tylko, że chodzę",
+  "panel.status.walking-about": "Tempo i kroki tak, nazwa gry nie.",
+  "panel.status.invisible": "Niewidoczny",
+  "panel.status.invisible-about": "Znajomi nie widzą, że teraz chodzisz. Wyniki tygodnia zostają.",
+  "panel.about": "Opis dla znajomych (do {liczba} znaków)",
+  "@panel.about": {
     "description": "Pole w menu statusu; Enter zapisuje.",
     "placeholders": {
       "liczba": {
@@ -205,14 +205,14 @@
       }
     }
   },
-  "panel.opis_podpowiedz": "np. Cel: 5 km dziennie",
-  "panel.menu.profil": "Profil",
-  "@panel.menu.profil": {
+  "panel.about-hint": "np. Cel: 5 km dziennie",
+  "panel.menu.profile": "Profil",
+  "@panel.menu.profile": {
     "description": "Menu prawego przycisku na znajomym."
   },
-  "panel.menu.usun": "Usuń ze znajomych",
-  "panel.usunieto": "Usunięto {pseudonim} ze znajomych",
-  "@panel.usunieto": {
+  "panel.menu.remove": "Usuń ze znajomych",
+  "panel.removed": "Usunięto {pseudonim} ze znajomych",
+  "@panel.removed": {
     "description": "Usunięcie idzie na serwer dopiero po zniknięciu komunikatu.",
     "placeholders": {
       "pseudonim": {
@@ -220,17 +220,17 @@
       }
     }
   },
-  "panel.cofnij": "Cofnij",
-  "panel.dzis_tydzien": "dziś {dzis} {dzis, plural, one {krok} few {kroki} many {kroków} other {kroki}} · tydzień {tydzien}",
-  "@panel.dzis_tydzien": {
-    "description": "Panel znajomych, „Pozostali”, gdy dziś > 0 (inaczej `panel.tydzien`).",
+  "panel.undo": "Cofnij",
+  "panel.today-week": "dziś {dzis} {dzis, plural, one {krok} few {kroki} many {kroków} other {kroki}} · tydzień {tydzien}",
+  "@panel.today-week": {
+    "description": "Panel znajomych, „Pozostali”, gdy dziś > 0 (inaczej `panel.week`).",
     "placeholders": {
       "dzis": {},
       "tydzien": {}
     }
   },
-  "panel.pasek_idzie": "{pseudonim} · idzie teraz",
-  "@panel.pasek_idzie": {
+  "panel.bar-walking": "{pseudonim} · idzie teraz",
+  "@panel.bar-walking": {
     "description": "Początek podpowiedzi awatara w pasku, gdy znajomy idzie: „Ola · idzie teraz · World of Warcraft · 3,4 km/h”.",
     "placeholders": {
       "pseudonim": {
@@ -238,8 +238,8 @@
       }
     }
   },
-  "panel.pasek_tydzien": "{pseudonim} · w tym tygodniu {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
-  "@panel.pasek_tydzien": {
+  "panel.bar-week": "{pseudonim} · w tym tygodniu {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
+  "@panel.bar-week": {
     "description": "Podpowiedź awatara w pasku, gdy znajomy nie idzie.",
     "placeholders": {
       "pseudonim": {
@@ -250,8 +250,8 @@
       }
     }
   },
-  "panel.pasek_licznik": "{liczba} {liczba, plural, one {osoba idzie} few {osoby idą} many {osób idzie} other {osoby idą}} teraz",
-  "@panel.pasek_licznik": {
+  "panel.bar-count": "{liczba} {liczba, plural, one {osoba idzie} few {osoby idą} many {osób idzie} other {osoby idą}} teraz",
+  "@panel.bar-count": {
     "description": "Licznik pod przyciskiem rozwijania (kropka + liczba); nazwa dostępna i podpowiedź. Bez licznika, gdy nikt nie idzie.",
     "placeholders": {
       "liczba": {
@@ -261,6 +261,6 @@
   },
   "panel.my-profile": "Mój profil",
   "@panel.my-profile": {
-    "description": "Pierwsza pozycja menu stopki panelu znajomych; otwiera ten sam widok co „Mój profil oczami innych” (`znajomi.moj_profil`)."
+    "description": "Pierwsza pozycja menu stopki panelu znajomych; otwiera ten sam widok co „Mój profil oczami innych” (`friends.my-profile`)."
   }
 }

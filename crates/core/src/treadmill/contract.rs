@@ -192,14 +192,14 @@ pub struct Counts {
 pub enum DriverError {
     /// Urządzenie nie ma żadnej znanej usługi bieżni.
     #[error(
-        "{}", crate::texts::t("ble.powod.nieobslugiwane", &[])
+        "{}", crate::texts::t("ble.reason.unsupported", &[])
     )]
     UnsupportedDevice,
     /// Błąd Bluetooth (zapis, odczyt, subskrypcja).
-    #[error("{}", crate::texts::t("ble.powod.inny", &[("szczegoly", .0)]))]
+    #[error("{}", crate::texts::t("ble.reason.other", &[("szczegoly", .0)]))]
     Gatt(String),
     /// Połączenie zerwane.
-    #[error("{}", crate::texts::t("ble.powod.rozlaczyla", &[]))]
+    #[error("{}", crate::texts::t("ble.reason.dropped", &[]))]
     Disconnected,
 }
 

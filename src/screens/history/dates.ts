@@ -9,8 +9,8 @@ const poczatekDnia = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getD
 export function dzien(utcS: number, teraz = new Date()): string {
   const d = new Date(utcS * 1000);
   const roznica = Math.round((poczatekDnia(teraz) - poczatekDnia(d)) / 86_400_000);
-  if (roznica === 0) return t('historia.sesje.dzis');
-  if (roznica === 1) return t('historia.sesje.wczoraj');
+  if (roznica === 0) return t('history.sessions.today');
+  if (roznica === 1) return t('history.sessions.yesterday');
   return formatDaty(d, 'dzien');
 }
 

@@ -1,0 +1,11 @@
+{
+  "@@locale": "en",
+  "belt.starting": "Starting the belt…",
+  "belt.starting-countdown": "Starting the belt. The treadmill counts down about {sekundy} s…",
+  "belt.started": "The belt is starting.",
+  "belt.stopped": "Belt stopped.",
+  "belt.refused": "The treadmill refused to start. Check the safety key, wake the treadmill with the remote and turn control on again.",
+  "belt.no-response": "The treadmill did not respond to the start. If the belt is not moving, start it with the remote.",
+  "belt.unsupported": "This treadmill cannot be started from the computer. Start the belt with the remote.",
+  "belt.no-connection": "The treadmill is not connected. You can start and stop the belt only with the remote."
+}

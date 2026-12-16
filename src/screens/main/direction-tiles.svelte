@@ -9,10 +9,10 @@
   import { t, type Klucz } from '../../lib/texts';
 
   const TRYBY: Array<{ tryb: Direction; ikona: NazwaIkony; nazwa: Klucz; opis: Klucz }> = [
-    { tryb: 'keyboard', ikona: 'klawiatura', nazwa: 'tryb.klawisze.nazwa', opis: 'tryb.klawisze.opis' },
-    { tryb: 'gamepad', ikona: 'pad', nazwa: 'tryb.pad.nazwa', opis: 'tryb.pad.opis' },
-    { tryb: 'treadmill', ikona: 'chod', nazwa: 'tryb.chodzenie.nazwa', opis: 'tryb.chodzenie.opis' },
-    { tryb: 'training', ikona: 'trening', nazwa: 'tryb.trening.nazwa', opis: 'tryb.trening.opis' },
+    { tryb: 'keyboard', ikona: 'klawiatura', nazwa: 'mode.keys.name', opis: 'mode.keys.about' },
+    { tryb: 'gamepad', ikona: 'pad', nazwa: 'mode.pad.name', opis: 'mode.pad.about' },
+    { tryb: 'treadmill', ikona: 'chod', nazwa: 'mode.walking.name', opis: 'mode.walking.about' },
+    { tryb: 'training', ikona: 'trening', nazwa: 'mode.training.name', opis: 'mode.training.about' },
   ];
 
   const wybrany = $derived(stan.settings.direction);
@@ -20,8 +20,8 @@
     TRYBY.map((k) => {
       const proba = k.tryb === 'treadmill' && stan.settings.output === 'dry';
       const nazwa = t(k.nazwa);
-      const opis = t(proba ? 'tryb.chodzenie.opis_proba' : k.opis, { klawisz_chodu: stan.settings.walkKey.name });
-      return { ...k, nazwaTekst: nazwa, opisTekst: opis, dostepnosc: t('tryb.dostepnosc', { tryb: nazwa, opis }) };
+      const opis = t(proba ? 'mode.walking.about-trial' : k.opis, { klawisz_chodu: stan.settings.walkKey.name });
+      return { ...k, nazwaTekst: nazwa, opisTekst: opis, dostepnosc: t('mode.aria', { tryb: nazwa, opis }) };
     }),
   );
 
@@ -43,7 +43,7 @@
 </script>
 
 <div class="kontener">
-  <div class="kafelki" role="radiogroup" aria-label={t('glowny.sterowanie.tryby')} bind:this={grupa} onkeydown={klawisz} tabindex="-1">
+  <div class="kafelki" role="radiogroup" aria-label={t('main.control.modes')} bind:this={grupa} onkeydown={klawisz} tabindex="-1">
     {#each kafelki as k (k.tryb)}
       <button
         type="button"

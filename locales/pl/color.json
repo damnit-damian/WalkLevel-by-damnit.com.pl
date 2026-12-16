@@ -1,0 +1,26 @@
+{
+  "@@locale": "pl",
+  "color.button": "Kolor",
+  "@color.button": {
+    "description": "Otwiera 20 kolorów."
+  },
+  "color.aria": "Kolor profilu: {kolor}",
+  "@color.aria": {
+    "placeholders": {
+      "kolor": {}
+    }
+  },
+  "color.swatch": "Kolor {kolor}",
+  "@color.swatch": {
+    "placeholders": {
+      "kolor": {}
+    }
+  },
+  "color.from-icon": "· dobrany z ikony gry",
+  "color.manual": "· wybrany ręcznie (z ikony: {kolor})",
+  "@color.manual": {
+    "placeholders": {
+      "kolor": {}
+    }
+  }
+}

@@ -55,7 +55,7 @@
   });
   const ileOsob = $derived(Object.values(wybor.people).filter((l) => l.length > 0).length);
   const blad = $derived(
-    ileOsob === 0 ? t('kopia.blad.brak_osoby') : !(ustawienia || wyniki || logi) ? t('kopia.blad.brak_tresci') : null,
+    ileOsob === 0 ? t('backup.error.no-person') : !(ustawienia || wyniki || logi) ? t('backup.error.no-content') : null,
   );
 
   // Podsumowanie z rdzenia przy każdej zmianie wyboru; starsza odpowiedź nie nadpisze nowszej.
@@ -73,7 +73,7 @@
   const tekstStopki = $derived(
     blad ??
       (podsumowanie
-        ? t('kopia.eksport.podsumowanie', { liczba: podsumowanie.people, profile: podsumowanie.profiles, sesje: podsumowanie.sessions })
+        ? t('backup.export.summary', { liczba: podsumowanie.people, profile: podsumowanie.profiles, sesje: podsumowanie.sessions })
         : ''),
   );
 
@@ -97,25 +97,25 @@
     if (wynik) wroc(); // null - okno zapisu zamknięte bez wyboru, zostajemy
   }
 
-  const [ustawieniaTytul, ustawieniaOpis] = tl('kopia.eksport.ustawienia');
-  const [wynikiTytul, wynikiOpis] = tl('kopia.eksport.wyniki');
-  const [logiTytul, logiOpis] = tl('kopia.eksport.logi');
+  const [ustawieniaTytul, ustawieniaOpis] = tl('backup.export.settings');
+  const [wynikiTytul, wynikiOpis] = tl('backup.export.results');
+  const [logiTytul, logiOpis] = tl('backup.export.logs');
   const zakresy: { wartosc: ExportRange; napis: string }[] = [
-    { wartosc: 'all', napis: t('kopia.eksport.zakres.wszystko') },
-    { wartosc: 'year', napis: t('kopia.eksport.zakres.rok') },
-    { wartosc: 'month', napis: t('kopia.eksport.zakres.30') },
+    { wartosc: 'all', napis: t('backup.export.range.all') },
+    { wartosc: 'year', napis: t('backup.export.range.year') },
+    { wartosc: 'month', napis: t('backup.export.range.30') },
   ];
 </script>
 
-<Strona tytul={t('kopia.eksport.tytul')}>
-  <Karta tytul={t('kopia.eksport.osoby')}>
+<Strona tytul={t('backup.export.title')}>
+  <Karta tytul={t('backup.export.people')}>
     <div class="lista">
       {#each osoby as o (o.id)}
         <div class="osoba">
           <PoleWyboru
             zaznaczenie={zaznaczenieOsoby(o)}
             tytul={o.name}
-            opis={t('kopia.eksport.profile_wybrane', { liczba: wybor.people[o.id]?.length ?? 0, razem: o.profiles.length })}
+            opis={t('backup.export.selected-profiles', { liczba: wybor.people[o.id]?.length ?? 0, razem: o.profiles.length })}
             onzmiana={(w) => przelaczOsobe(o, w)}
           >
             {#snippet poczatek()}<Awatar nazwa={o.name} kolor={o.color} />{/snippet}
@@ -135,7 +135,7 @@
     </div>
   </Karta>
 
-  <Karta tytul={t('kopia.eksport.co')}>
+  <Karta tytul={t('backup.export.what')}>
     <div class="lista">
       <PoleWyboru zaznaczenie={ustawienia ? 'tak' : 'nie'} tytul={ustawieniaTytul} opis={ustawieniaOpis} onzmiana={(w) => (ustawienia = w)} />
       <PoleWyboru zaznaczenie={wyniki ? 'tak' : 'nie'} tytul={wynikiTytul} opis={wynikiOpis} onzmiana={(w) => (wyniki = w)} />
@@ -143,19 +143,19 @@
     </div>
   </Karta>
 
-  <Karta tytul={t('kopia.eksport.zakres')}>
+  <Karta tytul={t('backup.export.range')}>
     <div class:wylaczony={!wyniki}>
-      <Segmentowy opcje={zakresy} bind:wartosc={zakres} etykieta={t('kopia.eksport.zakres')} disabled={!wyniki} />
+      <Segmentowy opcje={zakresy} bind:wartosc={zakres} etykieta={t('backup.export.range')} disabled={!wyniki} />
     </div>
   </Karta>
 
   <div class="stopka">
     <p class="podsumowanie" class:blad={!!blad} aria-live="polite">{tekstStopki}</p>
     <span class="akcja">
-      <Przycisk wariant="glowny" szeroki napis={t('kopia.eksport.zapisz')} disabled={!!blad || zapisuje} onclick={zapisz} />
+      <Przycisk wariant="glowny" szeroki napis={t('backup.export.save')} disabled={!!blad || zapisuje} onclick={zapisz} />
     </span>
   </div>
-  <p class="uwaga">{t('kopia.eksport.opis_pliku')}</p>
+  <p class="uwaga">{t('backup.export.file-description')}</p>
 </Strona>
 
 <style>

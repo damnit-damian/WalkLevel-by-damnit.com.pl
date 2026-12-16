@@ -93,51 +93,51 @@
   }
 </script>
 
-<Strona tytul={t('osoba.edycja.tytul')} podpis={widok?.name ?? ''}>
+<Strona tytul={t('person.edit.title')} podpis={widok?.name ?? ''}>
   {#if widok}
-    <Karta tytul={t('osoba.edycja.nazwa')}>
+    <Karta tytul={t('person.edit.name')}>
       <div class="nazwa">
         <Awatar nazwa={nazwa || widok.name} kolor={widok.color} />
         <div class="pole">
           <Pole
             bind:wartosc={nazwa}
-            etykietaDostepna={t('kreator.imie.pole')}
-            podpowiedz={t('kreator.imie.domyslna')}
+            etykietaDostepna={t('wizard.name.field')}
+            podpowiedz={t('wizard.name.default')}
             oninput={wpisanoNazwe}
             onblur={skonczonoNazwe}
             onenter={skonczonoNazwe}
           />
         </div>
-        <Przycisk wariant="ikona" ikona="losuj" etykieta={t('kreator.imie.losuj')} onclick={losuj} />
+        <Przycisk wariant="ikona" ikona="losuj" etykieta={t('wizard.name.random')} onclick={losuj} />
       </div>
     </Karta>
 
-    <Karta tytul={t('osoba.edycja.kolor')}>
-      <Paleta wartosc={widok.color} etykieta={t('osoba.edycja.kolor')} onzmiana={(k) => void zmien({ color: k })} />
+    <Karta tytul={t('person.edit.color')}>
+      <Paleta wartosc={widok.color} etykieta={t('person.edit.color')} onzmiana={(k) => void zmien({ color: k })} />
     </Karta>
 
     <Zapis licznik={zapisano} />
 
     {#if stan.app.accountsEnabled}
-      <Karta tytul={t('osoba.edycja.konto')}>
+      <Karta tytul={t('person.edit.account')}>
         <p class="tekst dane">
           {widok.hasAccount
-            ? t('osoba.edycja.konto_jest', { pseudonim: widok.accountName ?? '' })
-            : t('osoba.edycja.konto_brak')}
+            ? t('person.edit.has-account', { pseudonim: widok.accountName ?? '' })
+            : t('person.edit.no-account')}
         </p>
         {#if !wybrana}
-          <p class="podpowiedz">{t('osoba.edycja.konto_wybierz')}</p>
+          <p class="podpowiedz">{t('person.edit.choose-account')}</p>
           <div class="rzad">
-            <Przycisk napis={t('osoba.edycja.wybierz')} disabled={pracuje} onclick={wybierzOsobe} />
+            <Przycisk napis={t('person.edit.choose')} disabled={pracuje} onclick={wybierzOsobe} />
           </div>
         {:else if widok.hasAccount}
           <div class="rzad">
-            <Przycisk ikona="osoby" napis={t('konto.karta.otworz')} onclick={() => idz('online')} />
+            <Przycisk ikona="osoby" napis={t('account.card.open')} onclick={() => idz('online')} />
           </div>
         {:else}
           <div class="rzad">
-            <Przycisk napis={t('konto.karta.zaloz')} onclick={() => idz('account', { accountMode: 'register' })} />
-            <Przycisk napis={t('konto.karta.zaloguj')} onclick={() => idz('account', { accountMode: 'login' })} />
+            <Przycisk napis={t('account.card.sign-up')} onclick={() => idz('account', { accountMode: 'register' })} />
+            <Przycisk napis={t('account.card.sign-in')} onclick={() => idz('account', { accountMode: 'login' })} />
           </div>
         {/if}
       </Karta>
@@ -145,9 +145,9 @@
 
     {#if !ostatniaOsoba}
       <Karta>
-        <p class="podpowiedz">{t('osoba.edycja.usun_opis')}</p>
+        <p class="podpowiedz">{t('person.edit.remove-about')}</p>
         <div class="rzad">
-          <Przycisk wariant="potwierdz" napis={t('osoba.edycja.usun')} disabled={pracuje} onclick={usun} />
+          <Przycisk wariant="potwierdz" napis={t('person.edit.remove')} disabled={pracuje} onclick={usun} />
         </div>
       </Karta>
     {/if}

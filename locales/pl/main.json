@@ -1,0 +1,653 @@
+{
+  "@@locale": "pl",
+  "main.bar.person": "Zmień osobę",
+  "@main.bar.person": {
+    "description": "Podpowiedź i nazwa dostępności awatara."
+  },
+  "main.bar.update": "Aktualizuj",
+  "main.bar.update-to": "Zainstaluj wersję {nowa_wersja}",
+  "@main.bar.update-to": {
+    "description": "Podpowiedź, gdy jest nowa wersja.",
+    "placeholders": {
+      "nowa_wersja": {
+        "description": "numer wersji aplikacji"
+      }
+    }
+  },
+  "main.bar.update-unavailable": "Aktualizacje działają tylko w wersji zainstalowanej instalatorem.",
+  "@main.bar.update-unavailable": {
+    "description": "Wersja deweloperska."
+  },
+  "main.bar.report": "Zgłoś problem",
+  "main.bar.online": "Znajomi i ranking",
+  "@main.bar.online": {
+    "description": "Widoczne tylko z kontem online."
+  },
+  "main.bar.history": "Historia kroków",
+  "main.bar.settings": "Ustawienia",
+  "main.people.today": "dziś {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
+  "@main.people.today": {
+    "description": "Lista osób pod awatarem. Dziś brak odmiany („dziś 1 kroków”).",
+    "placeholders": {
+      "kroki": {
+        "description": "liczba kroków"
+      }
+    }
+  },
+  "main.people.add": "Dodaj osobę",
+  "main.people.manage": "Zarządzaj osobami",
+  "@main.people.manage": {
+    "description": "Otwiera Ustawienia > Konto i osoby."
+  },
+  "main.status.none.title": "Bieżnia nie jest połączona",
+  "@main.status.none.title": {
+    "description": "Brak zapamiętanej bieżni."
+  },
+  "main.status.none.subtitle": "Włącz bieżnię i kliknij Szukaj bieżni.",
+  "main.status.none.action": "Szukaj bieżni",
+  "main.status.disconnected.title": "Rozłączono z {model}",
+  "@main.status.disconnected.title": {
+    "description": "Bieżnia zapamiętana, ale połączenie zakończone przyciskiem Rozłącz.",
+    "placeholders": {
+      "model": {
+        "description": "nazwa modelu bieżni („KingSmith X21”)"
+      }
+    }
+  },
+  "main.status.disconnected.subtitle": "Kliknij Połącz, żeby połączyć ponownie.",
+  "main.status.disconnected.action": "Połącz",
+  "@main.status.disconnected.action": {
+    "description": "Łączy z zapamiętaną bieżnią bez skanowania."
+  },
+  "main.status.scanning.title": "Szukam bieżni w pobliżu…",
+  "main.status.scanning.subtitle": "Bieżnia musi być włączona, a jej aplikacja w telefonie zamknięta.",
+  "main.status.scanning.action": "Anuluj",
+  "@main.status.scanning.action": {
+    "description": "W 0.5.2 przycisk „Szukaj bieżni” w trakcie szukania."
+  },
+  "main.status.searching.title": "Szukam bieżni {model}…",
+  "@main.status.searching.title": {
+    "description": "Zapamiętana bieżnia, przed połączeniem. Nazwa modelu zamiast nazwy Bluetooth.",
+    "placeholders": {
+      "model": {
+        "description": "nazwa modelu bieżni („KingSmith X21”)"
+      }
+    }
+  },
+  "main.status.searching.subtitle": "Bieżnia musi być włączona, a jej aplikacja w telefonie zamknięta.",
+  "main.status.searching.action": "Anuluj",
+  "main.status.connecting.title": "Łączę z {model}…",
+  "@main.status.connecting.title": {
+    "placeholders": {
+      "model": {
+        "description": "nazwa modelu bieżni („KingSmith X21”)"
+      }
+    }
+  },
+  "main.status.connecting.subtitle": "To trwa zwykle kilka sekund.",
+  "main.status.connecting.action": "Anuluj",
+  "main.status.connected.title": "Połączono z {model}",
+  "@main.status.connected.title": {
+    "placeholders": {
+      "model": {
+        "description": "nazwa modelu bieżni („KingSmith X21”)"
+      }
+    }
+  },
+  "main.status.connected.subtitle": "Taśma {min_kmh}–{max_kmh} km/h",
+  "@main.status.connected.subtitle": {
+    "description": "Zamiast opisu sterownika. Opis techniczny tylko w Dzienniku.",
+    "placeholders": {
+      "min_kmh": {
+        "description": "prędkość, zakres prędkości"
+      },
+      "max_kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "main.status.connected.action": "Rozłącz",
+  "main.status.waiting.title": "Połączono z {model}",
+  "@main.status.waiting.title": {
+    "description": "Połączono, ale od kilku sekund brak danych.",
+    "placeholders": {
+      "model": {
+        "description": "nazwa modelu bieżni („KingSmith X21”)"
+      }
+    }
+  },
+  "main.status.waiting.subtitle": "Czekam na dane z bieżni. Jeśli to trwa, wyłącz i włącz bieżnię.",
+  "main.status.retrying.title": "Łączę ponownie…",
+  "@main.status.retrying.title": {
+    "description": "Podtytuł: jeden z tekstów `ble.reason.*`."
+  },
+  "main.status.retrying.action": "Przerwij",
+  "@main.status.retrying.action": {
+    "description": "Przerywa ponawianie, bieżnia zostaje zapamiętana."
+  },
+  "main.status.bt-off.title": "Bluetooth jest wyłączony",
+  "main.status.bt-off.subtitle": "Włącz go w Start > Ustawienia > Bluetooth i urządzenia.",
+  "main.status.bt-off.action": "Spróbuj ponownie",
+  "main.status.unsupported.title": "To urządzenie nie jest obsługiwaną bieżnią",
+  "main.status.unsupported.subtitle": "Wybierz inne urządzenie. Jeśli to bieżnia, zgłoś ją w Ustawienia > Pomoc i diagnostyka > Zgłoś problem.",
+  "main.status.unsupported.action": "Szukaj bieżni",
+  "main.status.simulator.title": "Symulator bieżni jest włączony",
+  "main.status.simulator.subtitle": "{klawisz_szybciej} przyspiesza, {klawisz_wolniej} zwalnia. Sesje nie trafiają na konto online.",
+  "@main.status.simulator.subtitle": {
+    "placeholders": {
+      "klawisz_szybciej": {
+        "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
+      },
+      "klawisz_wolniej": {
+        "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
+      }
+    }
+  },
+  "main.status.simulator.action": "Wyłącz symulator",
+  "main.level.aria": "Poziom i osiągnięcia. Kliknij, żeby zobaczyć szczegóły.",
+  "@main.level.aria": {
+    "description": "Nazwa dla czytnika ekranu."
+  },
+  "main.level.heading": "POZIOM {poziom}",
+  "@main.level.heading": {
+    "description": "Wersaliki to styl, w danych zwykła pisownia „Poziom {poziom}” i CSS `text-transform`.",
+    "placeholders": {
+      "poziom": {
+        "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
+      }
+    }
+  },
+  "main.level.xp": "{xp} / {xp_max} XP",
+  "@main.level.xp": {
+    "placeholders": {
+      "xp": {
+        "description": "punkty doświadczenia"
+      },
+      "xp_max": {
+        "description": "punkty doświadczenia"
+      }
+    }
+  },
+  "main.level.xp-max": "{xp} XP",
+  "@main.level.xp-max": {
+    "description": "Najwyższy poziom.",
+    "placeholders": {
+      "xp": {
+        "description": "punkty doświadczenia"
+      }
+    }
+  },
+  "main.level.to-next": "Jeszcze {km} km do poziomu {poziom}",
+  "@main.level.to-next": {
+    "placeholders": {
+      "km": {
+        "description": "dystans w km"
+      },
+      "poziom": {
+        "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
+      }
+    }
+  },
+  "main.level.highest": "Najwyższy poziom. Szacunek.",
+  "main.level.counter": "{liczba}/{razem}",
+  "@main.level.counter": {
+    "description": "Liczba osiągnięć przy pucharze.",
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "razem": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "main.level.hint": "{ranga}: {opis_rangi}",
+  "@main.level.hint": {
+    "placeholders": {
+      "ranga": {
+        "description": "nazwa i opis rangi"
+      },
+      "opis_rangi": {
+        "description": "nazwa i opis rangi"
+      }
+    }
+  },
+  "main.level.simulator": "Poziomy rosną tylko za kilometry na prawdziwej bieżni.",
+  "@main.level.simulator": {
+    "description": "Pokazać na karcie, gdy włączony jest symulator. Dziś brak informacji, dlaczego XP nie rośnie."
+  },
+  "main.gauge.aria": "Prędkość taśmy",
+  "main.gauge.unit": "km/h",
+  "@main.gauge.unit": {
+    "description": "Pod liczbą. „taśmy” jest w nazwie karty."
+  },
+  "main.gauge.about-aria": "{kmh} km/h, {podpis}",
+  "@main.gauge.about-aria": {
+    "placeholders": {
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      },
+      "podpis": {}
+    }
+  },
+  "main.gauge.disabled": "Sterowanie wyłączone. {klawisz_wlaczania} włącza.",
+  "@main.gauge.disabled": {
+    "placeholders": {
+      "klawisz_wlaczania": {
+        "description": "np. „F8”"
+      }
+    }
+  },
+  "main.gauge.no-data": "Brak danych z bieżni",
+  "@main.gauge.no-data": {
+    "description": "Tryb Chodzenie, bieżnia niepołączona."
+  },
+  "main.gauge.waiting": "Czekam na dane z bieżni…",
+  "main.gauge.walking.standing": "Stoisz",
+  "main.gauge.walking.walk": "Chód · gra dostaje {klawisz_chodu}",
+  "@main.gauge.walking.walk": {
+    "placeholders": {
+      "klawisz_chodu": {
+        "description": "np. „W”, „Shift”"
+      }
+    }
+  },
+  "main.gauge.walking.run": "Bieg · gra dostaje {klawisz_biegu} + {klawisz_chodu}",
+  "@main.gauge.walking.run": {
+    "placeholders": {
+      "klawisz_biegu": {
+        "description": "np. „W”, „Shift”"
+      },
+      "klawisz_chodu": {
+        "description": "np. „W”, „Shift”"
+      }
+    }
+  },
+  "main.gauge.walking.trial": "Chód · tryb próbny, gra nic nie dostaje",
+  "@main.gauge.walking.trial": {
+    "description": "Zastępuje dopisek „(podgląd)”. Dla biegu: „Bieg · tryb próbny, gra nic nie dostaje”."
+  },
+  "main.gauge.keys.none": "Bez klawisza · taśma {kmh} km/h",
+  "@main.gauge.keys.none": {
+    "placeholders": {
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "main.gauge.keys.walk": "Chód · {klawisz_chodu} · taśma {kmh} km/h",
+  "@main.gauge.keys.walk": {
+    "placeholders": {
+      "klawisz_chodu": {
+        "description": "np. „W”, „Shift”"
+      },
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "main.gauge.keys.run": "Bieg · {klawisz_chodu} + {klawisz_biegu} · taśma {kmh} km/h",
+  "@main.gauge.keys.run": {
+    "placeholders": {
+      "klawisz_chodu": {
+        "description": "np. „W”, „Shift”"
+      },
+      "klawisz_biegu": {
+        "description": "np. „W”, „Shift”"
+      },
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "main.gauge.pad.none": "Nie widać pada · {tasma}",
+  "@main.gauge.pad.none": {
+    "description": "`{tasma}` = `main.gauge.belt-stopped` albo `main.gauge.belt-kmh`.",
+    "placeholders": {
+      "tasma": {}
+    }
+  },
+  "main.gauge.pad.state": "Gałka {procent}% · stopień {stopien} · {tasma}",
+  "@main.gauge.pad.state": {
+    "placeholders": {
+      "procent": {
+        "description": "liczba procent bez znaku %"
+      },
+      "stopien": {
+        "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
+      },
+      "tasma": {}
+    }
+  },
+  "main.gauge.belt-stopped": "taśma stoi",
+  "main.gauge.belt-kmh": "taśma {kmh} km/h",
+  "@main.gauge.belt-kmh": {
+    "placeholders": {
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "main.gauge.training": "Trening · poziom {poziom} · taśma {kmh} km/h",
+  "@main.gauge.training": {
+    "placeholders": {
+      "poziom": {
+        "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
+      },
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "main.zones.standing": "Stoisz / poniżej {kmh} km/h",
+  "@main.zones.standing": {
+    "placeholders": {
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "main.zones.walk": "Chód · {klawisz_chodu} / od {kmh} km/h",
+  "@main.zones.walk": {
+    "placeholders": {
+      "klawisz_chodu": {
+        "description": "np. „W”, „Shift”"
+      },
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "main.zones.run": "Bieg · {klawisz_biegu} + {klawisz_chodu} / od {kmh} km/h",
+  "@main.zones.run": {
+    "description": "Spacje wokół „+” jak wszędzie indziej.",
+    "placeholders": {
+      "klawisz_biegu": {
+        "description": "np. „W”, „Shift”"
+      },
+      "klawisz_chodu": {
+        "description": "np. „W”, „Shift”"
+      },
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "main.zones.no-key": "Bez klawisza / {kmh} km/h",
+  "@main.zones.no-key": {
+    "description": "Tryb Klawisze.",
+    "placeholders": {
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "main.zones.key": "{klawisz_chodu} / {kmh} km/h",
+  "@main.zones.key": {
+    "placeholders": {
+      "klawisz_chodu": {
+        "description": "np. „W”, „Shift”"
+      },
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "main.zones.key-run": "{klawisz_chodu} + {klawisz_biegu} / {kmh} km/h",
+  "@main.zones.key-run": {
+    "description": "Ta sama kolejność co we wskaźniku trybu Klawisze.",
+    "placeholders": {
+      "klawisz_chodu": {
+        "description": "np. „W”, „Shift”"
+      },
+      "klawisz_biegu": {
+        "description": "np. „W”, „Shift”"
+      },
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "main.zones.level": "Poziom {poziom} / {kmh} km/h",
+  "@main.zones.level": {
+    "description": "Trening.",
+    "placeholders": {
+      "poziom": {
+        "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
+      },
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "main.zones.released": "Gałka puszczona / {kmh} km/h",
+  "@main.zones.released": {
+    "description": "Pad, przy 5 stopniach skrót „0%”.",
+    "placeholders": {
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "main.zones.gear": "od {procent}% / {kmh} km/h",
+  "@main.zones.gear": {
+    "placeholders": {
+      "procent": {
+        "description": "liczba procent bez znaku %"
+      },
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "main.zones.stop": "stop",
+  "@main.zones.stop": {
+    "description": "Wartość, gdy puszczona gałka zatrzymuje taśmę."
+  },
+  "main.training.level": "{poziom}\n{kmh} km/h",
+  "@main.training.level": {
+    "description": "Przycisk poziomu.",
+    "placeholders": {
+      "poziom": {
+        "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
+      },
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "main.training.level-aria": "Poziom {poziom}: {kmh} km/h. Kliknij, żeby ustawić.",
+  "@main.training.level-aria": {
+    "placeholders": {
+      "poziom": {
+        "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
+      },
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  },
+  "main.training.stop": "Stop",
+  "main.training.stop-aria": "Zatrzymaj taśmę",
+  "main.counter.steps": "Kroki",
+  "main.counter.cadence": "Kroki na minutę",
+  "@main.counter.cadence": {
+    "description": "„Kroki/min” w kafelku, pełna nazwa dla czytnika ekranu."
+  },
+  "main.counter.distance": "Dystans",
+  "main.counter.time": "Czas ruchu",
+  "main.counter.none": "–",
+  "@main.counter.none": {
+    "description": "Brak wartości."
+  },
+  "main.counter.km": "{km} km",
+  "@main.counter.km": {
+    "placeholders": {
+      "km": {
+        "description": "dystans w km"
+      }
+    }
+  },
+  "main.control.profile": "{profil}",
+  "@main.control.profile": {
+    "description": "Nazwa profilu gry, z rozwijaną listą, gdy profili jest więcej.",
+    "placeholders": {
+      "profil": {
+        "description": "nazwa profilu gry"
+      }
+    }
+  },
+  "main.control.profile-aria": "Profil gry: {profil}. Kliknij, żeby zmienić.",
+  "@main.control.profile-aria": {
+    "placeholders": {
+      "profil": {
+        "description": "nazwa profilu gry"
+      }
+    }
+  },
+  "main.control.no-profile": "Sterowanie",
+  "@main.control.no-profile": {
+    "description": "Gdy nie ma jeszcze osoby."
+  },
+  "main.control.manage": "Zarządzaj profilami gier",
+  "@main.control.manage": {
+    "description": "Otwiera Ustawienia > Gry i sterowanie."
+  },
+  "main.control.switch": "Sterowanie",
+  "@main.control.switch": {
+    "description": "Przełącznik. W trybie Trening gra nic nie dostaje, więc „w grze” mylił."
+  },
+  "main.control.key-aria": "Klawisz włączania: {klawisz_wlaczania}. Kliknij, żeby zmienić.",
+  "@main.control.key-aria": {
+    "placeholders": {
+      "klawisz_wlaczania": {
+        "description": "np. „F8”"
+      }
+    }
+  },
+  "main.control.key-hint": "Kliknij, żeby zmienić klawisz",
+  "main.control.about.belt": "uruchamia i zatrzymuje taśmę",
+  "@main.control.about.belt": {
+    "description": "Podpis przy klawiszu, gdy start i stop taśmy jest włączony."
+  },
+  "main.control.about.without-belt": "włącza i wyłącza sterowanie",
+  "main.control.about.with-pad": "{opis} · na padzie: {przycisk_pada}",
+  "@main.control.about.with-pad": {
+    "description": "Nawias na początku zdania był nieczytelny.",
+    "placeholders": {
+      "opis": {},
+      "przycisk_pada": {
+        "description": "np. „Panel dotykowy”"
+      }
+    }
+  },
+  "main.control.about.training": "{opis} · {klawisz_szybciej} szybciej, {klawisz_wolniej} wolniej",
+  "@main.control.about.training": {
+    "placeholders": {
+      "opis": {},
+      "klawisz_szybciej": {
+        "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
+      },
+      "klawisz_wolniej": {
+        "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
+      }
+    }
+  },
+  "main.control.about.keys": "{opis} · {klawisz_chodu} przyspiesza",
+  "@main.control.about.keys": {
+    "placeholders": {
+      "opis": {},
+      "klawisz_chodu": {
+        "description": "np. „W”, „Shift”"
+      }
+    }
+  },
+  "main.control.about.pad": "{opis} · gałka ustawia tempo",
+  "@main.control.about.pad": {
+    "placeholders": {
+      "opis": {}
+    }
+  },
+  "main.control.about.walking": "{opis} · działa też w grze",
+  "@main.control.about.walking": {
+    "placeholders": {
+      "opis": {}
+    }
+  },
+  "main.hint.walking": "Idź po bieżni, a postać pójdzie razem z Tobą: gra dostaje {klawisz_chodu}, a przy szybszym tempie {klawisz_biegu} + {klawisz_chodu}. Okno gry musi być na wierzchu.",
+  "@main.hint.walking": {
+    "description": "Ostatnie zdanie to częsta przyczyna „postać nie idzie”.",
+    "placeholders": {
+      "klawisz_chodu": {
+        "description": "np. „W”, „Shift”"
+      },
+      "klawisz_biegu": {
+        "description": "np. „W”, „Shift”"
+      }
+    }
+  },
+  "main.hint.walking-trial": "Tryb próbny: gra nie dostaje klawiszy, więc postać stoi. Żeby szła, włącz Ustawienia > Gry i sterowanie > Sterowanie > Klawisze w grze.",
+  "@main.hint.walking-trial": {
+    "description": "Nazwa opcji zgodna z `settings.walking.keys-in-game`."
+  },
+  "main.hint.keys": "Trzymaj {klawisz_chodu}, a taśma przyspieszy. {klawisz_chodu} + {klawisz_biegu} to bieg. Puść klawisz, a taśma zwolni.",
+  "@main.hint.keys": {
+    "placeholders": {
+      "klawisz_chodu": {
+        "description": "np. „W”, „Shift”"
+      },
+      "klawisz_biegu": {
+        "description": "np. „W”, „Shift”"
+      }
+    }
+  },
+  "main.hint.pad": "Wychyl lewą gałkę: im dalej, tym szybciej jedzie taśma. Stopnie ustawisz w Ustawienia > Gry i sterowanie > Sterowanie.",
+  "main.hint.training": "Kliknij poziom albo użyj {klawisz_szybciej} i {klawisz_wolniej}. Gra nie dostaje klawiszy.",
+  "@main.hint.training": {
+    "placeholders": {
+      "klawisz_szybciej": {
+        "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
+      },
+      "klawisz_wolniej": {
+        "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
+      }
+    }
+  },
+  "main.people.list": "Osoby na tym komputerze",
+  "@main.people.list": {
+    "description": "Nazwa listy rozwijanej osób (czytnik ekranu)."
+  },
+  "main.control.list": "Profile gier",
+  "@main.control.list": {
+    "description": "Nazwa listy rozwijanej profili (czytnik ekranu)."
+  },
+  "main.control.modes": "Tryb sterowania",
+  "@main.control.modes": {
+    "description": "Nazwa grupy kafelków trybu (czytnik ekranu)."
+  },
+  "main.counter.cadence-short": "Kroki/min",
+  "@main.counter.cadence-short": {
+    "description": "Tytuł kafelka; pełna nazwa dla czytnika ekranu to `main.counter.cadence`."
+  },
+  "main.zones.released-short": "0%",
+  "@main.zones.released-short": {
+    "description": "Nazwa pierwszego żetonu trybu Pad przy 5 stopniach (krótsza niż „Gałka puszczona”)."
+  },
+  "main.gauge.walking.trial-run": "Bieg · tryb próbny, gra nic nie dostaje",
+  "@main.gauge.walking.trial-run": {
+    "description": "Wariant `main.gauge.walking.trial` dla biegu."
+  },
+  "main.gauge.keys.stopped": "Bez klawisza · taśma stoi",
+  "@main.gauge.keys.stopped": {
+    "description": "Podpis wskaźnika przy „Taśma staje”."
+  },
+  "main.hint.keys-stop": "Trzymaj {klawisz_chodu}, a taśma ruszy. Puść, a stanie.",
+  "@main.hint.keys-stop": {
+    "description": "Podpowiedź karty sterowania przy „Taśma staje” (zamiast `main.hint.keys`).",
+    "placeholders": {
+      "klawisz_chodu": {
+        "description": "np. „W”, „Shift”"
+      }
+    }
+  }
+}

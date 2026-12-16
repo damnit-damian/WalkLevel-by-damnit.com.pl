@@ -84,12 +84,12 @@ Komendy w PowerShellu w folderze repozytorium, po `npm ci`.
    `https://github.com/damnit-damian/WalkLevel-by-damnit.com.pl/releases/download/<tag>/<plik>`
    (przekierowanie tylko na serwery pobierania GitHuba).
 2. Najpierw pobiera `<instalator>.sig`. Brak `.sig` w wydaniu: nic nie jest pobierane, a
-   aplikacja pokazuje `aktualizacja.powod.signature-missing`.
+   aplikacja pokazuje `update.reason.signature-missing`.
 3. Pobiera instalator i sprawdza SHA-256 podane przez GitHub.
 4. Sprawdza podpis minisign (Ed25519 nad skrótem BLAKE2b pliku) kluczem `SIGNING_PUBLIC_KEY`
    i to, że zaufany komentarz podaje wersję wydania. Uszkodzony podpis, inny klucz, inny plik
    albo inna wersja: plik jest usuwany, a aplikacja pokazuje
-   `aktualizacja.powod.signature-invalid`.
+   `update.reason.signature-invalid`.
 5. Dopiero wtedy uruchamia instalator.
 
 ## Podpis ręczny

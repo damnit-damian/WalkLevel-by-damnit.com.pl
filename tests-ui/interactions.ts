@@ -19,7 +19,7 @@ export interface Result {
 
 // Polish texts (the mock core starts in Polish): locales/pl/<namespace>.json
 const polish = (key: string): string => {
-  const file = new URL(`../locales/pl/${key.slice(0, key.indexOf('.')).replace(/_/g, '-')}.json`, import.meta.url);
+  const file = new URL(`../locales/pl/${key.slice(0, key.indexOf('.'))}.json`, import.meta.url);
   const text = (JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>)[key];
   if (typeof text !== 'string') throw new Error(`No text ${key}`);
   return text;
@@ -130,7 +130,7 @@ async function collapsedStrip(browser: Browser, address: string): Promise<Result
       if (strip.count !== String(walking)) problems.push(`licznik „${strip.count}” zamiast ${walking}`);
       for (const r of strip.rows) if (r.dot !== r.walking) problems.push(`kropka statusu niezgodna z „idzie teraz”: ${r.title}`);
       const ola = strip.rows.find((r) => r.title?.startsWith('OlaBiega'));
-      const expectedOla = `${text('panel.pasek_idzie', { pseudonim: 'OlaBiega' })} · ${text('panel.gra', { gra: 'World of Warcraft', kmh: '3,4' })}`;
+      const expectedOla = `${text('panel.bar-walking', { pseudonim: 'OlaBiega' })} · ${text('panel.game', { gra: 'World of Warcraft', kmh: '3,4' })}`;
       if (spaces(ola?.title ?? null) !== spaces(expectedOla)) problems.push(`podpowiedź „${ola?.title}” zamiast „${expectedOla}”`);
       const ela = strip.rows.find((r) => r.title?.startsWith('ela_spaceruje'));
       if (ela?.initial !== 'E') problems.push(`inicjał przy ukrytym poziomie: „${ela?.initial}” zamiast „E”`);
@@ -158,14 +158,14 @@ async function failedCommand(browser: Browser, address: string): Promise<Result>
   const page = await browser.newPage({ viewport: { width: 740, height: 900 } });
   try {
     await open(page, address, 'ekran=online&zakladka=me&blad=account_set_upload,account_set_visibility');
-    const upload = page.getByRole('switch', { name: text('moje.wyniki.wysylaj') });
+    const upload = page.getByRole('switch', { name: text('my-account.results.upload') });
     const before = await upload.getAttribute('aria-checked');
     await upload.click();
     await page.waitForTimeout(500);
     const after = await upload.getAttribute('aria-checked');
-    if (after !== before) problems.push(`„${text('moje.wyniki.wysylaj')}” po błędzie: ${after} zamiast ${before}`);
+    if (after !== before) problems.push(`„${text('my-account.results.upload')}” po błędzie: ${after} zamiast ${before}`);
 
-    const onlyMe = page.getByRole('radio', { name: text('moje.widocznosc.ja') }).first();
+    const onlyMe = page.getByRole('radio', { name: text('my-account.visibility.me') }).first();
     const was = await onlyMe.getAttribute('aria-checked');
     await onlyMe.click();
     await page.waitForTimeout(500);
@@ -182,9 +182,9 @@ async function failedCommand(browser: Browser, address: string): Promise<Result>
 async function thresholds(browser: Browser, address: string): Promise<Result> {
   const problems: string[] = [];
   const page = await browser.newPage({ viewport: { width: 740, height: 900 } });
-  const field = (name: string) => page.getByRole('textbox', { name: text('pole.wpisz', { nazwa: name }) });
-  const walk = text('ustawienia.chodzenie.chod_od');
-  const run = text('ustawienia.chodzenie.bieg_od');
+  const field = (name: string) => page.getByRole('textbox', { name: text('field.type', { nazwa: name }) });
+  const walk = text('settings.walking.walk-from');
+  const run = text('settings.walking.run-from');
   /** Types like a person: the field selects its number a frame after it gets focus. */
   const type = async (name: string, value: string) => {
     await field(name).click();
@@ -213,7 +213,7 @@ async function thresholds(browser: Browser, address: string): Promise<Result> {
 
     await open(page, address, 'ekran=settings&stan=ustawienia-chodzenie&blad=thresholds_set');
     const stored = spaces(await field(walk).inputValue());
-    await page.getByRole('button', { name: text('pole.wiecej', { nazwa: walk }) }).click();
+    await page.getByRole('button', { name: text('field.more', { nazwa: walk }) }).click();
     if (spaces(await field(walk).inputValue()) === stored) problems.push(`„${walk}”: klik „+” nic nie zmienił`);
     const shown = await settled(walk, stored);
     if (shown !== stored) problems.push(`„${walk}” po nieudanym zapisie: ${shown} zamiast ${stored}`);
@@ -231,12 +231,12 @@ async function newPersonWithAccount(browser: Browser, address: string): Promise<
   const page = await browser.newPage({ viewport: { width: 740, height: 900 } });
   try {
     await open(page, address, 'ekran=settings&stan=ustawienia-wylogowany');
-    await page.getByRole('button', { name: text('ustawienia.osoby.dodaj_z_kontem') }).click();
+    await page.getByRole('button', { name: text('settings.people.add-with-account') }).click();
     await page.waitForTimeout(400);
     const screen = await page.evaluate(() => document.querySelector('.ekran[data-stan="aktywny"]')?.getAttribute('data-ekran'));
     if (screen !== 'account') problems.push(`ekran ${screen} zamiast account`);
-    const shown = await page.locator('[data-ekran="account"]').getByText(text('konto.nowa_osoba_opis')).count();
-    if (!shown) problems.push(`brak „${text('konto.nowa_osoba_opis')}” (logowanie dla wybranej osoby zamiast nowej)`);
+    const shown = await page.locator('[data-ekran="account"]').getByText(text('account.new-person-about')).count();
+    if (!shown) problems.push(`brak „${text('account.new-person-about')}” (logowanie dla wybranej osoby zamiast nowej)`);
   } catch (e) {
     problems.push(String(e));
   } finally {
@@ -252,7 +252,7 @@ async function reportLength(browser: Browser, address: string): Promise<Result> 
   try {
     await open(page, address, 'ekran=report');
     await page.locator('[data-ekran="report"] textarea').fill('😀😀😀😀');
-    await page.getByRole('button', { name: text('zgloszenie.wyslij') }).click();
+    await page.getByRole('button', { name: text('report.send') }).click();
     await page.waitForTimeout(300);
     const error = await page.locator('[data-ekran="report"] .blad[role="alert"]').first().textContent().catch(() => null);
     if (!error?.trim()) problems.push('opis z 4 emoji: brak błędu „za krótki” pod polem');
@@ -412,7 +412,7 @@ async function focusRing(browser: Browser, address: string): Promise<Result> {
     await afterClick('wiersz znajomego', '.slot-panelu .wiersz');
     await page.evaluate(() => document.querySelector<HTMLElement>('.slot-panelu .ib')?.focus());
     if ((await ring()).ring) problems.push('obwódka po focus() ze skryptu');
-    await afterClick('„Usuń ze znajomych”', `[data-ekran="onlinePerson"] button:has-text("${text('znajomi.usun')}")`);
+    await afterClick('„Usuń ze znajomych”', `[data-ekran="onlinePerson"] button:has-text("${text('friends.remove')}")`);
     await afterClick('stopka panelu', '.slot-panelu .stopka .status');
     await page.keyboard.press('Escape');
     await page.locator('.slot-panelu .wiersz').first().click();
@@ -450,8 +450,8 @@ async function footerMyProfile(browser: Browser, address: string): Promise<Resul
     }));
     if (shown.screen !== 'onlinePerson') problems.push(`ekran ${shown.screen} zamiast onlinePerson`);
     if (shown.menu) problems.push('menu stopki zostaje otwarte po wyborze „Mój profil”');
-    const own = await page.locator('[data-ekran="onlinePerson"]').getByText(text('profil_online.moj_opis')).count();
-    if (!own) problems.push(`brak „${text('profil_online.moj_opis')}”: otwarty profil nie jest mój`);
+    const own = await page.locator('[data-ekran="onlinePerson"]').getByText(text('online-profile.my-about')).count();
+    if (!own) problems.push(`brak „${text('online-profile.my-about')}”: otwarty profil nie jest mój`);
   } catch (e) {
     problems.push(String(e));
   } finally {
@@ -525,15 +525,15 @@ async function typingHotkey(browser: Browser, address: string): Promise<Result> 
   const problems: string[] = [];
   const page = await browser.newPage({ viewport: { width: 740, height: 900 } });
   const warnings = () => page.locator('[data-ekran="settings"] .ostrzezenie > span:last-child').allTextContents().then((all) => all.map(spaces));
-  const role = text('ustawienia.wlaczanie.rola');
-  const toggle = (key: string) => page.getByRole('button', { name: text('klawisz.dostepnosc', { rola: role, klawisz: key }) });
+  const role = text('settings.toggle.role');
+  const toggle = (key: string) => page.getByRole('button', { name: text('key.aria', { rola: role, klawisz: key }) });
   try {
     // saved "]" that types "ś" in another layout (the tester's case) and slower key "-"
     await open(page, address, 'ekran=settings&stan=ustawienia-klawisz-pisze');
-    const toggleWarning = `${text('klawisz.types-char-other-layout', { znak: ']', inny_znak: 'ś' })} ${text('klawisz.types-toggle')}`;
-    const slowerWarning = text('klawisz.przycisk', {
-      rola: text('ustawienia.tempo.wolniej'),
-      klawisz: `${text('klawisz.types-char', { znak: '-' })} ${text('klawisz.types-speed')}`,
+    const toggleWarning = `${text('key.types-char-other-layout', { znak: ']', inny_znak: 'ś' })} ${text('key.types-toggle')}`;
+    const slowerWarning = text('key.button', {
+      rola: text('settings.pace.slower'),
+      klawisz: `${text('key.types-char', { znak: '-' })} ${text('key.types-speed')}`,
     });
     const saved = await warnings();
     if (!saved.includes(toggleWarning)) problems.push(`brak ostrzeżenia przy klawiszu włączania „]”: ${JSON.stringify(saved)}`);
@@ -547,7 +547,7 @@ async function typingHotkey(browser: Browser, address: string): Promise<Result> 
     await page.keyboard.press('BracketRight');
     await page.waitForTimeout(300);
     const chosen = await warnings();
-    const expected = `${text('klawisz.types-char', { znak: ']' })} ${text('klawisz.types-toggle')}`;
+    const expected = `${text('key.types-char', { znak: ']' })} ${text('key.types-toggle')}`;
     if (!chosen.includes(expected)) problems.push(`po wyborze „]” brak ostrzeżenia: ${JSON.stringify(chosen)}`);
     await toggle(']').click();
     await page.keyboard.press('F9');
@@ -576,19 +576,19 @@ async function sharedHotkey(browser: Browser, address: string): Promise<Result> 
   const page = await browser.newPage({ viewport: { width: 740, height: 900 } });
   const blocks = () => page.locator('[data-ekran="settings"] .ostrzezenie').count();
   const lines = () => page.locator('[data-ekran="settings"] .ostrzezenie .tekst').allTextContents().then((all) => all.map(spaces));
-  const role = text('ustawienia.wlaczanie.rola');
-  const toggle = (key: string) => page.getByRole('button', { name: text('klawisz.dostepnosc', { rola: role, klawisz: key }) });
-  const effect = text('klawisz.collides-effect');
-  const skyrimRun = `${icu('klawisz.collides-run', { liczba: '1', profile: text('klawisz.collides-profile', { profil: 'Skyrim' }) })} ${effect}`;
+  const role = text('settings.toggle.role');
+  const toggle = (key: string) => page.getByRole('button', { name: text('key.aria', { rola: role, klawisz: key }) });
+  const effect = text('key.collides-effect');
+  const skyrimRun = `${icu('key.collides-run', { liczba: '1', profile: text('key.collides-profile', { profil: 'Skyrim' }) })} ${effect}`;
   try {
     // toggle "E": run key in "Skyrim" and it types "e"; slower on the walk key of Ola's "Minecraft"
     await open(page, address, 'ekran=settings&stan=ustawienia-klawisz-koliduje');
-    const minecraftWalk = icu('klawisz.collides-walk', {
+    const minecraftWalk = icu('key.collides-walk', {
       liczba: '1',
-      profile: text('klawisz.collides-profile-person', { profil: 'Minecraft', osoba: 'Ola' }),
+      profile: text('key.collides-profile-person', { profil: 'Minecraft', osoba: 'Ola' }),
     });
-    const slower = text('klawisz.przycisk', { rola: text('ustawienia.tempo.wolniej'), klawisz: `${minecraftWalk} ${effect}` });
-    const typing = `${text('klawisz.types-char', { znak: 'e' })} ${text('klawisz.types-toggle')}`;
+    const slower = text('key.button', { rola: text('settings.pace.slower'), klawisz: `${minecraftWalk} ${effect}` });
+    const typing = `${text('key.types-char', { znak: 'e' })} ${text('key.types-toggle')}`;
     const saved = await lines();
     if (JSON.stringify(saved) !== JSON.stringify([typing, skyrimRun, slower])) {
       problems.push(`ostrzeżenia przy „E” i „Strzałka w górę”: ${JSON.stringify(saved)}`);

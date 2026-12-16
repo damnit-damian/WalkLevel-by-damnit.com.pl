@@ -1,0 +1,103 @@
+{
+  "@@locale": "pl",
+  "online-profile.title": "Profil",
+  "online-profile.show": "Pokaż profil",
+  "online-profile.my-about": "Tak widzą Twój profil inni. Kto go widzi, ustawisz w zakładce Moje konto.",
+  "@online-profile.my-about": {
+    "description": "Zakładka „Ja” nie istnieje od 0.5.0 (nazywa się „Konto”)."
+  },
+  "online-profile.since": "W WalkLevel od {data}",
+  "@online-profile.since": {
+    "placeholders": {
+      "data": {
+        "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
+      }
+    }
+  },
+  "online-profile.treadmill": "Bieżnia: {model}",
+  "@online-profile.treadmill": {
+    "placeholders": {
+      "model": {
+        "description": "nazwa modelu bieżni („KingSmith X21”)"
+      }
+    }
+  },
+  "online-profile.friend": "Na liście znajomych",
+  "@online-profile.friend": {
+    "description": "Bez rodzaju."
+  },
+  "online-profile.stranger": "Nie jesteście znajomymi",
+  "online-profile.7-days": "Ten tydzień",
+  "@online-profile.7-days": {
+    "description": "0.6.2: serwer liczy tydzień od poniedziałku."
+  },
+  "online-profile.total": "Od początku",
+  "online-profile.row": "{kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km · {czas}",
+  "@online-profile.row": {
+    "placeholders": {
+      "kroki": {
+        "description": "liczba kroków"
+      },
+      "km": {
+        "description": "dystans w km"
+      },
+      "czas": {
+        "description": "czas ruchu sformatowany („1 h 05 min”, „12 min”)"
+      }
+    }
+  },
+  "online-profile.sessions": "{liczba} {liczba, plural, one {sesja} few {sesje} many {sesji} other {sesje}}",
+  "@online-profile.sessions": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "online-profile.games": "Gry · razem",
+  "online-profile.games-hidden": "Ta osoba nie pokazuje wyników w poszczególnych grach.",
+  "online-profile.no-games": "Brak danych o grach.",
+  "online-profile.no-game": "bez nazwy gry",
+  "online-profile.game-row": "{kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km · {czas}",
+  "@online-profile.game-row": {
+    "placeholders": {
+      "kroki": {
+        "description": "liczba kroków"
+      },
+      "km": {
+        "description": "dystans w km"
+      },
+      "czas": {
+        "description": "czas ruchu sformatowany („1 h 05 min”, „12 min”)"
+      }
+    }
+  },
+  "online-profile.mine-hidden": "Sesje ukryte („Tylko ja”) nie liczą się w wynikach widocznych dla innych.",
+  "online-profile.others-hidden": "Widać tylko sesje, które ta osoba Ci pokazuje.",
+  "online-profile.no-achievements": "Jeszcze bez osiągnięć.",
+  "@online-profile.no-achievements": {
+    "description": "Profil osoby bez zdobytych osiągnięć."
+  },
+  "online-profile.earned-today": "dziś",
+  "@online-profile.earned-today": {
+    "description": "„zdobyte dziś” w wierszu osiągnięcia na profilu."
+  },
+  "online-profile.earned-yesterday": "wczoraj",
+  "@online-profile.earned-yesterday": {
+    "description": "„zdobyte wczoraj” w wierszu osiągnięcia na profilu."
+  },
+  "online-profile.no-person": "Nie ma już tej osoby na liście. Odśwież listę.",
+  "online-profile.other-games": "Inne gry ({liczba})",
+  "@online-profile.other-games": {
+    "description": "Ostatni wiersz podziału na gry w profilu osoby (`inne_gry`: gry bez nazw).",
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "online-profile.today": "Dzisiaj",
+  "@online-profile.today": {
+    "description": "Karta nad „Ten tydzień” w profilu osoby; tylko gdy serwer podał `dzis`."
+  }
+}

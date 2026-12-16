@@ -42,7 +42,7 @@
 
   const konto = $derived(stan.account);
   const naglowek = $derived(
-    konto.loggedIn ? tytulIPodpis(t('online.tytul', { pseudonim: konto.name })) : { tytul: t('online.tytul_ogolny'), podpis: '' },
+    konto.loggedIn ? tytulIPodpis(t('online.title', { pseudonim: konto.name })) : { tytul: t('online.title-generic'), podpis: '' },
   );
 
   // --- wczytywanie: przy wejściu, zmianie zakładki i zmianie osoby ---
@@ -76,9 +76,9 @@
   // Karta błędu tylko wtedy, gdy nie ma czego pokazać (błąd odświeżenia przy istniejących
   // danych zostawia ostatnią listę). Znajomi: błąd wspólnego odświeżania (friends.svelte.ts).
   const TYTUL_BLEDU: Partial<Record<OnlineTab, Klucz>> = {
-    friends: 'online.blad.znajomi',
-    ranking: 'online.blad.ranking',
-    people: 'online.blad.osoby',
+    friends: 'online.error.friends',
+    ranking: 'online.error.ranking',
+    people: 'online.error.people',
   };
   const bladZakladki = $derived.by(() => {
     const o = stan.online;
@@ -97,32 +97,32 @@
 <Strona tytul={naglowek.tytul} podpis={naglowek.podpis}>
   {#if !konto.loggedIn}
     <Karta>
-      <p class="opis">{t('konto.blad.niezalogowany')}</p>
+      <p class="opis">{t('account.error.signed-out')}</p>
       <div class="przyciski">
-        <Przycisk wariant="glowny" napis={t('konto.karta.zaloguj')} onclick={() => idz('account', { accountMode: 'login' })} />
-        <Przycisk napis={t('konto.karta.zaloz')} onclick={() => idz('account', { accountMode: 'register' })} />
+        <Przycisk wariant="glowny" napis={t('account.card.sign-in')} onclick={() => idz('account', { accountMode: 'login' })} />
+        <Przycisk napis={t('account.card.sign-up')} onclick={() => idz('account', { accountMode: 'register' })} />
       </div>
     </Karta>
   {:else}
     <Segmentowy
-      etykieta={t('online.tytul_ogolny')}
+      etykieta={t('online.title-generic')}
       bind:wartosc={zakladka}
       opcje={[
-        { wartosc: 'friends', napis: t('online.zakladka.znajomi') },
-        { wartosc: 'ranking', napis: t('online.zakladka.ranking') },
-        { wartosc: 'people', napis: t('online.zakladka.osoby') },
-        { wartosc: 'me', napis: t('online.zakladka.konto') },
+        { wartosc: 'friends', napis: t('online.tab.friends') },
+        { wartosc: 'ranking', napis: t('online.tab.ranking') },
+        { wartosc: 'people', napis: t('online.tab.people') },
+        { wartosc: 'me', napis: t('online.tab.account') },
       ]}
     />
 
     {#if konto.termsOutdated}
-      <Karta tytul={t('konto.regulamin.zmiana_tytul')}>
-        <p class="opis">{t('konto.regulamin.zmiana_opis')}</p>
+      <Karta tytul={t('account.terms.change-title')}>
+        <p class="opis">{t('account.terms.change-about')}</p>
         <div class="przyciski">
-          <Przycisk napis={t('konto.regulamin.czytaj')} title={konto.termsUrl || undefined} onclick={() => wykonaj(api.openLink('regulamin'))} />
+          <Przycisk napis={t('account.terms.read')} title={konto.termsUrl || undefined} onclick={() => wykonaj(api.openLink('regulamin'))} />
           <Przycisk
             wariant="glowny"
-            napis={t('konto.regulamin.akceptuj')}
+            napis={t('account.terms.accept')}
             disabled={konto.busy.includes('terms')}
             onclick={() => wykonaj(api.accountAcceptTerms())}
           />
@@ -132,7 +132,7 @@
 
     {#if bladZakladki}
       <KartaBledu
-        tytul={t(TYTUL_BLEDU[zakladka] ?? 'online.blad.znajomi')}
+        tytul={t(TYTUL_BLEDU[zakladka] ?? 'online.error.friends')}
         opis={bladZakladki}
         zajete={stan.online.loading.length > 0}
         ponowiZa={zakladka === 'friends' && znajomi.nastepna ? (znajomi.nastepna - znajomi.teraz) / 1000 : null}

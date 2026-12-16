@@ -1,32 +1,32 @@
 {
   "@@locale": "pl",
-  "ranking.zakres": "Zakres rankingu",
-  "ranking.zakres.tydzien": "Ten tydzień",
-  "ranking.zakres.miesiac": "Ten miesiąc",
-  "ranking.zakres.zawsze": "Od początku",
-  "ranking.zakres.poziomy": "Poziomy",
-  "ranking.tytul.poziomy": "Ranking poziomów",
-  "ranking.tytul.kroki_zawsze": "Ranking kroków · od początku",
-  "ranking.tytul.kroki": "Ranking kroków",
-  "ranking.pusto": "W tym okresie nikt nie ma jeszcze wyników.",
-  "ranking.miejsce": "{liczba}.",
-  "@ranking.miejsce": {
+  "ranking.range": "Zakres rankingu",
+  "ranking.range.week": "Ten tydzień",
+  "ranking.range.month": "Ten miesiąc",
+  "ranking.range.all-time": "Od początku",
+  "ranking.range.levels": "Poziomy",
+  "ranking.title.levels": "Ranking poziomów",
+  "ranking.title.steps-all-time": "Ranking kroków · od początku",
+  "ranking.title.steps": "Ranking kroków",
+  "ranking.empty": "W tym okresie nikt nie ma jeszcze wyników.",
+  "ranking.place": "{liczba}.",
+  "@ranking.place": {
     "placeholders": {
       "liczba": {
         "description": "liczby ogólne"
       }
     }
   },
-  "ranking.wiersz.poziom": "{km} km łącznie",
-  "@ranking.wiersz.poziom": {
+  "ranking.row.level": "{km} km łącznie",
+  "@ranking.row.level": {
     "placeholders": {
       "km": {
         "description": "dystans w km"
       }
     }
   },
-  "ranking.wiersz.kroki": "{kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km",
-  "@ranking.wiersz.kroki": {
+  "ranking.row.steps": "{kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km",
+  "@ranking.row.steps": {
     "placeholders": {
       "kroki": {
         "description": "liczba kroków"
@@ -36,17 +36,17 @@
       }
     }
   },
-  "ranking.opis.poziomy": "Ranking poziomów liczy kilometry od założenia konta. Ten tydzień liczy się od poniedziałku, ten miesiąc od 1. dnia (czas polski).",
-  "@ranking.opis.poziomy": {
+  "ranking.about.levels": "Ranking poziomów liczy kilometry od założenia konta. Ten tydzień liczy się od poniedziałku, ten miesiąc od 1. dnia (czas polski).",
+  "@ranking.about.levels": {
     "description": "Nawias „tylko sesje wysłane na bieżąco” był niezrozumiały. Jeśli to ważne (sesje sprzed konta się nie liczą), napisać wprost: „Sesje sprzed założenia konta się nie liczą.”"
   },
-  "ranking.opis.zasady": "W rankingu liczą się sesje z prawdziwej bieżni, widoczne dla znajomych albo wszystkich. Sesje i profile ukryte nie są liczone.",
-  "ranking.ty": "(Ty)",
-  "@ranking.ty": {
+  "ranking.about.rules": "W rankingu liczą się sesje z prawdziwej bieżni, widoczne dla znajomych albo wszystkich. Sesje i profile ukryte nie są liczone.",
+  "ranking.you": "(Ty)",
+  "@ranking.you": {
     "description": "Dopisek przy własnym pseudonimie w rankingu i na liście osób."
   },
-  "ranking.wiersz.kroki_slowo": "{kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
-  "@ranking.wiersz.kroki_slowo": {
+  "ranking.row.steps-word": "{kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
+  "@ranking.row.steps-word": {
     "description": "Słowo pod liczbą kroków w kolumnie statystyk (liczba osobno, krojem liczb).",
     "placeholders": {
       "kroki": {
@@ -54,8 +54,8 @@
       }
     }
   },
-  "ranking.wiersz.km": "{km} km",
-  "@ranking.wiersz.km": {
+  "ranking.row.km": "{km} km",
+  "@ranking.row.km": {
     "description": "Druga linia statystyk w wierszu rankingu i gry.",
     "placeholders": {
       "km": {
@@ -63,8 +63,8 @@
       }
     }
   },
-  "ranking.wiersz.lacznie": "łącznie",
-  "@ranking.wiersz.lacznie": {
+  "ranking.row.total": "łącznie",
+  "@ranking.row.total": {
     "description": "Słowo przy kilometrach w rankingu poziomów."
   }
 }

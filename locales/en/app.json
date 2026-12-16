@@ -1,15 +1,15 @@
 {
   "@@locale": "en",
-  "app.haslo": "Walk IRL, level up in-game",
-  "app.wersja": "version {wersja}",
-  "app.osoba_i_wersja": "{osoba} · version {wersja}",
-  "app.o_aplikacji": "WalkLevel {wersja} · © 2026 {autor}",
-  "app.link.strona": "Author's website",
-  "app.link.prywatnosc": "Privacy policy",
-  "app.link.kod": "Source code",
-  "app.wroc": "Back",
-  "app.zapis.auto": "Changes save automatically",
-  "app.zapis.zapisano": "Saved",
-  "app.zapis.dostepnosc": "Save status",
-  "app.zamykanie.tasma": "Stopping the belt and closing WalkLevel…"
+  "app.tagline": "Walk IRL, level up in-game",
+  "app.version": "version {wersja}",
+  "app.person-and-version": "{osoba} · version {wersja}",
+  "app.about-app": "WalkLevel {wersja} · © 2026 {autor}",
+  "app.link.website": "Author's website",
+  "app.link.privacy": "Privacy policy",
+  "app.link.code": "Source code",
+  "app.back": "Back",
+  "app.save.auto": "Changes save automatically",
+  "app.save.saved": "Saved",
+  "app.save.aria": "Save status",
+  "app.closing.belt": "Stopping the belt and closing WalkLevel…"
 }

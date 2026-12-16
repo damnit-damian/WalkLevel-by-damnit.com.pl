@@ -48,9 +48,9 @@ export function ukladStref(s: Settings, maxSpeed: number): UkladStref {
       progi: [{ v: lo, tekst: kmh(lo), strefa: 1 }, { v: hi, tekst: kmh(hi), strefa: 2 }],
       vmax: maxSpeed,
       zetony: [
-        zeton(t('glowny.strefy.stoisz', { kmh: kmh(lo) }), 'stop'),
-        zeton(t('glowny.strefy.chod', { ...klawisze, kmh: kmh(lo) }), 'walk'),
-        zeton(t('glowny.strefy.bieg', { ...klawisze, kmh: kmh(hi) }), 'run'),
+        zeton(t('main.zones.standing', { kmh: kmh(lo) }), 'stop'),
+        zeton(t('main.zones.walk', { ...klawisze, kmh: kmh(lo) }), 'walk'),
+        zeton(t('main.zones.run', { ...klawisze, kmh: kmh(hi) }), 'run'),
       ],
     };
   }
@@ -60,15 +60,15 @@ export function ukladStref(s: Settings, maxSpeed: number): UkladStref {
     const stoi = s.keyIdle === 'stop';
     const p = [stoi ? 0 : s.idleSpeed, s.walkSpeed, s.runSpeed];
     const vmax = Math.max(3.5, Math.max(...p) * 1.4);
-    const bez = zeton(t('glowny.strefy.bez_klawisza', { kmh: kmh(p[0]) }), 'stop');
+    const bez = zeton(t('main.zones.no-key', { kmh: kmh(p[0]) }), 'stop');
     return {
       strefy: przedzialy(p, ['stop', 'walk', 'run'], vmax),
       progi: p.flatMap((v, i) => (v > 0 ? [{ v, tekst: kmh(v), strefa: i }] : [])),
       vmax,
       zetony: [
-        stoi ? { ...bez, wartosc: t('glowny.strefy.stop') } : bez,
-        zeton(t('glowny.strefy.klawisz', { ...klawisze, kmh: kmh(p[1]) }), 'walk'),
-        zeton(t('glowny.strefy.klawisz_bieg', { ...klawisze, kmh: kmh(p[2]) }), 'run'),
+        stoi ? { ...bez, wartosc: t('main.zones.stop') } : bez,
+        zeton(t('main.zones.key', { ...klawisze, kmh: kmh(p[1]) }), 'walk'),
+        zeton(t('main.zones.key-run', { ...klawisze, kmh: kmh(p[2]) }), 'run'),
       ],
     };
   }
@@ -99,11 +99,11 @@ export function ukladStref(s: Settings, maxSpeed: number): UkladStref {
     zetony: kroki.map(([at, v], i) => {
       const predkosc = i === 0 && s.padIdle === 'zero' ? 0 : v;
       const [nazwa, wartosc] = i === 0
-        ? tl('glowny.strefy.puszczona', { kmh: kmh(predkosc) })
-        : tl('glowny.strefy.stopien', { procent: at, kmh: kmh(predkosc) });
+        ? tl('main.zones.released', { kmh: kmh(predkosc) })
+        : tl('main.zones.gear', { procent: at, kmh: kmh(predkosc) });
       return {
-        nazwa: i === 0 && krotko ? t('glowny.strefy.puszczona_krotko') : nazwa,
-        wartosc: i === 0 && s.padIdle === 'stop' ? t('glowny.strefy.stop') : krotko ? kmh(predkosc) : wartosc,
+        nazwa: i === 0 && krotko ? t('main.zones.released-short') : nazwa,
+        wartosc: i === 0 && s.padIdle === 'stop' ? t('main.zones.stop') : krotko ? kmh(predkosc) : wartosc,
         kolor: kolory[i],
       };
     }),

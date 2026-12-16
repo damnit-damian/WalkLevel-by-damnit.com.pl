@@ -1,0 +1,211 @@
+{
+  "@@locale": "pl",
+  "backup.export.title": "Zapis kopii danych",
+  "backup.export.people": "Osoby i profile gier",
+  "backup.export.selected-profiles": "{liczba} z {razem} profili gier",
+  "@backup.export.selected-profiles": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "razem": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "backup.export.what": "Co zapisać",
+  "backup.export.settings": "Ustawienia i profile gier / tryby, klawisze, stopnie pada, prędkości, ikony, kolory",
+  "backup.export.results": "Wyniki / historia kroków: sesje, kroki, dystans, czas",
+  "backup.export.logs": "Dziennik / zapis działania aplikacji i Bluetooth, przydaje się przy zgłoszeniu problemu",
+  "backup.export.range": "Zakres wyników",
+  "backup.export.range.all": "Wszystko",
+  "backup.export.range.year": "Ostatni rok",
+  "backup.export.range.30": "Ostatnie 30 dni",
+  "backup.export.summary": "W pliku: {liczba} {liczba, plural, one {osoba} few {osoby} many {osób} other {osoby}}, {profile} {profile, plural, one {profil gry} few {profile gier} many {profili gier} other {profile gier}}, {sesje} {sesje, plural, one {sesja} few {sesje} many {sesji} other {sesje}}",
+  "@backup.export.summary": {
+    "description": "Bez skrótu „os.”, z odmianą.",
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "profile": {},
+      "sesje": {}
+    }
+  },
+  "backup.export.save": "Zapisz plik kopii…",
+  "backup.export.file-description": "Plik kopii możesz otworzyć jak zwykłe archiwum ZIP i sprawdzić, co jest w środku.",
+  "@backup.export.file-description": {
+    "description": "Patrz uwaga o rozszerzeniu niżej."
+  },
+  "backup.export.dialog": "Zapisz kopię danych",
+  "@backup.export.dialog": {
+    "description": "Tytuł okna systemowego."
+  },
+  "backup.filter": "Kopia WalkLevel (*.walklevel, *.bieznia)",
+  "@backup.filter": {
+    "description": "Stara nazwa. Decyzja dla Damiana: nowe pliki z rozszerzeniem `.walklevel`, wczytywanie obu. Jeśli rozszerzenie zostaje, filtr „Kopia WalkLevel (*.bieznia)”."
+  },
+  "backup.export.done": "Zapisano kopię: {liczba} {liczba, plural, one {osoba} few {osoby} many {osób} other {osoby}}, {profile} {profile, plural, one {profil gry} few {profile gier} many {profili gier} other {profile gier}}, {sesje} {sesje, plural, one {sesja} few {sesje} many {sesji} other {sesje}}.",
+  "@backup.export.done": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "profile": {},
+      "sesje": {}
+    }
+  },
+  "backup.error.no-person": "Zaznacz co najmniej jedną osobę.",
+  "backup.error.no-content": "Zaznacz, co zapisać: ustawienia, wyniki albo dziennik.",
+  "backup.import.dialog": "Wybierz plik kopii",
+  "backup.import.title": "Wczytanie kopii danych",
+  "backup.import.file": "Plik",
+  "backup.import.file-about": "z wersji {wersja} · {liczba} {liczba, plural, one {osoba} few {osoby} many {osób} other {osoby}} · {profile} {profile, plural, one {profil gry} few {profile gier} many {profili gier} other {profile gier}} · {sesje} {sesje, plural, one {sesja} few {sesje} many {sesji} other {sesje}}",
+  "@backup.import.file-about": {
+    "placeholders": {
+      "wersja": {
+        "description": "numer wersji aplikacji"
+      },
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "profile": {},
+      "sesje": {}
+    }
+  },
+  "backup.import.what": "Co wczytać",
+  "backup.import.person-exists": "już jest na tym komputerze",
+  "backup.import.person-new": "nowa osoba",
+  "backup.import.person-about": "{stan} · {profile} {profile, plural, one {profil} few {profile} many {profili} other {profile}} · {sesje} {sesje, plural, one {sesja} few {sesje} many {sesji} other {sesje}}",
+  "@backup.import.person-about": {
+    "placeholders": {
+      "stan": {},
+      "profile": {},
+      "sesje": {}
+    }
+  },
+  "backup.import.settings": "Ustawienia i profile gier / tryby, klawisze, prędkości, ikony, kolory",
+  "backup.import.results": "Wyniki / historia kroków",
+  "backup.import.conflict": "Osoba {osoba} już jest na tym komputerze",
+  "@backup.import.conflict": {
+    "placeholders": {
+      "osoba": {
+        "description": "nazwa osoby na tym komputerze"
+      }
+    }
+  },
+  "backup.import.conflict-aria": "Co zrobić z osobą {osoba}",
+  "@backup.import.conflict-aria": {
+    "placeholders": {
+      "osoba": {
+        "description": "nazwa osoby na tym komputerze"
+      }
+    }
+  },
+  "backup.import.merge": "Połącz",
+  "backup.import.as-new": "Dodaj jako nową osobę",
+  "backup.import.merge-about": "Połącz: wyniki z pliku się dodadzą (te same sesje nie powtórzą się), profile o tej samej nazwie dostaną ustawienia z pliku, a nowe profile dojdą.",
+  "backup.import.keep": "Zachowaj moje ustawienia profili / Z pliku weź tylko nowe profile i wyniki",
+  "backup.import.load": "Wczytaj",
+  "backup.import.backup-before": "Przed wczytaniem WalkLevel zapisze kopię obecnych danych. Przywrócisz ją w Ustawienia > Dane i kopia.",
+  "backup.import.done": "Wczytano kopię. Nowe osoby: {liczba}, połączone: {razem}, nowe profile: {profile}, nowe sesje: {sesje}.",
+  "@backup.import.done": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "razem": {
+        "description": "liczby ogólne"
+      },
+      "profile": {},
+      "sesje": {}
+    }
+  },
+  "backup.import.error": "Nie udało się wczytać kopii. {powod}",
+  "@backup.import.error": {
+    "description": "`{powod}` z `backup.error.*`. Dane na komputerze zostają bez zmian (sprawdzić w kodzie).",
+    "placeholders": {
+      "powod": {}
+    }
+  },
+  "backup.import.restored": "Przywrócono dane sprzed wczytania kopii.",
+  "backup.error.no-file": "Tego pliku nie ma albo jest za duży na kopię WalkLevel.",
+  "backup.error.unknown-files": "To nie jest plik kopii WalkLevel.",
+  "@backup.error.unknown-files": {
+    "description": "Stara nazwa usunięta."
+  },
+  "backup.error.not-backup": "To nie jest plik kopii WalkLevel.",
+  "backup.error.newer": "Ta kopia pochodzi z nowszej wersji WalkLevel. Zaktualizuj aplikację i spróbuj ponownie.",
+  "backup.error.corrupt": "Plik kopii jest uszkodzony. Spróbuj innej kopii.",
+  "backup.duplicate-name": "{nazwa} {liczba}",
+  "@backup.duplicate-name": {
+    "description": "Gdy nazwa osoby albo profilu się powtarza.",
+    "placeholders": {
+      "nazwa": {},
+      "liczba": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "backup.import.choose": "Wybierz plik kopii…",
+  "@backup.import.choose": {
+    "description": "Ekran wczytania bez wybranego pliku (okno wyboru zamknięte bez wyboru)."
+  },
+  "backup.import.choose-about": "Wybierz plik kopii WalkLevel zapisany na tym albo innym komputerze. Przed wczytaniem zobaczysz, co jest w środku.",
+  "backup.import.other-file": "Inny plik…",
+  "@backup.import.other-file": {
+    "description": "Przy nazwie wybranego pliku."
+  },
+  "backup.import.people-exist": "Osoby, które już są na tym komputerze",
+  "@backup.import.people-exist": {
+    "description": "Tytuł karty, gdy w pliku jest więcej niż jedna taka osoba (dla jednej: `backup.import.conflict`)."
+  },
+  "backup.import.as-new-about": "Dodaj jako nową osobę: osoba z pliku pojawi się obok obecnej, z numerem przy nazwie i z własnymi profilami gier oraz wynikami.",
+  "@backup.import.as-new-about": {
+    "description": "Pod `backup.import.merge-about`."
+  },
+  "backup.import.result.title": "Wczytano kopię",
+  "@backup.import.result.title": {
+    "description": "Karta po wczytaniu (zamiast samego komunikatu)."
+  },
+  "backup.import.result.new-people": "Nowe osoby",
+  "@backup.import.result.new-people": {
+    "description": "Kafelek."
+  },
+  "backup.import.result.merged": "Połączone osoby",
+  "@backup.import.result.merged": {
+    "description": "Kafelek."
+  },
+  "backup.import.result.new-profiles": "Nowe profile gier",
+  "@backup.import.result.new-profiles": {
+    "description": "Kafelek."
+  },
+  "backup.import.result.new-sessions": "Nowe sesje",
+  "@backup.import.result.new-sessions": {
+    "description": "Kafelek."
+  },
+  "backup.import.finish": "Gotowe",
+  "@backup.import.finish": {
+    "description": "Powrót do Ustawień po wczytaniu."
+  },
+  "backup.import.before.title": "Dane sprzed wczytania kopii",
+  "@backup.import.before.title": {
+    "description": "Karta z przywracaniem (gdy jest kopia `przed-importem-*`)."
+  },
+  "backup.import.before.about": "Zapisano je przed ostatnim wczytaniem kopii. Przywrócenie cofa to wczytanie i wszystko, co zmieniło się od tamtej chwili, także nowe sesje.",
+  "@backup.import.before.about": {
+    "description": "Pod nim przycisk z przytrzymaniem `backup.import.before.restore`."
+  },
+  "backup.import.before.restore": "Przywróć te dane",
+  "@backup.import.before.restore": {
+    "description": "Przycisk z przytrzymaniem w karcie `backup.import.before.title` (pełny napis `settings.data.restore` nie mieści się w wąskim oknie)."
+  },
+  "backup.import.person-exists-title": "Ta osoba już jest na tym komputerze",
+  "@backup.import.person-exists-title": {
+    "description": "Tytuł karty, gdy w pliku jest jedna taka osoba (tytuł w jednej linii, nazwa osoby w wierszu pod opisem). Zastępuje `backup.import.conflict` w tytule karty."
+  },
+  "backup.error.no-selection": "Najpierw wybierz plik kopii.",
+  "backup.error.no-pre-import": "Nie ma danych sprzed wczytania kopii.",
+  "backup.error.no-data": "Nie ma jeszcze danych do zapisania. Najpierw dodaj osobę.",
+  "backup.error.merge": "Nie udało się połączyć danych z kopią. Spróbuj ponownie."
+}

@@ -1,15 +1,15 @@
 {
   "@@locale": "pl",
-  "app.nazwa": "WalkLevel",
-  "@app.nazwa": {
+  "app.name": "WalkLevel",
+  "@app.name": {
     "description": "Nazwa własna, bez tłumaczenia."
   },
-  "app.haslo": "Chodzisz w realu, idziesz w grze",
-  "@app.haslo": {
+  "app.tagline": "Chodzisz w realu, idziesz w grze",
+  "@app.tagline": {
     "description": "Bez zmian (hasło marki). Do okna „O aplikacji” i ekranu pierwszego uruchomienia."
   },
-  "app.wersja": "wersja {wersja}",
-  "@app.wersja": {
+  "app.version": "wersja {wersja}",
+  "@app.version": {
     "description": "Pod nazwą na pasku.",
     "placeholders": {
       "wersja": {
@@ -17,8 +17,8 @@
       }
     }
   },
-  "app.osoba_i_wersja": "{osoba} · wersja {wersja}",
-  "@app.osoba_i_wersja": {
+  "app.person-and-version": "{osoba} · wersja {wersja}",
+  "@app.person-and-version": {
     "description": "Gdy na komputerze jest więcej niż jedna osoba.",
     "placeholders": {
       "osoba": {
@@ -29,8 +29,8 @@
       }
     }
   },
-  "app.o_aplikacji": "WalkLevel {wersja} · © 2026 {autor}",
-  "@app.o_aplikacji": {
+  "app.about-app": "WalkLevel {wersja} · © 2026 {autor}",
+  "@app.about-app": {
     "placeholders": {
       "wersja": {
         "description": "numer wersji aplikacji"
@@ -38,30 +38,30 @@
       "autor": {}
     }
   },
-  "app.link.strona": "Strona autora",
-  "app.link.prywatnosc": "Polityka prywatności",
-  "@app.link.prywatnosc": {
+  "app.link.website": "Strona autora",
+  "app.link.privacy": "Polityka prywatności",
+  "@app.link.privacy": {
     "description": "Pełna nazwa dokumentu, jak przy rejestracji."
   },
-  "app.link.kod": "Kod źródłowy",
-  "@app.link.kod": {
+  "app.link.code": "Kod źródłowy",
+  "@app.link.code": {
     "description": "„Kod” myli się z kodem zaproszenia."
   },
-  "app.wroc": "Wróć",
-  "@app.wroc": {
+  "app.back": "Wróć",
+  "@app.back": {
     "description": "Przycisk w nagłówku podstron."
   },
-  "app.zapis.auto": "Zmiany zapisują się same",
-  "app.zapis.zapisano": "Zapisano",
-  "@app.zapis.zapisano": {
+  "app.save.auto": "Zmiany zapisują się same",
+  "app.save.saved": "Zapisano",
+  "@app.save.saved": {
     "description": "Krótki znacznik po zmianie."
   },
-  "app.zapis.dostepnosc": "Stan zapisu",
-  "@app.zapis.dostepnosc": {
+  "app.save.aria": "Stan zapisu",
+  "@app.save.aria": {
     "description": "Nazwa dla czytnika ekranu."
   },
-  "app.zamykanie.tasma": "Zatrzymuję taśmę i zamykam WalkLevel…",
-  "@app.zamykanie.tasma": {
+  "app.closing.belt": "Zatrzymuję taśmę i zamykam WalkLevel…",
+  "@app.closing.belt": {
     "description": "Dziś tylko w logu („Zamykanie: zatrzymano taśmę”). Pokazać, gdy zamknięcie czeka na stop taśmy."
   }
 }

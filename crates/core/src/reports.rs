@@ -107,7 +107,7 @@ pub enum ReportError {
     #[error("{0}")]
     Message(String),
     /// Błąd dysku przy składaniu albo czytaniu paczki.
-    #[error("{}", t("zgloszenie.blad.paczka", &[("szczegoly", &.0.to_string())]))]
+    #[error("{}", t("report.error.package", &[("szczegoly", &.0.to_string())]))]
     Io(#[from] io::Error),
 }
 
@@ -205,18 +205,18 @@ pub fn description_problem(description: &str) -> Option<String> {
         return None;
     }
     if length == 0 {
-        return Some(t("zgloszenie.blad.pusty", &[]));
+        return Some(t("report.error.empty", &[]));
     }
     let missing = (REPORT_MIN_CHARS - length).to_string();
-    Some(t("zgloszenie.blad.krotki", &[("liczba", &missing)]))
+    Some(t("report.error.too-short", &[("liczba", &missing)]))
 }
 
 /// Komunikat po udanej wysyłce (numer zgłoszenia z serwera albo pusty).
 pub fn sent_message(number: &str) -> String {
     if number.is_empty() {
-        t("zgloszenie.wyslano_bez_numeru", &[])
+        t("report.sent-no-number", &[])
     } else {
-        t("zgloszenie.wyslano", &[("numer", number)])
+        t("report.sent", &[("numer", number)])
     }
 }
 
@@ -838,7 +838,7 @@ fn build_report_at(
         }
     }
     fs::remove_file(&path)?;
-    Err(ReportError::msg(t("zgloszenie.blad.za_duza", &[])))
+    Err(ReportError::msg(t("report.error.too-large", &[])))
 }
 
 // --- wysyłka ----------------------------------------------------------------------------
@@ -900,17 +900,14 @@ fn http_error(status: u16, body: &[u8]) -> ReportError {
         }
     };
     ReportError::Message(match status {
-        413 => t("zgloszenie.blad.za_duza_serwer", &[]),
-        429 => or(t("zgloszenie.blad.limit", &[])),
-        503 if message.is_empty() => t("zgloszenie.blad.mail", &[("email_autora", CONTACT)]),
+        413 => t("report.error.too-large-server", &[]),
+        429 => or(t("report.error.limit", &[])),
+        503 if message.is_empty() => t("report.error.mail", &[("email_autora", CONTACT)]),
         503 => t(
-            "zgloszenie.blad.mail_serwer",
+            "report.error.mail-server",
             &[("powod", &message), ("email_autora", CONTACT)],
         ),
-        _ => or(t(
-            "zgloszenie.blad.odrzucone",
-            &[("kod", &status.to_string())],
-        )),
+        _ => or(t("report.error.rejected", &[("kod", &status.to_string())])),
     })
 }
 
@@ -928,7 +925,7 @@ fn is_https(endpoint: &str) -> bool {
 }
 
 fn network_error() -> ReportError {
-    ReportError::msg(t("zgloszenie.blad.internet", &[]))
+    ReportError::msg(t("report.error.internet", &[]))
 }
 
 fn post(
@@ -984,7 +981,7 @@ pub fn send_report(
 ) -> Result<String, ReportError> {
     let fields = form_fields(description, contact, period_s, version);
     if !is_https(endpoint) {
-        return Err(ReportError::msg(t("zgloszenie.blad.adres", &[])));
+        return Err(ReportError::msg(t("report.error.address", &[])));
     }
     let file = fs::read(report)?;
     let boundary = uuid::Uuid::new_v4().simple().to_string();
@@ -997,9 +994,9 @@ pub fn send_report(
 /// Link `mailto:` do autora z tematem i treścią (opis + nazwa paczki do dołączenia).
 /// Otwiera go aplikacja (np. opener w Tauri).
 pub fn mailto_link(description: &str, report_name: &str, version: &str) -> String {
-    let subject = t("zgloszenie.email.temat", &[("wersja", version)]);
+    let subject = t("report.email.subject", &[("wersja", version)]);
     let body = t(
-        "zgloszenie.email.tresc",
+        "report.email.body",
         &[("opis", py_strip(description)), ("plik", report_name)],
     ) + "\n";
     format!(

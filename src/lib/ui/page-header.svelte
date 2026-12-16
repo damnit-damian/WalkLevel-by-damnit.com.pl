@@ -19,7 +19,7 @@
 
 <header class="pasek" class:z-powrotem={!!onwroc} class:pelny={pelnyTytul}>
   {#if onwroc}
-    <Przycisk wariant="ikona" ikona="wstecz" etykieta={t('app.wroc')} onclick={onwroc} />
+    <Przycisk wariant="ikona" ikona="wstecz" etykieta={t('app.back')} onclick={onwroc} />
   {/if}
   <div class="tytuly">
     <h1 class="tytul jedna-linia" title={tytul}>{tytul}</h1>

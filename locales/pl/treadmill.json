@@ -1,0 +1,77 @@
+{
+  "@@locale": "pl",
+  "treadmill.list.title": "Wybierz bieżnię",
+  "treadmill.list.searching": "Szukam bieżni w pobliżu (ok. 6 s)…",
+  "treadmill.list.found": "Bieżnie: {liczba}. Inne urządzenia: {razem}.",
+  "@treadmill.list.found": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "razem": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "treadmill.list.search-again": "Szukaj ponownie",
+  "treadmill.list.treadmill-caption": "{model} · sygnał {sygnal}",
+  "@treadmill.list.treadmill-caption": {
+    "description": "Gdy model nieznany: „Bieżnia · sygnał {sygnal}”.",
+    "placeholders": {
+      "model": {
+        "description": "nazwa modelu bieżni („KingSmith X21”)"
+      },
+      "sygnal": {
+        "description": "„silny”, „średni” albo „słaby”"
+      }
+    }
+  },
+  "treadmill.list.treadmill-generic": "Bieżnia",
+  "treadmill.list.others-heading": "Inne urządzenia w pobliżu",
+  "treadmill.list.others-caption": "sygnał {sygnal}",
+  "@treadmill.list.others-caption": {
+    "placeholders": {
+      "sygnal": {
+        "description": "„silny”, „średni” albo „słaby”"
+      }
+    }
+  },
+  "treadmill.list.unnamed": "Urządzenie bez nazwy",
+  "treadmill.list.automatic": "Znaleziono jedną bieżnię. Łączę…",
+  "@treadmill.list.automatic": {
+    "description": "Krótki komunikat, żeby gracz wiedział, czemu lista zniknęła."
+  },
+  "treadmill.list.bt-off.title": "Bluetooth jest wyłączony",
+  "treadmill.list.bt-off.step-1": "1. Otwórz Start > Ustawienia > Bluetooth i urządzenia.",
+  "treadmill.list.bt-off.step-2": "2. Włącz Bluetooth.",
+  "treadmill.list.bt-off.step-3": "3. Wróć tutaj i kliknij Szukaj ponownie.",
+  "treadmill.list.none.title": "Nie widać żadnej bieżni",
+  "treadmill.list.none.step-1": "1. Włącz bieżnię pilotem albo przyciskiem.",
+  "treadmill.list.none.step-2": "2. Zamknij aplikację bieżni w telefonie (np. KS Fit, Urevo) albo wyłącz w nim Bluetooth. Bieżnia łączy się tylko z jednym urządzeniem naraz.",
+  "treadmill.list.none.step-3": "3. Sprawdź, czy Bluetooth jest włączony: Start > Ustawienia > Bluetooth i urządzenia.",
+  "treadmill.list.none.step-4": "4. Kliknij Szukaj ponownie.",
+  "treadmill.signal.strong": "silny",
+  "@treadmill.signal.strong": {
+    "description": "`{sygnal}` w wierszu urządzenia, rssi ≥ -60."
+  },
+  "treadmill.signal.medium": "średni",
+  "@treadmill.signal.medium": {
+    "description": "rssi od -61 do -75."
+  },
+  "treadmill.signal.weak": "słaby",
+  "@treadmill.signal.weak": {
+    "description": "rssi poniżej -75."
+  },
+  "treadmill.list.yours-caption": "{model} · Twoja bieżnia · sygnał {sygnal}",
+  "@treadmill.list.yours-caption": {
+    "description": "Wiersz zapamiętanej bieżni na liście wyników skanowania.",
+    "placeholders": {
+      "model": {
+        "description": "nazwa modelu bieżni („KingSmith X21”)"
+      },
+      "sygnal": {
+        "description": "„silny”, „średni” albo „słaby”"
+      }
+    }
+  }
+}

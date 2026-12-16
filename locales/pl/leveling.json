@@ -1,0 +1,186 @@
+{
+  "@@locale": "pl",
+  "leveling.title": "Poziomy i osiągnięcia",
+  "leveling.heading": "POZIOM {poziom}",
+  "@leveling.heading": {
+    "placeholders": {
+      "poziom": {
+        "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
+      }
+    }
+  },
+  "leveling.xp": "{xp} / {xp_max} XP",
+  "@leveling.xp": {
+    "placeholders": {
+      "xp": {
+        "description": "punkty doświadczenia"
+      },
+      "xp_max": {
+        "description": "punkty doświadczenia"
+      }
+    }
+  },
+  "leveling.to-next": "Jeszcze {km} km do poziomu {poziom}",
+  "@leveling.to-next": {
+    "placeholders": {
+      "km": {
+        "description": "dystans w km"
+      },
+      "poziom": {
+        "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
+      }
+    }
+  },
+  "leveling.rank": "{ranga}: {opis_rangi}",
+  "@leveling.rank": {
+    "placeholders": {
+      "ranga": {
+        "description": "nazwa i opis rangi"
+      },
+      "opis_rangi": {
+        "description": "nazwa i opis rangi"
+      }
+    }
+  },
+  "leveling.rank-aria": "Poziom {poziom}, ranga {ranga}",
+  "@leveling.rank-aria": {
+    "placeholders": {
+      "poziom": {
+        "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
+      },
+      "ranga": {
+        "description": "nazwa i opis rangi"
+      }
+    }
+  },
+  "leveling.rank-row": "Poziom {poziom} · {ranga}",
+  "@leveling.rank-row": {
+    "placeholders": {
+      "poziom": {
+        "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
+      },
+      "ranga": {
+        "description": "nazwa i opis rangi"
+      }
+    }
+  },
+  "leveling.achievements-title": "Osiągnięcia · {liczba} z {razem}",
+  "@leveling.achievements-title": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "razem": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "leveling.recent": "Ostatnio zdobyte",
+  "leveling.closest": "Najbliżej zdobycia",
+  "leveling.remaining": "Pozostałe",
+  "leveling.group-count": "{liczba} z {razem}",
+  "@leveling.group-count": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "razem": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "leveling.no-achievements": "Jeszcze nie ma osiągnięć. Pierwsze wpadnie po 1 km na bieżni.",
+  "@leveling.no-achievements": {
+    "description": "Pusty stan z podpowiedzią."
+  },
+  "leveling.show-all": "Pokaż wszystkie ({liczba})",
+  "@leveling.show-all": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "leveling.achievement.xp": "+{xp} XP",
+  "@leveling.achievement.xp": {
+    "placeholders": {
+      "xp": {
+        "description": "punkty doświadczenia"
+      }
+    }
+  },
+  "leveling.achievement.earned": "zdobyte {kiedy}",
+  "@leveling.achievement.earned": {
+    "placeholders": {
+      "kiedy": {}
+    }
+  },
+  "leveling.achievement.days-ago": "{dni} {dni, plural, one {dzień} few {dni} many {dni} other {dni}} temu",
+  "@leveling.achievement.days-ago": {
+    "description": "Dla 1: „wczoraj”, dla 0: „dziś”. Powyżej 30 dni data „{data}”.",
+    "placeholders": {
+      "dni": {
+        "description": "liczby czasu"
+      }
+    }
+  },
+  "leveling.achievement.aria": "{nazwa}: {stan}. {warunek}",
+  "@leveling.achievement.aria": {
+    "placeholders": {
+      "nazwa": {},
+      "stan": {},
+      "warunek": {}
+    }
+  },
+  "leveling.achievement.to-earn": "do zdobycia",
+  "leveling.progress.km": "{liczba} / {razem} km",
+  "@leveling.progress.km": {
+    "description": "Jednostki małą literą; wersaliki przez CSS, jeśli styl tego wymaga.",
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "razem": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "leveling.progress.steps": "{liczba} / {razem} {razem, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
+  "@leveling.progress.steps": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "razem": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "leveling.progress.days": "{liczba} / {razem} {razem, plural, one {dzień} few {dni} many {dni} other {dni}}",
+  "@leveling.progress.days": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "razem": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "leveling.progress.games": "{liczba} / {razem} {razem, plural, one {gra} few {gry} many {gier} other {gry}}",
+  "@leveling.progress.games": {
+    "description": "Dziś zawsze „GRY”.",
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "razem": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "leveling.simulator": "XP i osiągnięcia liczą się tylko z prawdziwej bieżni, bez symulatora.",
+  "@leveling.simulator": {
+    "description": "Na dole ekranu."
+  }
+}

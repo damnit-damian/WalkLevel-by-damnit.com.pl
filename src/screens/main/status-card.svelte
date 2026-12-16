@@ -2,7 +2,7 @@
   // Karta stanu połączenia z bieżnią (docs/design.md 8.14, docs/texts.md 3): stała wysokość 62,
   // kropka stanu (neutralna, „szukam” pulsuje), tytuł i podtytuł po jednej linii, przycisk akcji
   // o szerokości najdłuższego z możliwych napisów - zmiana stanu nie przesuwa niczego.
-  // Teksty składa rdzeń (device.status, kontrakt 9.1) z kluczy glowny.status.*.
+  // Teksty składa rdzeń (device.status, kontrakt 9.1) z kluczy main.status.*.
   import Przycisk from '../../lib/ui/button.svelte';
   import * as api from '../../lib/api';
   import { stan, wykonaj } from '../../lib/state.svelte';
@@ -11,14 +11,14 @@
   const status = $derived(stan.device.status);
   const NAPISY = [
     ...new Set([
-      t('glowny.status.brak.akcja'),
-      t('glowny.status.rozlaczona.akcja'),
-      t('glowny.status.skanowanie.akcja'),
-      t('glowny.status.polaczono.akcja'),
-      t('glowny.status.ponawiam.akcja'),
-      t('glowny.status.bt_wylaczony.akcja'),
-      t('glowny.status.nieobslugiwane.akcja'),
-      t('glowny.status.symulator.akcja'),
+      t('main.status.none.action'),
+      t('main.status.disconnected.action'),
+      t('main.status.scanning.action'),
+      t('main.status.connected.action'),
+      t('main.status.retrying.action'),
+      t('main.status.bt-off.action'),
+      t('main.status.unsupported.action'),
+      t('main.status.simulator.action'),
     ]),
   ];
   const kropka = $derived(

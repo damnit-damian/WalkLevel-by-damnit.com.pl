@@ -1084,34 +1084,34 @@ impl App {
             }
         };
         if self.b("simulator") {
-            return st("accent", false, "symulator", "simulatorOff", false);
+            return st("accent", false, "simulator", "simulatorOff", false);
         }
         match self.link {
             Link::Streaming if !self.bridge.state().live => {
-                st("run", true, "czekam", "disconnect", false)
+                st("run", true, "waiting", "disconnect", false)
             }
-            Link::Streaming => st("accent", false, "polaczono", "disconnect", false),
+            Link::Streaming => st("accent", false, "connected", "disconnect", false),
             // trwa raport diagnostyczny albo inny komunikat pracownika - tytuł z jego tekstu
             Link::Searching
                 if self.link_text == walklevel_core::treadmill::worker::report_busy() =>
             {
                 LinkStatus {
                     title: self.link_text.clone(),
-                    ..st("accent", true, "szukanie", "cancel", false)
+                    ..st("accent", true, "searching", "cancel", false)
                 }
             }
-            Link::Searching if remembered => st("accent", true, "szukanie", "cancel", false),
-            Link::Searching => st("accent", true, "skanowanie", "cancel", false),
-            Link::Connecting | Link::Connected => st("accent", true, "laczenie", "cancel", false),
-            // podtytuł: powód z pracownika (ble.powod.*)
+            Link::Searching if remembered => st("accent", true, "searching", "cancel", false),
+            Link::Searching => st("accent", true, "scanning", "cancel", false),
+            Link::Connecting | Link::Connected => st("accent", true, "connecting", "cancel", false),
+            // podtytuł: powód z pracownika (ble.reason.*)
             Link::Retrying => LinkStatus {
                 sub: self.link_text.clone(),
-                ..st("run", true, "ponawiam", "disconnect", false)
+                ..st("run", true, "retrying", "disconnect", false)
             },
-            Link::BluetoothOff => st("danger", false, "bt_wylaczony", "retry", true),
-            Link::Unsupported => st("danger", false, "nieobslugiwane", "scan", true),
-            Link::Idle if remembered => st("muted", false, "rozlaczona", "retry", true),
-            Link::Idle => st("muted", false, "brak", "scan", true),
+            Link::BluetoothOff => st("danger", false, "bt-off", "retry", true),
+            Link::Unsupported => st("danger", false, "unsupported", "scan", true),
+            Link::Idle if remembered => st("muted", false, "disconnected", "retry", true),
+            Link::Idle => st("muted", false, "none", "scan", true),
         }
     }
 
@@ -1121,11 +1121,11 @@ impl App {
         let max_kmh = texts::kmh(caps.speed_max);
         let speeds = [("min_kmh", min_kmh.as_str()), ("max_kmh", max_kmh.as_str())];
         if self.b("simulator") {
-            return texts::t("ustawienia.bieznia.symulator_opis", &speeds);
+            return texts::t("settings.treadmill.simulator-about", &speeds);
         }
         let name = self.s("device_name");
         if self.s("device_address").is_empty() {
-            return texts::t("ustawienia.bieznia.brak", &[]);
+            return texts::t("settings.treadmill.none", &[]);
         }
         let model = match &self.device {
             Some(d) => d.model.clone(),
@@ -1133,7 +1133,7 @@ impl App {
         };
         let model = if model.is_empty() { name } else { model };
         // druga linia: „Taśma 1,0–6,0 km/h · start ok. 3 s · oprogramowanie 1.2”, części tylko gdy są
-        let full = texts::t("ustawienia.bieznia.opis", &[]);
+        let full = texts::t("settings.treadmill.about", &[]);
         let second = full.split_once('\n').map_or("", |(_, b)| b);
         let firmware = self
             .device
@@ -1404,18 +1404,18 @@ impl App {
             .map(|c| json!({"name": c.name, "hue": c.hue, "dark": c.dark, "light": c.light}))
             .collect();
         let glyphs: Vec<Value> = [
-            ("Pad", '\u{e7fc}'),
-            ("Tarcza", '\u{ea18}'),
-            ("Ogień", '\u{ecad}'),
-            ("Gwiazda", '\u{e734}'),
-            ("Auto", '\u{e804}'),
-            ("Samolot", '\u{e709}'),
-            ("Świat", '\u{e774}'),
-            ("Flaga", '\u{e7c1}'),
-            ("Robot", '\u{e99a}'),
-            ("Klocek", '\u{ea86}'),
-            ("Iskry", '\u{f4a5}'),
-            ("Serce", '\u{eb51}'),
+            ("pad", '\u{e7fc}'),
+            ("shield", '\u{ea18}'),
+            ("fire", '\u{ecad}'),
+            ("star", '\u{e734}'),
+            ("auto", '\u{e804}'),
+            ("plane", '\u{e709}'),
+            ("world", '\u{e774}'),
+            ("flag", '\u{e7c1}'),
+            ("robot", '\u{e99a}'),
+            ("brick", '\u{ea86}'),
+            ("sparkles", '\u{f4a5}'),
+            ("heart", '\u{eb51}'),
         ]
         .iter()
         .map(|(n, c)| json!({"name": n, "code": c.to_string()}))
@@ -1428,10 +1428,10 @@ impl App {
             .iter()
             .map(|(s, _)| {
                 let key = match s {
-                    3600 => "zgloszenie.okres.1h",
-                    21600 => "zgloszenie.okres.6h",
-                    86400 => "zgloszenie.okres.24h",
-                    _ => "zgloszenie.okres.7d",
+                    3600 => "report.period.1h",
+                    21600 => "report.period.6h",
+                    86400 => "report.period.24h",
+                    _ => "report.period.7d",
                 };
                 json!({"seconds": s, "label": texts::t(key, &[])})
             })
@@ -1471,8 +1471,8 @@ impl App {
             "glyphs": glyphs,
             "defaultGlyph": store::DEFAULT_GLYPH,
             "modeNames": {
-                "keyboard": texts::t("tryb.klawisze.nazwa", &[]), "gamepad": texts::t("tryb.pad.nazwa", &[]),
-                "treadmill": texts::t("tryb.chodzenie.nazwa", &[]), "training": texts::t("tryb.trening.nazwa", &[]),
+                "keyboard": texts::t("mode.keys.name", &[]), "gamepad": texts::t("mode.pad.name", &[]),
+                "treadmill": texts::t("mode.walking.name", &[]), "training": texts::t("mode.training.name", &[]),
             },
             "maxSpeed": self.max_speed(),
             "hysteresis": 0.6,
@@ -1496,7 +1496,7 @@ impl App {
                 "achievements": achievements,
                 "rules": {"restDaysPer7": 1, "minKmPerStreakDay": streak_km},
             },
-            "driverNames": {"kingsmith": texts::t("modele.rodzaj.kingsmith", &[]), "ftms": texts::t("modele.rodzaj.ftms", &[])},
+            "driverNames": {"kingsmith": texts::t("models.kind.kingsmith", &[]), "ftms": texts::t("models.kind.ftms", &[])},
         })
     }
 }

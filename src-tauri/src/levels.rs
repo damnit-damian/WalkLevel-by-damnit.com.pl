@@ -102,12 +102,12 @@ impl App {
         let xp = self.defs.rarity_xp.get(&a.rarity).copied().unwrap_or(0) as f64;
         PopupData {
             kicker: texts::t(
-                "powiadomienie.osiagniecie.nad",
+                "notification.achievement.kicker",
                 &[("rzadkosc", &texts::rarity_name(&a.rarity).to_uppercase())],
             ),
             title: texts::level_text(&format!("levels.achievement.{}.name", a.id), &a.name),
             line: texts::t(
-                "powiadomienie.osiagniecie.linia",
+                "notification.achievement.line",
                 &[
                     ("xp", &texts::int(xp)),
                     (
@@ -133,17 +133,17 @@ impl App {
         let level = status.level.to_string();
         let vars = [("poziom", level.as_str()), ("km", next.as_str())];
         PopupData {
-            kicker: texts::t("powiadomienie.awans.nad", &vars),
+            kicker: texts::t("notification.level-up.kicker", &vars),
             title: if new_rank {
                 crate::views::RankView::from(&status.rank).name
             } else {
-                texts::t("powiadomienie.awans.tytul", &vars)
+                texts::t("notification.level-up.title", &vars)
             },
             line: texts::t(
                 if new_rank {
-                    "powiadomienie.awans.ranga_linia"
+                    "notification.level-up.rank-line"
                 } else {
-                    "powiadomienie.awans.linia"
+                    "notification.level-up.line"
                 },
                 &vars,
             ),
@@ -164,12 +164,12 @@ impl App {
             .collect();
         if !queue.grouped.is_empty() {
             items.push(PopupData {
-                kicker: texts::t("powiadomienie.wiele.nad", &[]),
+                kicker: texts::t("notification.many.kicker", &[]),
                 title: texts::t(
-                    "powiadomienie.wiele.tytul",
+                    "notification.many.title",
                     &[("liczba", &queue.grouped.len().to_string())],
                 ),
-                line: texts::t("powiadomienie.wiele.linia", &[]),
+                line: texts::t("notification.many.line", &[]),
                 color: self.accent(),
                 rarity: "rzadkie".into(),
                 mark: "korona".into(),
@@ -204,9 +204,9 @@ impl App {
             ("km", km.as_str()),
         ];
         self.popups.push(PopupData {
-            kicker: texts::t("powiadomienie.historia.nad", &vars),
-            title: texts::t("powiadomienie.historia.tytul", &vars),
-            line: texts::t("powiadomienie.historia.linia", &vars),
+            kicker: texts::t("notification.history.kicker", &vars),
+            title: texts::t("notification.history.title", &vars),
+            line: texts::t("notification.history.line", &vars),
             color: self.accent(),
             rarity: texts::rank_rarity(status.level).into(),
             mark: String::new(),

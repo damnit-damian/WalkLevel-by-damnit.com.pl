@@ -88,11 +88,11 @@
   const offline = $derived(tryb === 'offline');
   const ulamek = $derived(Math.max(0, Math.min(1, wartosc / uklad.vmax)));
   const kolorWartosci = $derived(uklad.strefy[aktywna]?.kolor ?? 'stop');
-  const opis = $derived(t('glowny.wskaznik.opis_dostepnosc', { kmh: liczba(offline ? 0 : predkosc, 1), podpis }));
+  const opis = $derived(t('main.gauge.about-aria', { kmh: liczba(offline ? 0 : predkosc, 1), podpis }));
 </script>
 
 <svg class="wskaznik" class:offline viewBox="0 0 280 186" role="img" aria-label={opis}>
-  <title>{t('glowny.wskaznik.dostepnosc')}</title>
+  <title>{t('main.gauge.aria')}</title>
   <path class="tor" d={TOR} />
   {#each pasma as p, i (i)}
     <path class="pasmo k-{p.kolor}" class:aktywne={i === aktywna} d={p.d} />
@@ -111,7 +111,7 @@
       dominant-baseline="central">{p.tekst}</text>
   {/each}
   <text class="liczba-wskaznika" x={CX} y={CY - 4} text-anchor="middle" dominant-baseline="central">{liczba(wartosc, 1)}</text>
-  <text class="jednostka" x={CX} y={CY + 30} text-anchor="middle" dominant-baseline="central">{t('glowny.wskaznik.jednostka')}</text>
+  <text class="jednostka" x={CX} y={CY + 30} text-anchor="middle" dominant-baseline="central">{t('main.gauge.unit')}</text>
 </svg>
 
 <style>

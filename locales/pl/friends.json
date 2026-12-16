@@ -1,0 +1,116 @@
+{
+  "@@locale": "pl",
+  "friends.my-profile": "Mój profil oczami innych",
+  "@friends.my-profile": {
+    "description": "Przycisk i podpowiedź."
+  },
+  "friends.my-results": "Moje wyniki online · ten tydzień",
+  "friends.my-results-row": "{kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km · {czas}",
+  "@friends.my-results-row": {
+    "placeholders": {
+      "kroki": {
+        "description": "liczba kroków"
+      },
+      "km": {
+        "description": "dystans w km"
+      },
+      "czas": {
+        "description": "czas ruchu sformatowany („1 h 05 min”, „12 min”)"
+      }
+    }
+  },
+  "friends.breakdown-show": "Pokaż podział na gry",
+  "friends.breakdown-hide": "Ukryj podział na gry",
+  "friends.received-invitations": "Zaproszenia do Ciebie",
+  "friends.decline": "Odrzuć",
+  "friends.accept": "Przyjmij",
+  "friends.list": "Znajomi",
+  "friends.empty": "Lista znajomych jest pusta. Zaproś kogoś po pseudonimie albo daj kod na nowe konto komuś, kto konta nie ma.",
+  "friends.walking-now": "idzie teraz {kmh} km/h · {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
+  "@friends.walking-now": {
+    "placeholders": {
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      },
+      "kroki": {
+        "description": "liczba kroków"
+      }
+    }
+  },
+  "friends.week": "w tym tygodniu: {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {czas}",
+  "@friends.week": {
+    "placeholders": {
+      "kroki": {
+        "description": "liczba kroków"
+      },
+      "czas": {
+        "description": "czas ruchu sformatowany („1 h 05 min”, „12 min”)"
+      }
+    }
+  },
+  "friends.remove": "Usuń ze znajomych",
+  "@friends.remove": {
+    "description": "Przycisk z przytrzymaniem."
+  },
+  "friends.add": "Dodaj znajomego",
+  "friends.add-about": "Wpisz pseudonim osoby, która ma konto. Ta osoba musi przyjąć zaproszenie.",
+  "friends.add-field": "Pseudonim",
+  "friends.invite": "Zaproś",
+  "friends.sent": "Wysłane zaproszenia, czekają na odpowiedź",
+  "friends.withdraw": "Wycofaj",
+  "friends.invited": "Wysłano zaproszenie do {pseudonim}.",
+  "@friends.invited": {
+    "placeholders": {
+      "pseudonim": {
+        "description": "dane konta online"
+      }
+    }
+  },
+  "friends.accepted": "{pseudonim} jest teraz na liście Twoich znajomych.",
+  "@friends.accepted": {
+    "description": "Bez rodzaju.",
+    "placeholders": {
+      "pseudonim": {
+        "description": "dane konta online"
+      }
+    }
+  },
+  "friends.answered": "Zapisano odpowiedź.",
+  "@friends.answered": {
+    "description": "„Gotowe.” po przyjęciu albo odrzuceniu niczego nie mówiło. Lepiej osobno: „Przyjęto zaproszenie.” / „Odrzucono zaproszenie.”"
+  },
+  "friends.removed": "Usunięto ze znajomych.",
+  "friends.code.title": "Zaproś do WalkLevel",
+  "friends.code.about": "Dla kogoś bez konta: kod do wpisania przy zakładaniu konta. Ta osoba od razu trafi na Twoją listę znajomych.",
+  "@friends.code.about": {
+    "description": "Bez rodzaju."
+  },
+  "friends.code.show": "Pokaż kod na nowe konto",
+  "friends.code.code": "Kod na nowe konto: {kod}",
+  "@friends.code.code": {
+    "placeholders": {
+      "kod": {
+        "description": "kod zaproszenia, numer zgłoszenia"
+      }
+    }
+  },
+  "friends.code.rules": "Kod działa raz, przez 14 dni.",
+  "@friends.code.rules": {
+    "description": "Druga część jest już w opisie."
+  },
+  "friends.code.another": "Nowy kod",
+  "friends.code.copy": "Kopiuj kod",
+  "@friends.code.copy": {
+    "description": "Przycisk; po kliknięciu „Skopiowano kod.” (`friends.code.copied`)."
+  },
+  "friends.code.copied": "Skopiowano kod.",
+  "@friends.code.copied": {
+    "description": "Toast po „Kopiuj kod”."
+  },
+  "friends.invitation-accepted": "Przyjęto zaproszenie.",
+  "@friends.invitation-accepted": {
+    "description": "Za `friends.answered` (uwaga tam)."
+  },
+  "friends.invitation-declined": "Odrzucono zaproszenie.",
+  "friends.withdrawn": "Wycofano zaproszenie."
+}

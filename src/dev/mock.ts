@@ -11,7 +11,7 @@
 // Przykład: /?stan=trening&ekran=main&szer=420&motyw=jasny
 import type * as K from '../lib/contract';
 import type { Silnik } from '../lib/api';
-import { jestKlucz, t } from '../lib/texts';
+import { jestKlucz, rarityName, t } from '../lib/texts';
 import { liczba } from '../lib/format';
 import { version } from '../../package.json';
 import definicjeJson from '../../docs/definitions-v2.json';
@@ -158,9 +158,9 @@ const PALETA: K.PaletteColor[] = (
 ).map(([name, hue, dark, light]) => ({ name, hue, dark, light }));
 
 const GLIFY = [
-  ['Pad', '\ue7fc'], ['Tarcza', '\uea18'], ['Ogień', '\uecad'], ['Gwiazda', '\ue734'],
-  ['Auto', '\ue804'], ['Samolot', '\ue709'], ['Świat', '\ue774'], ['Flaga', '\ue7c1'],
-  ['Robot', '\ue99a'], ['Klocek', '\uea86'], ['Iskry', '\uf4a5'], ['Serce', '\ueb51'],
+  ['pad', '\ue7fc'], ['shield', '\uea18'], ['fire', '\uecad'], ['star', '\ue734'],
+  ['auto', '\ue804'], ['plane', '\ue709'], ['world', '\ue774'], ['flag', '\ue7c1'],
+  ['robot', '\ue99a'], ['brick', '\uea86'], ['sparkles', '\uf4a5'], ['heart', '\ueb51'],
 ].map(([name, code]) => ({ name, code }));
 const GLIF_POSTAC = '\ue805';
 
@@ -227,11 +227,11 @@ function ostrzezeniePisania(znaki: string[], tempo: boolean): string {
   if (!znaki.length) return '';
   const [znak, inny] = znaki;
   const co = !znak.trim()
-    ? t('klawisz.types-space')
+    ? t('key.types-space')
     : inny
-      ? t('klawisz.types-char-other-layout', { znak, inny_znak: inny })
-      : t('klawisz.types-char', { znak });
-  return `${co} ${t(tempo ? 'klawisz.types-speed' : 'klawisz.types-toggle')}`;
+      ? t('key.types-char-other-layout', { znak, inny_znak: inny })
+      : t('key.types-char', { znak });
+  return `${co} ${t(tempo ? 'key.types-speed' : 'key.types-toggle')}`;
 }
 
 function blad(code: K.ErrorCode, message: string, fields?: Record<string, string>): K.CmdError {
@@ -329,7 +329,7 @@ export function utworzAtrape(): Silnik {
     const zawiera = (a: K.KeyBinding, b: K.KeyBinding) => a.mods.every((m) => b.mods.includes(m));
     const czesci = (['toggle', 'faster', 'slower'] as const)
       .filter((inny) => inny !== kto && skroty[inny].name === k.name && (zawiera(k, skroty[inny]) || zawiera(skroty[inny], k)))
-      .map((rola) => t('klawisz.collides-hotkey', { rola }));
+      .map((rola) => t('key.collides-hotkey', { rola }));
     const chod: string[] = [];
     const bieg: string[] = [];
     const osoby = [...people.people].sort((a, b) => Number(b.id === people.activePersonId) - Number(a.id === people.activePersonId));
@@ -339,14 +339,14 @@ export function utworzAtrape(): Silnik {
         const [w, r] = moja && pr.id === people.activeProfileId
           ? [settings.walkKey.name, settings.runKey.name]
           : klawiszeProfili[moja ? pr.name : `${o.name}/${pr.name}`] ?? ['W', 'Shift'];
-        const nazwa = moja ? t('klawisz.collides-profile', { profil: pr.name }) : t('klawisz.collides-profile-person', { profil: pr.name, osoba: o.name });
+        const nazwa = moja ? t('key.collides-profile', { profil: pr.name }) : t('key.collides-profile-person', { profil: pr.name, osoba: o.name });
         if (w === k.name && !chod.includes(nazwa)) chod.push(nazwa);
         if (r === k.name && !bieg.includes(nazwa)) bieg.push(nazwa);
       }
     }
-    if (chod.length) czesci.push(t('klawisz.collides-walk', { liczba: chod.length, profile: chod.join(', ') }));
-    if (bieg.length) czesci.push(t('klawisz.collides-run', { liczba: bieg.length, profile: bieg.join(', ') }));
-    return czesci.length ? [...czesci, t('klawisz.collides-effect')].join(' ') : '';
+    if (chod.length) czesci.push(t('key.collides-walk', { liczba: chod.length, profile: chod.join(', ') }));
+    if (bieg.length) czesci.push(t('key.collides-run', { liczba: bieg.length, profile: bieg.join(', ') }));
+    return czesci.length ? [...czesci, t('key.collides-effect')].join(' ') : '';
   }
   const przeliczKolizje = () => {
     settings.toggleKey.collisionWarning = ostrzezenieKolizji('toggle');
@@ -386,36 +386,36 @@ export function utworzAtrape(): Silnik {
     device.scanning = s === 'skanowanie';
     device.device = s === 'strumien' || s === 'czekam'
       ? { model, driver: 'kingsmith', profile: 'kingsmith-x21', name: settings.deviceName, firmware: '1.2.7', simulated: false }
-      : s === 'symulator' ? { model: t('ustawienia.bieznia.symulator'), driver: 'symulator', profile: '', name: '', firmware: '', simulated: true } : null;
-    device.linkText = s === 'ponawiam' ? t('ble.powod.timeout') : s === 'strumien' ? t('glowny.status.polaczono.podtytul', { min_kmh: kmh(caps.speedMin), max_kmh: kmh(caps.speedMax) }) : '';
+      : s === 'symulator' ? { model: t('settings.treadmill.simulator'), driver: 'symulator', profile: '', name: '', firmware: '', simulated: true } : null;
+    device.linkText = s === 'ponawiam' ? t('ble.reason.timeout') : s === 'strumien' ? t('main.status.connected.subtitle', { min_kmh: kmh(caps.speedMin), max_kmh: kmh(caps.speedMax) }) : '';
     const tasma = { min_kmh: kmh(caps.speedMin), max_kmh: kmh(caps.speedMax) };
     const tekst = (k: string, zm: Record<string, string>) => (jestKlucz(k) ? t(k, zm) : '');
     const st = (tone: K.Tone, busy: boolean, klucz: string, action: K.StatusAction, primary: boolean, zm: Record<string, string> = {}): K.LinkStatus => ({
       tone, busy, action, primary,
-      title: tekst(`glowny.status.${klucz}.tytul`, zm),
-      sub: tekst(`glowny.status.${klucz}.podtytul`, zm),
-      actionLabel: tekst(`glowny.status.${klucz}.akcja`, zm),
+      title: tekst(`main.status.${klucz}.title`, zm),
+      sub: tekst(`main.status.${klucz}.subtitle`, zm),
+      actionLabel: tekst(`main.status.${klucz}.action`, zm),
     });
     const zModelem = { model, ...tasma };
     const statusy: Record<StanBiezni, () => K.LinkStatus> = {
-      strumien: () => st('accent', false, 'polaczono', 'disconnect', false, zModelem),
-      czekam: () => ({ ...st('run', true, 'czekam', 'disconnect', false, zModelem), actionLabel: t('glowny.status.polaczono.akcja') }),
-      brak: () => st('muted', false, 'brak', 'scan', true),
-      rozlaczona: () => st('muted', false, 'rozlaczona', 'retry', true, zModelem),
-      skanowanie: () => st('accent', true, 'skanowanie', 'cancel', false),
-      szukanie: () => st('accent', true, 'szukanie', 'cancel', false, zModelem),
-      laczenie: () => st('accent', true, 'laczenie', 'cancel', false, zModelem),
-      ponawiam: () => ({ ...st('run', true, 'ponawiam', 'disconnect', false), sub: t('ble.powod.timeout'), actionLabel: t('glowny.status.ponawiam.akcja') }),
-      bt: () => st('danger', false, 'bt_wylaczony', 'retry', true),
-      nieobslugiwane: () => st('danger', false, 'nieobslugiwane', 'scan', true),
-      symulator: () => st('accent', false, 'symulator', 'simulatorOff', false, { klawisz_szybciej: settings.fasterKey.label, klawisz_wolniej: settings.slowerKey.label }),
+      strumien: () => st('accent', false, 'connected', 'disconnect', false, zModelem),
+      czekam: () => ({ ...st('run', true, 'waiting', 'disconnect', false, zModelem), actionLabel: t('main.status.connected.action') }),
+      brak: () => st('muted', false, 'none', 'scan', true),
+      rozlaczona: () => st('muted', false, 'disconnected', 'retry', true, zModelem),
+      skanowanie: () => st('accent', true, 'scanning', 'cancel', false),
+      szukanie: () => st('accent', true, 'searching', 'cancel', false, zModelem),
+      laczenie: () => st('accent', true, 'connecting', 'cancel', false, zModelem),
+      ponawiam: () => ({ ...st('run', true, 'retrying', 'disconnect', false), sub: t('ble.reason.timeout'), actionLabel: t('main.status.retrying.action') }),
+      bt: () => st('danger', false, 'bt-off', 'retry', true),
+      nieobslugiwane: () => st('danger', false, 'unsupported', 'scan', true),
+      symulator: () => st('accent', false, 'simulator', 'simulatorOff', false, { klawisz_szybciej: settings.fasterKey.label, klawisz_wolniej: settings.slowerKey.label }),
     };
     device.status = statusy[s]();
     device.label = s === 'symulator'
-      ? t('ustawienia.bieznia.symulator_opis', tasma)
+      ? t('settings.treadmill.simulator-about', tasma)
       : device.remembered
-        ? t('ustawienia.bieznia.opis', { ...zModelem, sekundy: caps.startDelayS, wersja_bt: '1.2.7' })
-        : t('ustawienia.bieznia.brak');
+        ? t('settings.treadmill.about', { ...zModelem, sekundy: caps.startDelayS, wersja_bt: '1.2.7' })
+        : t('settings.treadmill.none');
     settings.simulator = s === 'symulator';
   }
   przeliczBieznie();
@@ -428,9 +428,9 @@ export function utworzAtrape(): Silnik {
       { address: 'A0:11:22:33:44:57', name: 'Słuchawki_Bluetooth_o_bardzo_długiej_nazwie_bez_spacji', rssi: -66, treadmill: false, model: '' },
       { address: 'A0:11:22:33:44:56', name: '', rssi: -88, treadmill: false, model: '' },
     ];
-    device.scanText = t('bieznia.lista.znalezione', { liczba: 3, razem: 3 });
+    device.scanText = t('treadmill.list.found', { liczba: 3, razem: 3 });
   }
-  if (device.scanning) device.scanText = t('bieznia.lista.szukam');
+  if (device.scanning) device.scanText = t('treadmill.list.searching');
 
   // ---------------- sterowanie ----------------
   const control: K.ControlView = {
@@ -453,13 +453,13 @@ export function utworzAtrape(): Silnik {
     control.beltCommands = stanBiezni === 'strumien' || stanBiezni === 'symulator';
     control.hint =
       d === 'treadmill'
-        ? t(settings.output === 'dry' ? 'glowny.podpowiedz.chodzenie_proba' : 'glowny.podpowiedz.chodzenie', zm)
-        : d === 'keyboard' ? t(settings.keyIdle === 'stop' ? 'glowny.podpowiedz.klawisze_stop' : 'glowny.podpowiedz.klawisze', zm)
-          : d === 'gamepad' ? t('glowny.podpowiedz.pad', zm) : t('glowny.podpowiedz.trening', zm);
-    let opis = t(settings.beltControl ? 'glowny.sterowanie.opis.tasma' : 'glowny.sterowanie.opis.bez_tasmy');
-    if (control.padButtonLabel) opis = t('glowny.sterowanie.opis.z_padem', { opis, przycisk_pada: control.padButtonLabel });
-    const klucz = { treadmill: 'chodzenie', keyboard: 'klawisze', gamepad: 'pad', training: 'trening' } as const;
-    control.subtitle = t(`glowny.sterowanie.opis.${klucz[d]}`, { opis, ...zm });
+        ? t(settings.output === 'dry' ? 'main.hint.walking-trial' : 'main.hint.walking', zm)
+        : d === 'keyboard' ? t(settings.keyIdle === 'stop' ? 'main.hint.keys-stop' : 'main.hint.keys', zm)
+          : d === 'gamepad' ? t('main.hint.pad', zm) : t('main.hint.training', zm);
+    let opis = t(settings.beltControl ? 'main.control.about.belt' : 'main.control.about.without-belt');
+    if (control.padButtonLabel) opis = t('main.control.about.with-pad', { opis, przycisk_pada: control.padButtonLabel });
+    const klucz = { treadmill: 'walking', keyboard: 'keys', gamepad: 'pad', training: 'training' } as const;
+    control.subtitle = t(`main.control.about.${klucz[d]}`, { opis, ...zm });
     const pr = aktywnyProfil();
     if (pr) pr.summary.direction = d;
   }
@@ -490,7 +490,7 @@ export function utworzAtrape(): Silnik {
             source: symulator ? 'symulator' : 'bieznia', mode: pr.summary.direction === 'training' ? 'trening' : 'gra',
             icon: kopia(pr.icon),
             online: o.hasAccount && !symulator ? { hidden: r() < 0.1, sent: r() < 0.85, rejected: null } : null,
-            cadence: kadencja, wholeS: activeS + 120, deviceModel: symulator ? t('ustawienia.bieznia.symulator') : model,
+            cadence: kadencja, wholeS: activeS + 120, deviceModel: symulator ? t('settings.treadmill.simulator') : model,
             driver: symulator ? 'symulator' : 'kingsmith', firmware: symulator ? '' : '1.2.7', appVersion: '0.6.0',
             tzOffsetMin: -dzis0.getTimezoneOffset(), linked: o.hasAccount,
           });
@@ -699,7 +699,7 @@ export function utworzAtrape(): Silnik {
   const update: K.UpdateView = { available: dlugie ? '0.6.1' : null, busy: false, status: '', installing: false };
   const report: K.ReportView = { busy: false, status: '', lastFile: null, sentNumber: null };
   const model1 = (id: string, name: string, driver: K.DriverId, match: string[], extra: Partial<K.ModelItem> = {}): K.ModelItem => ({
-    id, name, driver, driverName: driver === 'ftms' ? t('modele.rodzaj.ftms') : t('modele.rodzaj.kingsmith'), match, caps: kopia(caps),
+    id, name, driver, driverName: driver === 'ftms' ? t('models.kind.ftms') : t('models.kind.kingsmith'), match, caps: kopia(caps),
     generic: false, mine: false, source: 'wbudowany', removable: false, ...extra,
   });
   const models: K.ModelsView = {
@@ -795,42 +795,42 @@ export function utworzAtrape(): Silnik {
     let cel = 0;
     let mode: K.GaugeMode = 'idle';
     let active = -1;
-    let caption = t('glowny.wskaznik.wylaczone', { klawisz_wlaczania: s.toggleKey.label });
-    const tasma = (v: number) => t('glowny.wskaznik.tasma_kmh', { kmh: kmh(v) });
+    let caption = t('main.gauge.disabled', { klawisz_wlaczania: s.toggleKey.label });
+    const tasma = (v: number) => t('main.gauge.belt-kmh', { kmh: kmh(v) });
     if (control.enabled) {
       if (s.direction === 'keyboard') {
         const stoi = s.keyIdle === 'stop';
         cel = [stoi ? 0 : s.idleSpeed, s.walkSpeed, s.runSpeed][faza];
         active = faza;
         mode = (['idle', 'walk', 'run'] as const)[faza];
-        const bez = stoi ? 'glowny.wskaznik.klawisze.stoi' : 'glowny.wskaznik.klawisze.bez';
-        caption = t(([bez, 'glowny.wskaznik.klawisze.chod', 'glowny.wskaznik.klawisze.bieg'] as const)[faza], { kmh: kmh(cel), klawisz_chodu: s.walkKey.name, klawisz_biegu: s.runKey.name });
+        const bez = stoi ? 'main.gauge.keys.stopped' : 'main.gauge.keys.none';
+        caption = t(([bez, 'main.gauge.keys.walk', 'main.gauge.keys.run'] as const)[faza], { kmh: kmh(cel), klawisz_chodu: s.walkKey.name, klawisz_biegu: s.runKey.name });
       } else if (s.direction === 'training') {
         cel = s.trainingLevels[s.trainingLevel];
         active = s.trainingLevel;
         mode = s.trainingLevel < 2 ? 'walk' : 'run';
-        caption = t('glowny.wskaznik.trening', { poziom: s.trainingLevel + 1, kmh: kmh(cel) });
+        caption = t('main.gauge.training', { poziom: s.trainingLevel + 1, kmh: kmh(cel) });
       } else if (s.direction === 'gamepad') {
         const krok = faza === 0 ? 0 : faza === 1 ? 2 : s.padSteps.length - 1;
         cel = s.padSteps[krok][1];
         active = krok;
         mode = krok === 0 ? 'idle' : krok === s.padSteps.length - 1 ? 'run' : 'walk';
-        caption = t('glowny.wskaznik.pad.stan', { procent: s.padSteps[krok][0], stopien: krok, tasma: krok === 0 && s.padIdle === 'stop' ? t('glowny.wskaznik.tasma_stoi') : tasma(cel) });
+        caption = t('main.gauge.pad.state', { procent: s.padSteps[krok][0], stopien: krok, tasma: krok === 0 && s.padIdle === 'stop' ? t('main.gauge.belt-stopped') : tasma(cel) });
       } else {
         cel = 2.2 + Math.sin(tMs / 3000) * 1.6;
         active = cel < s.standBelow ? 0 : cel < s.runOn ? 1 : 2;
         mode = (['idle', 'walk', 'run'] as const)[active];
         const proba = s.output === 'dry';
-        caption = active === 0 ? t('glowny.wskaznik.chodzenie.stoisz')
-          : proba ? t('glowny.wskaznik.chodzenie.proba')
-            : t(active === 1 ? 'glowny.wskaznik.chodzenie.chod' : 'glowny.wskaznik.chodzenie.bieg', { klawisz_chodu: s.walkKey.name, klawisz_biegu: s.runKey.name });
+        caption = active === 0 ? t('main.gauge.walking.standing')
+          : proba ? t('main.gauge.walking.trial')
+            : t(active === 1 ? 'main.gauge.walking.walk' : 'main.gauge.walking.run', { klawisz_chodu: s.walkKey.name, klawisz_biegu: s.runKey.name });
       }
     }
     if (!control.enabled && jedziePilotem) cel = s.idleSpeed;
     if (!live) {
       cel = 0;
       mode = 'offline';
-      if (s.direction === 'treadmill' && control.enabled) caption = t('glowny.wskaznik.brak_danych');
+      if (s.direction === 'treadmill' && control.enabled) caption = t('main.gauge.no-data');
     }
     predkosc += (cel - predkosc) * 0.25;
     if (predkosc < 0.05) predkosc = cel === 0 ? 0 : predkosc;
@@ -893,8 +893,8 @@ export function utworzAtrape(): Silnik {
       return dlugie ? najdluzsze(lista) : lista[0];
     };
     const osiagniecie = (a: K.Achievement): TrescPopupu => ({
-      kicker: t('powiadomienie.osiagniecie.nad', { rzadkosc: t(`rzadkosc.${a.rarity}`) }),
-      title: a.name, line: t('powiadomienie.osiagniecie.linia', { xp: defs.rarityXp[a.rarity], warunek: a.condition }),
+      kicker: t('notification.achievement.kicker', { rzadkosc: rarityName(a.rarity) }),
+      title: a.name, line: t('notification.achievement.line', { xp: defs.rarityXp[a.rarity], warunek: a.condition }),
       color: KOLOR_RZADKOSCI[a.rarity], rarity: a.rarity, mark: a.mark, badgeText: null, progress: null,
     });
     const poziom = dlugie ? 87 : (levels?.level ?? 11) + 1;
@@ -903,19 +903,19 @@ export function utworzAtrape(): Silnik {
     return [
       osiagniecie(dlugie ? najdluzsze(defs.achievements) : zRzadkosci('epickie')),
       {
-        kicker: t('powiadomienie.awans.nad', { poziom }),
-        title: dlugie ? ranga.name : t('powiadomienie.awans.tytul', { poziom }),
-        line: t(dlugie ? 'powiadomienie.awans.ranga_linia' : 'powiadomienie.awans.linia', { km: liczba(dlugie ? 1234.5 : 3.2, 1) }),
+        kicker: t('notification.level-up.kicker', { poziom }),
+        title: dlugie ? ranga.name : t('notification.level-up.title', { poziom }),
+        line: t(dlugie ? 'notification.level-up.rank-line' : 'notification.level-up.line', { km: liczba(dlugie ? 1234.5 : 3.2, 1) }),
         color: KOLOR_RZADKOSCI[rzPoziomu], rarity: rzPoziomu, mark: '', badgeText: String(poziom), progress: 0.08,
       },
       {
-        kicker: t('powiadomienie.wiele.nad'), title: t('powiadomienie.wiele.tytul', { liczba: dlugie ? 12 : 4 }),
-        line: t('powiadomienie.wiele.linia'), color: KOLOR_RZADKOSCI.rzadkie, rarity: 'rzadkie', mark: 'korona', badgeText: null, progress: null,
+        kicker: t('notification.many.kicker'), title: t('notification.many.title', { liczba: dlugie ? 12 : 4 }),
+        line: t('notification.many.line'), color: KOLOR_RZADKOSCI.rzadkie, rarity: 'rzadkie', mark: 'korona', badgeText: null, progress: null,
       },
       osiagniecie(zRzadkosci('legendarne')),
       {
-        kicker: t('powiadomienie.historia.nad'), title: t('powiadomienie.historia.tytul', { poziom, ranga: ranga.name }),
-        line: t('powiadomienie.historia.linia', { liczba: 7, km: liczba(levels?.km ?? 212, 1) }),
+        kicker: t('notification.history.kicker'), title: t('notification.history.title', { poziom, ranga: ranga.name }),
+        line: t('notification.history.line', { liczba: 7, km: liczba(levels?.km ?? 212, 1) }),
         color: KOLOR_RZADKOSCI[rzPoziomu], rarity: rzPoziomu, mark: '', badgeText: String(poziom), progress: null,
       },
       osiagniecie(zRzadkosci('pospolite')),
@@ -950,10 +950,10 @@ export function utworzAtrape(): Silnik {
     open_link: (a) => loguj(`Otwórz adres: ${String(a.kind)} (atrapa)`),
     log_tail: () => logi,
     diagnostics_run: () => new Promise((ok) => {
-      device.diagnostics = { running: true, text: t('dziennik.raport_trwa') };
+      device.diagnostics = { running: true, text: t('log.report-busy') };
       wyslij('device');
       pozniej(1500, () => {
-        device.diagnostics = { running: false, text: t('dziennik.raport_gotowy') };
+        device.diagnostics = { running: false, text: t('log.report-ready') };
         wyslij('device');
         ok('logs\\diagnostyka-20261126-120000.txt');
       });
@@ -1008,7 +1008,7 @@ export function utworzAtrape(): Silnik {
     pad_step_set: (a) => {
       const i = Number(a.index);
       const krok = settings.padSteps[i];
-      if (!krok) throw blad('invalid', t('wspolne.blad_nieznany'));
+      if (!krok) throw blad('invalid', t('common.unknown-error'));
       if (a.at !== null && a.at !== undefined) krok[0] = Number(a.at);
       if (a.kmh !== null && a.kmh !== undefined) krok[1] = Number(a.kmh);
       wyslij('settings');
@@ -1027,7 +1027,7 @@ export function utworzAtrape(): Silnik {
       control.keyCapturing = null;
       if (k.code === 'Escape') {
         wyslij('control');
-        throw blad('key', t('klawisz.blad.ogolny', { powod: t('klawisz.powod.esc') }));
+        throw blad('key', t('key.error.generic', { powod: t('key.reason.esc') }));
       }
       const nazwa = k.code.startsWith('Key') ? k.code.slice(3) : k.code.startsWith('Digit') ? k.code.slice(5) : k.key.length === 1 ? k.key.toUpperCase() : k.code;
       const mods: KeyBindingMods = role === 'toggle' || role === 'faster' || role === 'slower' ? [...(k.ctrl ? ['ctrl' as const] : []), ...(k.alt ? ['alt' as const] : []), ...(k.shift ? ['shift' as const] : [])] : [];
@@ -1040,9 +1040,9 @@ export function utworzAtrape(): Silnik {
       if (role === 'faster' || role === 'slower') {
         const drugi = role === 'faster' ? settings.slowerKey : settings.fasterKey;
         const komunikat = drugi.name === kb.name
-          ? t('klawisz.blad.tempo_te_same')
+          ? t('key.error.pace-same')
           : [settings.toggleKey, settings.walkKey, settings.runKey].some((x) => x.name === kb.name)
-            ? t('klawisz.blad.tempo_koliduje')
+            ? t('key.error.pace-collides')
             : '';
         if (komunikat) {
           wyslij('control');
@@ -1053,9 +1053,9 @@ export function utworzAtrape(): Silnik {
         if (zajety) {
           wyslij('control');
           const powod = zajety === settings.fasterKey
-            ? t('klawisz.powod.szybciej', { klawisz_szybciej: zajety.label })
-            : t('klawisz.powod.wolniej', { klawisz_wolniej: zajety.label });
-          throw blad('key', t('klawisz.blad.ogolny', { powod }));
+            ? t('key.reason.faster', { klawisz_szybciej: zajety.label })
+            : t('key.reason.slower', { klawisz_wolniej: zajety.label });
+          throw blad('key', t('key.error.generic', { powod }));
         }
       }
       if (role === 'walk') settings.walkKey = kb;
@@ -1077,7 +1077,7 @@ export function utworzAtrape(): Silnik {
         if (!control.padCapturing) return;
         control.padCapturing = false;
         settings.togglePad = 'touchpad';
-        control.padButtonLabel = t('pad.ps.panel_dotykowy');
+        control.padButtonLabel = t('pad.ps.touchpad');
         przeliczSterowanie();
         wyslij('settings', 'control');
       });
@@ -1112,7 +1112,7 @@ export function utworzAtrape(): Silnik {
     device_scan: () => {
       stanBiezni = 'skanowanie';
       device.devices = [];
-      device.scanText = t('bieznia.lista.szukam');
+      device.scanText = t('treadmill.list.searching');
       przeliczBieznie();
       wyslij('device');
       pozniej(1500, () => {
@@ -1122,7 +1122,7 @@ export function utworzAtrape(): Silnik {
           { address: 'A0:11:22:33:44:55', name: 'Mi Band 7', rssi: -80, treadmill: false, model: 'Mi Band 7' },
           { address: 'A0:11:22:33:44:56', name: '', rssi: -88, treadmill: false, model: '' },
         ];
-        device.scanText = t('bieznia.lista.znalezione', { liczba: 2, razem: 2 });
+        device.scanText = t('treadmill.list.found', { liczba: 2, razem: 2 });
         stanBiezni = device.remembered ? 'rozlaczona' : 'brak';
         przeliczBieznie();
         device.scanning = false;
@@ -1169,11 +1169,11 @@ export function utworzAtrape(): Silnik {
     models_refresh: () => wyslij('models'),
     models_fetch: () => new Promise((ok) => {
       models.busy = true;
-      models.status = t('modele.sprawdzam');
+      models.status = t('models.checking');
       wyslij('models');
       pozniej(1000, () => {
         models.busy = false;
-        models.status = t('modele.aktualne');
+        models.status = t('models.up-to-date');
         wyslij('models');
         ok(models.status);
       });
@@ -1181,7 +1181,7 @@ export function utworzAtrape(): Silnik {
     models_add_file: () => null,
     models_remove: (a) => {
       models.items = models.items.filter((m) => m.id !== a.id || !m.removable);
-      models.status = t('modele.usunieto');
+      models.status = t('models.removed');
       wyslij('models');
     },
 
@@ -1203,7 +1203,7 @@ export function utworzAtrape(): Silnik {
     },
     person_switch: (a) => {
       const o = people.people.find((x) => x.id === a.personId);
-      if (!o) throw blad('notFound', t('wspolne.blad_nieznany'));
+      if (!o) throw blad('notFound', t('common.unknown-error'));
       people.activePersonId = o.id;
       people.activeProfileId = o.activeProfileId;
       zmienOsobe();
@@ -1217,7 +1217,7 @@ export function utworzAtrape(): Silnik {
       wyslij('people', 'settings');
     },
     person_remove: (a) => {
-      if (people.people.length < 2) throw blad('invalid', t('wspolne.blad_nieznany'));
+      if (people.people.length < 2) throw blad('invalid', t('common.unknown-error'));
       people.people = people.people.filter((x) => x.id !== a.personId);
       if (people.activePersonId === a.personId) {
         people.activePersonId = people.people[0].id;
@@ -1227,7 +1227,7 @@ export function utworzAtrape(): Silnik {
     },
     profile_switch: (a) => {
       const o = aktywnaOsoba();
-      if (!o?.profiles.some((x) => x.id === a.profileId)) throw blad('notFound', t('wspolne.blad_nieznany'));
+      if (!o?.profiles.some((x) => x.id === a.profileId)) throw blad('notFound', t('common.unknown-error'));
       people.activeProfileId = String(a.profileId);
       o.activeProfileId = people.activeProfileId;
       settings.profileColor = aktywnyProfil()!.color;
@@ -1252,7 +1252,7 @@ export function utworzAtrape(): Silnik {
     },
     profile_update: (a) => {
       const pr = people.people.flatMap((o) => o.profiles).find((x) => x.id === a.profileId);
-      if (!pr) throw blad('notFound', t('wspolne.blad_nieznany'));
+      if (!pr) throw blad('notFound', t('common.unknown-error'));
       const patch = a.patch as K.ProfilePatch;
       if (patch.name?.trim()) pr.name = patch.name.trim();
       if (patch.color) pr.color = pr.icon.color = patch.color;
@@ -1264,15 +1264,15 @@ export function utworzAtrape(): Silnik {
     profile_duplicate: (a) => {
       const o = aktywnaOsoba()!;
       const zrodlo = o.profiles.find((x) => x.id === a.profileId);
-      if (!zrodlo) throw blad('notFound', t('wspolne.blad_nieznany'));
-      const nowy = { ...kopia(zrodlo), id: id10(r), name: t('profil.kopia_nazwa', { profil: zrodlo.name }) };
+      if (!zrodlo) throw blad('notFound', t('common.unknown-error'));
+      const nowy = { ...kopia(zrodlo), id: id10(r), name: t('profile.copy-name', { profil: zrodlo.name }) };
       o.profiles.push(nowy);
       wyslij('people');
       return nowy.id;
     },
     profile_remove: (a) => {
       const o = aktywnaOsoba()!;
-      if (o.profiles.length < 2) throw blad('invalid', t('wspolne.blad_nieznany'));
+      if (o.profiles.length < 2) throw blad('invalid', t('common.unknown-error'));
       o.profiles = o.profiles.filter((x) => x.id !== a.profileId);
       if (people.activeProfileId === a.profileId) komendy.profile_switch({ profileId: o.profiles[0].id });
       wyslij('people');
@@ -1287,7 +1287,7 @@ export function utworzAtrape(): Silnik {
       przeliczDzis();
       levels = przeliczPoziomy();
       wyslij('history', 'people', 'levels');
-      toast(t('sesja.usunieta'));
+      toast(t('session.removed'));
     },
     history_session_hide_online: (a) => {
       const s = sesje.find((x) => x.id === a.sessionId);
@@ -1301,8 +1301,8 @@ export function utworzAtrape(): Silnik {
     levels_sample_popup: () => emituj('wl:popups', { items: [] }),
 
     account_login: (a) => new Promise((ok, nie) => {
-      if (!String(a.email).includes('@')) return nie(blad('invalid', t('konto.blad.email'), { email: t('konto.blad.email') }));
-      if (!a.password) return nie(blad('invalid', t('konto.blad.logowanie')));
+      if (!String(a.email).includes('@')) return nie(blad('invalid', t('account.error.email'), { email: t('account.error.email') }));
+      if (!a.password) return nie(blad('invalid', t('account.error.sign-in')));
       account.busy = ['login'];
       wyslij('account');
       pozniej(700, () => {
@@ -1311,24 +1311,24 @@ export function utworzAtrape(): Silnik {
         o.accountName = 'Damianejro';
         Object.assign(account, { busy: [], loggedIn: true, name: 'Damianejro', email: String(a.email), userId: 'u-damianejro' });
         wyslij('account', 'people');
-        toast(t('konto.zalogowano', { pseudonim: account.name }));
+        toast(t('account.signed-in', { pseudonim: account.name }));
         emituj('wl:navigation', { to: 'online', reason: 'signedIn' });
         ok(account);
       });
     }),
     account_register: (a) => {
       const fields: Record<string, string> = {};
-      if (String(a.code).length < 4) fields.code = t('konto.blad.kod');
-      if (!String(a.email).includes('@')) fields.email = t('konto.blad.email');
-      if (String(a.password).length < 10) fields.password = t('konto.blad.haslo_krotkie', { liczba: 10 });
-      if (String(a.name).length < 3) fields.name = t('konto.blad.pseudonim_dlugosc', { min: 3, max: 24 });
+      if (String(a.code).length < 4) fields.code = t('account.error.code');
+      if (!String(a.email).includes('@')) fields.email = t('account.error.email');
+      if (String(a.password).length < 10) fields.password = t('account.error.password-short', { liczba: 10 });
+      if (String(a.name).length < 3) fields.name = t('account.error.nickname-length', { min: 3, max: 24 });
       if (Object.keys(fields).length) throw blad('invalid', Object.values(fields)[0], fields);
-      Object.assign(account, { loggedIn: true, verified: false, name: String(a.name), email: String(a.email), message: t('konto.rejestracja.gotowe') });
+      Object.assign(account, { loggedIn: true, verified: false, name: String(a.name), email: String(a.email), message: t('account.sign-up.done') });
       wyslij('account');
       return account;
     },
     account_remind_password: () => {
-      account.message = t('konto.reset.wyslano');
+      account.message = t('account.reset.sent');
       wyslij('account');
     },
     account_logout: () => {
@@ -1337,20 +1337,20 @@ export function utworzAtrape(): Silnik {
       Object.assign(account, { loggedIn: false, name: '', email: '', userId: '' });
       Object.assign(online, pustyOnline());
       wyslij('account', 'online', 'people');
-      toast(t('konto.wylogowano'));
+      toast(t('account.signed-out'));
       emituj('wl:navigation', { to: 'settings', reason: 'settings' });
     },
     account_delete: (a) => {
-      if (!a.password) throw blad('invalid', t('konto.blad.logowanie'));
+      if (!a.password) throw blad('invalid', t('account.error.sign-in'));
       komendy.account_logout({});
     },
     account_change_password: (a) => {
-      if (String(a.newPassword).length < 10) throw blad('invalid', t('konto.blad.haslo_krotkie', { liczba: 10 }), { newPassword: t('konto.blad.haslo_krotkie', { liczba: 10 }) });
+      if (String(a.newPassword).length < 10) throw blad('invalid', t('account.error.password-short', { liczba: 10 }), { newPassword: t('account.error.password-short', { liczba: 10 }) });
     },
     account_send_verification: () => {
       account.verifyPolling = true;
       wyslij('account');
-      toast(t('konto.email.wyslano_toast', { email: account.email }));
+      toast(t('account.email.sent-toast', { email: account.email }));
       return 'wyslano';
     },
     account_check_verified: () => account.verified,
@@ -1364,7 +1364,7 @@ export function utworzAtrape(): Silnik {
     },
     account_set_description: (a) => {
       const opis = String(a.text ?? '').trim().replace(/\s+/g, ' ');
-      if ([...opis].length > 40) throw blad('invalid', t('konto.blad.opis_dlugosc', { liczba: 40 }));
+      if ([...opis].length > 40) throw blad('invalid', t('account.error.about-length', { liczba: 40 }));
       account.description = opis;
       wyslij('account');
     },
@@ -1372,7 +1372,7 @@ export function utworzAtrape(): Silnik {
     account_set_games_visibility: (a) => { account.gamesVisibility = a.value as K.GamesVisibility; wyslij('account'); },
     account_rename: (a) => {
       const n = String(a.name);
-      if (n.length < 3 || n.length > 24) throw blad('invalid', t('konto.blad.pseudonim_dlugosc', { min: 3, max: 24 }));
+      if (n.length < 3 || n.length > 24) throw blad('invalid', t('account.error.nickname-length', { min: 3, max: 24 }));
       account.name = n;
       wyslij('account');
     },
@@ -1380,7 +1380,7 @@ export function utworzAtrape(): Silnik {
       account.terms = account.termsCurrent;
       account.termsOutdated = false;
       wyslij('account');
-      toast(t('konto.regulamin.dziekujemy'));
+      toast(t('account.terms.thanks'));
     },
     account_upload_now: () => {
       const n = account.pendingUploads;
@@ -1391,7 +1391,7 @@ export function utworzAtrape(): Silnik {
     account_export_my_data: () => 'dane\\moje-dane-konto-20261126-120000.json',
 
     online_load: (a) => {
-      if (!account.loggedIn) throw blad('loggedOut', t('konto.blad.niezalogowany'));
+      if (!account.loggedIn) throw blad('loggedOut', t('account.error.signed-out'));
       const tab = a.tab as K.OnlineTab;
       // ?stan=online-blad: serwer kont nie odpowiada (karta błędu z ponawianiem)
       if (sc.bladOnline && tab !== 'achievements') {
@@ -1399,7 +1399,7 @@ export function utworzAtrape(): Silnik {
         online.stats = null;
         online.invitations = null;
         wyslij('online');
-        throw blad('offline', t('konto.blad.internet'));
+        throw blad('offline', t('account.error.internet'));
       }
       if (tab === 'achievements') {
         // procent graczy dla co trzeciego osiągnięcia (prawdziwy serwer: od 25 kont)
@@ -1475,14 +1475,14 @@ export function utworzAtrape(): Silnik {
       return person;
     },
     online_invite_name: (a) => {
-      toast(t('znajomi.zaproszono', { pseudonim: String(a.name) }));
+      toast(t('friends.invited', { pseudonim: String(a.name) }));
       return 'oczekuje';
     },
     online_invite_user: () => 'oczekuje',
     online_invitation_answer: (a) => {
       if (online.invitations) online.invitations.incoming = online.invitations.incoming.filter((x) => x.id !== a.invitationId);
       wyslij('online');
-      toast(t('znajomi.odpowiedziano'));
+      toast(t('friends.answered'));
     },
     online_invitation_withdraw: (a) => {
       if (online.invitations) online.invitations.sent = online.invitations.sent.filter((x) => x.id !== a.invitationId);
@@ -1491,7 +1491,7 @@ export function utworzAtrape(): Silnik {
     online_friend_remove: (a) => {
       online.friends = (online.friends ?? []).filter((x) => x.id !== a.friendId);
       wyslij('online');
-      toast(t('znajomi.usunieto'));
+      toast(t('friends.removed'));
     },
     online_registration_code: () => {
       online.regCode = { code: 'WL-7K3M-Q9', validUntil: teraz() + 14 * 86400 };
@@ -1506,7 +1506,7 @@ export function utworzAtrape(): Silnik {
     },
     backup_export: (a) => {
       const s = komendy.backup_export_summary(a) as K.ExportSummary;
-      toast(t('kopia.eksport.gotowe', { liczba: s.people, profile: s.profiles, sesje: s.sessions }));
+      toast(t('backup.export.done', { liczba: s.people, profile: s.profiles, sesje: s.sessions }));
       return s;
     },
     backup_import_open: () => kopiaWybor ? null : ({
@@ -1525,37 +1525,37 @@ export function utworzAtrape(): Silnik {
     backup_restore_latest: () => {
       app.latestBackup = null;
       wyslij('app');
-      toast(t('kopia.import.przywrocono'));
+      toast(t('backup.import.restored'));
     },
 
     report_send: (a) => new Promise((ok, nie) => {
       // characters as the core counts them (code points)
       const dlugosc = [...String(a.description).trim()].length;
-      if (dlugosc === 0) return nie(blad('invalid', t('zgloszenie.blad.pusty')));
-      if (dlugosc < 5) return nie(blad('invalid', t('zgloszenie.blad.krotki', { liczba: 5 - dlugosc })));
+      if (dlugosc === 0) return nie(blad('invalid', t('report.error.empty')));
+      if (dlugosc < 5) return nie(blad('invalid', t('report.error.too-short', { liczba: 5 - dlugosc })));
       report.busy = true;
-      report.status = t('zgloszenie.przygotowuje');
+      report.status = t('report.preparing');
       wyslij('report');
       pozniej(1000, () => {
-        Object.assign(report, { busy: false, sentNumber: 'WL-1042', status: t('zgloszenie.wyslano', { numer: 'WL-1042' }) });
+        Object.assign(report, { busy: false, sentNumber: 'WL-1042', status: t('report.sent', { numer: 'WL-1042' }) });
         wyslij('report');
         ok(undefined);
       });
     }),
     report_save: () => {
       report.lastFile = 'zgloszenie-20261126-120000.zip';
-      report.status = t('zgloszenie.zapisano', { plik: report.lastFile, email_autora: 'kontakt@damnit.com.pl' });
+      report.status = t('report.saved', { plik: report.lastFile, email_autora: 'kontakt@damnit.com.pl' });
       wyslij('report');
       return report.lastFile;
     },
     update_check: (a) => {
-      if (a.install) throw blad('unavailable', t('glowny.pasek.aktualizuj_niedostepne'));
+      if (a.install) throw blad('unavailable', t('main.bar.update-unavailable'));
       update.busy = true;
-      update.status = t('aktualizacja.sprawdzam');
+      update.status = t('update.checking');
       wyslij('update');
       pozniej(900, () => {
         update.busy = false;
-        update.status = update.available ? t('aktualizacja.dostepna_krotko', { nowa_wersja: update.available }) : t('aktualizacja.najnowsza', { wersja: app.version });
+        update.status = update.available ? t('update.available-short', { nowa_wersja: update.available }) : t('update.latest', { wersja: app.version });
         wyslij('update');
       });
     },
@@ -1584,16 +1584,16 @@ export function utworzAtrape(): Silnik {
   // Zgłoś problem: stany do podglądu (?stan=zgloszenie-wyslano | zgloszenie-wysylanie |
   // zgloszenie-email | zgloszenie-blad - wysyłka kończy się błędem braku internetu)
   const stanZgloszenia = p.get('stan');
-  if (stanZgloszenia === 'zgloszenie-wyslano') Object.assign(report, { sentNumber: 'WL-1042', status: t('zgloszenie.wyslano', { numer: 'WL-1042' }) });
-  if (stanZgloszenia === 'zgloszenie-wysylanie') Object.assign(report, { busy: true, status: t('zgloszenie.przygotowuje') });
+  if (stanZgloszenia === 'zgloszenie-wyslano') Object.assign(report, { sentNumber: 'WL-1042', status: t('report.sent', { numer: 'WL-1042' }) });
+  if (stanZgloszenia === 'zgloszenie-wysylanie') Object.assign(report, { busy: true, status: t('report.preparing') });
   if (stanZgloszenia === 'zgloszenie-email') app.reportEndpoint = false;
   if (stanZgloszenia === 'zgloszenie-blad') {
-    komendy.report_send = () => new Promise((_ok, nie) => pozniej(600, () => nie(blad('offline', t('zgloszenie.blad.internet')))));
+    komendy.report_send = () => new Promise((_ok, nie) => pozniej(600, () => nie(blad('offline', t('report.error.internet')))));
   }
   // ?blad=account_set_upload,thresholds_set - these commands fail as without a network and the
   // state does not change (switches must go back, tests-ui/interactions.ts)
   for (const nazwa of (p.get('blad') ?? '').split(',').filter((n) => n in komendy)) {
-    komendy[nazwa] = () => new Promise((_ok, nie) => pozniej(100, () => nie(blad('offline', t('konto.blad.internet')))));
+    komendy[nazwa] = () => new Promise((_ok, nie) => pozniej(100, () => nie(blad('offline', t('account.error.internet')))));
   }
 
   function statics(): K.StaticData {
@@ -1601,7 +1601,7 @@ export function utworzAtrape(): Silnik {
       appName: 'WalkLevel', author: 'damnit.com.pl Damian Skrzypiec', homepage: 'https://damnit.com.pl',
       contact: 'kontakt@damnit.com.pl', palette: PALETA, defaultColor: 'Mięta', runAltColor: 'Malina',
       glyphs: GLIFY, defaultGlyph: GLIF_POSTAC,
-      modeNames: { keyboard: t('tryb.klawisze.nazwa'), gamepad: t('tryb.pad.nazwa'), treadmill: t('tryb.chodzenie.nazwa'), training: t('tryb.trening.nazwa') },
+      modeNames: { keyboard: t('mode.keys.name'), gamepad: t('mode.pad.name'), treadmill: t('mode.walking.name'), training: t('mode.training.name') },
       maxSpeed: 12, hysteresis: 0.6, thresholdGap: 0.8,
       padPresets: {
         2: [[0, 1], [100, 2.5]], 3: [[0, 1], [50, 2], [100, 3]],
@@ -1609,8 +1609,8 @@ export function utworzAtrape(): Silnik {
       },
       padMinGap: 5, trainingRange: [0.5, 20], padSpeedRange: [0.5, 12],
       reportPeriods: [
-        { seconds: 3600, label: t('zgloszenie.okres.1h') }, { seconds: 21600, label: t('zgloszenie.okres.6h') },
-        { seconds: 86400, label: t('zgloszenie.okres.24h') }, { seconds: 604800, label: t('zgloszenie.okres.7d') },
+        { seconds: 3600, label: t('report.period.1h') }, { seconds: 21600, label: t('report.period.6h') },
+        { seconds: 86400, label: t('report.period.24h') }, { seconds: 604800, label: t('report.period.7d') },
       ],
       reportDefaultS: 21600, reportMinChars: 5,
       account: {
@@ -1619,7 +1619,7 @@ export function utworzAtrape(): Silnik {
         emailRe: '^[^@\\s]{1,64}@[^@\\s]{1,190}\\.[^@\\s]{2,24}$', passwordMin: 10, codeMin: 4, gameNameMax: 40,
       },
       definitions: defs,
-      driverNames: { kingsmith: t('modele.rodzaj.kingsmith'), ftms: t('modele.rodzaj.ftms') },
+      driverNames: { kingsmith: t('models.kind.kingsmith'), ftms: t('models.kind.ftms') },
     };
   }
 

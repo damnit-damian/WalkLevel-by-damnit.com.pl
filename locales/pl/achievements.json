@@ -1,0 +1,67 @@
+{
+  "@@locale": "pl",
+  "achievements.title": "Osiągnięcia",
+  "@achievements.title": {
+    "description": "Tytuł ekranu (design.md 9.1: zmienna część w podpisie)."
+  },
+  "achievements.caption": "{liczba} z {razem} zdobytych",
+  "@achievements.caption": {
+    "description": "Podpis pod tytułem.",
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "razem": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "achievements.today": "dziś",
+  "@achievements.today": {
+    "description": "Do `leveling.achievement.earned`."
+  },
+  "achievements.yesterday": "wczoraj",
+  "@achievements.yesterday": {
+    "description": "Do `leveling.achievement.earned`."
+  },
+  "achievements.earned": "zdobyte",
+  "@achievements.earned": {
+    "description": "Stan dla czytnika ekranu."
+  },
+  "achievements.aria": "{nazwa}, {rzadkosc}, {stan}. {warunek}",
+  "@achievements.aria": {
+    "description": "Nazwa wiersza osiągnięcia dla czytnika ekranu (zastępuje `leveling.achievement.aria`).",
+    "placeholders": {
+      "nazwa": {},
+      "rzadkosc": {},
+      "stan": {},
+      "warunek": {}
+    }
+  },
+  "achievements.rarity-aria": "{rzadkosc}: {liczba} z {razem}",
+  "@achievements.rarity-aria": {
+    "description": "Komórka paska rzadkości dla czytnika ekranu.",
+    "placeholders": {
+      "rzadkosc": {},
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "razem": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "achievements.rarity-list": "Zdobyte według rzadkości",
+  "@achievements.rarity-list": {
+    "description": "Nazwa paska rzadkości dla czytnika ekranu."
+  },
+  "achievements.player-percent": "Ma to {procent}% graczy",
+  "@achievements.player-percent": {
+    "description": "Stopka osiągnięcia na ekranie Osiągnięcia (konto online, od 25 kont).",
+    "placeholders": {
+      "procent": {
+        "description": "liczba procent bez znaku %"
+      }
+    }
+  }
+}

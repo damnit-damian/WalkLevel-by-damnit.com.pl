@@ -53,7 +53,7 @@
   function etykietaOsi(v: number): string {
     if (v === 0) return '0';
     if (v < 1000) return liczba(v);
-    return t('historia.wykres.tys', { liczba: v % 1000 === 0 ? liczba(v / 1000) : liczba(v / 1000, 1) });
+    return t('history.chart.thousands', { liczba: v % 1000 === 0 ? liczba(v / 1000) : liczba(v / 1000, 1) });
   }
   const linie = $derived(
     Array.from({ length: os.ile + 1 }, (_, i) => {
@@ -66,7 +66,7 @@
   const slot = $derived(ile ? Math.max(0, szer - lewa) / ile : 0);
   const grubosc = $derived(Math.min(30, slot * 0.6));
 
-  const DNI = $derived(t('historia.wykres.dni_tygodnia').split(' '));
+  const DNI = $derived(t('history.chart.weekdays').split(' '));
   const godzinaTeraz = $derived(teraz.getHours());
 
   /** Data słupka dziennego „d.m” z etykiety 'YYYY-MM-DD'. */
@@ -93,7 +93,7 @@
     const kandydaci: Array<{ i: number; tekst: string }> = [];
     const co = ile <= 14 ? 1 : Math.max(1, Math.floor(ile / 7));
     wykres.bars.forEach((b, i) => {
-      if (jestDzis(i)) kandydaci.push({ i, tekst: wykres.hourly ? t('historia.wykres.teraz') : t('historia.wykres.dzis') });
+      if (jestDzis(i)) kandydaci.push({ i, tekst: wykres.hourly ? t('history.chart.now') : t('history.chart.today') });
       else if (wykres.hourly) {
         if (i % 3 === 0 && Math.abs(i - godzinaTeraz) > 1) kandydaci.push({ i, tekst: 3 * slot < 34 ? String(i) : `${i}:00` });
       } else if (i % co === 0) {
@@ -137,13 +137,13 @@
           y -= h;
           return { nazwa: p.name, y, h: Math.max(1, h - 1.5), kolor: wykres.colors[p.name] };
         });
-      return { i, x, czesci, podpowiedz: t('historia.wykres.slupek', { kiedy: kiedy(i), kroki: sumy[i] }) };
+      return { i, x, czesci, podpowiedz: t('history.chart.column', { kiedy: kiedy(i), kroki: sumy[i] }) };
     }),
   );
 
   const najwiecej = $derived(sumy.indexOf(Math.max(...sumy)));
   const opis = $derived(
-    t('historia.wykres.opis', { kroki: sumy.reduce((a, s) => a + s, 0), kiedy: najwiecej >= 0 ? kiedy(najwiecej) : '' }),
+    t('history.chart.about', { kroki: sumy.reduce((a, s) => a + s, 0), kiedy: najwiecej >= 0 ? kiedy(najwiecej) : '' }),
   );
 
   /** Nazwa w legendzie: najwyżej 14 znaków + „…” (pełna w title). */
@@ -152,7 +152,7 @@
 
 <div class="pole" bind:this={pole} bind:clientWidth={szer}>
   {#if wykres.empty}
-    <p class="pusto">{t('historia.pusto')}</p>
+    <p class="pusto">{t('history.empty')}</p>
   {:else if szer > 0}
     <svg width={szer} height={WYS} viewBox="0 0 {szer} {WYS}" role="img" aria-label={opis}>
       {#each linie as l (l.v)}

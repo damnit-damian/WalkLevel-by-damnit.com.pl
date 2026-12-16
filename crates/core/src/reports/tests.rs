@@ -19,9 +19,9 @@ const FIXTURE: &str = concat!(
     "/tests/fixtures/reports/reports.json"
 );
 
-/// Komunikat z fixtury 0.5.2 w brzmieniu 0.6.0 (docs/texts.md, zgloszenie.*).
+/// Komunikat z fixtury 0.5.2 w brzmieniu 0.6.0 (docs/texts.md, report.*).
 fn old(message: &str) -> String {
-    crate::texts::from_052(message, &["zgloszenie."])
+    crate::texts::from_052(message, &["report."])
 }
 
 fn fixture() -> Value {
@@ -384,14 +384,14 @@ fn server_replies_match_python() {
 
 #[test]
 fn mailto_matches_python() {
-    // 0.6.0: temat i treść w nowym brzmieniu (zgloszenie.email.*), kodowanie jak w Pythonie
+    // 0.6.0: temat i treść w nowym brzmieniu (report.email.*), kodowanie jak w Pythonie
     let fx = fixture();
     for case in fx["mailto"].as_array().expect("linki") {
         let version = fx["version"].as_str().expect("wersja");
         let (description, report) = (s(&case["description"]), s(&case["report"]));
-        let subject = crate::texts::t("zgloszenie.email.temat", &[("wersja", version)]);
+        let subject = crate::texts::t("report.email.subject", &[("wersja", version)]);
         let body = crate::texts::t(
-            "zgloszenie.email.tresc",
+            "report.email.body",
             &[("opis", description.trim()), ("plik", report)],
         ) + "\n";
         let link = mailto_link(description, report, version);

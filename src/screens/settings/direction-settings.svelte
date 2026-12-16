@@ -21,7 +21,7 @@
 
   // --- Chodzenie ---
   const [etykietaWyjscia, napisyWyjscia] = (() => {
-    const tekst = t('ustawienia.chodzenie.klawisze_w_grze');
+    const tekst = t('settings.walking.keys-in-game');
     const i = tekst.indexOf(': ');
     return [tekst.slice(0, i), tekst.slice(i + 2).split(' / ')];
   })();
@@ -32,32 +32,32 @@
 
   // --- Klawisze: puszczony klawisz i przytrzymanie przed przyspieszeniem (0.6.1) ---
   const opcjePuszczonego: { wartosc: KeyIdle; napis: string }[] = [
-    { wartosc: 'slow', napis: t('ustawienia.klawisze.puszczony.wolno') },
-    { wartosc: 'stop', napis: t('ustawienia.klawisze.puszczony.stop') },
+    { wartosc: 'slow', napis: t('settings.keys.released.slow') },
+    { wartosc: 'stop', napis: t('settings.keys.released.stop') },
   ];
   const opcjePrzytrzymania = [0, 1, 2, 3].map((sekundy) => ({
     wartosc: sekundy,
-    napis: sekundy === 0 ? t('ustawienia.klawisze.przytrzymanie.od_razu') : t('ustawienia.klawisze.przytrzymanie.sekundy', { sekundy }),
+    napis: sekundy === 0 ? t('settings.keys.hold.immediately') : t('settings.keys.hold.seconds', { sekundy }),
   }));
   /** Opis pola „Bez klawisza” przy „Taśma staje”: z rozruchem, gdy bieżnia rusza co najmniej 2 s. */
   const opisStoi = $derived(
     caps.startDelayS >= 2
-      ? t('ustawienia.klawisze.bez_stoi_rozruch', { sekundy: Math.round(caps.startDelayS) })
-      : t('ustawienia.klawisze.bez_stoi'),
+      ? t('settings.keys.none-stops-start-delay', { sekundy: Math.round(caps.startDelayS) })
+      : t('settings.keys.none-stops'),
   );
 
   // --- Pad ---
   const opcjeLiczby = ([2, 3, 4, 5] as const).map((n) => ({ wartosc: n, napis: String(n) }));
   const opcjeGalki: { wartosc: PadIdle; napis: string }[] = [
-    { wartosc: 'stop', napis: t('ustawienia.pad.puszczona.stop') },
-    { wartosc: 'slow', napis: t('ustawienia.pad.puszczona.wolno') },
-    { wartosc: 'zero', napis: t('ustawienia.pad.puszczona.zero') },
+    { wartosc: 'stop', napis: t('settings.pad.released.stop') },
+    { wartosc: 'slow', napis: t('settings.pad.released.slow') },
+    { wartosc: 'zero', napis: t('settings.pad.released.zero') },
   ];
   const pad = $derived(zywo.telemetria?.pad ?? null);
-  const stanPada = $derived(pad?.name ? pad.statusText : t('ustawienia.pad.brak'));
+  const stanPada = $derived(pad?.name ? pad.statusText : t('settings.pad.none'));
   /** Napis gałki puszczonej, gdy taśma nie jedzie tempem pierwszego stopnia. */
   const puszczona = $derived(
-    s.padIdle === 'stop' ? t('ustawienia.pad.puszczona.stop') : s.padIdle === 'zero' ? t('pole.kmh', { kmh: kmh(0) }) : undefined,
+    s.padIdle === 'stop' ? t('settings.pad.released.stop') : s.padIdle === 'zero' ? t('field.kmh', { kmh: kmh(0) }) : undefined,
   );
   const predkosci = $derived(s.padSteps.map(([, v], i) => (i === 0 && puszczona ? puszczona : kmh(v))));
   const [padMin, padMax] = $derived(stan.statics.padSpeedRange);
@@ -71,12 +71,12 @@
   <Rzad>
     <PrzyciskKlawisza
       rola="walk"
-      nazwaRoli={t(klawisze ? 'ustawienia.klawisze.klawisz_chodu' : 'ustawienia.chodzenie.klawisz_chodu')}
+      nazwaRoli={t(klawisze ? 'settings.keys.walk-key' : 'settings.walking.walk-key')}
       klawisz={s.walkKey.label || s.walkKey.name}
     />
     <PrzyciskKlawisza
       rola="run"
-      nazwaRoli={t(klawisze ? 'ustawienia.klawisze.klawisz_biegu' : 'ustawienia.chodzenie.klawisz_biegu')}
+      nazwaRoli={t(klawisze ? 'settings.keys.run-key' : 'settings.walking.run-key')}
       klawisz={s.runKey.label || s.runKey.name}
     />
   </Rzad>
@@ -86,40 +86,40 @@
   <div class="grupa">
     <span class="etykieta">{etykietaWyjscia}</span>
     <Segmentowy opcje={opcjeWyjscia} wartosc={s.output} etykieta={etykietaWyjscia} onzmiana={(v) => zapisz('output', v)} />
-    <p class="opis">{t('ustawienia.chodzenie.klawisze_w_grze_opis')}</p>
+    <p class="opis">{t('settings.walking.keys-in-game-about')}</p>
   </div>
   <PoleLiczby
-    tytul={t('ustawienia.chodzenie.chod_od')}
+    tytul={t('settings.walking.walk-from')}
     wartosc={s.standBelow}
     min={0}
     max={stan.statics.maxSpeed - stan.statics.thresholdGap}
     onzmiana={(v) => succeeded(api.thresholdsSet('walk', v))}
   />
   <PoleLiczby
-    tytul={t('ustawienia.chodzenie.bieg_od')}
+    tytul={t('settings.walking.run-from')}
     wartosc={s.runOn}
     min={stan.statics.thresholdGap}
     max={stan.statics.maxSpeed}
     onzmiana={(v) => succeeded(api.thresholdsSet('run', v))}
   />
-  <p class="opis">{t('ustawienia.chodzenie.histereza', { kmh: kmh(stan.statics.hysteresis), klawisz_biegu: s.runKey.name })}</p>
+  <p class="opis">{t('settings.walking.hysteresis', { kmh: kmh(stan.statics.hysteresis), klawisz_biegu: s.runKey.name })}</p>
   <Przelacznik
-    tytul={t('ustawienia.chodzenie.szybkie_stop')}
-    opis={t('ustawienia.chodzenie.szybkie_stop_opis')}
+    tytul={t('settings.walking.quick-stop')}
+    opis={t('settings.walking.quick-stop-about')}
     wlaczony={s.quickStop}
     onzmiana={(v) => zapisz('quickStop', v)}
   />
 {:else if tryb === 'keyboard'}
-  <p class="opis">{t('ustawienia.klawisze.opis')}</p>
-  {@const bez = tl('ustawienia.klawisze.bez')}
-  {@const chod = tl('ustawienia.klawisze.chod', { klawisz_chodu: s.walkKey.name })}
-  {@const bieg = tl('ustawienia.klawisze.bieg', { klawisz_chodu: s.walkKey.name, klawisz_biegu: s.runKey.name })}
+  <p class="opis">{t('settings.keys.about')}</p>
+  {@const bez = tl('settings.keys.none')}
+  {@const chod = tl('settings.keys.walk', { klawisz_chodu: s.walkKey.name })}
+  {@const bieg = tl('settings.keys.run', { klawisz_chodu: s.walkKey.name, klawisz_biegu: s.runKey.name })}
   {@const stoi = s.keyIdle === 'stop'}
   <PoleLiczby tytul={chod[0]} opis={chod[1]} wartosc={s.walkSpeed} min={caps.speedMin} max={caps.speedMax} onzmiana={(v) => zapisz('walkSpeed', v)} />
   <PoleLiczby tytul={bieg[0]} opis={bieg[1]} wartosc={s.runSpeed} min={caps.speedMin} max={caps.speedMax} onzmiana={(v) => zapisz('runSpeed', v)} />
   <div class="grupa">
-    <span class="etykieta">{t('ustawienia.klawisze.puszczony')}</span>
-    <Segmentowy opcje={opcjePuszczonego} wartosc={s.keyIdle} etykieta={t('ustawienia.klawisze.puszczony')} onzmiana={(v) => zapisz('keyIdle', v)} />
+    <span class="etykieta">{t('settings.keys.released')}</span>
+    <Segmentowy opcje={opcjePuszczonego} wartosc={s.keyIdle} etykieta={t('settings.keys.released')} onzmiana={(v) => zapisz('keyIdle', v)} />
   </div>
   <!-- przy „Taśma staje” to samo pole z napisem zamiast liczby - bez zmiany wysokości układu -->
   <PoleLiczby
@@ -128,17 +128,17 @@
     wartosc={s.idleSpeed}
     min={caps.speedMin}
     max={caps.speedMax}
-    stala={stoi ? t('ustawienia.klawisze.puszczony.stop') : undefined}
+    stala={stoi ? t('settings.keys.released.stop') : undefined}
     onzmiana={(v) => zapisz('idleSpeed', v)}
   />
   <div class="grupa">
-    <span class="etykieta">{t('ustawienia.klawisze.przytrzymanie')}</span>
-    <Segmentowy opcje={opcjePrzytrzymania} wartosc={s.keyHoldS} etykieta={t('ustawienia.klawisze.przytrzymanie')} onzmiana={(v) => zapisz('keyHoldS', v)} />
-    <p class="opis">{t('ustawienia.klawisze.przytrzymanie_opis')}</p>
+    <span class="etykieta">{t('settings.keys.hold')}</span>
+    <Segmentowy opcje={opcjePrzytrzymania} wartosc={s.keyHoldS} etykieta={t('settings.keys.hold')} onzmiana={(v) => zapisz('keyHoldS', v)} />
+    <p class="opis">{t('settings.keys.hold-about')}</p>
   </div>
 {:else if tryb === 'training'}
   <p class="opis">
-    {t('ustawienia.trening.opis', {
+    {t('settings.training.about', {
       klawisz_wlaczania: s.toggleKey.label,
       klawisz_szybciej: stan.settings.fasterKey.label,
       klawisz_wolniej: stan.settings.slowerKey.label,
@@ -146,7 +146,7 @@
   </p>
   {#each s.trainingLevels as v, i (i)}
     <PoleLiczby
-      tytul={t('ustawienia.trening.poziom', { poziom: i + 1 })}
+      tytul={t('settings.training.level', { poziom: i + 1 })}
       wartosc={v}
       min={trenMin}
       max={trenMax}
@@ -155,36 +155,36 @@
   {/each}
 {:else}
   <p class="opis stan-pada jedna-linia" title={stanPada}>{stanPada}</p>
-  <p class="opis">{t('ustawienia.pad.drabinka_opis')}</p>
+  <p class="opis">{t('settings.pad.ladder-about')}</p>
   <OsStopni
     kroki={s.padSteps}
     {predkosci}
     galka={pad?.name ? pad.deflection : null}
     minOdstep={stan.statics.padMinGap}
-    etykieta={t('ustawienia.pad.drabinka_dostepnosc')}
-    opisKroku={(i, procent) => tl('ustawienia.pad.stopien', { stopien: i, procent }).join(', ')}
+    etykieta={t('settings.pad.ladder-aria')}
+    opisKroku={(i, procent) => tl('settings.pad.gear', { stopien: i, procent }).join(', ')}
     onprog={(i, at) => wykonaj(api.padStepSet(i, at, null))}
   />
   <div class="liczba-stopni">
-    <span class="etykieta">{t('ustawienia.pad.liczba')}</span>
+    <span class="etykieta">{t('settings.pad.count')}</span>
     <div class="segmenty">
       <Segmentowy
         opcje={opcjeLiczby}
         wartosc={s.padSteps.length as 2 | 3 | 4 | 5}
-        etykieta={t('ustawienia.pad.liczba')}
+        etykieta={t('settings.pad.count')}
         onzmiana={(n) => succeeded(api.padStepsCount(n))}
       />
     </div>
   </div>
   <div class="grupa">
-    <span class="etykieta">{t('ustawienia.pad.puszczona')}</span>
-    <Segmentowy opcje={opcjeGalki} wartosc={s.padIdle} etykieta={t('ustawienia.pad.puszczona')} onzmiana={(v) => zapisz('padIdle', v)} />
+    <span class="etykieta">{t('settings.pad.released')}</span>
+    <Segmentowy opcje={opcjeGalki} wartosc={s.padIdle} etykieta={t('settings.pad.released')} onzmiana={(v) => zapisz('padIdle', v)} />
     {#if caps.startDelayS >= 2 && s.padIdle === 'stop'}
-      <p class="opis">{t('ustawienia.pad.odliczanie', { sekundy: Math.round(caps.startDelayS) })}</p>
+      <p class="opis">{t('settings.pad.countdown', { sekundy: Math.round(caps.startDelayS) })}</p>
     {/if}
   </div>
   {#each s.padSteps as [at, v], i (i)}
-    {@const nazwa = i === 0 ? [t('ustawienia.pad.stopien_puszczona')] : tl('ustawienia.pad.stopien', { stopien: i, procent: at })}
+    {@const nazwa = i === 0 ? [t('settings.pad.gear-released')] : tl('settings.pad.gear', { stopien: i, procent: at })}
     <PoleLiczby
       tytul={nazwa[0]}
       opis={nazwa[1]}

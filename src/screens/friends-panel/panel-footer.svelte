@@ -9,7 +9,7 @@
   import Pole from '../../lib/ui/text-field.svelte';
   import * as api from '../../lib/api';
   import { stan, wykonaj } from '../../lib/state.svelte';
-  import { t } from '../../lib/texts';
+  import { liveStatusText, t } from '../../lib/texts';
   import { rangaPoziomu, sprobuj } from '../online/helpers';
   import type { LiveStatus } from '../../lib/contract';
 
@@ -26,7 +26,7 @@
   const konto = $derived(stan.account);
   const poziom = $derived(stan.levels?.level ?? 1);
   const ranga = $derived(rangaPoziomu(stan.statics.definitions, poziom));
-  const ja = $derived(t('panel.osoba', { pseudonim: konto.name, poziom, ranga: ranga?.name ?? '' }));
+  const ja = $derived(t('panel.person', { pseudonim: konto.name, poziom, ranga: ranga?.name ?? '' }));
 
   let opis = $state('');
   let bladOpisu = $state('');
@@ -73,7 +73,7 @@
           {#if konto.description}
             <span class="jedna-linia dane opis" title={konto.description}>{konto.description}</span>
           {:else}
-            <span class="jedna-linia">{t(`panel.status.${konto.liveStatus}`)}</span>
+            <span class="jedna-linia">{liveStatusText(konto.liveStatus)}</span>
           {/if}
         </span>
       </span>
@@ -105,8 +105,8 @@
         >
           <span class="znak"><Ikona nazwa="zaznacz" rozmiar={14} /></span>
           <span class="opis-pozycji">
-            <span class="t">{t(`panel.status.${s}`)}</span>
-            <span class="o">{t(`panel.status.${s}_opis`)}</span>
+            <span class="t">{liveStatusText(s)}</span>
+            <span class="o">{liveStatusText(s, 'about')}</span>
           </span>
         </button>
       {/each}
@@ -114,8 +114,8 @@
       <div class="pole-opisu">
         <Pole
           bind:wartosc={opis}
-          etykieta={t('panel.opis', { liczba: OPIS_MAX })}
-          podpowiedz={t('panel.opis_podpowiedz')}
+          etykieta={t('panel.about', { liczba: OPIS_MAX })}
+          podpowiedz={t('panel.about-hint')}
           maxlength={OPIS_MAX}
           blad={bladOpisu}
           oninput={() => (bladOpisu = '')}

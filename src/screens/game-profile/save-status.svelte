@@ -20,7 +20,7 @@
 </script>
 
 <p class="zapis" role="status">
-  <span class="jedna-linia">{zapisano ? t('app.zapis.zapisano') : t('app.zapis.auto')}</span>
+  <span class="jedna-linia">{zapisano ? t('app.save.saved') : t('app.save.auto')}</span>
   <span class="znak" class:widoczny={zapisano}><Ikona nazwa="zaznacz" rozmiar={12} /></span>
 </p>
 

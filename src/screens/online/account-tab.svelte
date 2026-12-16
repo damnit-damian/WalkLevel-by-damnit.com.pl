@@ -10,7 +10,7 @@
   import Pole from '../../lib/ui/text-field.svelte';
   import * as api from '../../lib/api';
   import { komunikat, stan, wykonaj, succeeded } from '../../lib/state.svelte';
-  import { t } from '../../lib/texts';
+  import { liveStatusText, t } from '../../lib/texts';
   import type { AccountAction, GamesVisibility, LiveStatus, ProfileVisibility, SessionVisibility } from '../../lib/contract';
   import { bladHasla, bladPseudonimu, sprobuj, wersjaRegulaminu } from './helpers';
 
@@ -28,7 +28,7 @@
   // --- wysyłanie ---
   async function wyslijTeraz() {
     const ile = await wykonaj(api.accountUploadNow());
-    if (ile !== undefined) komunikat(ile > 0 ? t('moje.wyslano', { liczba: ile }) : t('moje.wyslano_nic'));
+    if (ile !== undefined) komunikat(ile > 0 ? t('my-account.sent', { liczba: ile }) : t('my-account.sent-nothing'));
   }
 
   // --- pseudonim (pole wraca do nazwy z konta, gdy ta się zmieni) ---
@@ -43,7 +43,7 @@
     if (bladNazwy) return;
     const w = await sprobuj(api.accountRename(nazwa));
     bladNazwy = w.pola.name ?? w.blad;
-    if (w.ok) komunikat(t('moje.profil.zapisano'));
+    if (w.ok) komunikat(t('my-account.profile.saved'));
   }
 
   // --- hasło ---
@@ -53,26 +53,26 @@
   let bledyHasla = $state({ stare: '', nowe: '', nowe2: '', ogolny: '' });
   async function zmienHaslo() {
     if (!stare || !nowe) return;
-    bledyHasla = { stare: '', nowe: bladHasla(nowe, zasady), nowe2: nowe === nowe2 ? '' : t('moje.haslo.rozne'), ogolny: '' };
+    bledyHasla = { stare: '', nowe: bladHasla(nowe, zasady), nowe2: nowe === nowe2 ? '' : t('my-account.password.mismatch'), ogolny: '' };
     if (bledyHasla.nowe || bledyHasla.nowe2) return;
     const w = await sprobuj(api.accountChangePassword(stare, nowe));
     bledyHasla = { stare: w.pola.oldPassword ?? '', nowe: w.pola.newPassword ?? '', nowe2: '', ogolny: w.blad };
     if (w.ok) {
       stare = nowe = nowe2 = '';
-      komunikat(t('moje.haslo.zmienione'));
+      komunikat(t('my-account.password.changed'));
     }
   }
 
   // --- konto ---
   async function pobierzDane() {
     const plik = await wykonaj(api.accountExportMyData());
-    if (plik) komunikat(t('moje.konto.pobrano', { plik }));
+    if (plik) komunikat(t('my-account.account.downloaded', { plik }));
   }
   let hasloUsuniecia = $state('');
   let bladUsuniecia = $state('');
   async function usunKonto() {
     if (!hasloUsuniecia) {
-      bladUsuniecia = t('moje.konto.usun_brak_hasla');
+      bladUsuniecia = t('my-account.account.remove-no-password');
       return;
     }
     const w = await sprobuj(api.accountDelete(hasloUsuniecia));
@@ -89,28 +89,28 @@
 </script>
 
 <div class="zakladka">
-  <Karta tytul={t('moje.wyniki.tytul')}>
+  <Karta tytul={t('my-account.results.title')}>
     <Przelacznik
       wlaczony={konto.upload}
-      tytul={t('moje.wyniki.wysylaj')}
-      opis={t('moje.wyniki.wysylaj_opis')}
+      tytul={t('my-account.results.upload')}
+      opis={t('my-account.results.upload-about')}
       disabled={zajete('profile')}
       onzmiana={(on) => succeeded(api.accountSetUpload(on))}
     />
     <div class="grupa">
-      <p class="etykieta">{t('moje.wyniki.kto')}</p>
+      <p class="etykieta">{t('my-account.results.who')}</p>
       <Segmentowy
-        etykieta={t('moje.wyniki.kto')}
+        etykieta={t('my-account.results.who')}
         wartosc={konto.visibility}
         disabled={zajete('profile')}
         onzmiana={(v: SessionVisibility) => succeeded(api.accountSetVisibility(v))}
         opcje={[
-          { wartosc: 'prywatna', napis: t('moje.widocznosc.ja') },
-          { wartosc: 'znajomi', napis: t('moje.widocznosc.znajomi') },
-          { wartosc: 'publiczna', napis: t('moje.widocznosc.wszyscy') },
+          { wartosc: 'prywatna', napis: t('my-account.visibility.me') },
+          { wartosc: 'znajomi', napis: t('my-account.visibility.friends') },
+          { wartosc: 'publiczna', napis: t('my-account.visibility.everyone') },
         ]}
       />
-      <p class="opis">{t('moje.wyniki.jedna_sesja')}</p>
+      <p class="opis">{t('my-account.results.one-session')}</p>
     </div>
     <!-- status dla znajomych: to samo ustawienie co w stopce panelu znajomych (0.6.2) -->
     <div class="grupa">
@@ -121,27 +121,27 @@
         disabled={zajete('live')}
         onzmiana={(v: LiveStatus) => succeeded(api.accountSetLiveStatus(v))}
         opcje={[
-          { wartosc: 'wszystko', napis: t('panel.status.wszystko') },
-          { wartosc: 'chodze', napis: t('panel.status.chodze') },
-          { wartosc: 'niewidoczny', napis: t('panel.status.niewidoczny') },
+          { wartosc: 'wszystko', napis: liveStatusText('wszystko') },
+          { wartosc: 'chodze', napis: liveStatusText('chodze') },
+          { wartosc: 'niewidoczny', napis: liveStatusText('niewidoczny') },
         ]}
       />
-      <p class="opis">{t(`panel.status.${konto.liveStatus}_opis`)}</p>
+      <p class="opis">{liveStatusText(konto.liveStatus, 'about')}</p>
     </div>
     <div class="przyciski">
-      <Przycisk napis={t('moje.wyslij_teraz')} disabled={zajete('upload') || !konto.upload} onclick={wyslijTeraz} />
-      <Przycisk napis={t('znajomi.moj_profil')} disabled={!konto.userId || zajete('person')} onclick={() => onotworz(konto.userId)} />
+      <Przycisk napis={t('my-account.send-now')} disabled={zajete('upload') || !konto.upload} onclick={wyslijTeraz} />
+      <Przycisk napis={t('friends.my-profile')} disabled={!konto.userId || zajete('person')} onclick={() => onotworz(konto.userId)} />
     </div>
-    {#if konto.pendingUploads > 0}<p class="opis">{t('moje.czeka', { liczba: konto.pendingUploads })}</p>{/if}
+    {#if konto.pendingUploads > 0}<p class="opis">{t('my-account.pending', { liczba: konto.pendingUploads })}</p>{/if}
   </Karta>
 
-  <Karta tytul={t('moje.profil.etykieta')}>
+  <Karta tytul={t('my-account.profile.label')}>
     <div class="grupa">
-      <p class="etykieta">{t('moje.profil.pseudonim')}</p>
+      <p class="etykieta">{t('my-account.profile.nickname')}</p>
       <div class="rzad-pola">
         <div class="pole">
           <Pole
-            etykietaDostepna={t('moje.profil.pseudonim')}
+            etykietaDostepna={t('my-account.profile.nickname')}
             bind:wartosc={pseudonim}
             maxlength={zasady.nameMax}
             blad={bladNazwy}
@@ -150,66 +150,66 @@
           />
         </div>
         <Przycisk
-          napis={t('moje.profil.zapisz')}
+          napis={t('my-account.profile.save')}
           disabled={zajete('profile') || pseudonim.trim() === konto.name}
           onclick={zapiszPseudonim}
         />
       </div>
-      <p class="opis">{t('konto.pseudonim_zasady')}</p>
+      <p class="opis">{t('account.nickname-rules')}</p>
     </div>
     <div class="grupa">
-      <p class="etykieta">{t('moje.profil.lista')}</p>
+      <p class="etykieta">{t('my-account.profile.list')}</p>
       <Segmentowy
-        etykieta={t('moje.profil.lista_dostepnosc')}
+        etykieta={t('my-account.profile.list-aria')}
         wartosc={konto.profileVisibility}
         disabled={zajete('profile')}
         onzmiana={(v: ProfileVisibility) => succeeded(api.accountSetProfileVisibility(v))}
         opcje={[
-          { wartosc: 'ukryty', napis: t('moje.profil.ukryty') },
-          { wartosc: 'znajomi', napis: t('moje.widocznosc.znajomi') },
-          { wartosc: 'publiczny', napis: t('moje.widocznosc.wszyscy') },
+          { wartosc: 'ukryty', napis: t('my-account.profile.hidden') },
+          { wartosc: 'znajomi', napis: t('my-account.visibility.friends') },
+          { wartosc: 'publiczny', napis: t('my-account.visibility.everyone') },
         ]}
       />
     </div>
     <div class="grupa">
-      <p class="etykieta">{t('moje.gry.kto')}</p>
+      <p class="etykieta">{t('my-account.games.who')}</p>
       <Segmentowy
-        etykieta={t('moje.gry.kto_dostepnosc')}
+        etykieta={t('my-account.games.who-aria')}
         wartosc={konto.gamesVisibility}
         disabled={zajete('profile') || !konto.gamesAllowed}
         onzmiana={(v: GamesVisibility) => succeeded(api.accountSetGamesVisibility(v))}
         opcje={[
-          { wartosc: 'ja', napis: t('moje.widocznosc.ja') },
-          { wartosc: 'znajomi', napis: t('moje.widocznosc.znajomi') },
-          { wartosc: 'wszyscy', napis: t('moje.widocznosc.wszyscy') },
+          { wartosc: 'ja', napis: t('my-account.visibility.me') },
+          { wartosc: 'znajomi', napis: t('my-account.visibility.friends') },
+          { wartosc: 'wszyscy', napis: t('my-account.visibility.everyone') },
         ]}
       />
-      <p class="opis">{t('moje.gry.opis')}</p>
+      <p class="opis">{t('my-account.games.about')}</p>
     </div>
   </Karta>
 
-  <Karta tytul={t('moje.haslo.tytul')}>
-    <Pole etykieta={t('moje.haslo.obecne')} typ="password" autocomplete="current-password" bind:wartosc={stare} blad={bledyHasla.stare} etykietaPokaz={t('online.pokaz_haslo')} />
-    <Pole etykieta={t('moje.haslo.nowe')} typ="password" autocomplete="new-password" bind:wartosc={nowe} blad={bledyHasla.nowe} opis={t('konto.haslo_zasady', { liczba: zasady.passwordMin })} etykietaPokaz={t('online.pokaz_haslo')} />
-    <Pole etykieta={t('moje.haslo.nowe2')} typ="password" autocomplete="new-password" bind:wartosc={nowe2} blad={bledyHasla.nowe2} etykietaPokaz={t('online.pokaz_haslo')} onenter={zmienHaslo} />
+  <Karta tytul={t('my-account.password.title')}>
+    <Pole etykieta={t('my-account.password.current')} typ="password" autocomplete="current-password" bind:wartosc={stare} blad={bledyHasla.stare} etykietaPokaz={t('online.show-password')} />
+    <Pole etykieta={t('my-account.password.new')} typ="password" autocomplete="new-password" bind:wartosc={nowe} blad={bledyHasla.nowe} opis={t('account.password-rules', { liczba: zasady.passwordMin })} etykietaPokaz={t('online.show-password')} />
+    <Pole etykieta={t('my-account.password.new-2')} typ="password" autocomplete="new-password" bind:wartosc={nowe2} blad={bledyHasla.nowe2} etykietaPokaz={t('online.show-password')} onenter={zmienHaslo} />
     {#if bledyHasla.ogolny}<p class="blad" role="alert">{bledyHasla.ogolny}</p>{/if}
     <div class="przyciski">
-      <Przycisk napis={t('moje.haslo.zmien')} disabled={zajete('password') || !stare || !nowe || !nowe2} onclick={zmienHaslo} />
+      <Przycisk napis={t('my-account.password.change')} disabled={zajete('password') || !stare || !nowe || !nowe2} onclick={zmienHaslo} />
     </div>
-    <p class="opis">{t('moje.haslo.opis')}</p>
+    <p class="opis">{t('my-account.password.about')}</p>
   </Karta>
 
-  <Karta tytul={t('moje.konto.tytul')}>
-    <p class="adres dane">{t('moje.konto.adres', { email: konto.email })}</p>
+  <Karta tytul={t('my-account.account.title')}>
+    <p class="adres dane">{t('my-account.account.address', { email: konto.email })}</p>
     {#if konto.verified}
-      <p class="opis">{t('konto.email.juz')}</p>
+      <p class="opis">{t('account.email.already')}</p>
     {:else}
-      <p class="opis">{t('konto.email.niepotwierdzony')}</p>
-      {#if konto.verifyPolling}<p class="opis">{t('konto.email.wyslano')}</p>{/if}
+      <p class="opis">{t('account.email.unconfirmed')}</p>
+      {#if konto.verifyPolling}<p class="opis">{t('account.email.sent')}</p>{/if}
       <div class="przyciski">
         <Przycisk
-          napisy={[t('konto.email.wyslij_link'), t('konto.trwa.wysylanie')]}
-          napis={zajete('verify') ? t('konto.trwa.wysylanie') : t('konto.email.wyslij_link')}
+          napisy={[t('account.email.send-link'), t('account.busy.sending')]}
+          napis={zajete('verify') ? t('account.busy.sending') : t('account.email.send-link')}
           disabled={zajete('verify')}
           onclick={() => wykonaj(api.accountSendVerification())}
         />
@@ -217,32 +217,32 @@
     {/if}
     <Przelacznik
       wlaczony={konto.remember}
-      tytul={t('moje.konto.zapamietaj')}
-      opis={t('moje.konto.zapamietaj_wyl')}
+      tytul={t('my-account.account.remember')}
+      opis={t('my-account.account.remember-off')}
       disabled={zajete('profile')}
       onzmiana={(on) => succeeded(api.accountSetRemember(on))}
     />
     <div class="regulamin">
-      {#if konto.terms}<p class="opis">{t('moje.konto.regulamin_wersja', { data: wersjaRegulaminu(konto.terms) })}</p>{/if}
-      <Przycisk wariant="link" napis={t('konto.regulamin_czytaj')} title={konto.termsUrl || undefined} onclick={() => wykonaj(api.openLink('regulamin'))} />
+      {#if konto.terms}<p class="opis">{t('my-account.account.terms-version', { data: wersjaRegulaminu(konto.terms) })}</p>{/if}
+      <Przycisk wariant="link" napis={t('account.terms-read')} title={konto.termsUrl || undefined} onclick={() => wykonaj(api.openLink('regulamin'))} />
     </div>
     <div class="przyciski">
-      <Przycisk napis={t('moje.konto.pobierz')} disabled={zajete('export')} onclick={pobierzDane} />
-      <Przycisk napis={t('moje.konto.wyloguj')} disabled={zajete('logout')} onclick={() => wykonaj(api.accountLogout())} />
+      <Przycisk napis={t('my-account.account.download')} disabled={zajete('export')} onclick={pobierzDane} />
+      <Przycisk napis={t('my-account.account.sign-out')} disabled={zajete('logout')} onclick={() => wykonaj(api.accountLogout())} />
     </div>
     <div class="usun">
-      <p class="opis">{t('moje.konto.usun_opis')}</p>
+      <p class="opis">{t('my-account.account.remove-about')}</p>
       <Pole
-        etykieta={t('moje.konto.usun_haslo')}
+        etykieta={t('my-account.account.remove-password')}
         typ="password"
         autocomplete="current-password"
         bind:wartosc={hasloUsuniecia}
         blad={bladUsuniecia}
-        etykietaPokaz={t('online.pokaz_haslo')}
+        etykietaPokaz={t('online.show-password')}
         oninput={() => (bladUsuniecia = '')}
       />
       <div class="przyciski">
-        <Przycisk wariant="potwierdz" napis={t('moje.konto.usun')} disabled={zajete('delete')} onclick={usunKonto} />
+        <Przycisk wariant="potwierdz" napis={t('my-account.account.remove')} disabled={zajete('delete')} onclick={usunKonto} />
       </div>
     </div>
   </Karta>

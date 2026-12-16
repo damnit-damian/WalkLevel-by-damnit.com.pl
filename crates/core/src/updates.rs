@@ -106,35 +106,35 @@ static SUFFIXED: LazyLock<Option<Regex>> = LazyLock::new(|| {
 /// Błąd aktualizacji. `Display` to gotowy komunikat dla użytkownika (po polsku).
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateError {
-    #[error("{}", crate::texts::t("aktualizacja.powod.adres", &[]))]
+    #[error("{}", crate::texts::t("update.reason.address", &[]))]
     UnexpectedUrl,
-    #[error("{}", crate::texts::t("aktualizacja.powod.numer", &[]))]
+    #[error("{}", crate::texts::t("update.reason.number", &[]))]
     InvalidVersion,
-    #[error("{}", crate::texts::t("aktualizacja.powod.suma_brak", &[]))]
+    #[error("{}", crate::texts::t("update.reason.checksum-missing", &[]))]
     MissingChecksum,
-    #[error("{}", crate::texts::t("aktualizacja.powod.brak_instalatora", &[]))]
+    #[error("{}", crate::texts::t("update.reason.no-installer", &[]))]
     MissingInstaller,
-    #[error("{}", crate::texts::t("aktualizacja.powod.brak_wydan", &[]))]
+    #[error("{}", crate::texts::t("update.reason.no-releases", &[]))]
     NoReleases,
-    #[error("{}", crate::texts::t("aktualizacja.powod.kod", &[("kod", &.0.to_string())]))]
+    #[error("{}", crate::texts::t("update.reason.code", &[("kod", &.0.to_string())]))]
     HttpStatus(u16),
-    #[error("{}", crate::texts::t("aktualizacja.powod.internet", &[]))]
+    #[error("{}", crate::texts::t("update.reason.internet", &[]))]
     Network,
-    #[error("{}", crate::texts::t("aktualizacja.powod.odpowiedz", &[]))]
+    #[error("{}", crate::texts::t("update.reason.response", &[]))]
     UnexpectedResponse,
-    #[error("{}", crate::texts::t("aktualizacja.powod.za_duzy", &[]))]
+    #[error("{}", crate::texts::t("update.reason.too-large", &[]))]
     TooLarge,
-    #[error("{}", crate::texts::t("aktualizacja.powod.suma", &[]))]
+    #[error("{}", crate::texts::t("update.reason.checksum", &[]))]
     ChecksumMismatch,
-    #[error("{}", crate::texts::t("aktualizacja.powod.signature-missing", &[]))]
+    #[error("{}", crate::texts::t("update.reason.signature-missing", &[]))]
     MissingSignature,
-    #[error("{}", crate::texts::t("aktualizacja.powod.signature-invalid", &[]))]
+    #[error("{}", crate::texts::t("update.reason.signature-invalid", &[]))]
     BadSignature,
-    #[error("{}", crate::texts::t("aktualizacja.powod.przerwane", &[]))]
+    #[error("{}", crate::texts::t("update.reason.interrupted", &[]))]
     DownloadFailed,
-    #[error("{}", crate::texts::t("aktualizacja.powod.system", &[]))]
+    #[error("{}", crate::texts::t("update.reason.system", &[]))]
     WindowsOnly,
-    #[error("{}", crate::texts::t("aktualizacja.instalator_blad", &[]))]
+    #[error("{}", crate::texts::t("update.installer-error", &[]))]
     Launch(#[source] io::Error),
 }
 
@@ -1364,12 +1364,9 @@ mod tests {
         }
     }
 
-    /// Błąd z fixtury 0.5.2 w brzmieniu 0.6.0 (docs/texts.md, aktualizacja.*).
+    /// Błąd z fixtury 0.5.2 w brzmieniu 0.6.0 (docs/texts.md, update.*).
     fn old_error(case: &Value) -> String {
-        crate::texts::from_052(
-            case["error"].as_str().unwrap_or_default(),
-            &["aktualizacja."],
-        )
+        crate::texts::from_052(case["error"].as_str().unwrap_or_default(), &["update."])
     }
 
     /// Odpowiedź klienta testowego wg opisu przypadku z fixtury (status / brak sieci / treść);

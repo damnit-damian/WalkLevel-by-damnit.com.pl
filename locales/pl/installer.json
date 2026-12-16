@@ -1,0 +1,34 @@
+{
+  "@@locale": "pl",
+  "installer.title": "Instalacja WalkLevel",
+  "installer.done-1": "WalkLevel {wersja} zostanie zainstalowany na tym komputerze.",
+  "@installer.done-1": {
+    "description": "„by damnit.com.pl” to wtrącenie po angielsku; autor jest w danych wydawcy.",
+    "placeholders": {
+      "wersja": {
+        "description": "numer wersji aplikacji"
+      }
+    }
+  },
+  "installer.done-2": "Kliknij Instaluj. Uprawnienia administratora nie są potrzebne, a po instalacji WalkLevel otworzy się sam.",
+  "installer.shortcut": "WalkLevel",
+  "@installer.shortcut": {
+    "description": "Skrót w menu Start i na pulpicie. Instalator nadal usuwa stare skróty „Bieżnia” i „Bieżnia Gamingowa” (to nazwy plików, nie tekst dla gracza)."
+  },
+  "installer.languages": "Wybierz języki WalkLevel. Angielski jest wbudowany. Język zmienisz później w Ustawienia > Język.",
+  "@installer.languages": {
+    "description": "Od 0.6.4: nad listą języków aplikacji, przed `installer.done-2`."
+  },
+  "installer.english-built-in": "English (wbudowany)",
+  "@installer.english-built-in": {
+    "description": "Od 0.6.4: stała pozycja listy języków. Inne języki mają na liście swoją nazwę z `locales/languages.json`."
+  },
+  "installer.languages-type": "Wybrane języki",
+  "@installer.languages-type": {
+    "description": "Od 0.6.4: jedyny typ instalacji; Inno go nie pokazuje, gdy typ jest jeden."
+  },
+  "installer.webview2-missing": "Brakuje składnika Microsoft Edge WebView2, z którego korzysta okno WalkLevel. Zainstaluj go ze strony https://developer.microsoft.com/microsoft-edge/webview2/ i uruchom WalkLevel ponownie.",
+  "@installer.webview2-missing": {
+    "description": "Okno po instalacji, gdy w Windows nie ma WebView2."
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "@@locale": "pl",
+  "update.checking": "Sprawdzam aktualizacje…",
+  "update.downloading": "Pobieram wersję {nowa_wersja}: {procent}%",
+  "@update.downloading": {
+    "placeholders": {
+      "nowa_wersja": {
+        "description": "numer wersji aplikacji"
+      },
+      "procent": {
+        "description": "liczba procent bez znaku %"
+      }
+    }
+  },
+  "update.available-short": "Dostępna wersja {nowa_wersja}",
+  "@update.available-short": {
+    "description": "Pod nazwą na pasku.",
+    "placeholders": {
+      "nowa_wersja": {
+        "description": "numer wersji aplikacji"
+      }
+    }
+  },
+  "update.available": "Jest nowa wersja {nowa_wersja}. Kliknij Aktualizuj na górnym pasku.",
+  "@update.available": {
+    "description": "Ikona pobierania ma podpis „Aktualizuj”.",
+    "placeholders": {
+      "nowa_wersja": {
+        "description": "numer wersji aplikacji"
+      }
+    }
+  },
+  "update.latest-short": "Masz najnowszą wersję",
+  "update.latest": "Masz najnowszą wersję ({wersja}).",
+  "@update.latest": {
+    "placeholders": {
+      "wersja": {
+        "description": "numer wersji aplikacji"
+      }
+    }
+  },
+  "update.failed-short": "Aktualizacja się nie udała",
+  "@update.failed-short": {
+    "description": "Pod nazwą na pasku; pełny powód w Ustawienia > Pomoc i diagnostyka."
+  },
+  "update.installing": "Instaluję wersję {nowa_wersja}. WalkLevel za chwilę uruchomi się ponownie.",
+  "@update.installing": {
+    "placeholders": {
+      "nowa_wersja": {
+        "description": "numer wersji aplikacji"
+      }
+    }
+  },
+  "update.installer-error": "Nie udało się uruchomić instalatora. Pobierz go ze strony autora.",
+  "update.reason.address": "Pobieranie przerwane dla bezpieczeństwa (nieznany adres).",
+  "update.reason.number": "Nowa wersja jest źle opisana na serwerze. Spróbuj później.",
+  "update.reason.checksum-missing": "Nowej wersji nie da się sprawdzić, więc nie zostanie zainstalowana. Spróbuj później.",
+  "update.reason.no-installer": "Nowa wersja nie ma jeszcze instalatora. Spróbuj później.",
+  "update.reason.no-releases": "Brak wersji do pobrania.",
+  "update.reason.code": "Serwer aktualizacji nie odpowiada poprawnie. Spróbuj później. (kod {kod})",
+  "@update.reason.code": {
+    "placeholders": {
+      "kod": {
+        "description": "kod zaproszenia, numer zgłoszenia"
+      }
+    }
+  },
+  "update.reason.internet": "Nie udało się sprawdzić aktualizacji. Sprawdź połączenie z internetem.",
+  "update.reason.response": "Serwer aktualizacji odpowiedział niezrozumiale. Spróbuj później.",
+  "update.reason.too-large": "Pobrany plik się nie zgadza, więc został odrzucony. Spróbuj ponownie.",
+  "@update.reason.too-large": {
+    "description": "Oba przypadki tym samym tekstem."
+  },
+  "update.reason.checksum": "Pobrany plik się nie zgadza, więc został odrzucony. Spróbuj ponownie.",
+  "update.reason.interrupted": "Pobieranie zostało przerwane. Spróbuj ponownie.",
+  "update.reason.system": "Aktualizacja działa tylko w Windows.",
+  "update.reason.signature-missing": "Nowa wersja nie ma podpisu autora, więc nie zostanie zainstalowana. Spróbuj później.",
+  "@update.reason.signature-missing": {
+    "description": "Od 0.6.4: wydanie bez pliku `.sig` obok instalatora."
+  },
+  "update.reason.signature-invalid": "Podpis nowej wersji się nie zgadza, więc nie zostanie zainstalowana. Zgłoś to w Ustawienia > Pomoc i diagnostyka.",
+  "@update.reason.signature-invalid": {
+    "description": "Od 0.6.4: podpis innym kluczem, innego pliku albo innej wersji."
+  },
+  "update.updated": "Zaktualizowano WalkLevel do wersji {nowa_wersja}.",
+  "@update.updated": {
+    "description": "Komunikat po pierwszym uruchomieniu nowej wersji.",
+    "placeholders": {
+      "nowa_wersja": {
+        "description": "numer wersji aplikacji"
+      }
+    }
+  },
+  "update.busy": "Aktualizacja już trwa."
+}

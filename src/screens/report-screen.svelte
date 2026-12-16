@@ -37,8 +37,8 @@
           (dlugosc >= minimum
             ? ''
             : dlugosc === 0
-              ? t('zgloszenie.blad.pusty')
-              : t('zgloszenie.blad.krotki', { liczba: minimum - dlugosc })),
+              ? t('report.error.empty')
+              : t('report.error.too-short', { liczba: minimum - dlugosc })),
   );
   const okresy = $derived(stan.statics.reportPeriods.map((p) => ({ wartosc: p.seconds, napis: p.label })));
   const serwer = $derived(stan.app.reportEndpoint);
@@ -84,14 +84,14 @@
   }
 </script>
 
-<Strona tytul={t('zgloszenie.tytul')}>
+<Strona tytul={t('report.title')}>
   <div class="zgloszenie" bind:this={formularz}>
-    <p class="wstep">{t('zgloszenie.wstep')}</p>
+    <p class="wstep">{t('report.intro')}</p>
 
     <Pole
       typ="wielowierszowe"
-      etykieta={t('zgloszenie.opis_etykieta')}
-      podpowiedz={t('zgloszenie.opis_przyklad')}
+      etykieta={t('report.about-label')}
+      podpowiedz={t('report.about-example')}
       blad={bladOpisu}
       maxlength={5000}
       bind:wartosc={opis}
@@ -99,39 +99,39 @@
     />
 
     <Pole
-      etykieta={t('zgloszenie.kontakt_etykieta')}
-      podpowiedz={t('zgloszenie.kontakt_przyklad')}
+      etykieta={t('report.contact-label')}
+      podpowiedz={t('report.contact-example')}
       autocomplete="off"
       maxlength={200}
       bind:wartosc={kontakt}
     />
 
     <div class="okres">
-      <span class="etykieta" aria-hidden="true">{t('zgloszenie.okres_etykieta')}</span>
-      <Segmentowy opcje={okresy} etykieta={t('zgloszenie.okres_dostepnosc')} bind:wartosc={okres} />
-      <p class="podpowiedz">{t('zgloszenie.okres_opis')}</p>
+      <span class="etykieta" aria-hidden="true">{t('report.period-label')}</span>
+      <Segmentowy opcje={okresy} etykieta={t('report.period-aria')} bind:wartosc={okres} />
+      <p class="podpowiedz">{t('report.period-about')}</p>
     </div>
 
-    <Karta tytul={t('zgloszenie.dolaczone_tytul')}>
+    <Karta tytul={t('report.included-title')}>
       <ul class="lista">
-        <li>{t('zgloszenie.dolaczone1')}</li>
-        <li>{t('zgloszenie.dolaczone2')}</li>
-        <li>{t('zgloszenie.dolaczone3')}</li>
+        <li>{t('report.included-1')}</li>
+        <li>{t('report.included-2')}</li>
+        <li>{t('report.included-3')}</li>
       </ul>
-      <p class="zdanie">{t('zgloszenie.niedolaczone')}</p>
-      <p class="zdanie">{serwer ? t('zgloszenie.droga_ogolna') : t('zgloszenie.droga_email')}</p>
+      <p class="zdanie">{t('report.not-included')}</p>
+      <p class="zdanie">{serwer ? t('report.route-generic') : t('report.route-email')}</p>
     </Karta>
 
     <div class="akcje">
       <Przycisk
         wariant="glowny"
-        napis={serwer ? t('zgloszenie.wyslij') : t('zgloszenie.przygotuj_email')}
+        napis={serwer ? t('report.send') : t('report.prepare-email')}
         disabled={zajety}
         onclick={wyslij}
       />
       <Przycisk
-        napis={t('zgloszenie.zapisz')}
-        title={t('zgloszenie.zapisz_podpowiedz')}
+        napis={t('report.save')}
+        title={t('report.save-hint')}
         disabled={zajety}
         onclick={() => wykonajKomende(false)}
       />

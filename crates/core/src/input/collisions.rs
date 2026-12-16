@@ -22,7 +22,7 @@ pub enum Hotkey {
 impl Hotkey {
     pub const ALL: [Hotkey; 3] = [Hotkey::Toggle, Hotkey::Faster, Hotkey::Slower];
 
-    /// Option name for `klawisz.collides-hotkey`.
+    /// Option name for `key.collides-hotkey`.
     fn id(self) -> &'static str {
         match self {
             Hotkey::Toggle => "toggle",
@@ -94,10 +94,10 @@ pub fn on_profile_key(hotkey: &Key, profile_key: &Key) -> bool {
 pub fn profile_label(keys: &ProfileKeys) -> String {
     match &keys.person {
         Some(person) => t(
-            "klawisz.collides-profile-person",
+            "key.collides-profile-person",
             &[("profil", &keys.profile), ("osoba", person)],
         ),
-        None => t("klawisz.collides-profile", &[("profil", &keys.profile)]),
+        None => t("key.collides-profile", &[("profil", &keys.profile)]),
     }
 }
 
@@ -130,18 +130,18 @@ pub fn collision_warning_for(found: &Collisions) -> Option<String> {
     let mut parts: Vec<String> = found
         .hotkeys
         .iter()
-        .map(|h| t("klawisz.collides-hotkey", &[("rola", h.id())]))
+        .map(|h| t("key.collides-hotkey", &[("rola", h.id())]))
         .collect();
     for (key, list) in [
-        ("klawisz.collides-walk", &found.walk),
-        ("klawisz.collides-run", &found.run),
+        ("key.collides-walk", &found.walk),
+        ("key.collides-run", &found.run),
     ] {
         if !list.is_empty() {
             let count = list.len().to_string();
             parts.push(t(key, &[("liczba", &count), ("profile", &list.join(", "))]));
         }
     }
-    parts.push(t("klawisz.collides-effect", &[]));
+    parts.push(t("key.collides-effect", &[]));
     Some(parts.join(" "))
 }
 

@@ -36,14 +36,14 @@
     stan.update.busy || stan.update.installing
       ? stan.update.status
       : aktualizacja
-        ? stan.update.status || t('aktualizacja.dostepna_krotko', { nowa_wersja: aktualizacja })
+        ? stan.update.status || t('update.available-short', { nowa_wersja: aktualizacja })
         : '',
   );
   const podpis = $derived(
     statusAktualizacji ||
       (wieleOsob && osoba
-        ? t('app.osoba_i_wersja', { osoba: osoba.name, wersja: stan.app.version })
-        : t('app.wersja', { wersja: stan.app.version })),
+        ? t('app.person-and-version', { osoba: osoba.name, wersja: stan.app.version })
+        : t('app.version', { wersja: stan.app.version })),
   );
   const zmianaOsoby = $derived(wieleOsob && !!osoba && stan.settings.showPersonSwitch);
   const pokazAktualizacje = $derived(!!aktualizacja || stan.update.busy);
@@ -56,7 +56,7 @@
     stan.people.people.map((o) => ({
       id: o.id,
       tytul: o.name,
-      opis: t('glowny.osoby.dzis', { kroki: o.todaySteps }),
+      opis: t('main.people.today', { kroki: o.todaySteps }),
       aktywna: o.id === stan.people.activePersonId,
     })),
   );
@@ -70,7 +70,7 @@
 
   const kroki = $derived(tel?.steps == null ? null : liczba(tel.steps));
   const kadencja = $derived(tel?.cadence == null ? null : liczba(tel.cadence));
-  const dystans = $derived(tel ? t('glowny.licznik.km', { km: liczba(tel.distanceKm, 2) }) : null);
+  const dystans = $derived(tel ? t('main.counter.km', { km: liczba(tel.distanceKm, 2) }) : null);
   const czasRuchu = $derived(tel ? czas(tel.activeS) : null);
 
   // --- podgląd w przeglądarce (?ekrany): lista wszystkich ekranów pod treścią ---
@@ -81,7 +81,7 @@
   }
 </script>
 
-<Strona tytul={t('app.nazwa')} {podpis} glowny>
+<Strona tytul={t('app.name')} {podpis} glowny>
   {#snippet akcje()}
     <div class="akcje" class:ciasno>
       {#if zmianaOsoby && osoba}
@@ -91,8 +91,8 @@
           bind:this={przyciskOsoby}
           aria-haspopup="dialog"
           aria-expanded={listaOsob}
-          aria-label={t('glowny.pasek.osoba')}
-          title={t('glowny.pasek.osoba')}
+          aria-label={t('main.bar.person')}
+          title={t('main.bar.person')}
           onclick={() => (listaOsob = !listaOsob)}
         >
           <Awatar imie={osoba.name} kolor={osoba.color} />
@@ -103,17 +103,17 @@
         <Przycisk
           wariant="ikona"
           ikona="pobierz"
-          etykieta={aktualizacja ? t('glowny.pasek.aktualizuj_do', { nowa_wersja: aktualizacja }) : t('glowny.pasek.aktualizuj')}
+          etykieta={aktualizacja ? t('main.bar.update-to', { nowa_wersja: aktualizacja }) : t('main.bar.update')}
           disabled={stan.update.busy}
           onclick={() => wykonaj(api.updateCheck(true))}
         />
       {/if}
-      <Przycisk wariant="ikona" ikona="zglos" etykieta={t('glowny.pasek.zglos')} onclick={() => idz('report')} />
+      <Przycisk wariant="ikona" ikona="zglos" etykieta={t('main.bar.report')} onclick={() => idz('report')} />
       {#if stan.account.loggedIn}
-        <Przycisk wariant="ikona" ikona="osoby" etykieta={t('glowny.pasek.online')} onclick={() => idz('online')} />
+        <Przycisk wariant="ikona" ikona="osoby" etykieta={t('main.bar.online')} onclick={() => idz('online')} />
       {/if}
-      <Przycisk wariant="ikona" ikona="wykres" etykieta={t('glowny.pasek.historia')} onclick={() => idz('history')} />
-      <Przycisk wariant="ikona" ikona="ustawienia" etykieta={t('glowny.pasek.ustawienia')} onclick={() => idz('settings')} />
+      <Przycisk wariant="ikona" ikona="wykres" etykieta={t('main.bar.history')} onclick={() => idz('history')} />
+      <Przycisk wariant="ikona" ikona="ustawienia" etykieta={t('main.bar.settings')} onclick={() => idz('settings')} />
     </div>
   {/snippet}
 
@@ -132,10 +132,10 @@
   </Karta>
 
   <SiatkaKafelkow>
-    <KafelekStatystyki tytul={t('glowny.licznik.kroki')} wartosc={kroki} />
-    <KafelekStatystyki tytul={t('glowny.licznik.kadencja_krotko')} etykieta={t('glowny.licznik.kadencja')} wartosc={kadencja} />
-    <KafelekStatystyki tytul={t('glowny.licznik.dystans')} wartosc={dystans} />
-    <KafelekStatystyki tytul={t('glowny.licznik.czas')} wartosc={czasRuchu} />
+    <KafelekStatystyki tytul={t('main.counter.steps')} wartosc={kroki} />
+    <KafelekStatystyki tytul={t('main.counter.cadence-short')} etykieta={t('main.counter.cadence')} wartosc={kadencja} />
+    <KafelekStatystyki tytul={t('main.counter.distance')} wartosc={dystans} />
+    <KafelekStatystyki tytul={t('main.counter.time')} wartosc={czasRuchu} />
   </SiatkaKafelkow>
 
   <KartaSterowania />
@@ -154,11 +154,11 @@
     bind:otwarta={listaOsob}
     wyzwalacz={przyciskOsoby}
     strona="prawo"
-    etykieta={t('glowny.osoby.lista')}
+    etykieta={t('main.people.list')}
     pozycje={osoby}
     linki={[
-      { tytul: t('glowny.osoby.dodaj'), ikona: 'dodaj', onclick: () => idz('wizard', { wizardMode: 'add' }) },
-      { tytul: t('glowny.osoby.zarzadzaj'), ikona: 'ustawienia', onclick: () => idz('settings', { kategoria: 'osoby' }) },
+      { tytul: t('main.people.add'), ikona: 'dodaj', onclick: () => idz('wizard', { wizardMode: 'add' }) },
+      { tytul: t('main.people.manage'), ikona: 'ustawienia', onclick: () => idz('settings', { kategoria: 'osoby' }) },
     ]}
     onwybierz={(id) => id !== stan.people.activePersonId && wykonaj(api.personSwitch(id))}
   >

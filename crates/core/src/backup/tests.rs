@@ -763,7 +763,7 @@ fn unpacked_limit_is_shared_by_all_entries() {
     entry(&mut zip, "a", &mut budget).unwrap();
     assert!(matches!(
         entry(&mut zip, "b", &mut budget),
-        Err(BackupError::Invalid(m)) if m == crate::texts::t("kopia.blad.uszkodzony", &[])
+        Err(BackupError::Invalid(m)) if m == crate::texts::t("backup.error.corrupt", &[])
     ));
 }
 

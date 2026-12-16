@@ -21,14 +21,14 @@
 
   /** Progi z docs/texts.md 0.3: >= -60 silny, -61…-75 średni, < -75 słaby. */
   const sygnal = (rssi: number) =>
-    t(rssi >= -60 ? 'bieznia.sygnal.silny' : rssi >= -75 ? 'bieznia.sygnal.sredni' : 'bieznia.sygnal.slaby');
-  const nazwa = (u: FoundDevice) => u.name || t('bieznia.lista.bez_nazwy');
+    t(rssi >= -60 ? 'treadmill.signal.strong' : rssi >= -75 ? 'treadmill.signal.medium' : 'treadmill.signal.weak');
+  const nazwa = (u: FoundDevice) => u.name || t('treadmill.list.unnamed');
   const zapamietana = (u: FoundDevice) => d.remembered && u.address === stan.settings.deviceAddress;
 
   function opisBiezni(u: FoundDevice) {
-    const model = u.model && u.model !== u.name ? u.model : t('bieznia.lista.bieznia_ogolna');
+    const model = u.model && u.model !== u.name ? u.model : t('treadmill.list.treadmill-generic');
     const zm = { model, sygnal: sygnal(u.rssi) };
-    return zapamietana(u) ? t('bieznia.lista.twoja_podpis', zm) : t('bieznia.lista.bieznia_podpis', zm);
+    return zapamietana(u) ? t('treadmill.list.yours-caption', zm) : t('treadmill.list.treadmill-caption', zm);
   }
 
   async function polacz(u: FoundDevice) {
@@ -36,16 +36,16 @@
     if (ok) idz('main');
   }
 
-  const pusta = $derived(d.bluetoothOff ? 'bieznia.lista.bt_wylaczony' : 'bieznia.lista.brak');
+  const pusta = $derived(d.bluetoothOff ? 'treadmill.list.bt-off' : 'treadmill.list.none');
   const kroki = $derived(
-    (d.bluetoothOff ? ['krok1', 'krok2', 'krok3'] : ['krok1', 'krok2', 'krok3', 'krok4']).map((k) => `${pusta}.${k}` as Klucz),
+    (d.bluetoothOff ? ['step-1', 'step-2', 'step-3'] : ['step-1', 'step-2', 'step-3', 'step-4']).map((k) => `${pusta}.${k}` as Klucz),
   );
 </script>
 
-<Strona tytul={t('bieznia.lista.tytul')} podpis={d.scanText}>
+<Strona tytul={t('treadmill.list.title')} podpis={d.scanText}>
   <Przycisk
     wariant="glowny"
-    napis={t('bieznia.lista.szukaj_ponownie')}
+    napis={t('treadmill.list.search-again')}
     szeroki
     disabled={d.scanning}
     onclick={() => void wykonaj(api.deviceScan())}
@@ -54,7 +54,7 @@
   {#if d.scanning}
     <div class="szukam" role="status">
       <span class="kropka" aria-hidden="true"></span>
-      <span>{t('glowny.status.skanowanie.podtytul')}</span>
+      <span>{t('main.status.scanning.subtitle')}</span>
     </div>
   {:else}
     {#if bieznie.length}
@@ -72,7 +72,7 @@
         {/each}
       </ul>
     {:else}
-      <Karta tytul={t(`${pusta}.tytul` as Klucz)}>
+      <Karta tytul={t(`${pusta}.title` as Klucz)}>
         <ol class="kroki">
           {#each kroki as k (k)}
             <li>{t(k)}</li>
@@ -82,13 +82,13 @@
     {/if}
 
     {#if inne.length}
-      <h2 class="naglowek">{t('bieznia.lista.inne_naglowek')}</h2>
+      <h2 class="naglowek">{t('treadmill.list.others-heading')}</h2>
       <ul class="lista">
         {#each inne as u (u.address)}
           <li>
             <WierszListy
               tytul={nazwa(u)}
-              opis={t('bieznia.lista.inne_podpis', { sygnal: sygnal(u.rssi) })}
+              opis={t('treadmill.list.others-caption', { sygnal: sygnal(u.rssi) })}
               ikona="bluetooth"
               onclick={() => void polacz(u)}
             />
@@ -100,8 +100,8 @@
 
   <Karta>
     <Przelacznik
-      tytul={t('ustawienia.bieznia.symulator')}
-      opis={t('ustawienia.bieznia.symulator_przelacznik_opis', {
+      tytul={t('settings.treadmill.simulator')}
+      opis={t('settings.treadmill.simulator-switch-about', {
         klawisz_szybciej: stan.settings.fasterKey.label,
         klawisz_wolniej: stan.settings.slowerKey.label,
       })}

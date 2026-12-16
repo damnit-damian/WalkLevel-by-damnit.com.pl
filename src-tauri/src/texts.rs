@@ -30,22 +30,22 @@ pub fn km(value: f64) -> String {
 }
 
 /// Karta stanu bieżni (docs/texts.md 3): tytuł, podtytuł i napis przycisku stanu
-/// `glowny.status.<state>.*`. Brakujący podtytuł albo napis (czekam, ponawiam) - jak w stanie
-/// „połączono”.
+/// `main.status.<state>.*`. Brakujący podtytuł albo napis (waiting, retrying) - jak w stanie
+/// connected.
 pub fn status_texts(state: &str, vars: &[(&str, &str)]) -> (String, String, String) {
     let part = |name: &str| {
-        let key = format!("glowny.status.{state}.{name}");
+        let key = format!("main.status.{state}.{name}");
         let key = if walklevel_core::texts::has(&key) {
             key
         } else {
-            format!("glowny.status.polaczono.{name}")
+            format!("main.status.connected.{name}")
         };
         t(&key, vars)
     };
-    (part("tytul"), part("podtytul"), part("akcja"))
+    (part("title"), part("subtitle"), part("action"))
 }
 
-/// Podpowiedź pod kafelkami trybów (docs/texts.md 8.2, glowny.podpowiedz.*).
+/// Podpowiedź pod kafelkami trybów (docs/texts.md 8.2, main.hint.*).
 pub fn output_hint(
     direction: &str,
     output: &str,
@@ -62,17 +62,17 @@ pub fn output_hint(
         ("klawisz_szybciej", faster),
     ];
     let key = match direction {
-        "gamepad" => "glowny.podpowiedz.pad",
-        "keyboard" if key_stop => "glowny.podpowiedz.klawisze_stop",
-        "keyboard" => "glowny.podpowiedz.klawisze",
-        "training" => "glowny.podpowiedz.trening",
-        _ if output == "keys" => "glowny.podpowiedz.chodzenie",
-        _ => "glowny.podpowiedz.chodzenie_proba",
+        "gamepad" => "main.hint.pad",
+        "keyboard" if key_stop => "main.hint.keys-stop",
+        "keyboard" => "main.hint.keys",
+        "training" => "main.hint.training",
+        _ if output == "keys" => "main.hint.walking",
+        _ => "main.hint.walking-trial",
     };
     t(key, &keys)
 }
 
-/// Podtytuł karty sterowania (docs/texts.md 8, glowny.sterowanie.opis.*).
+/// Podtytuł karty sterowania (docs/texts.md 8, main.control.about.*).
 pub fn control_subtitle(
     direction: &str,
     belt_control: bool,
@@ -83,23 +83,23 @@ pub fn control_subtitle(
 ) -> String {
     let mut start = t(
         if belt_control {
-            "glowny.sterowanie.opis.tasma"
+            "main.control.about.belt"
         } else {
-            "glowny.sterowanie.opis.bez_tasmy"
+            "main.control.about.without-belt"
         },
         &[],
     );
     if !pad_button.is_empty() {
         start = t(
-            "glowny.sterowanie.opis.z_padem",
+            "main.control.about.with-pad",
             &[("opis", &start), ("przycisk_pada", pad_button)],
         );
     }
     let key = match direction {
-        "training" => "glowny.sterowanie.opis.trening",
-        "keyboard" => "glowny.sterowanie.opis.klawisze",
-        "gamepad" => "glowny.sterowanie.opis.pad",
-        _ => "glowny.sterowanie.opis.chodzenie",
+        "training" => "main.control.about.training",
+        "keyboard" => "main.control.about.keys",
+        "gamepad" => "main.control.about.pad",
+        _ => "main.control.about.walking",
     };
     t(
         key,
@@ -112,12 +112,12 @@ pub fn control_subtitle(
     )
 }
 
-/// Opis stanu pada (ustawienia.pad.brak / ustawienia.pad.stan).
+/// Opis stanu pada (settings.pad.none / settings.pad.state).
 pub fn pad_status(name: Option<&str>, deflection: f64, step: usize) -> String {
     match name {
-        None => t("ustawienia.pad.brak", &[]),
+        None => t("settings.pad.none", &[]),
         Some(name) => t(
-            "ustawienia.pad.stan",
+            "settings.pad.state",
             &[
                 ("pad", name),
                 ("procent", &format!("{}", (deflection * 100.0).round())),
@@ -127,13 +127,16 @@ pub fn pad_status(name: Option<&str>, deflection: f64, step: usize) -> String {
     }
 }
 
-/// Nazwa rzadkości do powiadomienia (rzadkosc.*).
+/// Nazwa rzadkości do powiadomienia (rarity.*).
 pub fn rarity_name(rarity: &str) -> String {
     let key = match rarity {
-        "rzadkie" | "epickie" | "heroiczne" | "legendarne" => rarity,
-        _ => "pospolite",
+        "rzadkie" => "rarity.rare",
+        "epickie" => "rarity.epic",
+        "heroiczne" => "rarity.heroic",
+        "legendarne" => "rarity.legendary",
+        _ => "rarity.common",
     };
-    t(&format!("rzadkosc.{key}"), &[])
+    t(key, &[])
 }
 
 /// Kolor rzadkości (odznaki.RARITY_COLORS).
@@ -233,17 +236,17 @@ mod tests {
             ("max_kmh", "6,0"),
         ];
         let states = [
-            "brak",
-            "rozlaczona",
-            "skanowanie",
-            "szukanie",
-            "laczenie",
-            "polaczono",
-            "czekam",
-            "ponawiam",
-            "bt_wylaczony",
-            "nieobslugiwane",
-            "symulator",
+            "none",
+            "disconnected",
+            "scanning",
+            "searching",
+            "connecting",
+            "connected",
+            "waiting",
+            "retrying",
+            "bt-off",
+            "unsupported",
+            "simulator",
         ];
         for state in states {
             let (title, sub, label) = status_texts(state, &vars);
@@ -252,18 +255,18 @@ mod tests {
             }
         }
         assert_eq!(
-            status_texts("polaczono", &vars),
+            status_texts("connected", &vars),
             (
                 "Połączono z KingSmith X21".to_string(),
                 "Taśma 0,5–6,0 km/h".to_string(),
                 "Rozłącz".to_string()
             )
         );
-        assert_eq!(status_texts("rozlaczona", &vars).2, "Połącz");
-        assert_eq!(status_texts("skanowanie", &vars).2, "Anuluj");
-        assert_eq!(status_texts("ponawiam", &vars).2, "Przerwij");
+        assert_eq!(status_texts("disconnected", &vars).2, "Połącz");
+        assert_eq!(status_texts("scanning", &vars).2, "Anuluj");
+        assert_eq!(status_texts("retrying", &vars).2, "Przerwij");
         assert_eq!(
-            status_texts("symulator", &vars).1,
+            status_texts("simulator", &vars).1,
             "F7 przyspiesza, F6 zwalnia. Sesje nie trafiają na konto online."
         );
     }

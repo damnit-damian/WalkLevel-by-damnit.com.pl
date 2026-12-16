@@ -62,26 +62,26 @@
 
   function szczegoly(m: ModelItem): string {
     const czesci: string[] = [];
-    if (m.generic) czesci.push(t('modele.marka_reszta'));
-    czesci.push(t('modele.zakres', { min_kmh: kmh(m.caps.speedMin), max_kmh: kmh(m.caps.speedMax) }));
-    if (m.caps.startDelayS >= 1) czesci.push(t('modele.rozruch', { sekundy: Math.round(m.caps.startDelayS) }));
-    if (m.match.length) czesci.push(t('modele.nazwy', { lista: m.match.slice(0, 3).map((n) => `${n}…`).join(', ') }));
-    czesci.push(m.source === 'wbudowany' ? t('modele.wbudowany') : t('modele.dodatkowy'));
+    if (m.generic) czesci.push(t('models.brand-others'));
+    czesci.push(t('models.range', { min_kmh: kmh(m.caps.speedMin), max_kmh: kmh(m.caps.speedMax) }));
+    if (m.caps.startDelayS >= 1) czesci.push(t('models.start-delay', { sekundy: Math.round(m.caps.startDelayS) }));
+    if (m.match.length) czesci.push(t('models.names', { lista: m.match.slice(0, 3).map((n) => `${n}…`).join(', ') }));
+    czesci.push(m.source === 'wbudowany' ? t('models.built-in') : t('models.extra'));
     return czesci.join(' · ');
   }
 </script>
 
-<Strona tytul={t('modele.tytul')}>
-  <p class="opis">{t('modele.opis')}</p>
+<Strona tytul={t('models.title')}>
+  <p class="opis">{t('models.about')}</p>
 
   <div class="akcje">
     <span class="akcja">
-      <Przycisk napis={t('modele.dodaj')} title={t('modele.dodaj_podpowiedz')} szeroki disabled={addingFile} onclick={addFile} />
+      <Przycisk napis={t('models.add')} title={t('models.add-hint')} szeroki disabled={addingFile} onclick={addFile} />
     </span>
     <span class="akcja">
       <Przycisk
         wariant="glowny"
-        napis={t('modele.sprawdz')}
+        napis={t('models.check')}
         szeroki
         disabled={stan.models.busy || fetching}
         onclick={fetchModels}
@@ -96,13 +96,13 @@
         {#each g.modele as m (m.id)}
           <li class="model">
             <span class="tekst">
-              <span class="nazwa dane">{m.mine ? t('modele.twoja', { model: m.name }) : m.name}</span>
+              <span class="nazwa dane">{m.mine ? t('models.yours', { model: m.name }) : m.name}</span>
               <span class="szczegoly dane">{szczegoly(m)}</span>
             </span>
             {#if m.removable}
               <Przycisk
-                napis={t('modele.usun')}
-                etykieta={t('modele.usun_dostepnosc', { model: m.name })}
+                napis={t('models.remove')}
+                etykieta={t('models.remove-aria', { model: m.name })}
                 onclick={() => void wykonaj(api.modelsRemove(m.id))}
               />
             {/if}

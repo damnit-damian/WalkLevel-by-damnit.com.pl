@@ -16,7 +16,7 @@
   const osoba = $derived(stan.people.people.find((o) => o.id === stan.people.activePersonId));
   const profil = $derived(osoba?.profiles.find((p) => p.id === stan.people.activeProfileId));
   const wiele = $derived(!!osoba && osoba.profiles.length > 1 && stan.settings.showProfileSwitch);
-  const nazwa = $derived(profil ? t('glowny.sterowanie.profil', { profil: profil.name }) : t('glowny.sterowanie.bez_profilu'));
+  const nazwa = $derived(profil ? t('main.control.profile', { profil: profil.name }) : t('main.control.no-profile'));
   const ikona = $derived(profil?.icon ?? { color: stan.statics.defaultColor, glyph: stan.statics.defaultGlyph, url: null });
   const pozycje = $derived(
     (osoba?.profiles ?? []).map((p) => ({ id: p.id, tytul: p.name, aktywna: p.id === stan.people.activeProfileId })),
@@ -40,7 +40,7 @@
           bind:this={wyzwalacz}
           aria-haspopup="dialog"
           aria-expanded={listaOtwarta}
-          aria-label={t('glowny.sterowanie.profil_dostepnosc', { profil: nazwa })}
+          aria-label={t('main.control.profile-aria', { profil: nazwa })}
           title={nazwa}
           onclick={(e) => {
             zKlawiatury = e.detail === 0;
@@ -57,8 +57,8 @@
         <button
           type="button"
           class="klawisz-kapsel"
-          aria-label={t('glowny.sterowanie.klawisz_dostepnosc', { klawisz_wlaczania: stan.control.toggleLabel })}
-          title={t('glowny.sterowanie.klawisz_podpowiedz')}
+          aria-label={t('main.control.key-aria', { klawisz_wlaczania: stan.control.toggleLabel })}
+          title={t('main.control.key-hint')}
           onclick={() => idz('settings', { kategoria: 'sterowanie' })}
         >{stan.control.toggleLabel}</button>
         <span class="podtytul jedna-linia" title={stan.control.subtitle}>{stan.control.subtitle}</span>
@@ -66,7 +66,7 @@
     </div>
     <Przelacznik
       wlaczony={stan.control.enabled}
-      etykieta={t('glowny.sterowanie.przelacznik')}
+      etykieta={t('main.control.switch')}
       bezFokusuPoKliknieciu
       onzmiana={(on, zKlawiatury) => succeeded(api.controlSet(on, zKlawiatury))}
     />
@@ -83,9 +83,9 @@
   <ListaRozwijana
     bind:otwarta={listaOtwarta}
     {wyzwalacz}
-    etykieta={t('glowny.sterowanie.lista')}
+    etykieta={t('main.control.list')}
     {pozycje}
-    linki={[{ tytul: t('glowny.sterowanie.zarzadzaj'), ikona: 'ustawienia', onclick: () => idz('settings', { kategoria: 'sterowanie' }) }]}
+    linki={[{ tytul: t('main.control.manage'), ikona: 'ustawienia', onclick: () => idz('settings', { kategoria: 'sterowanie' }) }]}
     fokusPoZamknieciu={zKlawiatury}
     onwybierz={(id, klawiatura) => id !== stan.people.activeProfileId && wykonaj(api.profileSwitch(id, 'main', klawiatura))}
   >

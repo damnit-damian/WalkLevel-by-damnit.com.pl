@@ -4,7 +4,7 @@
   // Kolor niesie tylko odznaka, jej napis i pasek postępu (kolory danych, design.md 3).
   import OdznakaRzadkosci from '../../lib/ui/rarity-badge.svelte';
   import PasekXP from '../../lib/ui/xp-bar.svelte';
-  import { t } from '../../lib/texts';
+  import { rarityName, t } from '../../lib/texts';
   import { liczba } from '../../lib/format';
   import { kiedy, podpisPostepu, type Pozycja } from './achievement-progress';
 
@@ -22,22 +22,22 @@
 
   const a = $derived(pozycja.a);
   const p = $derived(pozycja.p);
-  const rzadkosc = $derived(t(`rzadkosc.${a.rarity}`));
+  const rzadkosc = $derived(rarityName(a.rarity));
   const postep = $derived(pozycja.zdobyte ? '' : podpisPostepu(a, p));
   const stopka = $derived(
     [
-      pozycja.zdobyte && p.earnedAt ? t('poziomy.osiagniecie.zdobyte', { kiedy: kiedy(p.earnedAt, teraz) }) : '',
-      t('poziomy.osiagniecie.xp', { xp: liczba(xp) }),
-      procent === undefined ? '' : t('osiagniecia.procent_graczy', { procent: liczba(procent, procent < 10 ? 1 : 0) }),
+      pozycja.zdobyte && p.earnedAt ? t('leveling.achievement.earned', { kiedy: kiedy(p.earnedAt, teraz) }) : '',
+      t('leveling.achievement.xp', { xp: liczba(xp) }),
+      procent === undefined ? '' : t('achievements.player-percent', { procent: liczba(procent, procent < 10 ? 1 : 0) }),
     ]
       .filter(Boolean)
       .join(' · '),
   );
   const dostepnosc = $derived(
-    t('osiagniecia.dostepnosc', {
+    t('achievements.aria', {
       nazwa: a.name,
       rzadkosc,
-      stan: pozycja.zdobyte ? t('osiagniecia.zdobyte') : t('poziomy.osiagniecie.do_zdobycia'),
+      stan: pozycja.zdobyte ? t('achievements.earned') : t('leveling.achievement.to-earn'),
       warunek: a.condition,
     }),
   );

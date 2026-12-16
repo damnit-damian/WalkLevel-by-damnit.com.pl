@@ -35,24 +35,24 @@
       <Pole
         typ="search"
         bind:wartosc={szukaj}
-        etykietaDostepna={t('osoby_online.szukaj_pole')}
-        podpowiedz={t('osoby_online.szukaj_pole')}
+        etykietaDostepna={t('online-people.search-field')}
+        podpowiedz={t('online-people.search-field')}
         maxlength={stan.statics.account.nameMax}
         onenter={() => wyszukaj()}
       />
     </div>
-    <Przycisk napis={t('osoby_online.szukaj')} disabled={stan.account.busy.includes('loadPeople')} onclick={() => wyszukaj()} />
+    <Przycisk napis={t('online-people.search')} disabled={stan.account.busy.includes('loadPeople')} onclick={() => wyszukaj()} />
   </div>
 
   <Karta
-    tytul={t('osoby_online.tytul')}
-    podpis={stronicowanie ? t('osoby_online.strona', { liczba: strona }) : ''}
+    tytul={t('online-people.title')}
+    podpis={stronicowanie ? t('online-people.page', { liczba: strona }) : ''}
     podpisZPrawej
   >
     {#if online.people === null}
-      <p class="wyciszony">{online.loading.includes('people') ? t('online.laduje') : '–'}</p>
+      <p class="wyciszony">{online.loading.includes('people') ? t('online.loading') : '–'}</p>
     {:else if online.people.people.length === 0}
-      <p class="wyciszony">{online.peopleQuery.search ? t('osoby_online.pusto') : t('osoby_online.pusto_lista')}</p>
+      <p class="wyciszony">{online.peopleQuery.search ? t('online-people.empty') : t('online-people.empty-list')}</p>
     {:else}
       <ul class="lista">
         {#each online.people.people as o (o.id)}
@@ -61,16 +61,16 @@
             {#snippet opis()}
               <span class="linia">
                 {o.place
-                  ? t('osoby_online.wiersz', { kroki: o.weekSteps, liczba: o.place }).replace(/(\d)\. /, '$1. ')
-                  : t('osoby_online.wiersz_bez_miejsca', { kroki: o.weekSteps })}
+                  ? t('online-people.row', { kroki: o.weekSteps, liczba: o.place }).replace(/(\d)\. /, '$1. ')
+                  : t('online-people.row-no-place', { kroki: o.weekSteps })}
               </span>
-              {#if o.friend}<span class="linia">{t('profil_online.znajomy')}</span>{/if}
+              {#if o.friend}<span class="linia">{t('online-profile.friend')}</span>{/if}
             {/snippet}
             {#snippet koniec()}
               {#if !o.friend && !ja}
                 <Przycisk
-                  napisy={[t('osoby_online.zapros'), t('osoby_online.wyslano')]}
-                  napis={zaproszeni.has(o.id) ? t('osoby_online.wyslano') : t('osoby_online.zapros')}
+                  napisy={[t('online-people.invite'), t('online-people.sent')]}
+                  napis={zaproszeni.has(o.id) ? t('online-people.sent') : t('online-people.invite')}
                   disabled={zaproszeni.has(o.id) || stan.account.busy.includes('invite')}
                   onclick={() => zapros(o.id)}
                 />
@@ -82,13 +82,13 @@
     {/if}
     {#if stronicowanie && online.people}
       <div class="strony">
-        <Przycisk napis={t('osoby_online.poprzednie')} disabled={online.people.page <= 1} onclick={() => wyszukaj(strona - 1)} />
-        <Przycisk napis={t('osoby_online.nastepne')} disabled={!online.people.hasNext} onclick={() => wyszukaj(strona + 1)} />
+        <Przycisk napis={t('online-people.previous')} disabled={online.people.page <= 1} onclick={() => wyszukaj(strona - 1)} />
+        <Przycisk napis={t('online-people.next')} disabled={!online.people.hasNext} onclick={() => wyszukaj(strona + 1)} />
       </div>
     {/if}
   </Karta>
 
-  <p class="opis">{t('osoby_online.opis')}</p>
+  <p class="opis">{t('online-people.about')}</p>
 </div>
 
 <style>

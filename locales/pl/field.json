@@ -1,0 +1,31 @@
+{
+  "@@locale": "pl",
+  "field.less": "{nazwa}: mniej",
+  "@field.less": {
+    "description": "Dostępność.",
+    "placeholders": {
+      "nazwa": {}
+    }
+  },
+  "field.more": "{nazwa}: więcej",
+  "@field.more": {
+    "placeholders": {
+      "nazwa": {}
+    }
+  },
+  "field.type": "{nazwa}: wpisz wartość",
+  "@field.type": {
+    "placeholders": {
+      "nazwa": {}
+    }
+  },
+  "field.type-hint": "Kliknij i wpisz wartość, np. 2,3",
+  "field.kmh": "{kmh} km/h",
+  "@field.kmh": {
+    "placeholders": {
+      "kmh": {
+        "description": "prędkość, zakres prędkości"
+      }
+    }
+  }
+}

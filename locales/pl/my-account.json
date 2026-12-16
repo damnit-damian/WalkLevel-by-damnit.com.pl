@@ -1,0 +1,105 @@
+{
+  "@@locale": "pl",
+  "my-account.results.title": "Moje wyniki na koncie",
+  "my-account.results.upload": "Wysyłaj moje sesje",
+  "my-account.results.upload-about": "Co 2 minuty i po każdej sesji.",
+  "my-account.results.who": "Kto widzi moje sesje",
+  "my-account.visibility.me": "Tylko ja",
+  "my-account.visibility.friends": "Znajomi",
+  "my-account.visibility.everyone": "Wszyscy",
+  "my-account.results.one-session": "Pojedynczą sesję ukryjesz w Historia kroków > szczegóły sesji. Zostanie wtedy tylko na tym komputerze.",
+  "@my-account.results.one-session": {
+    "description": "Pełna ścieżka."
+  },
+  "my-account.send-now": "Wyślij teraz",
+  "my-account.profile.title": "Mój profil oczami innych",
+  "my-account.profile.label": "Profil",
+  "my-account.profile.nickname": "Pseudonim",
+  "my-account.profile.save": "Zapisz pseudonim",
+  "my-account.profile.saved": "Zapisano.",
+  "my-account.profile.list": "Kto widzi mój profil",
+  "my-account.profile.list-aria": "Widoczność profilu",
+  "my-account.profile.hidden": "Nikt",
+  "@my-account.profile.hidden": {
+    "description": "Opcje: Nikt / Znajomi / Wszyscy (dziś Ukryty / Znajomi / Wszyscy)."
+  },
+  "my-account.games.who": "Kto widzi wyniki w poszczególnych grach",
+  "my-account.games.who-aria": "Kto widzi podział na gry",
+  "my-account.games.about": "Inni widzą sumę kroków, a po kliknięciu także wyniki w poszczególnych grach. Pojedynczą grę ukryjesz w Ustawienia > Gry i sterowanie > Profile gier > (profil) > Pokazuj tę grę na koncie online.",
+  "my-account.password.title": "Hasło",
+  "my-account.password.current": "Obecne hasło",
+  "my-account.password.new": "Nowe hasło",
+  "my-account.password.new-2": "Powtórz nowe hasło",
+  "my-account.password.change": "Zmień hasło",
+  "my-account.password.mismatch": "Nowe hasła się różnią. Wpisz to samo w obu polach.",
+  "my-account.password.about": "Po zmianie hasła inne komputery zostaną wylogowane.",
+  "my-account.password.changed": "Zmieniono hasło. Inne komputery zostały wylogowane.",
+  "my-account.account.title": "Konto",
+  "my-account.account.remember": "Zapamiętaj logowanie",
+  "my-account.account.remember-off": "Gdy wyłączone, zamknięcie WalkLevel wyloguje z konta.",
+  "my-account.account.download": "Pobierz moje dane z serwera",
+  "my-account.account.downloading": "Pobieram dane do {plik}…",
+  "@my-account.account.downloading": {
+    "placeholders": {
+      "plik": {
+        "description": "nazwa pliku, ścieżka folderu"
+      }
+    }
+  },
+  "my-account.account.downloaded": "Zapisano Twoje dane z serwera w pliku {plik}.",
+  "@my-account.account.downloaded": {
+    "placeholders": {
+      "plik": {
+        "description": "nazwa pliku, ścieżka folderu"
+      }
+    }
+  },
+  "my-account.account.sign-out": "Wyloguj się",
+  "my-account.account.remove-about": "Usunięcie konta kasuje je z serwera razem z wynikami i znajomymi. Wyniki na tym komputerze zostaną. Wpisz hasło i przytrzymaj przycisk.",
+  "my-account.account.remove-password": "Hasło",
+  "my-account.account.remove": "Usuń konto",
+  "@my-account.account.remove": {
+    "description": "Przycisk z przytrzymaniem."
+  },
+  "my-account.account.remove-no-password": "Wpisz hasło, żeby usunąć konto.",
+  "my-account.sent": "Wysłano {liczba} {liczba, plural, one {sesję} few {sesje} many {sesji} other {sesje}}.",
+  "@my-account.sent": {
+    "description": "Toast po „Wyślij teraz”.",
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "my-account.sent-nothing": "Wszystkie sesje są już na serwerze.",
+  "@my-account.sent-nothing": {
+    "description": "Toast po „Wyślij teraz”, gdy nie było czego wysłać."
+  },
+  "my-account.pending": "Na wysłanie {liczba, plural, one {czeka} few {czekają} many {czeka} other {czekają}} {liczba} {liczba, plural, one {sesja} few {sesje} many {sesji} other {sesje}}.",
+  "@my-account.pending": {
+    "description": "Pod „Wyślij teraz”, gdy coś czeka.",
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      }
+    }
+  },
+  "my-account.account.address": "Adres e-mail: {email}",
+  "@my-account.account.address": {
+    "description": "Karta Konto w zakładce Moje konto.",
+    "placeholders": {
+      "email": {
+        "description": "dane konta online"
+      }
+    }
+  },
+  "my-account.account.terms-version": "Zaakceptowany regulamin: wersja z {data}.",
+  "@my-account.account.terms-version": {
+    "description": "Karta Konto, obok linku do regulaminu.",
+    "placeholders": {
+      "data": {
+        "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
+      }
+    }
+  }
+}

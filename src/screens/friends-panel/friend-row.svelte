@@ -43,29 +43,29 @@
   });
   const kmh = $derived(f.live ? liczba(f.live.kmh, 1) : '');
   // „World of Warcraft · 3,4 km/h”: nazwa gry pogrubiona (wzór z texts.md, podział po znaczniku)
-  const [przedGra, poGrze] = t('panel.gra', { gra: '{GRA}', kmh: '{KMH}' }).split('{GRA}');
+  const [przedGra, poGrze] = t('panel.game', { gra: '{GRA}', kmh: '{KMH}' }).split('{GRA}');
   const czynnosc = $derived.by(() => {
     if (!f.live) return '';
-    if (f.live.mode === 'trening') return t('panel.trening', { kmh });
-    if (f.live.mode === 'gra') return f.live.game ? t('panel.gra', { gra: f.live.game, kmh }) : t('panel.w_grze', { kmh });
-    return t('panel.chodzi', { kmh });
+    if (f.live.mode === 'trening') return t('panel.training', { kmh });
+    if (f.live.mode === 'gra') return f.live.game ? t('panel.game', { gra: f.live.game, kmh }) : t('panel.in-game', { kmh });
+    return t('panel.walking-pace', { kmh });
   });
   // „dziś 3 200 kroków · tydzień 31 240”, gdy serwer podał dzisiejsze kroki (> 0)
   const tydzien = $derived(
     f.today && f.today.steps > 0
-      ? t('panel.dzis_tydzien', { dzis: f.today.steps, tydzien: f.week.steps })
-      : t('panel.tydzien', { kroki: f.week.steps }),
+      ? t('panel.today-week', { dzis: f.today.steps, tydzien: f.week.steps })
+      : t('panel.week', { kroki: f.week.steps }),
   );
   const licznik = $derived(
     f.live && zywo.zSesji !== null
-      ? t('panel.xp_sesja', { xp: liczba(zywo.zSesji) })
+      ? t('panel.xp-session', { xp: liczba(zywo.zSesji) })
       : postep === null
         ? ''
-        : t('panel.xp_procent', { procent: Math.floor(postep * 100) }),
+        : t('panel.xp-percent', { procent: Math.floor(postep * 100) }),
   );
   const podpowiedz = $derived(
     [
-      poziom === null ? `${f.name} · ${t('online.poziom_ukryty')}` : t('panel.osoba', { pseudonim: f.name, poziom, ranga: ranga?.name ?? '' }),
+      poziom === null ? `${f.name} · ${t('online.level-hidden')}` : t('panel.person', { pseudonim: f.name, poziom, ranga: ranga?.name ?? '' }),
       czynnosc,
     ]
       .filter(Boolean)
@@ -75,9 +75,9 @@
   // collapsed strip: walking - "Ola · idzie teraz · World of Warcraft · 3,4 km/h" (as far as the
   // server tells), otherwise "Ola · w tym tygodniu 31 240 kroków"
   const stripTitle = $derived.by(() => {
-    if (!f.live) return t('panel.pasek_tydzien', { pseudonim: f.name, kroki: f.week.steps });
-    const activity = f.live.mode === null ? t('pole.kmh', { kmh }) : czynnosc;
-    return `${t('panel.pasek_idzie', { pseudonim: f.name })} · ${activity}`;
+    if (!f.live) return t('panel.bar-week', { pseudonim: f.name, kroki: f.week.steps });
+    const activity = f.live.mode === null ? t('field.kmh', { kmh }) : czynnosc;
+    return `${t('panel.bar-walking', { pseudonim: f.name })} · ${activity}`;
   });
 
   function menu(e: MouseEvent) {
@@ -100,13 +100,13 @@
 >
   <span class="odznaka">
     {#if poziom === null}
-      <InitialAvatar name={f.name} label={waski ? undefined : t('online.poziom_ukryty')} />
+      <InitialAvatar name={f.name} label={waski ? undefined : t('online.level-hidden')} />
     {:else}
       <OdznakaRzadkosci
         rzadkosc={rzadkoscPoziomu(poziom)}
         liczba={poziom}
         rozmiar={34}
-        etykieta={t('poziomy.ranga_dostepnosc', { poziom, ranga: ranga?.name ?? '' })}
+        etykieta={t('leveling.rank-aria', { poziom, ranga: ranga?.name ?? '' })}
       />
     {/if}
     {#if waski && f.live}<span class="status-dot" aria-hidden="true"></span>{/if}
@@ -136,7 +136,7 @@
             wartosc={postep}
             wysokosc={8}
             odcinki={0}
-            opis={t('panel.xp_dostepnosc', { xp: liczba(zywo.xp), procent: Math.floor(postep * 100), nastepny: (poziom ?? 1) + 1 })}
+            opis={t('panel.xp-aria', { xp: liczba(zywo.xp), procent: Math.floor(postep * 100), nastepny: (poziom ?? 1) + 1 })}
           />
           <span class="licznik liczba" class:idzie={!!f.live}>{licznik}</span>
         </span>

@@ -25,10 +25,10 @@
   const naglowek = $derived(
     tytulIPodpis(
       ranking?.scope === 'poziom'
-        ? t('ranking.tytul.poziomy')
+        ? t('ranking.title.levels')
         : ranking?.scope === 'razem'
-          ? t('ranking.tytul.kroki_zawsze')
-          : t('ranking.tytul.kroki'),
+          ? t('ranking.title.steps-all-time')
+          : t('ranking.title.steps'),
     ),
   );
 
@@ -42,22 +42,22 @@
 
 <div class="zakladka">
   <Segmentowy
-    etykieta={t('ranking.zakres')}
+    etykieta={t('ranking.range')}
     wartosc={zakres}
     onzmiana={zmien}
     opcje={[
-      { wartosc: 'tydzien', napis: t('ranking.zakres.tydzien') },
-      { wartosc: 'miesiac', napis: t('ranking.zakres.miesiac') },
-      { wartosc: 'razem', napis: t('ranking.zakres.zawsze') },
-      { wartosc: 'poziom', napis: t('ranking.zakres.poziomy') },
+      { wartosc: 'tydzien', napis: t('ranking.range.week') },
+      { wartosc: 'miesiac', napis: t('ranking.range.month') },
+      { wartosc: 'razem', napis: t('ranking.range.all-time') },
+      { wartosc: 'poziom', napis: t('ranking.range.levels') },
     ]}
   />
 
   <Karta tytul={naglowek.tytul} podpis={naglowek.podpis}>
     {#if ranking === null}
-      <p class="wyciszony">{stan.online.loading.includes('ranking') ? t('online.laduje') : '–'}</p>
+      <p class="wyciszony">{stan.online.loading.includes('ranking') ? t('online.loading') : '–'}</p>
     {:else if ranking.rows.length === 0}
-      <p class="wyciszony" class:czeka>{t('ranking.pusto')}</p>
+      <p class="wyciszony" class:czeka>{t('ranking.empty')}</p>
     {:else}
       <ol class="lista" class:czeka aria-busy={czeka}>
         {#each ranking.rows as w (w.id || `${w.place}-${w.name}`)}
@@ -65,12 +65,12 @@
           <WierszOsoby nazwa={w.name} poziom={w.level} miejsce={w.place} ja={w.me} onotworz={id ? () => onotworz(id) : undefined}>
             {#snippet koniec()}
               {#if ranking.scope === 'poziom'}
-                <Statystyki liczba={t('ranking.wiersz.km', { km: liczba(w.distanceKm) })} jednostka="" dol={t('ranking.wiersz.lacznie')} />
+                <Statystyki liczba={t('ranking.row.km', { km: liczba(w.distanceKm) })} jednostka="" dol={t('ranking.row.total')} />
               {:else}
                 <Statystyki
                   liczba={liczba(w.steps)}
-                  jednostka={t('ranking.wiersz.kroki_slowo', { kroki: w.steps })}
-                  dol={t('ranking.wiersz.km', { km: km1(w.distanceKm) })}
+                  jednostka={t('ranking.row.steps-word', { kroki: w.steps })}
+                  dol={t('ranking.row.km', { km: km1(w.distanceKm) })}
                 />
               {/if}
             {/snippet}
@@ -80,7 +80,7 @@
     {/if}
   </Karta>
 
-  <p class="opis">{zakres === 'poziom' ? t('ranking.opis.poziomy') : t('ranking.opis.zasady')}</p>
+  <p class="opis">{zakres === 'poziom' ? t('ranking.about.levels') : t('ranking.about.rules')}</p>
 </div>
 
 <style>

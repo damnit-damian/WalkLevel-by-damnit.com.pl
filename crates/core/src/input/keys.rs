@@ -320,37 +320,33 @@ const NAMES: &[((u16, bool), &str)] = &[
 /// Esc: anulowanie wyboru, F12: debuger Windows, Print Screen (wartości: klucze powodów
 /// w docs/texts.md). Klawisze szybciej/wolniej (domyślnie F7/F6) sprawdza [`problem_with`].
 const RESERVED: &[((u16, bool), &str)] = &[
-    ((0x01, false), "klawisz.powod.esc"),
-    ((0x58, false), "klawisz.powod.f12"),
-    ((0x37, true), "klawisz.powod.printscreen"),
+    ((0x01, false), "key.reason.esc"),
+    ((0x58, false), "key.reason.f12"),
+    ((0x37, true), "key.reason.print-screen"),
 ];
 
 /// Kombinacje zajęte przez Windows, gry i nakładki: (modyfikatory, scan) -> klucz powodu.
 const TAKEN_COMBOS: &[(&[Mod], u16, &str)] = &[
-    (&[Mod::Alt], 0x0F, "klawisz.powod.alt_tab"),
-    (&[Mod::Alt], 0x3E, "klawisz.powod.alt_f4"),
-    (&[Mod::Alt], 0x01, "klawisz.powod.alt_esc"),
-    (&[Mod::Alt], 0x39, "klawisz.powod.alt_spacja"),
-    (&[Mod::Alt], 0x1C, "klawisz.powod.alt_enter"),
-    (&[Mod::Alt], 0x2C, "klawisz.powod.alt_z"),
-    (&[Mod::Alt], 0x3B, "klawisz.powod.alt_f1"),
-    (&[Mod::Alt], 0x43, "klawisz.powod.alt_f9"),
-    (&[Mod::Alt], 0x44, "klawisz.powod.alt_f10"),
-    (&[Mod::Shift], 0x0F, "klawisz.powod.shift_tab"),
-    (&[Mod::Ctrl], 0x01, "klawisz.powod.ctrl_esc"),
-    (
-        &[Mod::Ctrl, Mod::Shift],
-        0x01,
-        "klawisz.powod.ctrl_shift_esc",
-    ),
-    (&[Mod::Ctrl, Mod::Alt], 0x53, "klawisz.powod.ctrl_alt_del"),
-    (&[Mod::Ctrl], 0x2E, "klawisz.powod.ctrl_c"),
-    (&[Mod::Ctrl], 0x2F, "klawisz.powod.ctrl_v"),
-    (&[Mod::Ctrl], 0x2D, "klawisz.powod.ctrl_x"),
-    (&[Mod::Ctrl], 0x2C, "klawisz.powod.ctrl_z"),
-    (&[Mod::Ctrl], 0x15, "klawisz.powod.ctrl_y"),
-    (&[Mod::Ctrl], 0x1E, "klawisz.powod.ctrl_a"),
-    (&[Mod::Ctrl], 0x1F, "klawisz.powod.ctrl_s"),
+    (&[Mod::Alt], 0x0F, "key.reason.alt-tab"),
+    (&[Mod::Alt], 0x3E, "key.reason.alt-f4"),
+    (&[Mod::Alt], 0x01, "key.reason.alt-esc"),
+    (&[Mod::Alt], 0x39, "key.reason.alt-space"),
+    (&[Mod::Alt], 0x1C, "key.reason.alt-enter"),
+    (&[Mod::Alt], 0x2C, "key.reason.alt-z"),
+    (&[Mod::Alt], 0x3B, "key.reason.alt-f1"),
+    (&[Mod::Alt], 0x43, "key.reason.alt-f9"),
+    (&[Mod::Alt], 0x44, "key.reason.alt-f10"),
+    (&[Mod::Shift], 0x0F, "key.reason.shift-tab"),
+    (&[Mod::Ctrl], 0x01, "key.reason.ctrl-esc"),
+    (&[Mod::Ctrl, Mod::Shift], 0x01, "key.reason.ctrl-shift-esc"),
+    (&[Mod::Ctrl, Mod::Alt], 0x53, "key.reason.ctrl-alt-del"),
+    (&[Mod::Ctrl], 0x2E, "key.reason.ctrl-c"),
+    (&[Mod::Ctrl], 0x2F, "key.reason.ctrl-v"),
+    (&[Mod::Ctrl], 0x2D, "key.reason.ctrl-x"),
+    (&[Mod::Ctrl], 0x2C, "key.reason.ctrl-z"),
+    (&[Mod::Ctrl], 0x15, "key.reason.ctrl-y"),
+    (&[Mod::Ctrl], 0x1E, "key.reason.ctrl-a"),
+    (&[Mod::Ctrl], 0x1F, "key.reason.ctrl-s"),
 ];
 
 /// Litery, z których AltGr (= Ctrl+Alt) robi polskie znaki: ą ć ę ł ń ó ś ź ż.
@@ -385,26 +381,26 @@ pub fn polish_name(scan: u16, extended: bool) -> Option<&'static str> {
 /// Czy kombinacja nie koliduje z Windows, grami albo pisaniem. None = w porządku.
 pub fn combo_problem(key: &Key) -> Option<String> {
     if key.mods.contains(&Mod::Win) {
-        return Some(t("klawisz.blad.win", &[]));
+        return Some(t("key.error.win", &[]));
     }
     if key.mods.is_empty() {
         return None;
     }
     if MODIFIER_SCANS.contains(&(key.scan, key.extended)) {
-        return Some(t("klawisz.blad.pojedynczy", &[]));
+        return Some(t("key.error.single", &[]));
     }
     let taken = TAKEN_COMBOS
         .iter()
         .find(|(mods, scan, _)| *mods == key.mods.as_slice() && *scan == key.scan);
     if let Some((_, _, reason)) = taken {
-        return Some(t("klawisz.blad.zajety", &[("powod", &t(reason, &[]))]));
+        return Some(t("key.error.taken", &[("powod", &t(reason, &[]))]));
     }
     let only_ctrl_alt = order_mods(key.mods.iter().copied()) == [Mod::Ctrl, Mod::Alt];
     if only_ctrl_alt && ALTGR_LETTERS.contains(&key.scan) && !key.extended {
-        return Some(t("klawisz.blad.altgr", &[("klawisz", &key.label())]));
+        return Some(t("key.error.altgr", &[("klawisz", &key.label())]));
     }
     if key.mods == [Mod::Shift] && is_typing_key(key.scan) && !key.extended {
-        return Some(t("klawisz.blad.shift_litera", &[]));
+        return Some(t("key.error.shift-letter", &[]));
     }
     None
 }
@@ -420,7 +416,7 @@ pub fn key_from_native(native_scan: u32, fallback_name: &str, vk: i64) -> Option
     let name = match polish_name(scan, extended) {
         Some(n) => n.to_string(),
         None if !fallback_name.trim().is_empty() => fallback_name.trim().to_string(),
-        None => t("klawisz.kod", &[("liczba", &format!("{scan:#04x}"))]),
+        None => t("key.code", &[("liczba", &format!("{scan:#04x}"))]),
     };
     Some(Key::new(scan, extended, &name, vk))
 }
@@ -448,13 +444,10 @@ pub fn problem_with(
 ) -> Option<String> {
     for key in [walk, run, toggle] {
         let reason = if key.same_key(slower) {
-            t(
-                "klawisz.powod.wolniej",
-                &[("klawisz_wolniej", &slower.label())],
-            )
+            t("key.reason.slower", &[("klawisz_wolniej", &slower.label())])
         } else if key.same_key(faster) {
             t(
-                "klawisz.powod.szybciej",
+                "key.reason.faster",
                 &[("klawisz_szybciej", &faster.label())],
             )
         } else if let Some(reason) = lookup(RESERVED, (key.scan, key.extended)) {
@@ -462,20 +455,20 @@ pub fn problem_with(
         } else {
             continue;
         };
-        return Some(t("klawisz.blad.ogolny", &[("powod", &reason)]));
+        return Some(t("key.error.generic", &[("powod", &reason)]));
     }
     if walk.same_key(run) {
-        return Some(t("klawisz.blad.te_same", &[]));
+        return Some(t("key.error.same", &[]));
     }
     if toggle.same_key(walk) || toggle.same_key(run) {
         // aplikacja sama naciska klawisze chodu i biegu - skrót wyłączałby sam siebie
-        return Some(t("klawisz.blad.wlaczanie_koliduje", &[]));
+        return Some(t("key.error.toggle-collides", &[]));
     }
     if toggle.vk == 0 {
-        return Some(t("klawisz.blad.wlaczanie_niedozwolony", &[]));
+        return Some(t("key.error.toggle-forbidden", &[]));
     }
     if !walk.mods.is_empty() || !run.mods.is_empty() {
-        return Some(t("klawisz.blad.chod_z_modyfikatorem", &[]));
+        return Some(t("key.error.walk-with-modifier", &[]));
     }
     combo_problem(toggle)
 }
@@ -491,11 +484,11 @@ pub fn speed_problem(
 ) -> Option<String> {
     for key in [faster, slower] {
         if let Some(reason) = lookup(RESERVED, (key.scan, key.extended)) {
-            return Some(t("klawisz.blad.ogolny", &[("powod", &t(reason, &[]))]));
+            return Some(t("key.error.generic", &[("powod", &t(reason, &[]))]));
         }
     }
     if faster.same_key(slower) {
-        return Some(t("klawisz.blad.tempo_te_same", &[]));
+        return Some(t("key.error.pace-same", &[]));
     }
     let taken = [walk, run, toggle];
     if taken
@@ -503,10 +496,10 @@ pub fn speed_problem(
         .any(|k| k.same_key(faster) || k.same_key(slower))
     {
         // naciśnięcie chodu (robi to też sama aplikacja) albo włączania zmieniałoby prędkość
-        return Some(t("klawisz.blad.tempo_koliduje", &[]));
+        return Some(t("key.error.pace-collides", &[]));
     }
     if faster.vk == 0 || slower.vk == 0 {
-        return Some(t("klawisz.blad.tempo_niedozwolony", &[]));
+        return Some(t("key.error.pace-forbidden", &[]));
     }
     combo_problem(faster).or_else(|| combo_problem(slower))
 }

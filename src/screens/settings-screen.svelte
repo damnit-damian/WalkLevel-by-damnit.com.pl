@@ -33,14 +33,14 @@
     opis: Klucz;
   }
   const KATEGORIE: OpisKategorii[] = [
-    { klucz: 'osoby', ikona: 'konto', nazwa: 'ustawienia.kat.osoby.nazwa', opis: 'ustawienia.kat.osoby.opis' },
-    { klucz: 'sterowanie', ikona: 'pad', nazwa: 'ustawienia.kat.sterowanie.nazwa', opis: 'ustawienia.kat.sterowanie.opis' },
-    { klucz: 'bieznia', ikona: 'bieznia', nazwa: 'ustawienia.kat.bieznia.nazwa', opis: 'ustawienia.kat.bieznia.opis' },
-    { klucz: 'poziomy', ikona: 'gwiazda', nazwa: 'ustawienia.kat.poziomy.nazwa', opis: 'ustawienia.kat.poziomy.opis' },
-    { klucz: 'wyglad', ikona: 'wyglad', nazwa: 'ustawienia.kat.wyglad.nazwa', opis: 'ustawienia.kat.wyglad.opis' },
+    { klucz: 'osoby', ikona: 'konto', nazwa: 'settings.category.people.name', opis: 'settings.category.people.about' },
+    { klucz: 'sterowanie', ikona: 'pad', nazwa: 'settings.category.control.name', opis: 'settings.category.control.about' },
+    { klucz: 'bieznia', ikona: 'bieznia', nazwa: 'settings.category.treadmill.name', opis: 'settings.category.treadmill.about' },
+    { klucz: 'poziomy', ikona: 'gwiazda', nazwa: 'settings.category.levels.name', opis: 'settings.category.levels.about' },
+    { klucz: 'wyglad', ikona: 'wyglad', nazwa: 'settings.category.appearance.name', opis: 'settings.category.appearance.about' },
     { klucz: 'jezyk', ikona: 'jezyk', nazwa: 'language.category.name', opis: 'language.category.about' },
-    { klucz: 'dane', ikona: 'dane', nazwa: 'ustawienia.kat.dane.nazwa', opis: 'ustawienia.kat.dane.opis' },
-    { klucz: 'pomoc', ikona: 'pomoc', nazwa: 'ustawienia.kat.pomoc.nazwa', opis: 'ustawienia.kat.pomoc.opis' },
+    { klucz: 'dane', ikona: 'dane', nazwa: 'settings.category.data.name', opis: 'settings.category.data.about' },
+    { klucz: 'pomoc', ikona: 'pomoc', nazwa: 'settings.category.help.name', opis: 'settings.category.help.about' },
   ];
 
   /**
@@ -73,15 +73,15 @@
   const osoba = $derived(stan.people.people.find((o) => o.id === stan.people.activePersonId));
   const profil = $derived(osoba?.profiles.find((p) => p.id === stan.people.activeProfileId));
   const motyw = $derived.by(() => {
-    const [system, jasny, ciemny] = tl('ustawienia.wartosc.motyw');
+    const [system, jasny, ciemny] = tl('settings.value.theme');
     return { system, light: jasny, dark: ciemny }[stan.settings.theme];
   });
   const bieznia = $derived(
     stan.settings.simulator
-      ? t('ustawienia.wartosc.bieznia_symulator')
+      ? t('settings.value.treadmill-simulator')
       : !stan.device.remembered
-        ? t('ustawienia.wartosc.bieznia_brak')
-        : t('ustawienia.wartosc.bieznia', {
+        ? t('settings.value.treadmill-none')
+        : t('settings.value.treadmill', {
             model: stan.device.device?.model || stan.device.label.split('\n')[0] || stan.settings.deviceName,
           }),
   );
@@ -97,23 +97,23 @@
     osoby: !osoba
       ? undefined
       : stan.account.loggedIn && stan.account.name
-        ? t('ustawienia.wartosc.osoby', { osoba: osoba.name, pseudonim: stan.account.name })
+        ? t('settings.value.people', { osoba: osoba.name, pseudonim: stan.account.name })
         : osoba.name,
-    sterowanie: t('ustawienia.wartosc.sterowanie', {
+    sterowanie: t('settings.value.control', {
       profil: profil?.name ?? '',
       tryb: stan.statics.modeNames[stan.settings.direction],
       klawisz_wlaczania: stan.settings.toggleKey.label,
     }),
     bieznia,
-    poziomy: t(stan.settings.achievementPopups ? 'ustawienia.wartosc.poziomy_wl' : 'ustawienia.wartosc.poziomy_wyl'),
+    poziomy: t(stan.settings.achievementPopups ? 'settings.value.levels-on' : 'settings.value.levels-off'),
     wyglad: motyw,
     jezyk: undefined,
     dane: undefined,
-    pomoc: t('ustawienia.wartosc.pomoc', { wersja: stan.app.version }),
+    pomoc: t('settings.value.help', { wersja: stan.app.version }),
   });
 </script>
 
-<Strona tytul={t('ustawienia.tytul')}>
+<Strona tytul={t('settings.title')}>
   <div class="kategorie">
     {#each KATEGORIE as k (k.klucz)}
       <NaglowekAkordeonu

@@ -1,0 +1,11 @@
+{
+  "@@locale": "en",
+  "installer.title": "WalkLevel Setup",
+  "installer.done-1": "WalkLevel {wersja} will be installed on this computer.",
+  "installer.done-2": "Click Install. Administrator rights are not needed, and WalkLevel opens by itself after installation.",
+  "installer.shortcut": "WalkLevel",
+  "installer.languages": "Choose the languages of WalkLevel. English is built in. You can change the language later in Settings > Language.",
+  "installer.english-built-in": "English (built in)",
+  "installer.languages-type": "Selected languages",
+  "installer.webview2-missing": "WalkLevel needs Microsoft Edge WebView2 for its window, and it is missing. Install it from https://developer.microsoft.com/microsoft-edge/webview2/ and start WalkLevel again."
+}
