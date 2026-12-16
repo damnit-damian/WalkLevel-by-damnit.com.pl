@@ -440,7 +440,7 @@ export interface LinkStatus {    // status card on the main screen (render_link)
   title: string;
   sub: string;
   action: StatusAction;        // what device_status_action does
-  actionLabel: string;         // 'Szukaj bieżni' | 'Anuluj' | 'Rozłącz' | 'Spróbuj ponownie' | 'Wyłącz symulator'
+  actionLabel: string;         // 'Find treadmill' | 'Cancel' | 'Disconnect' | 'Try again' | 'Turn off the simulator'
   primary: boolean;            // highlighted button
 }
 export interface DeviceView {
@@ -452,10 +452,10 @@ export interface DeviceView {
   remembered: boolean;         // a treadmill is remembered (the "Forget" button is enabled)
   label: string;               // render_device_label (2 lines, '\n')
   scanning: boolean;
-  scanText: string;            // 'Szukam urządzeń Bluetooth (ok. 6 s)…' | 'Znalezione bieżnie: 1, inne urządzenia: 3' | scan error
+  scanText: string;            // 'Looking for treadmills nearby (about 6 s)…' | 'Treadmills: 1. Other devices: 3.' | scan error
   devices: FoundDevice[];      // treadmills first; at most 12 others
   bluetoothOff: boolean;       // empty list: how to turn on Bluetooth instead of "I can't see a treadmill"
-  diagnostics: { running: boolean; text: string }; // 'Zbieram raport (ok. 30 s)…' / 'Raport: <ścieżka>'
+  diagnostics: { running: boolean; text: string }; // 'Collecting the report, this takes about 30 s…' / 'Report saved. …'
 }
 
 // ============================================================================
@@ -684,7 +684,7 @@ export interface RegistrationCode { code: string; validUntil: number | null }
 export interface UpdateView {
   available: string | null;    // a newer version (silent check at startup)
   busy: boolean;
-  status: string;              // 'Sprawdzam aktualizacje…' / 'Pobieram 0.6.1: 45%' / 'Masz najnowszą wersję' / an error
+  status: string;              // 'Checking for updates…' / 'Downloading version 0.6.1: 45%' / 'You have the latest version' / an error
   installing: boolean;         // the installer is running, the app is about to close
 }
 export interface ReportView {
@@ -721,7 +721,7 @@ export interface BubbleView {   // the "bubble" window
 
 export interface PopupItem {
   id: number;                  // increasing number (key in {#each})
-  kicker: string;              // 'OSIĄGNIĘCIE · EPICKIE' / 'AWANS · POZIOM 12' / 'Z TWOJEJ HISTORII'
+  kicker: string;              // 'ACHIEVEMENT · EPIC' / 'LEVEL UP · LEVEL 12' / 'FROM YOUR HISTORY'
   title: string;
   line: string;
   color: string;               // hex (rarity color or accent)

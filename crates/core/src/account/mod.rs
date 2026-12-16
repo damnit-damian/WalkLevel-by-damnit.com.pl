@@ -4,7 +4,7 @@
 //! Account = a person in the app (one account, one person; game profiles are still free).
 //! Several people can be logged in at once, next to people without an account ([`Accounts`]). Each
 //! person's token is kept separately in the Credential Manager ([`vault`]), or only in memory when
-//! "Zapamiętaj logowanie" is off. The account state (without the token) is in dane/konto.json ([`state`]).
+//! "Remember sign-in" is off. The account state (without the token) is in dane/konto.json ([`state`]).
 //!
 //! Only the sessions of ONE person linked to the account go to the server, without names of people
 //! and game profiles and without simulator sessions ([`upload`]). Sessions from other computers of
@@ -52,7 +52,7 @@ use state::StateFile;
 pub const VISIBILITY: [&str; 3] = ["prywatna", "znajomi", "publiczna"];
 pub const PROFILE_VISIBILITY: [&str; 3] = ["ukryty", "znajomi", "publiczny"];
 pub const GAMES_VISIBILITY: [&str; 3] = ["ja", "znajomi", "wszyscy"];
-/// Status for friends (0.6.2, replaces the "Na żywo dla znajomych" switch): game and pace /
+/// Status for friends (0.6.2, replaces the "Live for friends" switch): game and pace /
 /// only that I am walking (no game) / invisible (no live state).
 pub const LIVE_STATUS: [&str; 3] = ["wszystko", "chodze", "niewidoczny"];
 /// Description for friends: at most this many characters.
@@ -78,7 +78,7 @@ pub const RESERVED_NAMES: [&str; 6] = [
     "bieznia",
     "bieżnia",
 ];
-/// Message after "Przypomnij hasło" (always the same, so it does not reveal whether the account exists).
+/// Message after a password reminder (always the same, so it does not reveal whether the account exists).
 pub fn remind_message() -> String {
     t("account.reset.sent", &[])
 }
@@ -370,7 +370,7 @@ impl Account {
         result
     }
 
-    /// "Zapamiętaj logowanie": the token goes to the vault (or is removed from it and kept only in memory).
+    /// "Remember sign-in": the token goes to the vault (or is removed from it and kept only in memory).
     pub fn set_remember(&mut self, on: bool) -> Result<()> {
         self.state.remember = on;
         if on && !self.client.token().is_empty() {
@@ -713,7 +713,7 @@ impl Account {
         Ok(())
     }
 
-    /// "Wysyłaj moje sesje" (local).
+    /// "Send my sessions" (local).
     pub fn set_upload(&mut self, on: bool) -> Result<()> {
         self.state.upload = on;
         self.save()
@@ -735,7 +735,7 @@ impl Account {
 
     /// Live state (a full snapshot every [`sync::LIVE_EVERY_S`] while the person walks and the status is
     /// not "niewidoczny"). Distance, mode and game only after the terms with games; the game only with
-    /// the "Pokazuj grę i tempo" status.
+    /// the "Show game and pace" status.
     pub fn live(&mut self, walk: &LiveWalk) -> Result<()> {
         if self.state.logged_in() && self.state.shares_live() {
             let body = api::live_body(

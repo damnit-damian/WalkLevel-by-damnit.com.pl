@@ -3,7 +3,7 @@
 //! Only sessions of the person linked to the account go, from a treadmill (no simulator), new or changed
 //! since the upload. No names of people. Mode, game id and game name only after accepting the
 //! terms version in force (with games); the server shows the game name only to the owner,
-//! to others when `gra_publiczna` is set (the "Pokazuj tę grę na koncie online" switch). After accepting
+//! to others when `gra_publiczna` is set (the "Show this game on the online account" switch). After accepting
 //! a new version the person's whole history goes once more with a newer `zmieniono_utc_s`
 //! ([`Account::upload`], docs/sync.md). Batches of 100; rejected sessions do not come back in a loop, but after
 //! a day we try once more. A session deleted on another computer (rejected
@@ -77,8 +77,8 @@ pub struct UploadSession {
 ///
 /// `games` (the terms version in force with games accepted): the mode (gra/trening), and when
 /// the session has a game profile, the fixed game id and the game name (always; the server shows it only
-/// to the owner) plus `gra_publiczna` = `public` (the "Pokazuj tę grę na koncie
-/// online" switch: others see the name too). Without `games` nothing about games.
+/// to the owner) plus `gra_publiczna` = `public` (the "Show this game on the online
+/// account" switch: others see the name too). Without `games` nothing about games.
 pub fn session_payload(s: &Session, visibility: &str, games: bool, public: bool) -> UploadSession {
     let mut out = UploadSession {
         start_utc_s: s.start,

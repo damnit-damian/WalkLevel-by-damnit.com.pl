@@ -85,7 +85,7 @@ ul, ol { padding: 0; list-style: none; }
   font-variant-numeric: tabular-nums;
 }
 
-/* Uppercase HUD caption (POZIOM 12, EPICKIE, TU JESTEŚ) */
+/* Uppercase HUD caption (LEVEL 12, EPIC, YOU ARE HERE) */
 .hud {
   font-family: var(--font-num);
   font-weight: var(--fw-bold);

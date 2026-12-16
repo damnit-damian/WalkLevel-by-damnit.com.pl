@@ -69,7 +69,7 @@ pub struct NewGame {
     /// `gra_id` from the server (a profile id from another computer)
     pub id: String,
     pub name: String,
-    /// `gra_publiczna`: the "Pokazuj tę grę na koncie online" switch
+    /// `gra_publiczna`: the "Show this game on the online account" switch
     pub public: bool,
 }
 
@@ -351,7 +351,7 @@ impl Every {
         }
     }
 
-    /// Run at the next check (e.g. "Wyślij teraz", after login).
+    /// Run at the next check (e.g. "Send now", after login).
     pub fn soon(&mut self, now: f64) {
         self.next = now;
     }
@@ -401,7 +401,7 @@ pub struct LiveGame {
     /// profile id (10 hex characters)
     pub id: String,
     pub name: String,
-    /// the "Pokazuj tę grę na koncie online" switch
+    /// the "Show this game on the online account" switch
     pub public: bool,
 }
 

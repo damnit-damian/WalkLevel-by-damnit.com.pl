@@ -165,7 +165,7 @@ impl AccountState {
             description: s("description", ""),
         };
         if !LIVE_STATUS.contains(&state.live_status.as_str()) {
-            // konto.json from before 0.6.2: the "Na żywo dla znajomych" switch
+            // konto.json from before 0.6.2: the "Live for friends" switch
             state.live_status = if state.live {
                 "wszystko"
             } else {

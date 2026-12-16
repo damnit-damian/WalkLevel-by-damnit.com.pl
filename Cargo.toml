@@ -9,7 +9,7 @@ rust-version = "1.90"
 authors = ["damnit.com.pl Damian Skrzypiec"]
 
 [profile.release]
-# mały i szybki exe: optymalizacja rozmiaru, bez symboli, LTO
+# small and fast exe: size optimization, no symbols, LTO
 opt-level = "s"
 lto = true
 codegen-units = 1

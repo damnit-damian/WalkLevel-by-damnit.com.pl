@@ -345,7 +345,7 @@ pub struct RemoteSession {
     pub mode: String,
     pub game_id: String,
     pub game: String,
-    /// game name visible to others (the "Pokazuj tę grę na koncie online" switch)
+    /// game name visible to others (the "Show this game on the online account" switch)
     pub game_public: bool,
 }
 
@@ -398,7 +398,7 @@ pub struct ChangesPage {
 pub const LIVE_DISTANCE_MAX_KM: f64 = 300.0;
 
 /// Body of `PUT /api/bieznia/stan`, a full snapshot. `games` (terms with games): also
-/// `dystans_km` and `tryb`; `show_game` (the "Pokazuj grę i tempo" status): for a session with a game profile
+/// `dystans_km` and `tryb`; `show_game` (the "Show game and pace" status): for a session with a game profile
 /// `gra_id`, `gra` and `gra_publiczna` (others see the name only with the profile switch on).
 pub fn live_body(walk: &super::LiveWalk, games: bool, show_game: bool) -> Value {
     let mut body = json!({
@@ -1163,7 +1163,7 @@ impl Client {
         Ok(User::from_record(&object_or_empty(result)))
     }
 
-    /// Code for a new person ("Zaproś do WalkLevel"): single use, 14 days.
+    /// Code for a new person ("Invite to WalkLevel"): single use, 14 days.
     pub fn registration_code(&mut self) -> Result<Value, AccountError> {
         Ok(object_or_empty(
             self.post("/api/bieznia/kod-rejestracji", None)?,

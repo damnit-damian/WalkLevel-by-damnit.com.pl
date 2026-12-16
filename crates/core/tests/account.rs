@@ -1004,7 +1004,7 @@ fn live_body_has_distance_mode_and_game_only_with_consent_and_status() {
                "dystans_km": 1.525, "tryb": "gra", "gra_id": "0a1b2c3d4e",
                "gra": "World of Warcraft", "gra_publiczna": true})
     );
-    // "Pokazuj tylko, że chodzę": mode and distance yes, game no
+    // "Show only that I am walking": mode and distance yes, game no
     let only = account::api::live_body(&w, true, false);
     assert_eq!(only["tryb"], "gra");
     assert!(only.get("gra_id").is_none() && only.get("gra").is_none());
@@ -1423,7 +1423,7 @@ fn without_remember_login_lasts_until_closing() {
     assert!(!acc.client().token().is_empty() && vault_get(&vault, "p1").is_empty());
     let (again, _) = accounts(&server, &path);
     assert_eq!(again.logged_in().count(), 0);
-    // "Zapamiętaj" turned on later: the token goes to the vault
+    // "Remember sign-in" turned on later: the token goes to the vault
     let acc = accs.get("p1");
     acc.set_remember(true).expect("remember");
     assert!(vault_get(&vault, "p1").starts_with("tok-"));

@@ -826,7 +826,7 @@ impl History {
             .is_some())
     }
 
-    /// A deleted person: their results stay, labelled "Usunięte osoby".
+    /// A deleted person: their results stay, labelled "Deleted people".
     pub fn forget_person(&self, person: &str) -> Result<()> {
         self.db.execute(
             "UPDATE sesje SET osoba_nazwa = ? WHERE osoba = ?",
