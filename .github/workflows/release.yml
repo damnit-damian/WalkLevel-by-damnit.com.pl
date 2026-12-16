@@ -38,13 +38,15 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - name: Rust stable (Rust 2024) and clippy
+      - name: Rust stable (Rust 2024), clippy and rustfmt
         run: |
-          rustup toolchain install stable --profile minimal --component clippy
+          rustup toolchain install stable --profile minimal --component clippy --component rustfmt
           rustup default stable
           rustc --version
-      - name: Core and Tauri layer (clippy, tests)
+      - name: Core and Tauri layer (formatting, clippy, tests)
         run: |
+          cargo fmt --all --check
+          if ($LASTEXITCODE) { throw "cargo fmt" }
           cargo clippy --workspace --all-targets --locked -- -D warnings
           if ($LASTEXITCODE) { throw "clippy" }
           cargo test --workspace --locked

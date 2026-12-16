@@ -8,6 +8,7 @@ Uruchamiane z katalogu głównego repozytorium, od najszybszej. CI robi to samo.
 
 ```powershell
 npm ci
+cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 npm run check                     # słownik tekstów, svelte-check, tsc

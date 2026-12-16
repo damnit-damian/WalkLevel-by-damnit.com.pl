@@ -8,6 +8,7 @@ Run from the repository root, fastest first. CI runs the same steps.
 
 ```powershell
 npm ci
+cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 npm run check                     # text dictionary, svelte-check, tsc
