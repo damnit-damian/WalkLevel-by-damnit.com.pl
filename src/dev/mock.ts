@@ -1,148 +1,149 @@
-// Atrapa rdzenia do pracy nad interfejsem w zwykłej przeglądarce (npm run dev, test:ui).
-// Ładowana tylko poza Tauri (src/lib/api.ts). Udaje rdzeń: trzyma wycinki stanu, obsługuje
-// komendy z docs/contract.md rozdz. 6, wysyła zdarzenia wl:* i telemetrię 10 razy na sekundę.
+// Mock core for working on the interface in a plain browser (npm run dev, test:ui).
+// Loaded only outside Tauri (src/lib/api.ts). Pretends to be the core: keeps the state slices, handles
+// the commands from docs/contract.md chapter 6, sends wl:* events and telemetry 10 times a second.
 //
-// Scenariusze z adresu: ?stan=<nazwa> (SCENARIUSZE niżej) oraz pojedyncze nadpisania:
-//   tryb=keyboard|gamepad|treadmill|training   bieznia=<StanBiezni>   konto=0|1   historia=0|1
-//   wlaczone=0|1   motyw=jasny|ciemny   tekst=duzy
-//   panel=pelny|waski|wylaczony   strona=lewa|prawa (panel znajomych 0.6.2)
-//   poziom=1..4 (poziom Treningu)   demo=1 (okno popup: przykładowe powiadomienia w kolejce)
-//   jedzie=1 (taśma jedzie przy wyłączonym sterowaniu, np. pilotem - Stop przy przycisku)
-// Przykład: /?stan=trening&ekran=main&szer=420&motyw=jasny
+// Scenarios from the address: ?scenario=<name> (SCENARIOS below) plus single overrides:
+//   mode=keyboard|gamepad|treadmill|training   belt=<BeltState>   account=0|1   history=0|1
+//   enabled=0|1   theme=light|dark   text=large
+//   panel=full|narrow|off   side=left|right (friends panel 0.6.2)
+//   level=1..4 (Training level)   demo=1 (popup window: sample notifications in the queue)
+//   moving=1 (the belt runs with control off, e.g. from the remote - Stop by the bubble)
+// Example: /?scenario=training&screen=main&width=420&theme=light
 import type * as K from '../lib/contract';
-import type { Silnik } from '../lib/api';
-import { jestKlucz, rarityName, t } from '../lib/texts';
-import { liczba } from '../lib/format';
+import type { Backend } from '../lib/api';
+import { isTextKey, rarityName, t } from '../lib/texts';
+import { num } from '../lib/format';
 import { version } from '../../package.json';
-import definicjeJson from '../../docs/definitions-v2.json';
+import definitionsJson from '../../docs/definitions-v2.json';
 import { createMockLanguage } from './mock-language';
 
 // ============================================================================
-// Scenariusze
+// Scenarios
 // ============================================================================
 
-type StanBiezni =
-  | 'strumien' | 'czekam' | 'brak' | 'rozlaczona' | 'skanowanie' | 'szukanie' | 'laczenie'
-  | 'ponawiam' | 'bt' | 'nieobslugiwane' | 'symulator';
+type BeltState =
+  | 'streaming' | 'waiting' | 'none' | 'disconnected' | 'scanning' | 'searching' | 'connecting'
+  | 'retrying' | 'bt-off' | 'unsupported' | 'simulator';
 
-interface Scenariusz {
-  tryb: K.Direction;
-  bieznia: StanBiezni;
-  wlaczone: boolean;
-  wyjscie: K.OutputKind;
-  konto: boolean;
-  historia: boolean;
-  pierwsze: boolean;
-  dlugie: boolean;
-  /** Klawisze: puszczony klawisz zatrzymuje taśmę, przytrzymanie 3 s (ustawienia 0.6.1) */
-  klawiszStop: boolean;
-  /** klawisz włączania „]” („ś” w drugim układzie) i wolniej „-”: piszą znak (0.6.6) */
-  klawiszPisze: boolean;
-  /** klawisz włączania „E” (bieg w profilu „Skyrim”) i wolniej „Strzałka w górę” (chód w „Minecraft” Oli) (0.6.7) */
-  klawiszKoliduje: boolean;
-  /** taśma jedzie mimo wyłączonego sterowania (pilot) */
-  jedzie: boolean;
-  /** wczytywanie danych online kończy się błędem sieci */
-  bladOnline: boolean;
-  /** panel znajomych (0.6.2) i jego strona; duży tekst */
-  panel: 'pelny' | 'waski' | 'wylaczony';
-  strona: 'prawa' | 'lewa';
-  duzyTekst: boolean;
+interface Scenario {
+  mode: K.Direction;
+  belt: BeltState;
+  enabled: boolean;
+  output: K.OutputKind;
+  account: boolean;
+  history: boolean;
+  firstRun: boolean;
+  long: boolean;
+  /** Keys: a released key stops the belt, hold for 3 s (settings 0.6.1) */
+  keyStop: boolean;
+  /** toggle key "]" ("ś" in the second layout) and slower "-": they type a character (0.6.6) */
+  keyTypes: boolean;
+  /** toggle key "E" (run in the "Skyrim" profile) and slower "Up arrow" (walk in Ola's "Minecraft") (0.6.7) */
+  keyConflict: boolean;
+  /** the belt runs although control is off (remote) */
+  moving: boolean;
+  /** loading online data ends with a network error */
+  onlineError: boolean;
+  /** friends panel (0.6.2) and its side; large text */
+  panel: 'full' | 'narrow' | 'off';
+  side: 'right' | 'left';
+  largeText: boolean;
   /** no friend is walking now (collapsed strip without the walking counter) */
-  niktNieIdzie: boolean;
+  nobodyWalking: boolean;
   /** friends whose description and game name look like HTML (shown as plain text) */
-  tekstHtml: boolean;
+  htmlText: boolean;
 }
 
-const BAZA: Scenariusz = {
-  tryb: 'keyboard', bieznia: 'strumien', wlaczone: false, wyjscie: 'keys',
-  konto: true, historia: true, pierwsze: false, dlugie: false, klawiszStop: false, klawiszPisze: false, klawiszKoliduje: false, jedzie: false,
-  panel: 'pelny', strona: 'prawa', duzyTekst: false, bladOnline: false, niktNieIdzie: false, tekstHtml: false,
+const BASE: Scenario = {
+  mode: 'keyboard', belt: 'streaming', enabled: false, output: 'keys',
+  account: true, history: true, firstRun: false, long: false, keyStop: false, keyTypes: false, keyConflict: false, moving: false,
+  panel: 'full', side: 'right', largeText: false, onlineError: false, nobodyWalking: false, htmlText: false,
 };
 
-export const SCENARIUSZE: Record<string, Partial<Scenariusz>> = {
-  domyslny: {},
-  klawisze: { tryb: 'keyboard', wlaczone: true },
-  pad: { tryb: 'gamepad', wlaczone: true },
-  chodzenie: { tryb: 'treadmill', wlaczone: true },
-  proba: { tryb: 'treadmill', wyjscie: 'dry', wlaczone: true },
-  trening: { tryb: 'training', wlaczone: true },
-  'brak-biezni': { bieznia: 'brak' },
-  rozlaczona: { bieznia: 'rozlaczona' },
-  szukanie: { bieznia: 'szukanie' },
-  ponawiam: { bieznia: 'ponawiam' },
-  'bt-wylaczony': { bieznia: 'bt' },
-  symulator: { bieznia: 'symulator', wlaczone: true },
-  wylogowany: { konto: false },
-  pusto: { konto: false, historia: false, bieznia: 'brak' },
-  pierwsze: { pierwsze: true, konto: false, historia: false, bieznia: 'brak' },
-  dlugie: { dlugie: true, tryb: 'training', wlaczone: true },
-  'dlugie-pad': { dlugie: true, tryb: 'gamepad', wlaczone: true },
-  // Ustawienia ze wszystkimi kategoriami otwartymi (src/screens/settings-screen.svelte: stan=ustawienia*)
-  ustawienia: {},
-  'ustawienia-chodzenie': { tryb: 'treadmill' },
-  'ustawienia-trening': { tryb: 'training' },
-  'ustawienia-wylogowany': { konto: false, bieznia: 'brak' },
-  'ustawienia-dlugie': { dlugie: true, tryb: 'gamepad' },
-  'ustawienia-klawisze-stop': { klawiszStop: true },
-  // klawisze włączania i wolniej, które piszą znak: ostrzeżenie pod przyciskami (0.6.6)
-  'ustawienia-klawisz-pisze': { klawiszPisze: true },
-  // klawisze włączania i wolniej na klawiszu biegu albo chodu innego profilu gry (0.6.7)
-  'ustawienia-klawisz-koliduje': { klawiszKoliduje: true },
-  // Ustawienia z otwartą tylko kategorią Język (0.6.5; settings-screen.svelte: stan=kategoria-<klucz>)
-  'kategoria-jezyk': {},
-  // Klawisze przy „Taśma staje” na ekranie głównym; przycisk na ekranie z jadącą taśmą
-  'klawisze-stop': { tryb: 'keyboard', wlaczone: true, klawiszStop: true },
-  jedzie: { tryb: 'keyboard', jedzie: true },
-  obcy: {},
-  // Kopia danych: okno wyboru pliku zamknięte bez wyboru, jest kopia sprzed wczytania (utworzAtrape)
-  'kopia-wybor': {},
-  // ekran „Wybierz bieżnię”: lista znalezionych urządzeń od startu i trwające skanowanie
-  'lista-biezni': {},
-  skanowanie: { bieznia: 'skanowanie' },
-  // panel znajomych (0.6.2): pasek, z lewej, wyłączony, duży tekst, bez konta, długie nazwy
-  'panel-waski': { panel: 'waski' },
-  'panel-lewa': { strona: 'lewa' },
-  'panel-lewa-waski': { strona: 'lewa', panel: 'waski' },
-  'panel-wylaczony': { panel: 'wylaczony' },
-  'panel-duzy': { duzyTekst: true },
-  'panel-bez-konta': { konto: false },
-  'panel-dlugie': { dlugie: true, duzyTekst: true },
+export const SCENARIOS: Record<string, Partial<Scenario>> = {
+  default: {},
+  keyboard: { mode: 'keyboard', enabled: true },
+  pad: { mode: 'gamepad', enabled: true },
+  treadmill: { mode: 'treadmill', enabled: true },
+  'dry-run': { mode: 'treadmill', output: 'dry', enabled: true },
+  training: { mode: 'training', enabled: true },
+  'no-treadmill': { belt: 'none' },
+  disconnected: { belt: 'disconnected' },
+  searching: { belt: 'searching' },
+  retrying: { belt: 'retrying' },
+  'bt-off': { belt: 'bt-off' },
+  simulator: { belt: 'simulator', enabled: true },
+  'signed-out': { account: false },
+  empty: { account: false, history: false, belt: 'none' },
+  'first-run': { firstRun: true, account: false, history: false, belt: 'none' },
+  long: { long: true, mode: 'training', enabled: true },
+  'long-pad': { long: true, mode: 'gamepad', enabled: true },
+  // Settings with every category open (src/screens/settings-screen.svelte: scenario=settings*)
+  settings: {},
+  'settings-treadmill': { mode: 'treadmill' },
+  'settings-training': { mode: 'training' },
+  'settings-signed-out': { account: false, belt: 'none' },
+  'settings-long': { long: true, mode: 'gamepad' },
+  'settings-keyboard-stop': { keyStop: true },
+  // toggle and slower keys that type a character: warning under the buttons (0.6.6)
+  'settings-key-types': { keyTypes: true },
+  // toggle and slower keys on the run or walk key of another game profile (0.6.7)
+  'settings-key-conflict': { keyConflict: true },
+  // Settings with only the Language category open (0.6.5; settings-screen.svelte: scenario=category-<key>)
+  'category-language': {},
+  // Keys with "Belt stops" on the main screen; the bubble with a running belt
+  'keyboard-stop': { mode: 'keyboard', enabled: true, keyStop: true },
+  'belt-moving': { mode: 'keyboard', moving: true },
+  stranger: {},
+  // Data backup: the file picker closed without a choice, there is a backup from before the import (createMockCore)
+  'backup-pick': {},
+  // "Choose treadmill" screen: list of found devices from the start and a scan in progress
+  'treadmill-list': {},
+  scanning: { belt: 'scanning' },
+  // friends panel (0.6.2): strip, on the left, off, large text, no account, long names
+  'panel-narrow': { panel: 'narrow' },
+  'panel-left': { side: 'left' },
+  'panel-left-narrow': { side: 'left', panel: 'narrow' },
+  'panel-off': { panel: 'off' },
+  'panel-large': { largeText: true },
+  'panel-no-account': { account: false },
+  'panel-long': { long: true, largeText: true },
   // collapsed strip (0.6.3): friends walking now (status dot, counter) and with a hidden level
   // (initial), on both sides; and nobody walking (no counter)
-  'panel-waski-dlugie': { panel: 'waski', dlugie: true, duzyTekst: true },
-  'panel-lewa-waski-dlugie': { strona: 'lewa', panel: 'waski', dlugie: true },
-  'panel-waski-nikt': { panel: 'waski', niktNieIdzie: true },
-  'online-blad': { bladOnline: true },
-  'tekst-html': { tekstHtml: true },
+  'panel-narrow-long': { panel: 'narrow', long: true, largeText: true },
+  'panel-left-narrow-long': { side: 'left', panel: 'narrow', long: true },
+  'panel-narrow-nobody': { panel: 'narrow', nobodyWalking: true },
+  'online-error': { onlineError: true },
+  'text-html': { htmlText: true },
 };
 
 /** Text from another user that must be shown literally (tests-ui/interactions.ts). */
-const TEKST_HTML = '<b>x</b><img src=x onerror=alert(1)>';
+const HTML_TEXT = '<b>x</b><img src=x onerror=alert(1)>';
 
-function czytajScenariusz(): Scenariusz {
+function readScenario(): Scenario {
   const p = new URLSearchParams(location.search);
-  const s: Scenariusz = { ...BAZA, ...(SCENARIUSZE[p.get('stan') ?? 'domyslny'] ?? {}) };
-  const tryb = p.get('tryb');
-  if (tryb === 'keyboard' || tryb === 'gamepad' || tryb === 'treadmill' || tryb === 'training') s.tryb = tryb;
-  const bieznia = p.get('bieznia');
-  if (bieznia) s.bieznia = bieznia as StanBiezni;
-  for (const pole of ['konto', 'historia', 'wlaczone', 'jedzie'] as const) {
-    const v = p.get(pole);
-    if (v !== null) s[pole] = v === '1';
+  const s: Scenario = { ...BASE, ...(SCENARIOS[p.get('scenario') ?? 'default'] ?? {}) };
+  const mode = p.get('mode');
+  if (mode === 'keyboard' || mode === 'gamepad' || mode === 'treadmill' || mode === 'training') s.mode = mode;
+  const belt = p.get('belt');
+  if (belt) s.belt = belt as BeltState;
+  for (const field of ['account', 'history', 'enabled', 'moving'] as const) {
+    const v = p.get(field);
+    if (v !== null) s[field] = v === '1';
   }
   const panel = p.get('panel');
-  if (panel === 'pelny' || panel === 'waski' || panel === 'wylaczony') s.panel = panel;
-  if (p.get('strona') === 'lewa' || p.get('strona') === 'prawa') s.strona = p.get('strona') as Scenariusz['strona'];
-  if (p.get('tekst') === 'duzy') s.duzyTekst = true;
+  if (panel === 'full' || panel === 'narrow' || panel === 'off') s.panel = panel;
+  const side = p.get('side');
+  if (side === 'left' || side === 'right') s.side = side;
+  if (p.get('text') === 'large') s.largeText = true;
   return s;
 }
 
 // ============================================================================
-// Dane stałe (to, co rdzeń wysyła w statics)
+// Static data (what the core sends in statics)
 // ============================================================================
 
-const PALETA: K.PaletteColor[] = (
+const PALETTE: K.PaletteColor[] = (
   [
     ['Czerwień', 0, '#fa3838', '#e70606'], ['Koral', 10, '#f34523', '#dc2e0c'],
     ['Pomarańcz', 25, '#f96b06', '#bf5305'], ['Morela', 32, '#df8620', '#a56318'],
@@ -157,14 +158,14 @@ const PALETA: K.PaletteColor[] = (
   ] as const
 ).map(([name, hue, dark, light]) => ({ name, hue, dark, light }));
 
-const GLIFY = [
+const GLYPHS = [
   ['pad', '\ue7fc'], ['shield', '\uea18'], ['fire', '\uecad'], ['star', '\ue734'],
   ['auto', '\ue804'], ['plane', '\ue709'], ['world', '\ue774'], ['flag', '\ue7c1'],
   ['robot', '\ue99a'], ['brick', '\uea86'], ['sparkles', '\uf4a5'], ['heart', '\ueb51'],
 ].map(([name, code]) => ({ name, code }));
-const GLIF_POSTAC = '\ue805';
+const PERSON_GLYPH = '\ue805';
 
-interface DefinicjeJson {
+interface DefinitionsJson {
   wersja: number;
   xp_za_km: number;
   xp_za_rzadkosc: Record<K.Rarity, number>;
@@ -175,8 +176,8 @@ interface DefinicjeJson {
   osiagniecia: Array<Record<string, string | number>>;
 }
 
-function definicje(): K.LevelDefinitions {
-  const d = definicjeJson as unknown as DefinicjeJson;
+function definitions(): K.LevelDefinitions {
+  const d = definitionsJson as unknown as DefinitionsJson;
   return {
     version: d.wersja,
     xpPerKm: d.xp_za_km,
@@ -185,11 +186,11 @@ function definicje(): K.LevelDefinitions {
     levelsXp: d.poziomy_xp,
     ranks: d.rangi.map((r) => ({ level: r.od_poziomu, name: r.nazwa, about: r.opis })),
     achievements: d.osiagniecia.map((o) => {
-      const { id, typ, rzadkosc, znak, nazwa, klimat, warunek, ...params } = o;
+      const { id, typ: kind, rzadkosc: rarity, znak: mark, nazwa: name, klimat: flavor, warunek: condition, ...params } = o;
       return {
-        id: String(id), kind: typ as K.AchievementKind, rarity: rzadkosc as K.Rarity, mark: String(znak),
-        name: String(nazwa), flavor: String(klimat), condition: String(warunek),
-        km: typ === 'dystans' ? Number(o.km) : null, params,
+        id: String(id), kind: kind as K.AchievementKind, rarity: rarity as K.Rarity, mark: String(mark),
+        name: String(name), flavor: String(flavor), condition: String(condition),
+        km: kind === 'dystans' ? Number(o.km) : null, params,
       };
     }),
     rules: { restDaysPer7: d.zasady.seria_wolne_dni_na_7, minKmPerStreakDay: d.zasady.min_km_dnia_serii },
@@ -197,12 +198,12 @@ function definicje(): K.LevelDefinitions {
 }
 
 // ============================================================================
-// Pomocnicze
+// Helpers
 // ============================================================================
 
-/** Powtarzalny generator liczb (te same dane przy każdym uruchomieniu - stabilne zrzuty). */
-function losowosc(ziarno: number) {
-  let a = ziarno >>> 0;
+/** Repeatable number generator (the same data on every run - stable screenshots). */
+function seededRandom(seed: number) {
+  let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
     let x = Math.imul(a ^ (a >>> 15), 1 | a);
@@ -211,215 +212,215 @@ function losowosc(ziarno: number) {
   };
 }
 
-const kopia = <T>(v: T): T => (v === undefined ? v : structuredClone(v));
-const kmh = (x: number) => liczba(x, 1);
-const teraz = () => Date.now() / 1000;
+const clone = <T>(v: T): T => (v === undefined ? v : structuredClone(v));
+const kmh = (x: number) => num(x, 1);
+const now = () => Date.now() / 1000;
 const id10 = (r: () => number) => Array.from({ length: 10 }, () => Math.floor(r() * 16).toString(16)).join('');
 
-function klawisz(name: string, scan: number, vk: number, mods: KeyBindingMods = [], typingWarning = ''): K.KeyBinding {
-  const nazwy = { ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', win: 'Win' };
-  return { scan, extended: false, name, vk, mods, label: [...mods.map((m) => nazwy[m]), name].join('+'), typingWarning, collisionWarning: '' };
+function keyBinding(name: string, scan: number, vk: number, mods: KeyBindingMods = [], typingWarning = ''): K.KeyBinding {
+  const modNames = { ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', win: 'Win' };
+  return { scan, extended: false, name, vk, mods, label: [...mods.map((m) => modNames[m]), name].join('+'), typingWarning, collisionWarning: '' };
 }
 type KeyBindingMods = K.KeyBinding['mods'];
 
 /** Like the core (input::layout::typing_warning_for): what the key types, then what it changes. */
-function ostrzezeniePisania(znaki: string[], tempo: boolean): string {
-  if (!znaki.length) return '';
-  const [znak, inny] = znaki;
-  const co = !znak.trim()
+function typingWarningFor(chars: string[], pace: boolean): string {
+  if (!chars.length) return '';
+  const [char, other] = chars;
+  const typed = !char.trim()
     ? t('key.types-space')
-    : inny
-      ? t('key.types-char-other-layout', { znak, inny_znak: inny })
-      : t('key.types-char', { znak });
-  return `${co} ${t(tempo ? 'key.types-speed' : 'key.types-toggle')}`;
+    : other
+      ? t('key.types-char-other-layout', { znak: char, inny_znak: other })
+      : t('key.types-char', { znak: char });
+  return `${typed} ${t(pace ? 'key.types-speed' : 'key.types-toggle')}`;
 }
 
-function blad(code: K.ErrorCode, message: string, fields?: Record<string, string>): K.CmdError {
+function cmdError(code: K.ErrorCode, message: string, fields?: Record<string, string>): K.CmdError {
   return fields ? { code, message, fields } : { code, message };
 }
 
 // ============================================================================
-// Atrapa
+// Mock
 // ============================================================================
 
-export function utworzAtrape(): Silnik {
-  const sc = czytajScenariusz();
+export function createMockCore(): Backend {
+  const sc = readScenario();
   const p = new URLSearchParams(location.search);
-  // język najpierw: teksty, które atrapa wpisuje w stan, są w języku widoków
-  const jezyk = createMockLanguage(p);
-  const r = losowosc(20261126);
-  const dlugie = sc.dlugie;
+  // language first: texts the mock writes into the state are in the language of the views
+  const language = createMockLanguage(p);
+  const r = seededRandom(20261126);
+  const long = sc.long;
 
-  // ---------------- osoby i profile ----------------
-  const profil = (name: string, color: K.ColorName, glyph: string, direction: K.Direction): K.GameProfile => ({
+  // ---------------- people and profiles ----------------
+  const makeProfile = (name: string, color: K.ColorName, glyph: string, direction: K.Direction): K.GameProfile => ({
     id: id10(r), name, color, iconColor: null, icon: { color, glyph, url: null },
     exe: name === 'Domyślny' ? null : `C:\\Gry\\${name}\\${name.replace(/\W+/g, '')}.exe`,
     online: true,
-    summary: { direction, walkSpeed: 1.5, runSpeed: 2.5, padStepCount: dlugie ? 5 : 4, padMaxKmh: 4, trainingMin: 2, trainingMax: 5, standBelow: 1.2 },
+    summary: { direction, walkSpeed: 1.5, runSpeed: 2.5, padStepCount: long ? 5 : 4, padMaxKmh: 4, trainingMin: 2, trainingMax: 5, standBelow: 1.2 },
   });
-  const nazwaGry = dlugie ? 'Gra o bardzo długiej nazwie, czterdzieści' : 'Elden Ring';
-  const profileDamiana = [
-    profil(nazwaGry, 'Morela', GLIFY[0].code, sc.tryb),
-    profil(dlugie ? 'The Elder Scrolls V: Skyrim Special' : 'Skyrim', 'Niebo', GLIFY[1].code, 'treadmill'),
-    profil('Domyślny', 'Mięta', GLIF_POSTAC, 'keyboard'),
-    ...(dlugie
-      ? [profil('Minecraft', 'Zieleń', GLIFY[9].code, 'gamepad'), profil('Cyberpunk 2077', 'Fuksja', GLIFY[10].code, 'training'), profil('Factorio', 'Banan', GLIFY[8].code, 'keyboard')]
+  const gameName = long ? 'Gra o bardzo długiej nazwie, czterdzieści' : 'Elden Ring';
+  const damianProfiles = [
+    makeProfile(gameName, 'Morela', GLYPHS[0].code, sc.mode),
+    makeProfile(long ? 'The Elder Scrolls V: Skyrim Special' : 'Skyrim', 'Niebo', GLYPHS[1].code, 'treadmill'),
+    makeProfile('Domyślny', 'Mięta', PERSON_GLYPH, 'keyboard'),
+    ...(long
+      ? [makeProfile('Minecraft', 'Zieleń', GLYPHS[9].code, 'gamepad'), makeProfile('Cyberpunk 2077', 'Fuksja', GLYPHS[10].code, 'training'), makeProfile('Factorio', 'Banan', GLYPHS[8].code, 'keyboard')]
       : []),
   ];
-  const osoba = (name: string, color: K.ColorName, profiles: K.GameProfile[], konto: string | null): K.Person => ({
+  const makePerson = (name: string, color: K.ColorName, profiles: K.GameProfile[], accountName: string | null): K.Person => ({
     id: id10(r), name, color, activeProfileId: profiles[0].id, profiles, todaySteps: 0,
-    hasAccount: konto !== null, accountName: konto,
+    hasAccount: accountName !== null, accountName: accountName,
   });
-  const ludzie: K.Person[] = [
-    osoba(dlugie ? 'Damianejro_bardzo_dlugi1' : 'Damian', 'Chaber', profileDamiana, sc.konto ? (dlugie ? 'Damianejro_bardzo_dlugi1' : 'Damianejro') : null),
-    osoba('Ola', 'Róż', [profil('Minecraft', 'Zieleń', GLIFY[9].code, 'keyboard'), profil('Domyślny', 'Mięta', GLIF_POSTAC, 'keyboard')], null),
-    ...(dlugie ? [osoba('Kuba', 'Limonka', [profil('Domyślny', 'Mięta', GLIF_POSTAC, 'keyboard')], null), osoba('Babcia Zosia', 'Lawenda', [profil('Domyślny', 'Mięta', GLIF_POSTAC, 'keyboard')], null)] : []),
+  const persons: K.Person[] = [
+    makePerson(long ? 'Damianejro_bardzo_dlugi1' : 'Damian', 'Chaber', damianProfiles, sc.account ? (long ? 'Damianejro_bardzo_dlugi1' : 'Damianejro') : null),
+    makePerson('Ola', 'Róż', [makeProfile('Minecraft', 'Zieleń', GLYPHS[9].code, 'keyboard'), makeProfile('Domyślny', 'Mięta', PERSON_GLYPH, 'keyboard')], null),
+    ...(long ? [makePerson('Kuba', 'Limonka', [makeProfile('Domyślny', 'Mięta', PERSON_GLYPH, 'keyboard')], null), makePerson('Babcia Zosia', 'Lawenda', [makeProfile('Domyślny', 'Mięta', PERSON_GLYPH, 'keyboard')], null)] : []),
   ];
 
   const people: K.PeopleView = {
-    ready: !sc.pierwsze,
-    activePersonId: sc.pierwsze ? '' : ludzie[0].id,
-    activeProfileId: sc.pierwsze ? '' : ludzie[0].profiles[0].id,
+    ready: !sc.firstRun,
+    activePersonId: sc.firstRun ? '' : persons[0].id,
+    activeProfileId: sc.firstRun ? '' : persons[0].profiles[0].id,
     askAtStart: false,
-    people: sc.pierwsze ? [] : ludzie,
+    people: sc.firstRun ? [] : persons,
   };
-  const aktywnaOsoba = () => people.people.find((o) => o.id === people.activePersonId) ?? null;
-  const aktywnyProfil = () => aktywnaOsoba()?.profiles.find((x) => x.id === people.activeProfileId) ?? null;
+  const activePerson = () => people.people.find((o) => o.id === people.activePersonId) ?? null;
+  const activeProfile = () => activePerson()?.profiles.find((x) => x.id === people.activeProfileId) ?? null;
 
-  // ---------------- ustawienia ----------------
-  const motyw = p.get('motyw');
+  // ---------------- settings ----------------
+  const themeParam = p.get('theme');
   const settings: K.Settings = {
     deviceAddress: 'C8:47:8C:12:34:56',
-    deviceName: dlugie ? 'KS-ST-X21C' : 'KS-NACH-MXG',
+    deviceName: long ? 'KS-ST-X21C' : 'KS-NACH-MXG',
     beltControl: true, quickStop: true,
-    toggleKey: sc.klawiszPisze
-      ? klawisz(']', 0x1b, 0xdd, [], ostrzezeniePisania([']', 'ś'], false))
-      : sc.klawiszKoliduje ? klawisz('E', 0x12, 0x45, [], ostrzezeniePisania(['e'], false)) : klawisz('F8', 0x42, 0x77),
-    fasterKey: klawisz('F7', 0x41, 0x76),
-    slowerKey: sc.klawiszPisze
-      ? klawisz('-', 0x0c, 0xbd, [], ostrzezeniePisania(['-'], true))
-      : sc.klawiszKoliduje ? klawisz('Strzałka w górę', 0x48, 0x26) : klawisz('F6', 0x40, 0x75),
+    toggleKey: sc.keyTypes
+      ? keyBinding(']', 0x1b, 0xdd, [], typingWarningFor([']', 'ś'], false))
+      : sc.keyConflict ? keyBinding('E', 0x12, 0x45, [], typingWarningFor(['e'], false)) : keyBinding('F8', 0x42, 0x77),
+    fasterKey: keyBinding('F7', 0x41, 0x76),
+    slowerKey: sc.keyTypes
+      ? keyBinding('-', 0x0c, 0xbd, [], typingWarningFor(['-'], true))
+      : sc.keyConflict ? keyBinding('Strzałka w górę', 0x48, 0x26) : keyBinding('F6', 0x40, 0x75),
     togglePad: '',
-    simulator: sc.bieznia === 'symulator', record: false, detailedLogs: false,
-    theme: motyw === 'jasny' ? 'light' : motyw === 'ciemny' ? 'dark' : 'system',
-    largeText: sc.duzyTekst,
+    simulator: sc.belt === 'simulator', record: false, detailedLogs: false,
+    theme: themeParam === 'light' || themeParam === 'dark' ? themeParam : 'system',
+    largeText: sc.largeText,
     alwaysOnTop: false, floatingButton: false, showPersonSwitch: true, showProfileSwitch: true,
     achievementPopups: true, achievementSound: true,
-    // panel znajomych: ?panel=pelny|waski|wylaczony, ?strona=lewa|prawa, ?powiadom=1
-    friendsPanel: sc.panel !== 'wylaczony', friendsPanelSide: sc.strona === 'lewa' ? 'left' : 'right',
-    friendsPanelCollapsed: sc.panel === 'waski', friendsNotify: p.get('powiadom') === '1',
-    direction: sc.tryb, output: sc.wyjscie,
-    walkKey: klawisz('W', 0x11, 0x57), runKey: klawisz('Shift', 0x2a, 0x10),
+    // friends panel: ?panel=full|narrow|off, ?side=left|right, ?notify=1
+    friendsPanel: sc.panel !== 'off', friendsPanelSide: sc.side,
+    friendsPanelCollapsed: sc.panel === 'narrow', friendsNotify: p.get('notify') === '1',
+    direction: sc.mode, output: sc.output,
+    walkKey: keyBinding('W', 0x11, 0x57), runKey: keyBinding('Shift', 0x2a, 0x10),
     standBelow: 1.2, runOn: 3.4, runOff: 2.8,
     idleSpeed: 1.0, walkSpeed: 1.5, runSpeed: 2.5,
-    keyHoldS: sc.klawiszStop ? 3 : 0, keyIdle: sc.klawiszStop ? 'stop' : 'slow',
-    padSteps: dlugie ? [[0, 1], [25, 1.5], [50, 2.5], [75, 3.5], [100, 4.5]] : [[0, 1], [25, 1.5], [50, 2.5], [100, 4]],
+    keyHoldS: sc.keyStop ? 3 : 0, keyIdle: sc.keyStop ? 'stop' : 'slow',
+    padSteps: long ? [[0, 1], [25, 1.5], [50, 2.5], [75, 3.5], [100, 4.5]] : [[0, 1], [25, 1.5], [50, 2.5], [100, 4]],
     padIdle: 'stop',
-    trainingLevels: dlugie ? [6.5, 8.5, 10.5, 12.5] : [2, 3, 4, 5],
+    trainingLevels: long ? [6.5, 8.5, 10.5, 12.5] : [2, 3, 4, 5],
     trainingLevel: 1,
-    profileColor: aktywnyProfil()?.color ?? 'Mięta',
-    personColor: aktywnaOsoba()?.color ?? 'Mięta',
+    profileColor: activeProfile()?.color ?? 'Mięta',
+    personColor: activePerson()?.color ?? 'Mięta',
   };
-  // Klawisze chodu i biegu profili innych niż aktywny (rdzeń czyta je z osoby.json); reszta: W i Shift
-  const klawiszeProfili: Record<string, [string, string]> = { Skyrim: ['W', 'E'], 'Ola/Minecraft': ['Strzałka w górę', 'Shift'] };
+  // Walk and run keys of profiles other than the active one (the core reads them from osoby.json); the rest: W and Shift
+  const profileKeys: Record<string, [string, string]> = { Skyrim: ['W', 'E'], 'Ola/Minecraft': ['Strzałka w górę', 'Shift'] };
   /** Like the core (input::collisions::collision_warning): other hotkeys and profiles on the same key. */
-  function ostrzezenieKolizji(kto: 'toggle' | 'faster' | 'slower'): string {
-    const skroty = { toggle: settings.toggleKey, faster: settings.fasterKey, slower: settings.slowerKey };
-    const k = skroty[kto];
-    const zawiera = (a: K.KeyBinding, b: K.KeyBinding) => a.mods.every((m) => b.mods.includes(m));
-    const czesci = (['toggle', 'faster', 'slower'] as const)
-      .filter((inny) => inny !== kto && skroty[inny].name === k.name && (zawiera(k, skroty[inny]) || zawiera(skroty[inny], k)))
-      .map((rola) => t('key.collides-hotkey', { rola }));
-    const chod: string[] = [];
-    const bieg: string[] = [];
-    const osoby = [...people.people].sort((a, b) => Number(b.id === people.activePersonId) - Number(a.id === people.activePersonId));
-    for (const o of osoby) {
-      const moja = o.id === people.activePersonId;
+  function collisionWarningFor(which: 'toggle' | 'faster' | 'slower'): string {
+    const hotkeys = { toggle: settings.toggleKey, faster: settings.fasterKey, slower: settings.slowerKey };
+    const k = hotkeys[which];
+    const covers = (a: K.KeyBinding, b: K.KeyBinding) => a.mods.every((m) => b.mods.includes(m));
+    const parts = (['toggle', 'faster', 'slower'] as const)
+      .filter((other) => other !== which && hotkeys[other].name === k.name && (covers(k, hotkeys[other]) || covers(hotkeys[other], k)))
+      .map((role) => t('key.collides-hotkey', { rola: role }));
+    const walkProfiles: string[] = [];
+    const runProfiles: string[] = [];
+    const ordered = [...people.people].sort((a, b) => Number(b.id === people.activePersonId) - Number(a.id === people.activePersonId));
+    for (const o of ordered) {
+      const mine = o.id === people.activePersonId;
       for (const pr of o.profiles) {
-        const [w, r] = moja && pr.id === people.activeProfileId
+        const [w, r] = mine && pr.id === people.activeProfileId
           ? [settings.walkKey.name, settings.runKey.name]
-          : klawiszeProfili[moja ? pr.name : `${o.name}/${pr.name}`] ?? ['W', 'Shift'];
-        const nazwa = moja ? t('key.collides-profile', { profil: pr.name }) : t('key.collides-profile-person', { profil: pr.name, osoba: o.name });
-        if (w === k.name && !chod.includes(nazwa)) chod.push(nazwa);
-        if (r === k.name && !bieg.includes(nazwa)) bieg.push(nazwa);
+          : profileKeys[mine ? pr.name : `${o.name}/${pr.name}`] ?? ['W', 'Shift'];
+        const label = mine ? t('key.collides-profile', { profil: pr.name }) : t('key.collides-profile-person', { profil: pr.name, osoba: o.name });
+        if (w === k.name && !walkProfiles.includes(label)) walkProfiles.push(label);
+        if (r === k.name && !runProfiles.includes(label)) runProfiles.push(label);
       }
     }
-    if (chod.length) czesci.push(t('key.collides-walk', { liczba: chod.length, profile: chod.join(', ') }));
-    if (bieg.length) czesci.push(t('key.collides-run', { liczba: bieg.length, profile: bieg.join(', ') }));
-    return czesci.length ? [...czesci, t('key.collides-effect')].join(' ') : '';
+    if (walkProfiles.length) parts.push(t('key.collides-walk', { liczba: walkProfiles.length, profile: walkProfiles.join(', ') }));
+    if (runProfiles.length) parts.push(t('key.collides-run', { liczba: runProfiles.length, profile: runProfiles.join(', ') }));
+    return parts.length ? [...parts, t('key.collides-effect')].join(' ') : '';
   }
-  const przeliczKolizje = () => {
-    settings.toggleKey.collisionWarning = ostrzezenieKolizji('toggle');
-    settings.fasterKey.collisionWarning = ostrzezenieKolizji('faster');
-    settings.slowerKey.collisionWarning = ostrzezenieKolizji('slower');
+  const updateCollisions = () => {
+    settings.toggleKey.collisionWarning = collisionWarningFor('toggle');
+    settings.fasterKey.collisionWarning = collisionWarningFor('faster');
+    settings.slowerKey.collisionWarning = collisionWarningFor('slower');
   };
-  przeliczKolizje();
+  updateCollisions();
 
-  // ?poziom=1..4 - poziom Treningu na starcie (np. podgląd przycisku na ekranie w kolorze biegu)
-  const poziomStartowy = Number(p.get('poziom'));
-  if (poziomStartowy >= 1 && poziomStartowy <= 4) settings.trainingLevel = (poziomStartowy - 1) as 0 | 1 | 2 | 3;
+  // ?level=1..4 - Training level at start (e.g. preview of the bubble in the run color)
+  const startLevel = Number(p.get('level'));
+  if (startLevel >= 1 && startLevel <= 4) settings.trainingLevel = (startLevel - 1) as 0 | 1 | 2 | 3;
 
-  // ---------------- bieżnia ----------------
-  const model = dlugie ? 'WalkingPad X21 (KS-ST-X21C)' : 'KingSmith X21';
+  // ---------------- treadmill ----------------
+  const model = long ? 'WalkingPad X21 (KS-ST-X21C)' : 'KingSmith X21';
   const caps: K.Capabilities = {
     speedMin: 0.5, speedMax: 6, speedStep: 0.1, startSpeed: 1, startDelayS: 3,
     acksCommands: true, pause: false, steps: true, incline: null,
     telemetryS: 0.5, minCommandGapS: 0.3, control: true,
   };
-  let stanBiezni: StanBiezni = sc.bieznia;
+  let beltState: BeltState = sc.belt;
   const device: K.DeviceView = {
     link: 'idle', linkText: '', status: null as unknown as K.LinkStatus, device: null, caps,
     remembered: true, label: '', scanning: false, scanText: '', devices: [], bluetoothOff: false,
     diagnostics: { running: false, text: '' },
   };
 
-  function przeliczBieznie() {
-    const s = stanBiezni;
-    const link: Record<StanBiezni, K.Link> = {
-      strumien: 'streaming', czekam: 'streaming', brak: 'idle', rozlaczona: 'idle', skanowanie: 'searching',
-      szukanie: 'searching', laczenie: 'connecting', ponawiam: 'retrying', bt: 'bluetoothOff',
-      nieobslugiwane: 'unsupported', symulator: 'streaming',
+  function updateDevice() {
+    const s = beltState;
+    const link: Record<BeltState, K.Link> = {
+      streaming: 'streaming', waiting: 'streaming', none: 'idle', disconnected: 'idle', scanning: 'searching',
+      searching: 'searching', connecting: 'connecting', retrying: 'retrying', 'bt-off': 'bluetoothOff',
+      unsupported: 'unsupported', simulator: 'streaming',
     };
     device.link = link[s];
-    device.remembered = s !== 'brak' && s !== 'skanowanie' && s !== 'symulator';
-    device.bluetoothOff = s === 'bt';
-    device.scanning = s === 'skanowanie';
-    device.device = s === 'strumien' || s === 'czekam'
+    device.remembered = s !== 'none' && s !== 'scanning' && s !== 'simulator';
+    device.bluetoothOff = s === 'bt-off';
+    device.scanning = s === 'scanning';
+    device.device = s === 'streaming' || s === 'waiting'
       ? { model, driver: 'kingsmith', profile: 'kingsmith-x21', name: settings.deviceName, firmware: '1.2.7', simulated: false }
-      : s === 'symulator' ? { model: t('settings.treadmill.simulator'), driver: 'symulator', profile: '', name: '', firmware: '', simulated: true } : null;
-    device.linkText = s === 'ponawiam' ? t('ble.reason.timeout') : s === 'strumien' ? t('main.status.connected.subtitle', { min_kmh: kmh(caps.speedMin), max_kmh: kmh(caps.speedMax) }) : '';
-    const tasma = { min_kmh: kmh(caps.speedMin), max_kmh: kmh(caps.speedMax) };
-    const tekst = (k: string, zm: Record<string, string>) => (jestKlucz(k) ? t(k, zm) : '');
-    const st = (tone: K.Tone, busy: boolean, klucz: string, action: K.StatusAction, primary: boolean, zm: Record<string, string> = {}): K.LinkStatus => ({
+      : s === 'simulator' ? { model: t('settings.treadmill.simulator'), driver: 'symulator', profile: '', name: '', firmware: '', simulated: true } : null;
+    device.linkText = s === 'retrying' ? t('ble.reason.timeout') : s === 'streaming' ? t('main.status.connected.subtitle', { min_kmh: kmh(caps.speedMin), max_kmh: kmh(caps.speedMax) }) : '';
+    const beltRange = { min_kmh: kmh(caps.speedMin), max_kmh: kmh(caps.speedMax) };
+    const textFor = (k: string, values: Record<string, string>) => (isTextKey(k) ? t(k, values) : '');
+    const st = (tone: K.Tone, busy: boolean, key: string, action: K.StatusAction, primary: boolean, values: Record<string, string> = {}): K.LinkStatus => ({
       tone, busy, action, primary,
-      title: tekst(`main.status.${klucz}.title`, zm),
-      sub: tekst(`main.status.${klucz}.subtitle`, zm),
-      actionLabel: tekst(`main.status.${klucz}.action`, zm),
+      title: textFor(`main.status.${key}.title`, values),
+      sub: textFor(`main.status.${key}.subtitle`, values),
+      actionLabel: textFor(`main.status.${key}.action`, values),
     });
-    const zModelem = { model, ...tasma };
-    const statusy: Record<StanBiezni, () => K.LinkStatus> = {
-      strumien: () => st('accent', false, 'connected', 'disconnect', false, zModelem),
-      czekam: () => ({ ...st('run', true, 'waiting', 'disconnect', false, zModelem), actionLabel: t('main.status.connected.action') }),
-      brak: () => st('muted', false, 'none', 'scan', true),
-      rozlaczona: () => st('muted', false, 'disconnected', 'retry', true, zModelem),
-      skanowanie: () => st('accent', true, 'scanning', 'cancel', false),
-      szukanie: () => st('accent', true, 'searching', 'cancel', false, zModelem),
-      laczenie: () => st('accent', true, 'connecting', 'cancel', false, zModelem),
-      ponawiam: () => ({ ...st('run', true, 'retrying', 'disconnect', false), sub: t('ble.reason.timeout'), actionLabel: t('main.status.retrying.action') }),
-      bt: () => st('danger', false, 'bt-off', 'retry', true),
-      nieobslugiwane: () => st('danger', false, 'unsupported', 'scan', true),
-      symulator: () => st('accent', false, 'simulator', 'simulatorOff', false, { klawisz_szybciej: settings.fasterKey.label, klawisz_wolniej: settings.slowerKey.label }),
+    const withModel = { model, ...beltRange };
+    const statuses: Record<BeltState, () => K.LinkStatus> = {
+      streaming: () => st('accent', false, 'connected', 'disconnect', false, withModel),
+      waiting: () => ({ ...st('run', true, 'waiting', 'disconnect', false, withModel), actionLabel: t('main.status.connected.action') }),
+      none: () => st('muted', false, 'none', 'scan', true),
+      disconnected: () => st('muted', false, 'disconnected', 'retry', true, withModel),
+      scanning: () => st('accent', true, 'scanning', 'cancel', false),
+      searching: () => st('accent', true, 'searching', 'cancel', false, withModel),
+      connecting: () => st('accent', true, 'connecting', 'cancel', false, withModel),
+      retrying: () => ({ ...st('run', true, 'retrying', 'disconnect', false), sub: t('ble.reason.timeout'), actionLabel: t('main.status.retrying.action') }),
+      'bt-off': () => st('danger', false, 'bt-off', 'retry', true),
+      unsupported: () => st('danger', false, 'unsupported', 'scan', true),
+      simulator: () => st('accent', false, 'simulator', 'simulatorOff', false, { klawisz_szybciej: settings.fasterKey.label, klawisz_wolniej: settings.slowerKey.label }),
     };
-    device.status = statusy[s]();
-    device.label = s === 'symulator'
-      ? t('settings.treadmill.simulator-about', tasma)
+    device.status = statuses[s]();
+    device.label = s === 'simulator'
+      ? t('settings.treadmill.simulator-about', beltRange)
       : device.remembered
-        ? t('settings.treadmill.about', { ...zModelem, sekundy: caps.startDelayS, wersja_bt: '1.2.7' })
+        ? t('settings.treadmill.about', { ...withModel, sekundy: caps.startDelayS, wersja_bt: '1.2.7' })
         : t('settings.treadmill.none');
-    settings.simulator = s === 'symulator';
+    settings.simulator = s === 'simulator';
   }
-  przeliczBieznie();
-  if (p.get('stan') === 'lista-biezni') {
+  updateDevice();
+  if (p.get('scenario') === 'treadmill-list') {
     device.devices = [
       { address: 'C8:47:8C:12:34:56', name: settings.deviceName, rssi: -58, treadmill: true, model },
       { address: 'D1:22:33:44:55:66', name: 'URTM051', rssi: -71, treadmill: true, model: 'Urevo SpaceWalk 5L' },
@@ -432,16 +433,16 @@ export function utworzAtrape(): Silnik {
   }
   if (device.scanning) device.scanText = t('treadmill.list.searching');
 
-  // ---------------- sterowanie ----------------
+  // ---------------- control ----------------
   const control: K.ControlView = {
-    enabled: sc.wlaczone && !sc.pierwsze, direction: settings.direction, setsSpeed: false, hint: '', subtitle: '',
+    enabled: sc.enabled && !sc.firstRun, direction: settings.direction, setsSpeed: false, hint: '', subtitle: '',
     toggleLabel: '', walkName: '', runName: '', padButtonLabel: '', padCapturing: false, keyCapturing: null,
     beltCommands: true,
   };
 
-  function przeliczSterowanie() {
+  function updateControl() {
     const d = settings.direction;
-    const zm = {
+    const values = {
       klawisz_chodu: settings.walkKey.name, klawisz_biegu: settings.runKey.name,
       klawisz_szybciej: settings.fasterKey.label, klawisz_wolniej: settings.slowerKey.label,
     };
@@ -450,150 +451,150 @@ export function utworzAtrape(): Silnik {
     control.toggleLabel = settings.toggleKey.label;
     control.walkName = settings.walkKey.name;
     control.runName = settings.runKey.name;
-    control.beltCommands = stanBiezni === 'strumien' || stanBiezni === 'symulator';
+    control.beltCommands = beltState === 'streaming' || beltState === 'simulator';
     control.hint =
       d === 'treadmill'
-        ? t(settings.output === 'dry' ? 'main.hint.walking-trial' : 'main.hint.walking', zm)
-        : d === 'keyboard' ? t(settings.keyIdle === 'stop' ? 'main.hint.keys-stop' : 'main.hint.keys', zm)
-          : d === 'gamepad' ? t('main.hint.pad', zm) : t('main.hint.training', zm);
-    let opis = t(settings.beltControl ? 'main.control.about.belt' : 'main.control.about.without-belt');
-    if (control.padButtonLabel) opis = t('main.control.about.with-pad', { opis, przycisk_pada: control.padButtonLabel });
-    const klucz = { treadmill: 'walking', keyboard: 'keys', gamepad: 'pad', training: 'training' } as const;
-    control.subtitle = t(`main.control.about.${klucz[d]}`, { opis, ...zm });
-    const pr = aktywnyProfil();
+        ? t(settings.output === 'dry' ? 'main.hint.walking-trial' : 'main.hint.walking', values)
+        : d === 'keyboard' ? t(settings.keyIdle === 'stop' ? 'main.hint.keys-stop' : 'main.hint.keys', values)
+          : d === 'gamepad' ? t('main.hint.pad', values) : t('main.hint.training', values);
+    let about = t(settings.beltControl ? 'main.control.about.belt' : 'main.control.about.without-belt');
+    if (control.padButtonLabel) about = t('main.control.about.with-pad', { opis: about, przycisk_pada: control.padButtonLabel });
+    const modeKey = { treadmill: 'walking', keyboard: 'keys', gamepad: 'pad', training: 'training' } as const;
+    control.subtitle = t(`main.control.about.${modeKey[d]}`, { opis: about, ...values });
+    const pr = activeProfile();
     if (pr) pr.summary.direction = d;
   }
-  przeliczSterowanie();
+  updateControl();
 
-  // ---------------- historia ----------------
-  const dzis0 = new Date();
-  dzis0.setHours(0, 0, 0, 0);
-  const sesje: K.SessionDetail[] = [];
-  if (sc.historia) {
-    for (const o of ludzie) {
-      const ileDni = o === ludzie[0] ? 18 : 9;
-      for (let dzien = ileDni; dzien >= 0; dzien--) {
-        const ile = r() < 0.25 ? 0 : 1 + Math.floor(r() * 2);
-        for (let i = 0; i < ile; i++) {
-          const godzina = 7 + Math.floor(r() * 14);
-          const start = dzis0.getTime() / 1000 - dzien * 86400 + godzina * 3600 + Math.floor(r() * 50) * 60;
-          if (start > teraz() - 600) continue;
+  // ---------------- history ----------------
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const sessions: K.SessionDetail[] = [];
+  if (sc.history) {
+    for (const o of persons) {
+      const days = o === persons[0] ? 18 : 9;
+      for (let day = days; day >= 0; day--) {
+        const count = r() < 0.25 ? 0 : 1 + Math.floor(r() * 2);
+        for (let i = 0; i < count; i++) {
+          const hour = 7 + Math.floor(r() * 14);
+          const start = todayStart.getTime() / 1000 - day * 86400 + hour * 3600 + Math.floor(r() * 50) * 60;
+          if (start > now() - 600) continue;
           const activeS = (15 + Math.floor(r() * 55)) * 60;
           const v = 2.4 + r() * 2.2;
           const pr = o.profiles[Math.floor(r() * o.profiles.length)];
-          const symulator = r() < 0.08;
-          const kadencja = 85 + r() * 30;
-          sesje.push({
+          const simulated = r() < 0.08;
+          const cadence = 85 + r() * 30;
+          sessions.push({
             id: id10(r), start, end: start + activeS + 120, personId: o.id, personName: o.name,
-            profileId: pr.id, profileName: pr.name, steps: Math.round((activeS / 60) * kadencja),
+            profileId: pr.id, profileName: pr.name, steps: Math.round((activeS / 60) * cadence),
             distanceKm: (v * activeS) / 3600, activeS, avgKmh: v,
-            source: symulator ? 'symulator' : 'bieznia', mode: pr.summary.direction === 'training' ? 'trening' : 'gra',
-            icon: kopia(pr.icon),
-            online: o.hasAccount && !symulator ? { hidden: r() < 0.1, sent: r() < 0.85, rejected: null } : null,
-            cadence: kadencja, wholeS: activeS + 120, deviceModel: symulator ? t('settings.treadmill.simulator') : model,
-            driver: symulator ? 'symulator' : 'kingsmith', firmware: symulator ? '' : '1.2.7', appVersion: '0.6.0',
-            tzOffsetMin: -dzis0.getTimezoneOffset(), linked: o.hasAccount,
+            source: simulated ? 'symulator' : 'bieznia', mode: pr.summary.direction === 'training' ? 'trening' : 'gra',
+            icon: clone(pr.icon),
+            online: o.hasAccount && !simulated ? { hidden: r() < 0.1, sent: r() < 0.85, rejected: null } : null,
+            cadence: cadence, wholeS: activeS + 120, deviceModel: simulated ? t('settings.treadmill.simulator') : model,
+            driver: simulated ? 'symulator' : 'kingsmith', firmware: simulated ? '' : '1.2.7', appVersion: '0.6.0',
+            tzOffsetMin: -todayStart.getTimezoneOffset(), linked: o.hasAccount,
           });
         }
       }
     }
-    sesje.sort((a, b) => b.start - a.start);
-    const odrzucona = sesje.find((s) => s.online);
-    if (odrzucona?.online) odrzucona.online = { hidden: false, sent: false, rejected: 'Sesja nachodzi na inną sesję z tego samego czasu.' };
+    sessions.sort((a, b) => b.start - a.start);
+    const rejected = sessions.find((s) => s.online);
+    if (rejected?.online) rejected.online = { hidden: false, sent: false, rejected: 'Sesja nachodzi na inną sesję z tego samego czasu.' };
   }
-  let wersjaHistorii = 1;
+  let historyVersion = 1;
   const history: K.HistoryStamp = { available: true, stamp: '' };
-  function przeliczDzis() {
+  function updateToday() {
     for (const o of people.people) {
-      o.todaySteps = sesje.filter((s) => s.personId === o.id && s.start >= dzis0.getTime() / 1000).reduce((a, s) => a + s.steps, 0);
+      o.todaySteps = sessions.filter((s) => s.personId === o.id && s.start >= todayStart.getTime() / 1000).reduce((a, s) => a + s.steps, 0);
     }
-    history.stamp = `${wersjaHistorii}-${dzis0.toISOString().slice(0, 10)}-${people.activePersonId}`;
+    history.stamp = `${historyVersion}-${todayStart.toISOString().slice(0, 10)}-${people.activePersonId}`;
   }
-  przeliczDzis();
+  updateToday();
 
-  function sumy(lista: K.SessionRow[]): K.Totals {
-    const steps = lista.reduce((a, s) => a + s.steps, 0);
-    const distanceKm = lista.reduce((a, s) => a + s.distanceKm, 0);
-    const activeS = lista.reduce((a, s) => a + s.activeS, 0);
+  function totals(list: K.SessionRow[]): K.Totals {
+    const steps = list.reduce((a, s) => a + s.steps, 0);
+    const distanceKm = list.reduce((a, s) => a + s.distanceKm, 0);
+    const activeS = list.reduce((a, s) => a + s.activeS, 0);
     return { steps, distanceKm, activeS, avgKmh: activeS > 0 ? distanceKm / (activeS / 3600) : 0 };
   }
 
-  function zapytanieHistorii(q: K.HistoryQuery): K.HistoryView {
+  function historyQuery(q: K.HistoryQuery): K.HistoryView {
     const many = people.people.length > 1;
     const everyone = many && q.scope === 'all';
-    const od0 = dzis0.getTime() / 1000;
-    // okresy kalendarzowe jak w rdzeniu (0.6.2): tydzień od poniedziałku, miesiąc od 1. dnia
-    const pn0 = od0 - ((dzis0.getDay() + 6) % 7) * 86400;
-    const m0 = new Date(dzis0.getFullYear(), dzis0.getMonth(), 1).getTime() / 1000;
-    const dniMiesiaca = new Date(dzis0.getFullYear(), dzis0.getMonth() + 1, 0).getDate();
-    const od = { day: od0, week: pn0, month: m0, all: 0 }[q.range];
-    const lista = sesje.filter((s) => s.start >= od && (everyone || s.personId === people.activePersonId));
+    const day0 = todayStart.getTime() / 1000;
+    // calendar periods as in the core (0.6.2): week from Monday, month from the 1st
+    const week0 = day0 - ((todayStart.getDay() + 6) % 7) * 86400;
+    const month0 = new Date(todayStart.getFullYear(), todayStart.getMonth(), 1).getTime() / 1000;
+    const daysInMonth = new Date(todayStart.getFullYear(), todayStart.getMonth() + 1, 0).getDate();
+    const from = { day: day0, week: week0, month: month0, all: 0 }[q.range];
+    const list = sessions.filter((s) => s.start >= from && (everyone || s.personId === people.activePersonId));
     const groupKey = everyone ? 'person' : 'profile';
-    const nazwa = (s: K.SessionRow) => (everyone ? s.personName : s.profileName);
-    const kolorNazwy = new Map<string, string>();
+    const groupName = (s: K.SessionRow) => (everyone ? s.personName : s.profileName);
+    const groupColors = new Map<string, string>();
     for (const o of people.people) {
-      if (everyone) kolorNazwy.set(o.name, PALETA.find((k) => k.name === o.color)!.dark);
-      else for (const pr of o.profiles) kolorNazwy.set(pr.name, PALETA.find((k) => k.name === pr.color)!.dark);
+      if (everyone) groupColors.set(o.name, PALETTE.find((k) => k.name === o.color)!.dark);
+      else for (const pr of o.profiles) groupColors.set(pr.name, PALETTE.find((k) => k.name === pr.color)!.dark);
     }
     const hourly = q.range === 'day';
-    const ileSlupkow = hourly ? 24 : q.range === 'week' ? 7 : q.range === 'month' ? dniMiesiaca : 30;
-    const start0 = q.range === 'week' ? pn0 : q.range === 'month' ? m0 : od0 - 29 * 86400;
+    const barCount = hourly ? 24 : q.range === 'week' ? 7 : q.range === 'month' ? daysInMonth : 30;
+    const start0 = q.range === 'week' ? week0 : q.range === 'month' ? month0 : day0 - 29 * 86400;
     const bars: K.HistoryChart['bars'] = [];
-    for (let i = 0; i < ileSlupkow; i++) {
-      const pocz = hourly ? od0 + i * 3600 : start0 + i * 86400;
-      const kon = pocz + (hourly ? 3600 : 86400);
-      const czesci = new Map<string, number>();
-      for (const s of lista) if (s.start >= pocz && s.start < kon) czesci.set(nazwa(s), (czesci.get(nazwa(s)) ?? 0) + s.steps);
-      const data = new Date(pocz * 1000);
+    for (let i = 0; i < barCount; i++) {
+      const barStart = hourly ? day0 + i * 3600 : start0 + i * 86400;
+      const barEnd = barStart + (hourly ? 3600 : 86400);
+      const parts = new Map<string, number>();
+      for (const s of list) if (s.start >= barStart && s.start < barEnd) parts.set(groupName(s), (parts.get(groupName(s)) ?? 0) + s.steps);
+      const date = new Date(barStart * 1000);
       bars.push({
         label: hourly
           ? String(i).padStart(2, '0')
-          : `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}-${String(data.getDate()).padStart(2, '0')}`,
-        weekday: hourly ? null : (data.getDay() + 6) % 7,
-        parts: [...czesci].map(([name, steps]) => ({ name, steps })).sort((a, b) => b.steps - a.steps),
+          : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
+        weekday: hourly ? null : (date.getDay() + 6) % 7,
+        parts: [...parts].map(([name, steps]) => ({ name, steps })).sort((a, b) => b.steps - a.steps),
       });
     }
-    const razem = sumy(lista);
-    const grupy = new Map<string, K.SessionRow[]>();
-    for (const s of lista) grupy.set(nazwa(s), [...(grupy.get(nazwa(s)) ?? []), s]);
-    const groups: K.HistoryGroup[] = [...grupy].map(([name, l]) => {
-      const tot = sumy(l);
+    const total = totals(list);
+    const byGroup = new Map<string, K.SessionRow[]>();
+    for (const s of list) byGroup.set(groupName(s), [...(byGroup.get(groupName(s)) ?? []), s]);
+    const groups: K.HistoryGroup[] = [...byGroup].map(([name, l]) => {
+      const tot = totals(l);
       const o = people.people.find((x) => x.name === name);
       const pr = people.people.flatMap((x) => x.profiles).find((x) => x.name === name);
       return {
-        name, totals: tot, share: razem.steps ? tot.steps / razem.steps : 0, color: kolorNazwy.get(name) ?? '#8fc2b0',
-        icon: !everyone && pr ? kopia(pr.icon) : null, avatarColor: everyone && o ? o.color : null,
+        name, totals: tot, share: total.steps ? tot.steps / total.steps : 0, color: groupColors.get(name) ?? '#8fc2b0',
+        icon: !everyone && pr ? clone(pr.icon) : null, avatarColor: everyone && o ? o.color : null,
       };
     }).sort((a, b) => b.totals.steps - a.totals.steps);
     const legend = groups.slice(0, 6).map((g) => g.name).sort();
-    const recent = lista.slice(0, 8).map(({ cadence: _c, wholeS: _w, deviceModel: _d, driver: _dr, firmware: _f, appVersion: _a, tzOffsetMin: _t, linked: _l, ...w }) => w);
+    const recent = list.slice(0, 8).map(({ cadence: _c, wholeS: _w, deviceModel: _d, driver: _dr, firmware: _f, appVersion: _a, tzOffsetMin: _t, linked: _l, ...w }) => w);
     return {
-      query: q, stamp: history.stamp, many, everyone, totals: razem,
-      chart: { hourly, bars, colors: Object.fromEntries(kolorNazwy), legend, empty: lista.length === 0 },
+      query: q, stamp: history.stamp, many, everyone, totals: total,
+      chart: { hourly, bars, colors: Object.fromEntries(groupColors), legend, empty: list.length === 0 },
       groupKey, groups, recent, online: people.people.some((o) => o.hasAccount),
     };
   }
 
-  // ---------------- poziomy ----------------
-  const defs = definicje();
-  const rarytas = (id: string) => defs.achievements.find((a) => a.id === id)!;
-  function przeliczPoziomy(): K.LevelsView | null {
-    const o = aktywnaOsoba();
+  // ---------------- levels ----------------
+  const defs = definitions();
+  const achievementById = (id: string) => defs.achievements.find((a) => a.id === id)!;
+  function computeLevels(): K.LevelsView | null {
+    const o = activePerson();
     if (!o) return null;
-    const mojeSesje = sesje.filter((s) => s.personId === o.id && s.source === 'bieznia');
-    const km = (sc.historia && o === people.people[0] ? (dlugie ? 1234.5 : 212) : 0) + mojeSesje.reduce((a, s) => a + s.distanceKm, 0);
-    const rr = losowosc(7);
+    const ownSessions = sessions.filter((s) => s.personId === o.id && s.source === 'bieznia');
+    const km = (sc.history && o === people.people[0] ? (long ? 1234.5 : 212) : 0) + ownSessions.reduce((a, s) => a + s.distanceKm, 0);
+    const rr = seededRandom(7);
     const progress: K.AchievementProgress[] = defs.achievements.map((a, i) => {
       let target = Number(a.params.km ?? a.params.kroki ?? a.params.dni ?? a.params.gier ?? a.params.ile ?? 1);
       if (a.kind === 'dystans') target = a.km ?? 1;
       const current = a.kind === 'dystans' ? Math.min(km, target) : km > 0 ? Math.min(target, Math.round(target * rr() * 1.3 * 10) / 10) : 0;
-      const zdobyte = current >= target && km > 0;
+      const earned = current >= target && km > 0;
       return {
-        id: a.id, current, target, fraction: zdobyte ? 1 : target ? current / target : 0,
-        earnedAt: zdobyte ? teraz() - (defs.achievements.length - i) * 3 * 86400 * rr() : null,
+        id: a.id, current, target, fraction: earned ? 1 : target ? current / target : 0,
+        earnedAt: earned ? now() - (defs.achievements.length - i) * 3 * 86400 * rr() : null,
       };
     });
-    const xp = Math.round(km * defs.xpPerKm) + progress.filter((x) => x.earnedAt !== null).reduce((a, x) => a + defs.rarityXp[rarytas(x.id).rarity], 0);
+    const xp = Math.round(km * defs.xpPerKm) + progress.filter((x) => x.earnedAt !== null).reduce((a, x) => a + defs.rarityXp[achievementById(x.id).rarity], 0);
     let level = 1;
     while (level < defs.levelsXp.length && defs.levelsXp[level] <= xp) level++;
     const floor = defs.levelsXp[level - 1];
@@ -607,354 +608,354 @@ export function utworzAtrape(): Silnik {
       earnedCount: progress.filter((x) => x.earnedAt !== null).length, total: progress.length, progress,
     };
   }
-  let levels = przeliczPoziomy();
+  let levels = computeLevels();
 
-  // ---------------- konto i dane online ----------------
-  const pseudonim = ludzie[0].accountName ?? '';
+  // ---------------- account and online data ----------------
+  const nickname = persons[0].accountName ?? '';
   const account: K.AccountView = {
-    enabled: true, personId: people.activePersonId, loggedIn: sc.konto && !sc.pierwsze, userId: sc.konto ? 'u-damianejro' : '',
-    name: sc.konto ? pseudonim : '', email: sc.konto ? 'damianejro@przyklad.pl' : '', verified: true, upload: true,
+    enabled: true, personId: people.activePersonId, loggedIn: sc.account && !sc.firstRun, userId: sc.account ? 'u-damianejro' : '',
+    name: sc.account ? nickname : '', email: sc.account ? 'damianejro@przyklad.pl' : '', verified: true, upload: true,
     visibility: 'znajomi', live: true, liveStatus: 'wszystko', description: '',
     profileVisibility: 'znajomi', gamesVisibility: 'znajomi',
-    terms: '2026-11-01', termsCurrent: dlugie ? '2026-11-20' : '2026-11-01', termsOutdated: dlugie,
+    terms: '2026-11-01', termsCurrent: long ? '2026-11-20' : '2026-11-01', termsOutdated: long,
     gamesAllowed: true, remember: true, termsUrl: 'https://damnit.com.pl/bieznia/regulamin',
     busy: [], message: '', verifyPolling: false, pendingUploads: 2,
   };
-  const tydzien = (k: number): K.PeriodTotals => ({ steps: k, distanceKm: k / 1350, activeS: k * 0.55, sessions: Math.max(1, Math.round(k / 6000)) });
-  // poziom z XP jak w rdzeniu (definicje: próg każdego poziomu)
-  const poziomZXp = (xp: number) => {
+  const periodTotals = (k: number): K.PeriodTotals => ({ steps: k, distanceKm: k / 1350, activeS: k * 0.55, sessions: Math.max(1, Math.round(k / 6000)) });
+  // level from XP as in the core (definitions: threshold of every level)
+  const levelFromXp = (xp: number) => {
     let n = 1;
     while (n < defs.levelsXp.length && defs.levelsXp[n] <= xp) n++;
     return n;
   };
-  const zywo = (kmh: number, minut: number, mode: K.SessionMode | null, game: string | null, km: number | null): K.LiveState => ({
-    kmh, steps: Math.round(minut * 95), activeS: minut * 60, since: teraz() - minut * 60, distanceKm: km, mode, game,
+  const liveState = (kmh: number, minutes: number, mode: K.SessionMode | null, game: string | null, km: number | null): K.LiveState => ({
+    kmh, steps: Math.round(minutes * 95), activeS: minutes * 60, since: now() - minutes * 60, distanceKm: km, mode, game,
   });
-  const znajomy = (id: string, name: string, xp: number | null, live: K.LiveState | null, week: number, description: string | null = null, dzis: number | null = null): K.Friend => ({
-    id, name, level: xp === null ? null : poziomZXp(xp), xp, description, live, week: tydzien(week),
-    today: dzis === null ? null : tydzien(dzis),
+  const friend = (id: string, name: string, xp: number | null, live: K.LiveState | null, week: number, description: string | null = null, today: number | null = null): K.Friend => ({
+    id, name, level: xp === null ? null : levelFromXp(xp), xp, description, live, week: periodTotals(week),
+    today: today === null ? null : periodTotals(today),
   });
-  // panel znajomych 0.6.2: chodzą z grą, w Treningu i z ukrytą grą („W grze”), opis, ukryty poziom
-  const znajomi: K.Friend[] = [
-    znajomy('u-ola', 'OlaBiega', 50290, zywo(3.4, 27, 'gra', dlugie ? 'The Elder Scrolls V: Skyrim Special Edit' : 'World of Warcraft', 1.52), 31240, null, 2140),
-    // poziom ukryty: serwer nie podaje go (ani XP) bez zgody tej osoby
-    znajomy('u-kuba', 'KubaWędrowiec', null, zywo(4.2, 34, 'trening', null, 2.36), 18420),
-    znajomy('u-wera', 'WeraNaBieżni', 158400, zywo(5.1, 48, 'gra', null, 4.05), 68400),
-    znajomy('u-marta', 'Marta_z_Gór', 117900, null, 52310, dlugie ? 'Opis_bez_spacji_na_czterdziesci_znakow_x' : 'Do Mordoru i z powrotem', 6200),
-    // dziś już chodził (kroki dziś i w tygodniu), opis nie zasłania wyniku
-    znajomy('u-tomek', dlugie ? 'Tomasz_o_dlugim_nicku24' : 'Tomek', 4100, null, dlugie ? 1234567 : 4120, null, dlugie ? 123456 : 3200),
+  // friends panel 0.6.2: walking with a game, in Training and with a hidden game ("In game"), description, hidden level
+  const friends: K.Friend[] = [
+    friend('u-ola', 'OlaBiega', 50290, liveState(3.4, 27, 'gra', long ? 'The Elder Scrolls V: Skyrim Special Edit' : 'World of Warcraft', 1.52), 31240, null, 2140),
+    // hidden level: the server does not send it (nor XP) without that person's consent
+    friend('u-kuba', 'KubaWędrowiec', null, liveState(4.2, 34, 'trening', null, 2.36), 18420),
+    friend('u-wera', 'WeraNaBieżni', 158400, liveState(5.1, 48, 'gra', null, 4.05), 68400),
+    friend('u-marta', 'Marta_z_Gór', 117900, null, 52310, long ? 'Opis_bez_spacji_na_czterdziesci_znakow_x' : 'Do Mordoru i z powrotem', 6200),
+    // already walked today (steps today and this week), the description does not cover the result
+    friend('u-tomek', long ? 'Tomasz_o_dlugim_nicku24' : 'Tomek', 4100, null, long ? 1234567 : 4120, null, long ? 123456 : 3200),
     // hidden level and not walking: the collapsed strip shows the initial of the name
-    znajomy('u-ela', dlugie ? 'Żaneta_Wędrowna_z_Gór_24' : 'ela_spaceruje', null, null, 9100),
+    friend('u-ela', long ? 'Żaneta_Wędrowna_z_Gór_24' : 'ela_spaceruje', null, null, 9100),
     // walking with the game name and description, and not walking with the description
-    ...(sc.tekstHtml
-      ? [znajomy('u-html', 'Tekst_HTML', 20300, zywo(3.1, 12, 'gra', TEKST_HTML, 0.62), 12400, TEKST_HTML), znajomy('u-html-opis', 'Opis_HTML', 15200, null, 8300, TEKST_HTML)]
+    ...(sc.htmlText
+      ? [friend('u-html', 'Tekst_HTML', 20300, liveState(3.1, 12, 'gra', HTML_TEXT, 0.62), 12400, HTML_TEXT), friend('u-html-opis', 'Opis_HTML', 15200, null, 8300, HTML_TEXT)]
       : []),
-  ].map((f) => (sc.niktNieIdzie ? { ...f, live: null } : f));
+  ].map((f) => (sc.nobodyWalking ? { ...f, live: null } : f));
   const ranking = (scope: K.RankingScope): { scope: K.RankingScope; rows: K.RankingRow[] } => {
-    const mnoznik = { tydzien: 1, miesiac: 4.2, razem: 26, poziom: 1 }[scope];
-    const wiersze = [
-      ...znajomi.map((f) => ({ id: f.id, name: f.name, me: false, level: f.level, steps: Math.round(f.week.steps * mnoznik), distanceKm: f.week.distanceKm * mnoznik })),
-      { id: account.userId, name: pseudonim, me: true, level: levels?.level ?? 1, steps: Math.round(41230 * mnoznik), distanceKm: 30.5 * mnoznik },
-      { id: 'u-ania', name: 'AniaNaBieżni', me: false, level: 31, steps: Math.round(68400 * mnoznik), distanceKm: 50.7 * mnoznik },
-      { id: 'u-rekord', name: 'Rekordzista', me: false, level: dlugie ? 100 : 41, steps: dlugie ? 12345678 : Math.round(90210 * mnoznik), distanceKm: dlugie ? 1234.5 : 66.8 * mnoznik },
+    const factor = { tydzien: 1, miesiac: 4.2, razem: 26, poziom: 1 }[scope];
+    const rows = [
+      ...friends.map((f) => ({ id: f.id, name: f.name, me: false, level: f.level, steps: Math.round(f.week.steps * factor), distanceKm: f.week.distanceKm * factor })),
+      { id: account.userId, name: nickname, me: true, level: levels?.level ?? 1, steps: Math.round(41230 * factor), distanceKm: 30.5 * factor },
+      { id: 'u-ania', name: 'AniaNaBieżni', me: false, level: 31, steps: Math.round(68400 * factor), distanceKm: 50.7 * factor },
+      { id: 'u-rekord', name: 'Rekordzista', me: false, level: long ? 100 : 41, steps: long ? 12345678 : Math.round(90210 * factor), distanceKm: long ? 1234.5 : 66.8 * factor },
     ];
-    const klucz = scope === 'poziom' ? (w: (typeof wiersze)[number]) => (w.level ?? 0) * 1e9 + w.distanceKm : (w: (typeof wiersze)[number]) => w.steps;
-    return { scope, rows: wiersze.sort((a, b) => klucz(b) - klucz(a)).map((w, i) => ({ place: i + 1, ...w })) };
+    const sortKey = scope === 'poziom' ? (w: (typeof rows)[number]) => (w.level ?? 0) * 1e9 + w.distanceKm : (w: (typeof rows)[number]) => w.steps;
+    return { scope, rows: rows.sort((a, b) => sortKey(b) - sortKey(a)).map((w, i) => ({ place: i + 1, ...w })) };
   };
-  const pustyOnline = (): K.OnlineView => ({
+  const emptyOnline = (): K.OnlineView => ({
     personId: people.activePersonId, loading: [], stats: null, friends: null, invitations: null, ranking: null,
     people: null, peopleQuery: { search: '', page: 1 }, person: null, regCode: null, achievementStats: null,
   });
-  const online: K.OnlineView = pustyOnline();
+  const online: K.OnlineView = emptyOnline();
   if (account.loggedIn) {
     online.stats = {
-      ...tydzien(41230),
+      ...periodTotals(41230),
       games: [
-        { game: nazwaGry, gameId: 'g1', steps: 28100, distanceKm: 20.8, activeS: 14400 },
+        { game: gameName, gameId: 'g1', steps: 28100, distanceKm: 20.8, activeS: 14400 },
         { game: 'Skyrim', gameId: 'g2', steps: 9800, distanceKm: 7.3, activeS: 5400 },
         { game: '', gameId: null, steps: 3330, distanceKm: 2.4, activeS: 1900 },
       ],
     };
-    online.friends = znajomi;
+    online.friends = friends;
     online.invitations = {
       incoming: [
-        { id: 'z1', person: { id: 'u-ewa', name: 'EwaKroczy' }, createdAt: teraz() - 7200 },
-        ...(dlugie ? [{ id: 'z2', person: { id: 'u-x', name: 'Zaproszenie_dlugie_nick' }, createdAt: teraz() - 86400 }, { id: 'z3', person: { id: 'u-y', name: 'Trzeci' }, createdAt: null }] : []),
+        { id: 'z1', person: { id: 'u-ewa', name: 'EwaKroczy' }, createdAt: now() - 7200 },
+        ...(long ? [{ id: 'z2', person: { id: 'u-x', name: 'Zaproszenie_dlugie_nick' }, createdAt: now() - 86400 }, { id: 'z3', person: { id: 'u-y', name: 'Trzeci' }, createdAt: null }] : []),
       ],
-      sent: [{ id: 'z9', person: { id: 'u-piotr', name: 'Piotr' }, createdAt: teraz() - 3 * 86400 }],
+      sent: [{ id: 'z9', person: { id: 'u-piotr', name: 'Piotr' }, createdAt: now() - 3 * 86400 }],
     };
     online.ranking = ranking('tydzien');
   }
 
-  // ---------------- pozostałe wycinki ----------------
+  // ---------------- other slices ----------------
   const app: K.AppInfo = {
     version, title: `WalkLevel ${version} by damnit.com.pl`, installed: false, dataDir: 'C:\\Users\\Gracz\\AppData\\Local\\Bieznia',
-    firstRun: sc.pierwsze, legacy02: false, updatedFrom: null, latestBackup: null,
+    firstRun: sc.firstRun, legacy02: false, updatedFrom: null, latestBackup: null,
     accountsEnabled: true, reportEndpoint: true, windowFocused: true,
   };
-  // najdłuższy wariant Ustawień > Dane i kopia: z przyciskiem „Przywróć dane sprzed…”
-  if (dlugie) app.latestBackup = 'przed-importem-20261126-120000';
-  const kopiaWybor = p.get('stan') === 'kopia-wybor';
-  if (kopiaWybor) app.latestBackup = 'przed-importem-20261120-180000';
-  const update: K.UpdateView = { available: dlugie ? '0.6.1' : null, busy: false, status: '', installing: false };
+  // longest variant of Settings > Data and backup: with the "Restore data from before…" button
+  if (long) app.latestBackup = 'przed-importem-20261126-120000';
+  const backupPick = p.get('scenario') === 'backup-pick';
+  if (backupPick) app.latestBackup = 'przed-importem-20261120-180000';
+  const update: K.UpdateView = { available: long ? '0.6.1' : null, busy: false, status: '', installing: false };
   const report: K.ReportView = { busy: false, status: '', lastFile: null, sentNumber: null };
-  const model1 = (id: string, name: string, driver: K.DriverId, match: string[], extra: Partial<K.ModelItem> = {}): K.ModelItem => ({
-    id, name, driver, driverName: driver === 'ftms' ? t('models.kind.ftms') : t('models.kind.kingsmith'), match, caps: kopia(caps),
+  const modelItem = (id: string, name: string, driver: K.DriverId, match: string[], extra: Partial<K.ModelItem> = {}): K.ModelItem => ({
+    id, name, driver, driverName: driver === 'ftms' ? t('models.kind.ftms') : t('models.kind.kingsmith'), match, caps: clone(caps),
     generic: false, mine: false, source: 'wbudowany', removable: false, ...extra,
   });
   const models: K.ModelsView = {
     items: [
-      model1('kingsmith-x21', 'KingSmith X21', 'kingsmith', ['KS-NACH-MXG', 'KS-ST-X21C'], { mine: true }),
-      model1('walkingpad', 'WalkingPad', 'kingsmith', ['KS-'], { generic: true }),
-      model1('urevo-5l', 'Urevo SpaceWalk 5L', 'ftms', ['URTM051']),
-      model1('moja', 'Moja bieżnia z pliku', 'ftms', ['MOJA-'], { source: 'dodatkowy', removable: true }),
+      modelItem('kingsmith-x21', 'KingSmith X21', 'kingsmith', ['KS-NACH-MXG', 'KS-ST-X21C'], { mine: true }),
+      modelItem('walkingpad', 'WalkingPad', 'kingsmith', ['KS-'], { generic: true }),
+      modelItem('urevo-5l', 'Urevo SpaceWalk 5L', 'ftms', ['URTM051']),
+      modelItem('moja', 'Moja bieżnia z pliku', 'ftms', ['MOJA-'], { source: 'dodatkowy', removable: true }),
     ],
     busy: false, status: '',
   };
-  // taśma jedzie przy wyłączonym sterowaniu (scenariusz „jedzie”) - do pierwszego Stopu
-  let jedziePilotem = sc.jedzie;
-  const jedzieNaStart = (stanBiezni === 'strumien' || stanBiezni === 'symulator') && (control.enabled || jedziePilotem);
+  // the belt runs with control off (scenario "belt-moving") until the first Stop
+  let movingByRemote = sc.moving;
+  const movingAtStart = (beltState === 'streaming' || beltState === 'simulator') && (control.enabled || movingByRemote);
   const bubble: K.BubbleView = {
     visible: false, enabled: control.enabled, theme: settings.theme, accent: settings.profileColor,
     training: settings.direction === 'training',
-    stop: settings.direction !== 'training' && jedzieNaStart && caps.control,
+    stop: settings.direction !== 'training' && movingAtStart && caps.control,
     trainingLevel: settings.trainingLevel,
     fasterLabel: settings.fasterKey.label, slowerLabel: settings.slowerKey.label,
   };
-  const logi: string[] = [];
-  const loguj = (tekst: string) => {
+  const logLines: string[] = [];
+  const log = (text: string) => {
     const d = new Date();
-    const linia = `${d.toTimeString().slice(0, 8)}  ${tekst}`;
-    logi.push(linia);
-    if (logi.length > 500) logi.shift();
-    emituj('wl:log', linia);
+    const line = `${d.toTimeString().slice(0, 8)}  ${text}`;
+    logLines.push(line);
+    if (logLines.length > 500) logLines.shift();
+    emit('wl:log', line);
   };
-  for (let i = 0; i < 24; i++) logi.push(`0${8 + Math.floor(i / 6)}:${String(10 + i * 2).padStart(2, '0')}:0${i % 10}  bieznia.ble: odczyt prędkości ${liczba(2 + (i % 5) * 0.3, 1)} km/h, kroki ${1200 + i * 37}`);
+  for (let i = 0; i < 24; i++) logLines.push(`0${8 + Math.floor(i / 6)}:${String(10 + i * 2).padStart(2, '0')}:0${i % 10}  bieznia.ble: odczyt prędkości ${num(2 + (i % 5) * 0.3, 1)} km/h, kroki ${1200 + i * 37}`);
 
-  // Dziennik: godziny przykładowych wpisów w formacie HH:MM:SS (pętla wyżej daje „010:34:02”),
-  // długie wpisy bez spacji (scenariusz „dlugie”) i nowe wpisy na żywo co 2,5 s
-  logi.forEach((l, i) => (logi[i] = l.replace(/^0(\d\d:)/, '$1')));
-  if (dlugie) {
-    logi.push('09:59:58  bieznia.zgloszenia: zapisano paczkę C:\\Users\\Gracz\\AppData\\Local\\Bieznia\\dane\\zgloszenia\\zgloszenie-20261126-095958-bardzo-dlugi-plik.zip');
-    logi.push(`09:59:59  bieznia.ble: ${'0123456789abcdef'.repeat(8)}`);
+  // Log: times of the sample lines as HH:MM:SS (the loop above gives "010:34:02"),
+  // long lines without spaces (scenario "long") and new live lines every 2.5 s
+  logLines.forEach((l, i) => (logLines[i] = l.replace(/^0(\d\d:)/, '$1')));
+  if (long) {
+    logLines.push('09:59:58  bieznia.zgloszenia: zapisano paczkę C:\\Users\\Gracz\\AppData\\Local\\Bieznia\\dane\\zgloszenia\\zgloszenie-20261126-095958-bardzo-dlugi-plik.zip');
+    logLines.push(`09:59:59  bieznia.ble: ${'0123456789abcdef'.repeat(8)}`);
   }
   setInterval(() => {
-    if (stanBiezni === 'strumien' || stanBiezni === 'symulator') loguj(`bieznia.ble: odczyt prędkości ${liczba(Math.max(0, predkosc), 1)} km/h, kroki ${Math.floor(kroki)}`);
+    if (beltState === 'streaming' || beltState === 'simulator') log(`bieznia.ble: odczyt prędkości ${num(Math.max(0, speed), 1)} km/h, kroki ${Math.floor(totalSteps)}`);
   }, 2500);
 
-  const wycinki = (): K.SliceMap => ({
+  const slices = (): K.SliceMap => ({
     app, settings, people, device, control, levels, history, account, online, update, report, models, bubble,
-    language: jezyk.view,
+    language: language.view,
   });
 
-  // ---------------- zdarzenia ----------------
-  const sluchacze = new Map<string, Set<(tresc: unknown) => void>>();
+  // ---------------- events ----------------
+  const listeners = new Map<string, Set<(payload: unknown) => void>>();
   let rev = 1;
-  function emituj(zdarzenie: string, tresc: unknown) {
-    for (const f of sluchacze.get(zdarzenie) ?? []) f(kopia(tresc));
+  function emit(event: string, payload: unknown) {
+    for (const f of listeners.get(event) ?? []) f(clone(payload));
   }
-  function wyslij(...nazwy: K.SliceName[]) {
-    for (const slice of nazwy) {
+  function send(...names: K.SliceName[]) {
+    for (const slice of names) {
       rev++;
-      emituj('wl:state', { rev, slice, value: wycinki()[slice] });
+      emit('wl:state', { rev, slice, value: slices()[slice] });
     }
   }
   const toast = (text: string, kind: K.Toast['kind'] = 'info') => {
-    emituj('wl:toast', { text, kind });
-    loguj(text);
+    emit('wl:toast', { text, kind });
+    log(text);
   };
-  const pozniej = (ms: number, f: () => void) => setTimeout(f, ms);
+  const later = (ms: number, f: () => void) => setTimeout(f, ms);
 
-  function zmienOsobe() {
-    const o = aktywnaOsoba();
+  function personChanged() {
+    const o = activePerson();
     settings.personColor = o?.color ?? 'Mięta';
-    settings.profileColor = aktywnyProfil()?.color ?? 'Mięta';
+    settings.profileColor = activeProfile()?.color ?? 'Mięta';
     bubble.accent = settings.profileColor;
     bubble.training = settings.direction === 'training';
     account.personId = people.activePersonId;
     account.loggedIn = !!o?.hasAccount;
     account.name = o?.accountName ?? '';
-    Object.assign(online, pustyOnline());
-    levels = przeliczPoziomy();
-    przeliczDzis();
-    przeliczSterowanie();
-    wyslij('people', 'settings', 'control', 'levels', 'history', 'account', 'online', 'bubble');
+    Object.assign(online, emptyOnline());
+    levels = computeLevels();
+    updateToday();
+    updateControl();
+    send('people', 'settings', 'control', 'levels', 'history', 'account', 'online', 'bubble');
   }
 
-  // ---------------- telemetria ----------------
-  let kroki = 0;
-  let dystans = 0;
-  let czasRuchu = 0;
-  let predkosc = 0;
+  // ---------------- telemetry ----------------
+  let totalSteps = 0;
+  let distance = 0;
+  let movingS = 0;
+  let speed = 0;
   let tMs = 0;
   setInterval(() => {
     tMs += 100;
-    const live = stanBiezni === 'strumien' || stanBiezni === 'symulator';
+    const live = beltState === 'streaming' || beltState === 'simulator';
     const s = settings;
-    const faza = Math.floor(tMs / 4000) % 3;
-    let cel = 0;
+    const phase = Math.floor(tMs / 4000) % 3;
+    let targetKmh = 0;
     let mode: K.GaugeMode = 'idle';
     let active = -1;
     let caption = t('main.gauge.disabled', { klawisz_wlaczania: s.toggleKey.label });
-    const tasma = (v: number) => t('main.gauge.belt-kmh', { kmh: kmh(v) });
+    const beltText = (v: number) => t('main.gauge.belt-kmh', { kmh: kmh(v) });
     if (control.enabled) {
       if (s.direction === 'keyboard') {
-        const stoi = s.keyIdle === 'stop';
-        cel = [stoi ? 0 : s.idleSpeed, s.walkSpeed, s.runSpeed][faza];
-        active = faza;
-        mode = (['idle', 'walk', 'run'] as const)[faza];
-        const bez = stoi ? 'main.gauge.keys.stopped' : 'main.gauge.keys.none';
-        caption = t(([bez, 'main.gauge.keys.walk', 'main.gauge.keys.run'] as const)[faza], { kmh: kmh(cel), klawisz_chodu: s.walkKey.name, klawisz_biegu: s.runKey.name });
+        const stops = s.keyIdle === 'stop';
+        targetKmh = [stops ? 0 : s.idleSpeed, s.walkSpeed, s.runSpeed][phase];
+        active = phase;
+        mode = (['idle', 'walk', 'run'] as const)[phase];
+        const noneKey = stops ? 'main.gauge.keys.stopped' : 'main.gauge.keys.none';
+        caption = t(([noneKey, 'main.gauge.keys.walk', 'main.gauge.keys.run'] as const)[phase], { kmh: kmh(targetKmh), klawisz_chodu: s.walkKey.name, klawisz_biegu: s.runKey.name });
       } else if (s.direction === 'training') {
-        cel = s.trainingLevels[s.trainingLevel];
+        targetKmh = s.trainingLevels[s.trainingLevel];
         active = s.trainingLevel;
         mode = s.trainingLevel < 2 ? 'walk' : 'run';
-        caption = t('main.gauge.training', { poziom: s.trainingLevel + 1, kmh: kmh(cel) });
+        caption = t('main.gauge.training', { poziom: s.trainingLevel + 1, kmh: kmh(targetKmh) });
       } else if (s.direction === 'gamepad') {
-        const krok = faza === 0 ? 0 : faza === 1 ? 2 : s.padSteps.length - 1;
-        cel = s.padSteps[krok][1];
-        active = krok;
-        mode = krok === 0 ? 'idle' : krok === s.padSteps.length - 1 ? 'run' : 'walk';
-        caption = t('main.gauge.pad.state', { procent: s.padSteps[krok][0], stopien: krok, tasma: krok === 0 && s.padIdle === 'stop' ? t('main.gauge.belt-stopped') : tasma(cel) });
+        const step = phase === 0 ? 0 : phase === 1 ? 2 : s.padSteps.length - 1;
+        targetKmh = s.padSteps[step][1];
+        active = step;
+        mode = step === 0 ? 'idle' : step === s.padSteps.length - 1 ? 'run' : 'walk';
+        caption = t('main.gauge.pad.state', { procent: s.padSteps[step][0], stopien: step, tasma: step === 0 && s.padIdle === 'stop' ? t('main.gauge.belt-stopped') : beltText(targetKmh) });
       } else {
-        cel = 2.2 + Math.sin(tMs / 3000) * 1.6;
-        active = cel < s.standBelow ? 0 : cel < s.runOn ? 1 : 2;
+        targetKmh = 2.2 + Math.sin(tMs / 3000) * 1.6;
+        active = targetKmh < s.standBelow ? 0 : targetKmh < s.runOn ? 1 : 2;
         mode = (['idle', 'walk', 'run'] as const)[active];
-        const proba = s.output === 'dry';
+        const dryRun = s.output === 'dry';
         caption = active === 0 ? t('main.gauge.walking.standing')
-          : proba ? t('main.gauge.walking.trial')
+          : dryRun ? t('main.gauge.walking.trial')
             : t(active === 1 ? 'main.gauge.walking.walk' : 'main.gauge.walking.run', { klawisz_chodu: s.walkKey.name, klawisz_biegu: s.runKey.name });
       }
     }
-    if (!control.enabled && jedziePilotem) cel = s.idleSpeed;
+    if (!control.enabled && movingByRemote) targetKmh = s.idleSpeed;
     if (!live) {
-      cel = 0;
+      targetKmh = 0;
       mode = 'offline';
       if (s.direction === 'treadmill' && control.enabled) caption = t('main.gauge.no-data');
     }
-    predkosc += (cel - predkosc) * 0.25;
-    if (predkosc < 0.05) predkosc = cel === 0 ? 0 : predkosc;
+    speed += (targetKmh - speed) * 0.25;
+    if (speed < 0.05) speed = targetKmh === 0 ? 0 : speed;
     const dt = 0.1;
-    if (predkosc > 0.3) {
-      czasRuchu += dt;
-      dystans += (predkosc * dt) / 3600;
-      kroki += (predkosc * 28 * dt) / 60;
+    if (speed > 0.3) {
+      movingS += dt;
+      distance += (speed * dt) / 3600;
+      totalSteps += (speed * 28 * dt) / 60;
     }
     const tel: K.Telemetry = {
-      tMs, speedKmh: predkosc, live, enabled: control.enabled, mode, active, caption,
-      steps: live ? Math.floor(kroki) : null, cadence: live && predkosc > 0.3 ? Math.round(predkosc * 28) : null,
-      distanceKm: dystans, activeS: czasRuchu, beltTargetKmh: control.enabled && control.setsSpeed ? cel : null,
+      tMs, speedKmh: speed, live, enabled: control.enabled, mode, active, caption,
+      steps: live ? Math.floor(totalSteps) : null, cadence: live && speed > 0.3 ? Math.round(speed * 28) : null,
+      distanceKm: distance, activeS: movingS, beltTargetKmh: control.enabled && control.setsSpeed ? targetKmh : null,
       pad: s.direction === 'gamepad'
         ? { name: 'DualSense (Bluetooth)', deflection: s.padSteps[Math.max(0, active)][0] / 100, step: Math.max(0, active), statusText: `DualSense: wychylenie ${s.padSteps[Math.max(0, active)][0]}%, stopień ${Math.max(0, active)}.` }
         : null,
     };
-    emituj('wl:telemetry', tel);
-    // przycisk na ekranie: Stop pod kółkiem, gdy taśma jedzie (rdzeń: z histerezą 1 s)
-    const stop = !bubble.training && live && predkosc > 0.05 && caps.control;
+    emit('wl:telemetry', tel);
+    // bubble: Stop under the circle while the belt runs (core: with a 1 s hysteresis)
+    const stop = !bubble.training && live && speed > 0.05 && caps.control;
     if (stop !== bubble.stop) {
       bubble.stop = stop;
-      wyslij('bubble');
+      send('bubble');
     }
   }, 100);
 
-  // ---------------- powiadomienia nad grą (okno popup) ----------------
-  // Kolejka jak w rdzeniu (kontrakt 7.2): najwyżej 3 widoczne, najnowsze na końcu, każde 6000 ms,
-  // potem leaving: true na 220 ms i wypada; reszta czeka. Podgląd: /popup.html?demo=1 - trzy
-  // powiadomienia od razu, potem co 2,5 s kolejne z listy przykładów (&stan=dlugie - najdłuższe nazwy).
-  type TrescPopupu = Omit<K.PopupItem, 'id' | 'leaving'>;
-  const KOLOR_RZADKOSCI: Record<K.Rarity, string> = {
+  // ---------------- notifications over the game (popup window) ----------------
+  // Queue as in the core (contract 7.2): at most 3 visible, newest last, each for 6000 ms,
+  // then leaving: true for 220 ms and it drops out; the rest wait. Preview: /popup.html?demo=1 - three
+  // notifications at once, then the next sample every 2.5 s (&scenario=long - the longest names).
+  type PopupContent = Omit<K.PopupItem, 'id' | 'leaving'>;
+  const RARITY_COLOR: Record<K.Rarity, string> = {
     pospolite: '#9aa5b1', rzadkie: '#4aa3ff', epickie: '#b26bff', heroiczne: '#ff5470', legendarne: '#ffa133',
   };
-  const rzadkoscPoziomu = (n: number): K.Rarity => (n < 10 ? 'pospolite' : n < 25 ? 'rzadkie' : n < 50 ? 'epickie' : n < 80 ? 'heroiczne' : 'legendarne');
-  const popupy: K.PopupItem[] = [];
-  const czekajace: TrescPopupu[] = [];
-  let numerPopupu = 0;
-  const wyslijPopupy = () => emituj('wl:popups', { items: popupy } satisfies K.PopupsView);
-  function pompujPopupy() {
-    while (czekajace.length && popupy.length < 3) {
-      const it: K.PopupItem = { ...czekajace.shift()!, id: ++numerPopupu, leaving: false };
-      popupy.push(it);
-      pozniej(6000, () => {
+  const levelRarity = (n: number): K.Rarity => (n < 10 ? 'pospolite' : n < 25 ? 'rzadkie' : n < 50 ? 'epickie' : n < 80 ? 'heroiczne' : 'legendarne');
+  const popups: K.PopupItem[] = [];
+  const waiting: PopupContent[] = [];
+  let popupNumber = 0;
+  const sendPopups = () => emit('wl:popups', { items: popups } satisfies K.PopupsView);
+  function pumpPopups() {
+    while (waiting.length && popups.length < 3) {
+      const it: K.PopupItem = { ...waiting.shift()!, id: ++popupNumber, leaving: false };
+      popups.push(it);
+      later(6000, () => {
         it.leaving = true;
-        wyslijPopupy();
-        pozniej(220, () => {
-          popupy.splice(popupy.indexOf(it), 1);
-          pompujPopupy();
-          wyslijPopupy();
+        sendPopups();
+        later(220, () => {
+          popups.splice(popups.indexOf(it), 1);
+          pumpPopups();
+          sendPopups();
         });
       });
     }
-    wyslijPopupy();
+    sendPopups();
   }
-  function przykladyPopupow(): TrescPopupu[] {
-    const najdluzsze = (lista: K.Achievement[]) => lista.reduce((a, b) => (b.name.length + b.condition.length > a.name.length + a.condition.length ? b : a));
-    const zRzadkosci = (r: K.Rarity) => {
-      const lista = defs.achievements.filter((a) => a.rarity === r);
-      return dlugie ? najdluzsze(lista) : lista[0];
+  function samplePopups(): PopupContent[] {
+    const longest = (list: K.Achievement[]) => list.reduce((a, b) => (b.name.length + b.condition.length > a.name.length + a.condition.length ? b : a));
+    const ofRarity = (r: K.Rarity) => {
+      const list = defs.achievements.filter((a) => a.rarity === r);
+      return long ? longest(list) : list[0];
     };
-    const osiagniecie = (a: K.Achievement): TrescPopupu => ({
+    const achievementPopup = (a: K.Achievement): PopupContent => ({
       kicker: t('notification.achievement.kicker', { rzadkosc: rarityName(a.rarity) }),
       title: a.name, line: t('notification.achievement.line', { xp: defs.rarityXp[a.rarity], warunek: a.condition }),
-      color: KOLOR_RZADKOSCI[a.rarity], rarity: a.rarity, mark: a.mark, badgeText: null, progress: null,
+      color: RARITY_COLOR[a.rarity], rarity: a.rarity, mark: a.mark, badgeText: null, progress: null,
     });
-    const poziom = dlugie ? 87 : (levels?.level ?? 11) + 1;
-    const ranga = [...defs.ranks].reverse().find((x) => x.level <= poziom) ?? defs.ranks[0];
-    const rzPoziomu = rzadkoscPoziomu(poziom);
+    const level = long ? 87 : (levels?.level ?? 11) + 1;
+    const rank = [...defs.ranks].reverse().find((x) => x.level <= level) ?? defs.ranks[0];
+    const rarityOfLevel = levelRarity(level);
     return [
-      osiagniecie(dlugie ? najdluzsze(defs.achievements) : zRzadkosci('epickie')),
+      achievementPopup(long ? longest(defs.achievements) : ofRarity('epickie')),
       {
-        kicker: t('notification.level-up.kicker', { poziom }),
-        title: dlugie ? ranga.name : t('notification.level-up.title', { poziom }),
-        line: t(dlugie ? 'notification.level-up.rank-line' : 'notification.level-up.line', { km: liczba(dlugie ? 1234.5 : 3.2, 1) }),
-        color: KOLOR_RZADKOSCI[rzPoziomu], rarity: rzPoziomu, mark: '', badgeText: String(poziom), progress: 0.08,
+        kicker: t('notification.level-up.kicker', { poziom: level }),
+        title: long ? rank.name : t('notification.level-up.title', { poziom: level }),
+        line: t(long ? 'notification.level-up.rank-line' : 'notification.level-up.line', { km: num(long ? 1234.5 : 3.2, 1) }),
+        color: RARITY_COLOR[rarityOfLevel], rarity: rarityOfLevel, mark: '', badgeText: String(level), progress: 0.08,
       },
       {
-        kicker: t('notification.many.kicker'), title: t('notification.many.title', { liczba: dlugie ? 12 : 4 }),
-        line: t('notification.many.line'), color: KOLOR_RZADKOSCI.rzadkie, rarity: 'rzadkie', mark: 'korona', badgeText: null, progress: null,
+        kicker: t('notification.many.kicker'), title: t('notification.many.title', { liczba: long ? 12 : 4 }),
+        line: t('notification.many.line'), color: RARITY_COLOR.rzadkie, rarity: 'rzadkie', mark: 'korona', badgeText: null, progress: null,
       },
-      osiagniecie(zRzadkosci('legendarne')),
+      achievementPopup(ofRarity('legendarne')),
       {
-        kicker: t('notification.history.kicker'), title: t('notification.history.title', { poziom, ranga: ranga.name }),
-        line: t('notification.history.line', { liczba: 7, km: liczba(levels?.km ?? 212, 1) }),
-        color: KOLOR_RZADKOSCI[rzPoziomu], rarity: rzPoziomu, mark: '', badgeText: String(poziom), progress: null,
+        kicker: t('notification.history.kicker'), title: t('notification.history.title', { poziom: level, ranga: rank.name }),
+        line: t('notification.history.line', { liczba: 7, km: num(levels?.km ?? 212, 1) }),
+        color: RARITY_COLOR[rarityOfLevel], rarity: rarityOfLevel, mark: '', badgeText: String(level), progress: null,
       },
-      osiagniecie(zRzadkosci('pospolite')),
+      achievementPopup(ofRarity('pospolite')),
     ];
   }
-  let demoPopupow = false;
-  function uruchomDemoPopupow() {
-    if (demoPopupow || p.get('demo') !== '1') return;
-    demoPopupow = true;
-    const przyklady = przykladyPopupow();
-    czekajace.push(...przyklady.slice(0, 3));
-    pompujPopupy();
-    let nastepny = 3;
+  let popupDemo = false;
+  function startPopupDemo() {
+    if (popupDemo || p.get('demo') !== '1') return;
+    popupDemo = true;
+    const samples = samplePopups();
+    waiting.push(...samples.slice(0, 3));
+    pumpPopups();
+    let next = 3;
     setInterval(() => {
-      if (czekajace.length) return;
-      czekajace.push(przyklady[nastepny++ % przyklady.length]);
-      pompujPopupy();
+      if (waiting.length) return;
+      waiting.push(samples[next++ % samples.length]);
+      pumpPopups();
     }, 2500);
   }
 
-  // ---------------- komendy ----------------
+  // ---------------- commands ----------------
   type A = Record<string, unknown>;
-  const komendy: Record<string, (a: A) => unknown> = {
-    app_snapshot: () => ({ rev, statics: statics(), logTail: logi, ...wycinki() }) satisfies K.AppSnapshot,
+  const commands: Record<string, (a: A) => unknown> = {
+    app_snapshot: () => ({ rev, statics: statics(), logTail: logLines, ...slices() }) satisfies K.AppSnapshot,
     ui_ready: (a) => {
-      if (a.window === 'main' && sc.pierwsze) pozniej(50, () => emituj('wl:navigation', { to: 'wizard', reason: 'firstRun' }));
+      if (a.window === 'main' && sc.firstRun) later(50, () => emit('wl:navigation', { to: 'wizard', reason: 'firstRun' }));
     },
-    app_quit: () => loguj('Zamykanie (atrapa: okno zostaje otwarte)'),
+    app_quit: () => log('Quitting (mock: the window stays open)'),
     window_theme: () => {},
     window_show_main: () => undefined,
-    open_folder: (a) => loguj(`Otwórz folder: ${String(a.kind)} (atrapa)`),
-    open_link: (a) => loguj(`Otwórz adres: ${String(a.kind)} (atrapa)`),
-    log_tail: () => logi,
+    open_folder: (a) => log(`Open folder: ${String(a.kind)} (mock)`),
+    open_link: (a) => log(`Open link: ${String(a.kind)} (mock)`),
+    log_tail: () => logLines,
     diagnostics_run: () => new Promise((ok) => {
       device.diagnostics = { running: true, text: t('log.report-busy') };
-      wyslij('device');
-      pozniej(1500, () => {
+      send('device');
+      later(1500, () => {
         device.diagnostics = { running: false, text: t('log.report-ready') };
-        wyslij('device');
+        send('device');
         ok('logs\\diagnostyka-20261126-120000.txt');
       });
     }),
@@ -963,19 +964,19 @@ export function utworzAtrape(): Silnik {
       const key = a.key as K.SettingKey;
       (settings as unknown as A)[key] = a.value;
       if (key === 'direction') {
-        przeliczSterowanie();
+        updateControl();
         bubble.training = settings.direction === 'training';
       }
-      if (key === 'output' || key === 'keyIdle') przeliczSterowanie();
+      if (key === 'output' || key === 'keyIdle') updateControl();
       if (key === 'simulator') {
-        stanBiezni = a.value ? 'symulator' : 'strumien';
-        przeliczBieznie();
-        przeliczSterowanie();
-        wyslij('device');
+        beltState = a.value ? 'simulator' : 'streaming';
+        updateDevice();
+        updateControl();
+        send('device');
       }
       if (key === 'theme') bubble.theme = settings.theme;
       if (key === 'floatingButton') bubble.visible = settings.floatingButton;
-      wyslij('settings', 'control', 'people', 'bubble');
+      send('settings', 'control', 'people', 'bubble');
     },
     thresholds_set: (a) => {
       // same clamping as App::thresholds_set (actions.rs): the changed threshold wins, the other
@@ -999,63 +1000,63 @@ export function utworzAtrape(): Silnik {
       settings.standBelow = Math.round(walk * 10) / 10;
       settings.runOn = Math.round(run * 10) / 10;
       settings.runOff = Math.round((settings.runOn - 0.6) * 10) / 10;
-      wyslij('settings');
+      send('settings');
     },
     pad_steps_count: (a) => {
-      settings.padSteps = kopia(statics().padPresets[a.count as 2 | 3 | 4 | 5]);
-      wyslij('settings', 'people');
+      settings.padSteps = clone(statics().padPresets[a.count as 2 | 3 | 4 | 5]);
+      send('settings', 'people');
     },
     pad_step_set: (a) => {
       const i = Number(a.index);
-      const krok = settings.padSteps[i];
-      if (!krok) throw blad('invalid', t('common.unknown-error'));
-      if (a.at !== null && a.at !== undefined) krok[0] = Number(a.at);
-      if (a.kmh !== null && a.kmh !== undefined) krok[1] = Number(a.kmh);
-      wyslij('settings');
+      const step = settings.padSteps[i];
+      if (!step) throw cmdError('invalid', t('common.unknown-error'));
+      if (a.at !== null && a.at !== undefined) step[0] = Number(a.at);
+      if (a.kmh !== null && a.kmh !== undefined) step[1] = Number(a.kmh);
+      send('settings');
     },
     training_speed_set: (a) => {
       settings.trainingLevels[Number(a.index)] = Math.round(Number(a.kmh) * 10) / 10;
-      wyslij('settings', 'people');
+      send('settings', 'people');
     },
     key_capture: (a) => {
       control.keyCapturing = (a.role as K.KeyRole | null) ?? null;
-      wyslij('control');
+      send('control');
     },
     key_set: (a) => {
       const role = a.role as K.KeyRole;
       const k = a.key as K.KeyCapture;
       control.keyCapturing = null;
       if (k.code === 'Escape') {
-        wyslij('control');
-        throw blad('key', t('key.error.generic', { powod: t('key.reason.esc') }));
+        send('control');
+        throw cmdError('key', t('key.error.generic', { powod: t('key.reason.esc') }));
       }
-      const nazwa = k.code.startsWith('Key') ? k.code.slice(3) : k.code.startsWith('Digit') ? k.code.slice(5) : k.key.length === 1 ? k.key.toUpperCase() : k.code;
+      const keyName = k.code.startsWith('Key') ? k.code.slice(3) : k.code.startsWith('Digit') ? k.code.slice(5) : k.key.length === 1 ? k.key.toUpperCase() : k.code;
       const mods: KeyBindingMods = role === 'toggle' || role === 'faster' || role === 'slower' ? [...(k.ctrl ? ['ctrl' as const] : []), ...(k.alt ? ['alt' as const] : []), ...(k.shift ? ['shift' as const] : [])] : [];
-      // skrót bez modyfikatorów albo z samym Shiftem pisze znak (rdzeń pyta układy klawiatury Windows)
-      const skrot = role === 'toggle' || role === 'faster' || role === 'slower';
-      const pisze = skrot && (mods.length === 0 || (mods.length === 1 && mods[0] === 'shift'));
-      const znaki = !pisze ? [] : k.code === 'Space' ? [' '] : k.key.length === 1 ? [k.key] : [];
-      const kb = klawisz(nazwa, 0, 0, mods, ostrzezeniePisania(znaki, role !== 'toggle'));
-      // jak rdzeń (klawisze.speed_problem): szybciej/wolniej różne i inne niż włączanie, chód i bieg
+      // a hotkey without modifiers or with Shift alone types a character (the core asks the Windows keyboard layouts)
+      const isHotkey = role === 'toggle' || role === 'faster' || role === 'slower';
+      const types = isHotkey && (mods.length === 0 || (mods.length === 1 && mods[0] === 'shift'));
+      const chars = !types ? [] : k.code === 'Space' ? [' '] : k.key.length === 1 ? [k.key] : [];
+      const kb = keyBinding(keyName, 0, 0, mods, typingWarningFor(chars, role !== 'toggle'));
+      // as the core (klawisze.speed_problem): faster/slower differ from each other and from toggle, walk and run
       if (role === 'faster' || role === 'slower') {
-        const drugi = role === 'faster' ? settings.slowerKey : settings.fasterKey;
-        const komunikat = drugi.name === kb.name
+        const otherPace = role === 'faster' ? settings.slowerKey : settings.fasterKey;
+        const message = otherPace.name === kb.name
           ? t('key.error.pace-same')
           : [settings.toggleKey, settings.walkKey, settings.runKey].some((x) => x.name === kb.name)
             ? t('key.error.pace-collides')
             : '';
-        if (komunikat) {
-          wyslij('control');
-          throw blad('key', komunikat);
+        if (message) {
+          send('control');
+          throw cmdError('key', message);
         }
       } else {
-        const zajety = [settings.fasterKey, settings.slowerKey].find((x) => x.name === kb.name);
-        if (zajety) {
-          wyslij('control');
-          const powod = zajety === settings.fasterKey
-            ? t('key.reason.faster', { klawisz_szybciej: zajety.label })
-            : t('key.reason.slower', { klawisz_wolniej: zajety.label });
-          throw blad('key', t('key.error.generic', { powod }));
+        const taken = [settings.fasterKey, settings.slowerKey].find((x) => x.name === kb.name);
+        if (taken) {
+          send('control');
+          const reason = taken === settings.fasterKey
+            ? t('key.reason.faster', { klawisz_szybciej: taken.label })
+            : t('key.reason.slower', { klawisz_wolniej: taken.label });
+          throw cmdError('key', t('key.error.generic', { powod: reason }));
         }
       }
       if (role === 'walk') settings.walkKey = kb;
@@ -1064,58 +1065,58 @@ export function utworzAtrape(): Silnik {
       else if (role === 'slower') settings.slowerKey = kb;
       else settings.toggleKey = kb;
       Object.assign(bubble, { fasterLabel: settings.fasterKey.label, slowerLabel: settings.slowerKey.label });
-      przeliczKolizje();
-      przeliczSterowanie();
-      przeliczBieznie();
-      wyslij('settings', 'control', 'device', 'bubble');
+      updateCollisions();
+      updateControl();
+      updateDevice();
+      send('settings', 'control', 'device', 'bubble');
       return kb;
     },
     pad_capture_start: () => {
       control.padCapturing = true;
-      wyslij('control');
-      pozniej(1500, () => {
+      send('control');
+      later(1500, () => {
         if (!control.padCapturing) return;
         control.padCapturing = false;
         settings.togglePad = 'touchpad';
         control.padButtonLabel = t('pad.ps.touchpad');
-        przeliczSterowanie();
-        wyslij('settings', 'control');
+        updateControl();
+        send('settings', 'control');
       });
     },
     pad_capture_cancel: () => {
       control.padCapturing = false;
-      wyslij('control');
+      send('control');
     },
 
     control_set: (a) => {
       control.enabled = Boolean(a.on);
       bubble.enabled = control.enabled;
-      wyslij('control', 'bubble');
+      send('control', 'bubble');
     },
-    control_toggle: () => komendy.control_set({ on: !control.enabled }),
+    control_toggle: () => commands.control_set({ on: !control.enabled }),
     training_level_set: (a) => {
       settings.trainingLevel = bubble.trainingLevel = Number(a.level) as 0 | 1 | 2 | 3;
-      if (!control.enabled) komendy.control_set({ on: true });
-      wyslij('settings', 'bubble');
+      if (!control.enabled) commands.control_set({ on: true });
+      send('settings', 'bubble');
     },
     training_level_step: (a) => {
       settings.trainingLevel = bubble.trainingLevel = Math.max(0, Math.min(3, settings.trainingLevel + Number(a.step))) as 0 | 1 | 2 | 3;
-      if (!control.enabled) komendy.control_set({ on: true });
-      wyslij('settings', 'bubble');
+      if (!control.enabled) commands.control_set({ on: true });
+      send('settings', 'bubble');
     },
-    training_stop: () => komendy.control_set({ on: false }),
+    training_stop: () => commands.control_set({ on: false }),
     device_belt_stop: () => {
-      jedziePilotem = false;
-      komendy.control_set({ on: false });
+      movingByRemote = false;
+      commands.control_set({ on: false });
     },
 
     device_scan: () => {
-      stanBiezni = 'skanowanie';
+      beltState = 'scanning';
       device.devices = [];
       device.scanText = t('treadmill.list.searching');
-      przeliczBieznie();
-      wyslij('device');
-      pozniej(1500, () => {
+      updateDevice();
+      send('device');
+      later(1500, () => {
         device.devices = [
           { address: 'C8:47:8C:12:34:56', name: settings.deviceName, rssi: -58, treadmill: true, model },
           { address: 'D1:22:33:44:55:66', name: 'URTM051', rssi: -71, treadmill: true, model: 'Urevo SpaceWalk 5L' },
@@ -1123,58 +1124,58 @@ export function utworzAtrape(): Silnik {
           { address: 'A0:11:22:33:44:56', name: '', rssi: -88, treadmill: false, model: '' },
         ];
         device.scanText = t('treadmill.list.found', { liczba: 2, razem: 2 });
-        stanBiezni = device.remembered ? 'rozlaczona' : 'brak';
-        przeliczBieznie();
+        beltState = device.remembered ? 'disconnected' : 'none';
+        updateDevice();
         device.scanning = false;
-        wyslij('device');
+        send('device');
       });
     },
     device_connect: (a) => {
       settings.deviceAddress = String(a.address);
       settings.deviceName = String(a.name);
-      stanBiezni = 'laczenie';
-      przeliczBieznie();
-      wyslij('device', 'settings');
-      pozniej(1200, () => {
-        stanBiezni = 'strumien';
-        przeliczBieznie();
-        przeliczSterowanie();
-        wyslij('device', 'control');
+      beltState = 'connecting';
+      updateDevice();
+      send('device', 'settings');
+      later(1200, () => {
+        beltState = 'streaming';
+        updateDevice();
+        updateControl();
+        send('device', 'control');
       });
     },
     device_disconnect: () => {
-      stanBiezni = 'rozlaczona';
-      przeliczBieznie();
-      przeliczSterowanie();
-      wyslij('device', 'control');
+      beltState = 'disconnected';
+      updateDevice();
+      updateControl();
+      send('device', 'control');
     },
     device_forget: () => {
       settings.deviceAddress = '';
       settings.deviceName = '';
-      stanBiezni = 'brak';
-      przeliczBieznie();
-      wyslij('device', 'settings');
+      beltState = 'none';
+      updateDevice();
+      send('device', 'settings');
     },
     device_status_action: () => {
-      const akcja = device.status.action;
-      if (akcja === 'scan') {
-        // jak rdzeń: listę otwiera tylko przycisk Szukaj bieżni, nie sam wynik skanu
-        emituj('wl:navigation', { to: 'devices', reason: 'scan' });
-        return komendy.device_scan({});
+      const action = device.status.action;
+      if (action === 'scan') {
+        // as the core: only the Find treadmill button opens the list, not the scan result itself
+        emit('wl:navigation', { to: 'devices', reason: 'scan' });
+        return commands.device_scan({});
       }
-      if (akcja === 'disconnect' || akcja === 'cancel') return komendy.device_disconnect({});
-      if (akcja === 'simulatorOff') return komendy.settings_set({ key: 'simulator', value: false });
-      return komendy.device_connect({ address: settings.deviceAddress, name: settings.deviceName });
+      if (action === 'disconnect' || action === 'cancel') return commands.device_disconnect({});
+      if (action === 'simulatorOff') return commands.settings_set({ key: 'simulator', value: false });
+      return commands.device_connect({ address: settings.deviceAddress, name: settings.deviceName });
     },
-    models_refresh: () => wyslij('models'),
+    models_refresh: () => send('models'),
     models_fetch: () => new Promise((ok) => {
       models.busy = true;
       models.status = t('models.checking');
-      wyslij('models');
-      pozniej(1000, () => {
+      send('models');
+      later(1000, () => {
         models.busy = false;
         models.status = t('models.up-to-date');
-        wyslij('models');
+        send('models');
         ok(models.status);
       });
     }),
@@ -1182,31 +1183,31 @@ export function utworzAtrape(): Silnik {
     models_remove: (a) => {
       models.items = models.items.filter((m) => m.id !== a.id || !m.removable);
       models.status = t('models.removed');
-      wyslij('models');
+      send('models');
     },
 
     wizard_seed: () => ({ name: 'Szybki Wędrowiec', suggestions: ['Cicha Biegaczka', 'Dzielny Piechur', 'Wytrwała Tropicielka'], color: 'Szmaragd' }),
     name_random: () => ['Spokojny Tropiciel', 'Zwinna Kozica', 'Nocny Marek'][Math.floor(Math.random() * 3)],
     wizard_finish: (a) => {
       const w = a.result as K.WizardResult;
-      const profiles = [profil('Domyślny', 'Mięta', GLIF_POSTAC, w.direction)];
-      if (w.game) profiles.unshift(profil(w.game.name, w.game.color, GLIFY[0].code, w.direction));
-      const nowa = osoba(w.name, w.color, profiles, null);
-      people.people.push(nowa);
+      const profiles = [makeProfile('Domyślny', 'Mięta', PERSON_GLYPH, w.direction)];
+      if (w.game) profiles.unshift(makeProfile(w.game.name, w.game.color, GLYPHS[0].code, w.direction));
+      const added = makePerson(w.name, w.color, profiles, null);
+      people.people.push(added);
       people.ready = true;
-      people.activePersonId = nowa.id;
-      people.activeProfileId = nowa.activeProfileId;
+      people.activePersonId = added.id;
+      people.activeProfileId = added.activeProfileId;
       app.firstRun = false;
       settings.direction = w.direction;
-      wyslij('app');
-      zmienOsobe();
+      send('app');
+      personChanged();
     },
     person_switch: (a) => {
       const o = people.people.find((x) => x.id === a.personId);
-      if (!o) throw blad('notFound', t('common.unknown-error'));
+      if (!o) throw cmdError('notFound', t('common.unknown-error'));
       people.activePersonId = o.id;
       people.activeProfileId = o.activeProfileId;
-      zmienOsobe();
+      personChanged();
     },
     person_update: (a) => {
       const o = people.people.find((x) => x.id === a.personId);
@@ -1214,105 +1215,105 @@ export function utworzAtrape(): Silnik {
       if (o && patch.name?.trim()) o.name = patch.name.trim();
       if (o && patch.color) o.color = patch.color;
       if (o?.id === people.activePersonId && patch.color) settings.personColor = patch.color;
-      wyslij('people', 'settings');
+      send('people', 'settings');
     },
     person_remove: (a) => {
-      if (people.people.length < 2) throw blad('invalid', t('common.unknown-error'));
+      if (people.people.length < 2) throw cmdError('invalid', t('common.unknown-error'));
       people.people = people.people.filter((x) => x.id !== a.personId);
       if (people.activePersonId === a.personId) {
         people.activePersonId = people.people[0].id;
         people.activeProfileId = people.people[0].activeProfileId;
       }
-      zmienOsobe();
+      personChanged();
     },
     profile_switch: (a) => {
-      const o = aktywnaOsoba();
-      if (!o?.profiles.some((x) => x.id === a.profileId)) throw blad('notFound', t('common.unknown-error'));
+      const o = activePerson();
+      if (!o?.profiles.some((x) => x.id === a.profileId)) throw cmdError('notFound', t('common.unknown-error'));
       people.activeProfileId = String(a.profileId);
       o.activeProfileId = people.activeProfileId;
-      settings.profileColor = aktywnyProfil()!.color;
-      settings.direction = aktywnyProfil()!.summary.direction;
+      settings.profileColor = activeProfile()!.color;
+      settings.direction = activeProfile()!.summary.direction;
       bubble.accent = settings.profileColor;
       bubble.training = settings.direction === 'training';
-      przeliczKolizje();
-      przeliczSterowanie();
-      wyslij('people', 'settings', 'control', 'bubble');
+      updateCollisions();
+      updateControl();
+      send('people', 'settings', 'control', 'bubble');
     },
     game_pick: () => ({
       pickId: 'wybor-1', name: 'Baldur’s Gate 3', exe: 'C:\\Gry\\Baldurs Gate 3\\bin\\bg3.exe', exeName: 'bg3.exe',
-      folderName: 'bin', icon: { color: 'Fiolet', glyph: GLIFY[3].code, url: null }, iconColor: 'Fiolet',
+      folderName: 'bin', icon: { color: 'Fiolet', glyph: GLYPHS[3].code, url: null }, iconColor: 'Fiolet',
     }) satisfies K.GamePick,
     game_pick_discard: () => undefined,
     profile_create: (a) => {
       const d = a.draft as K.ProfileDraft;
-      const pr = profil(d.name, d.color, d.glyph ?? GLIF_POSTAC, settings.direction);
-      aktywnaOsoba()!.profiles.push(pr);
-      komendy.profile_switch({ profileId: pr.id });
+      const pr = makeProfile(d.name, d.color, d.glyph ?? PERSON_GLYPH, settings.direction);
+      activePerson()!.profiles.push(pr);
+      commands.profile_switch({ profileId: pr.id });
       return pr.id;
     },
     profile_update: (a) => {
       const pr = people.people.flatMap((o) => o.profiles).find((x) => x.id === a.profileId);
-      if (!pr) throw blad('notFound', t('common.unknown-error'));
+      if (!pr) throw cmdError('notFound', t('common.unknown-error'));
       const patch = a.patch as K.ProfilePatch;
       if (patch.name?.trim()) pr.name = patch.name.trim();
       if (patch.color) pr.color = pr.icon.color = patch.color;
       if (patch.glyph) pr.icon = { color: pr.color, glyph: patch.glyph, url: null };
       if (patch.online !== undefined) pr.online = patch.online;
       if (pr.id === people.activeProfileId) settings.profileColor = bubble.accent = pr.color;
-      wyslij('people', 'settings', 'bubble');
+      send('people', 'settings', 'bubble');
     },
     profile_duplicate: (a) => {
-      const o = aktywnaOsoba()!;
-      const zrodlo = o.profiles.find((x) => x.id === a.profileId);
-      if (!zrodlo) throw blad('notFound', t('common.unknown-error'));
-      const nowy = { ...kopia(zrodlo), id: id10(r), name: t('profile.copy-name', { profil: zrodlo.name }) };
-      o.profiles.push(nowy);
-      wyslij('people');
-      return nowy.id;
+      const o = activePerson()!;
+      const source = o.profiles.find((x) => x.id === a.profileId);
+      if (!source) throw cmdError('notFound', t('common.unknown-error'));
+      const copy = { ...clone(source), id: id10(r), name: t('profile.copy-name', { profil: source.name }) };
+      o.profiles.push(copy);
+      send('people');
+      return copy.id;
     },
     profile_remove: (a) => {
-      const o = aktywnaOsoba()!;
-      if (o.profiles.length < 2) throw blad('invalid', t('common.unknown-error'));
+      const o = activePerson()!;
+      if (o.profiles.length < 2) throw cmdError('invalid', t('common.unknown-error'));
       o.profiles = o.profiles.filter((x) => x.id !== a.profileId);
-      if (people.activeProfileId === a.profileId) komendy.profile_switch({ profileId: o.profiles[0].id });
-      wyslij('people');
+      if (people.activeProfileId === a.profileId) commands.profile_switch({ profileId: o.profiles[0].id });
+      send('people');
     },
 
-    history_query: (a) => zapytanieHistorii(a.query as K.HistoryQuery),
-    history_session: (a) => sesje.find((s) => s.id === a.sessionId) ?? null,
+    history_query: (a) => historyQuery(a.query as K.HistoryQuery),
+    history_session: (a) => sessions.find((s) => s.id === a.sessionId) ?? null,
     history_session_delete: (a) => {
-      const i = sesje.findIndex((s) => s.id === a.sessionId);
-      if (i >= 0) sesje.splice(i, 1);
-      wersjaHistorii++;
-      przeliczDzis();
-      levels = przeliczPoziomy();
-      wyslij('history', 'people', 'levels');
+      const i = sessions.findIndex((s) => s.id === a.sessionId);
+      if (i >= 0) sessions.splice(i, 1);
+      historyVersion++;
+      updateToday();
+      levels = computeLevels();
+      send('history', 'people', 'levels');
       toast(t('session.removed'));
     },
     history_session_hide_online: (a) => {
-      const s = sesje.find((x) => x.id === a.sessionId);
+      const s = sessions.find((x) => x.id === a.sessionId);
       if (s?.online) s.online.hidden = Boolean(a.hidden);
-      wersjaHistorii++;
-      przeliczDzis();
-      wyslij('history');
+      historyVersion++;
+      updateToday();
+      send('history');
     },
 
-    levels_refresh: () => wyslij('levels'),
-    levels_sample_popup: () => emituj('wl:popups', { items: [] }),
+    levels_refresh: () => send('levels'),
+    levels_sample_popup: () => emit('wl:popups', { items: [] }),
 
-    account_login: (a) => new Promise((ok, nie) => {
-      if (!String(a.email).includes('@')) return nie(blad('invalid', t('account.error.email'), { email: t('account.error.email') }));
-      if (!a.password) return nie(blad('invalid', t('account.error.sign-in')));
+    account_login: (a) => new Promise((ok, reject) => {
+      if (!String(a.email).includes('@')) return reject(cmdError('invalid', t('account.error.email'), { email: t('account.error.email') }));
+      if (!a.password) return reject(cmdError('invalid', t('account.error.sign-in')));
       account.busy = ['login'];
-      wyslij('account');
-      pozniej(700, () => {
-        const o = aktywnaOsoba()!;
+      send('account');
+      later(700, () => {
+        const o = activePerson()!;
         o.hasAccount = true;
         o.accountName = 'Damianejro';
         Object.assign(account, { busy: [], loggedIn: true, name: 'Damianejro', email: String(a.email), userId: 'u-damianejro' });
-        wyslij('account', 'people');
+        send('account', 'people');
         toast(t('account.signed-in', { pseudonim: account.name }));
-        emituj('wl:navigation', { to: 'online', reason: 'signedIn' });
+        emit('wl:navigation', { to: 'online', reason: 'signedIn' });
         ok(account);
       });
     }),
@@ -1322,108 +1323,108 @@ export function utworzAtrape(): Silnik {
       if (!String(a.email).includes('@')) fields.email = t('account.error.email');
       if (String(a.password).length < 10) fields.password = t('account.error.password-short', { liczba: 10 });
       if (String(a.name).length < 3) fields.name = t('account.error.nickname-length', { min: 3, max: 24 });
-      if (Object.keys(fields).length) throw blad('invalid', Object.values(fields)[0], fields);
+      if (Object.keys(fields).length) throw cmdError('invalid', Object.values(fields)[0], fields);
       Object.assign(account, { loggedIn: true, verified: false, name: String(a.name), email: String(a.email), message: t('account.sign-up.done') });
-      wyslij('account');
+      send('account');
       return account;
     },
     account_remind_password: () => {
       account.message = t('account.reset.sent');
-      wyslij('account');
+      send('account');
     },
     account_logout: () => {
-      const o = aktywnaOsoba();
+      const o = activePerson();
       if (o) Object.assign(o, { hasAccount: false, accountName: null });
       Object.assign(account, { loggedIn: false, name: '', email: '', userId: '' });
-      Object.assign(online, pustyOnline());
-      wyslij('account', 'online', 'people');
+      Object.assign(online, emptyOnline());
+      send('account', 'online', 'people');
       toast(t('account.signed-out'));
-      emituj('wl:navigation', { to: 'settings', reason: 'settings' });
+      emit('wl:navigation', { to: 'settings', reason: 'settings' });
     },
     account_delete: (a) => {
-      if (!a.password) throw blad('invalid', t('account.error.sign-in'));
-      komendy.account_logout({});
+      if (!a.password) throw cmdError('invalid', t('account.error.sign-in'));
+      commands.account_logout({});
     },
     account_change_password: (a) => {
-      if (String(a.newPassword).length < 10) throw blad('invalid', t('account.error.password-short', { liczba: 10 }), { newPassword: t('account.error.password-short', { liczba: 10 }) });
+      if (String(a.newPassword).length < 10) throw cmdError('invalid', t('account.error.password-short', { liczba: 10 }), { newPassword: t('account.error.password-short', { liczba: 10 }) });
     },
     account_send_verification: () => {
       account.verifyPolling = true;
-      wyslij('account');
+      send('account');
       toast(t('account.email.sent-toast', { email: account.email }));
       return 'wyslano';
     },
     account_check_verified: () => account.verified,
-    account_set_remember: (a) => { account.remember = Boolean(a.on); wyslij('account'); },
-    account_set_upload: (a) => { account.upload = Boolean(a.on); wyslij('account'); },
-    account_set_visibility: (a) => { account.visibility = a.value as K.SessionVisibility; wyslij('account'); },
+    account_set_remember: (a) => { account.remember = Boolean(a.on); send('account'); },
+    account_set_upload: (a) => { account.upload = Boolean(a.on); send('account'); },
+    account_set_visibility: (a) => { account.visibility = a.value as K.SessionVisibility; send('account'); },
     account_set_live_status: (a) => {
       account.liveStatus = a.value as K.LiveStatus;
       account.live = account.liveStatus !== 'niewidoczny';
-      wyslij('account');
+      send('account');
     },
     account_set_description: (a) => {
-      const opis = String(a.text ?? '').trim().replace(/\s+/g, ' ');
-      if ([...opis].length > 40) throw blad('invalid', t('account.error.about-length', { liczba: 40 }));
-      account.description = opis;
-      wyslij('account');
+      const text = String(a.text ?? '').trim().replace(/\s+/g, ' ');
+      if ([...text].length > 40) throw cmdError('invalid', t('account.error.about-length', { liczba: 40 }));
+      account.description = text;
+      send('account');
     },
-    account_set_profile_visibility: (a) => { account.profileVisibility = a.value as K.ProfileVisibility; wyslij('account'); },
-    account_set_games_visibility: (a) => { account.gamesVisibility = a.value as K.GamesVisibility; wyslij('account'); },
+    account_set_profile_visibility: (a) => { account.profileVisibility = a.value as K.ProfileVisibility; send('account'); },
+    account_set_games_visibility: (a) => { account.gamesVisibility = a.value as K.GamesVisibility; send('account'); },
     account_rename: (a) => {
       const n = String(a.name);
-      if (n.length < 3 || n.length > 24) throw blad('invalid', t('account.error.nickname-length', { min: 3, max: 24 }));
+      if (n.length < 3 || n.length > 24) throw cmdError('invalid', t('account.error.nickname-length', { min: 3, max: 24 }));
       account.name = n;
-      wyslij('account');
+      send('account');
     },
     account_accept_terms: () => {
       account.terms = account.termsCurrent;
       account.termsOutdated = false;
-      wyslij('account');
+      send('account');
       toast(t('account.terms.thanks'));
     },
     account_upload_now: () => {
       const n = account.pendingUploads;
       account.pendingUploads = 0;
-      wyslij('account');
+      send('account');
       return n;
     },
     account_export_my_data: () => 'dane\\moje-dane-konto-20261126-120000.json',
 
     online_load: (a) => {
-      if (!account.loggedIn) throw blad('loggedOut', t('account.error.signed-out'));
+      if (!account.loggedIn) throw cmdError('loggedOut', t('account.error.signed-out'));
       const tab = a.tab as K.OnlineTab;
-      // ?stan=online-blad: serwer kont nie odpowiada (karta błędu z ponawianiem)
-      if (sc.bladOnline && tab !== 'achievements') {
+      // ?scenario=online-error: the accounts server does not answer (error card with retry)
+      if (sc.onlineError && tab !== 'achievements') {
         online.friends = null;
         online.stats = null;
         online.invitations = null;
-        wyslij('online');
-        throw blad('offline', t('account.error.internet'));
+        send('online');
+        throw cmdError('offline', t('account.error.internet'));
       }
       if (tab === 'achievements') {
-        // procent graczy dla co trzeciego osiągnięcia (prawdziwy serwer: od 25 kont)
+        // share of players for every third achievement (the real server: from 25 accounts)
         if (!online.achievementStats) {
           const percent: Record<string, number> = {};
           defs.achievements.forEach((x, i) => {
             if (i % 3 === 0) percent[x.id] = Math.round(((i * 37) % 97) * 10 + 5) / 10;
           });
           online.achievementStats = { accounts: 214, percent };
-          wyslij('online');
+          send('online');
         }
         return;
       }
-      const pierwszy = tab === 'friends' ? online.friends === null : tab === 'ranking' ? online.ranking === null : online.people === null;
-      if (pierwszy || a.force) {
+      const firstLoad = tab === 'friends' ? online.friends === null : tab === 'ranking' ? online.ranking === null : online.people === null;
+      if (firstLoad || a.force) {
         online.loading = tab === 'friends' ? ['stats', 'friends', 'invitations'] : tab === 'ranking' ? ['ranking'] : ['people'];
-        wyslij('online');
+        send('online');
       }
-      pozniej(400, () => {
-        // odświeżenie znajomych co 10 s: „idzie teraz” rośnie, lista podmieniana w miejscu
+      later(400, () => {
+        // friends refresh every 10 s: "walking now" grows, the list is replaced in place
         if (tab === 'friends') {
-          for (const f of znajomi) {
+          for (const f of friends) {
             if (!f.live) continue;
-            const dt = teraz() - (f.live.since ?? teraz()) - f.live.activeS;
+            const dt = now() - (f.live.since ?? now()) - f.live.activeS;
             f.live = {
               ...f.live,
               steps: f.live.steps + Math.round(dt * 1.6),
@@ -1431,47 +1432,47 @@ export function utworzAtrape(): Silnik {
               distanceKm: f.live.distanceKm === null ? null : f.live.distanceKm + (f.live.kmh * dt) / 3600,
             };
           }
-          online.friends = znajomi.map((f) => ({ ...f }));
+          online.friends = friends.map((f) => ({ ...f }));
         }
         if (tab === 'ranking') online.ranking = ranking(online.ranking?.scope ?? 'tydzien');
-        if (tab === 'people') komendy.online_people_search(online.peopleQuery);
+        if (tab === 'people') commands.online_people_search(online.peopleQuery);
         online.loading = [];
-        wyslij('online');
+        send('online');
       });
     },
     online_ranking_scope: (a) => {
       online.ranking = ranking(a.scope as K.RankingScope);
-      wyslij('online');
+      send('online');
     },
     online_people_search: (a) => {
       const search = String(a.search ?? '').toLowerCase();
-      const wszyscy = [...znajomi.map((f) => ({ id: f.id, name: f.name, level: f.level, weekSteps: f.week.steps, place: null, friend: true })),
+      const all = [...friends.map((f) => ({ id: f.id, name: f.name, level: f.level, weekSteps: f.week.steps, place: null, friend: true })),
         { id: 'u-ania', name: 'AniaNaBieżni', level: 31, weekSteps: 68400, place: 2, friend: false },
         { id: 'u-rekord', name: 'Rekordzista', level: 41, weekSteps: 90210, place: 1, friend: false }];
       online.peopleQuery = { search: String(a.search ?? ''), page: Number(a.page ?? 1) };
-      online.people = { page: online.peopleQuery.page, hasNext: false, people: wszyscy.filter((x) => x.name.toLowerCase().includes(search)) };
-      wyslij('online');
+      online.people = { page: online.peopleQuery.page, hasNext: false, people: all.filter((x) => x.name.toLowerCase().includes(search)) };
+      send('online');
     },
     online_person_open: (a) => {
-      const f = znajomi.find((x) => x.id === a.userId);
-      const ja = a.userId === account.userId;
-      const moje = (levels?.progress ?? []).filter((x) => x.earnedAt !== null).slice(0, 17);
-      const gryHtml = sc.tekstHtml && f?.id === 'u-html' ? [{ game: TEKST_HTML, gameId: 'g-html', steps: 9100, distanceKm: 6.7, activeS: 4300 }] : null;
+      const f = friends.find((x) => x.id === a.userId);
+      const me = a.userId === account.userId;
+      const earnedList = (levels?.progress ?? []).filter((x) => x.earnedAt !== null).slice(0, 17);
+      const htmlGames = sc.htmlText && f?.id === 'u-html' ? [{ game: HTML_TEXT, gameId: 'g-html', steps: 9100, distanceKm: 6.7, activeS: 4300 }] : null;
       const person: K.OnlinePerson = {
-        id: String(a.userId), name: ja ? account.name : f?.name ?? 'AniaNaBieżni', me: ja,
-        level: ja ? levels?.level ?? 1 : f ? f.level : 31, xp: f && f.level === null ? null : 25300, achievementsCount: 17,
-        // cudzy profil: serwer nie podaje czasu zdobycia (prywatność), kolejność z listy
-        achievements: moje.map((x) => ({ id: x.id, earnedAt: ja ? x.earnedAt : null })),
-        since: teraz() - 200 * 86400, treadmillModel: model, friend: !!f,
-        week: f?.week ?? tydzien(41230), total: { steps: 812400, distanceKm: 601.8, activeS: 1_300_000, sessions: 214 },
-        games: gryHtml ?? (f ? null : online.stats?.games ?? null), gamesHidden: !!f && !gryHtml,
+        id: String(a.userId), name: me ? account.name : f?.name ?? 'AniaNaBieżni', me,
+        level: me ? levels?.level ?? 1 : f ? f.level : 31, xp: f && f.level === null ? null : 25300, achievementsCount: 17,
+        // someone else's profile: the server does not send when it was earned (privacy), order from the list
+        achievements: earnedList.map((x) => ({ id: x.id, earnedAt: me ? x.earnedAt : null })),
+        since: now() - 200 * 86400, treadmillModel: model, friend: !!f,
+        week: f?.week ?? periodTotals(41230), total: { steps: 812400, distanceKm: 601.8, activeS: 1_300_000, sessions: 214 },
+        games: htmlGames ?? (f ? null : online.stats?.games ?? null), gamesHidden: !!f && !htmlGames,
         otherGames: f ? null : { steps: 5230, distanceKm: 3.9, activeS: 2810, sessions: 3, games: 2 },
-        description: ja ? account.description || null : (f?.description ?? null),
-        today: ja ? tydzien(5120) : f ? f.today : null,
+        description: me ? account.description || null : (f?.description ?? null),
+        today: me ? periodTotals(5120) : f ? f.today : null,
       };
       online.person = person;
-      wyslij('online');
-      emituj('wl:navigation', { to: 'onlinePerson', reason: 'personOpened' });
+      send('online');
+      emit('wl:navigation', { to: 'onlinePerson', reason: 'personOpened' });
       return person;
     },
     online_invite_name: (a) => {
@@ -1481,126 +1482,126 @@ export function utworzAtrape(): Silnik {
     online_invite_user: () => 'oczekuje',
     online_invitation_answer: (a) => {
       if (online.invitations) online.invitations.incoming = online.invitations.incoming.filter((x) => x.id !== a.invitationId);
-      wyslij('online');
+      send('online');
       toast(t('friends.answered'));
     },
     online_invitation_withdraw: (a) => {
       if (online.invitations) online.invitations.sent = online.invitations.sent.filter((x) => x.id !== a.invitationId);
-      wyslij('online');
+      send('online');
     },
     online_friend_remove: (a) => {
       online.friends = (online.friends ?? []).filter((x) => x.id !== a.friendId);
-      wyslij('online');
+      send('online');
       toast(t('friends.removed'));
     },
     online_registration_code: () => {
-      online.regCode = { code: 'WL-7K3M-Q9', validUntil: teraz() + 14 * 86400 };
-      wyslij('online');
+      online.regCode = { code: 'WL-7K3M-Q9', validUntil: now() + 14 * 86400 };
+      send('online');
       return online.regCode;
     },
 
     backup_export_summary: (a) => {
       const c = a.choice as K.ExportChoice;
-      const osoby = Object.values(c.people).filter((l) => l.length > 0);
-      return { people: osoby.length, profiles: osoby.flat().length, sessions: c.results ? sesje.length : 0, bytes: 48_000 + sesje.length * 900 };
+      const chosen = Object.values(c.people).filter((l) => l.length > 0);
+      return { people: chosen.length, profiles: chosen.flat().length, sessions: c.results ? sessions.length : 0, bytes: 48_000 + sessions.length * 900 };
     },
     backup_export: (a) => {
-      const s = komendy.backup_export_summary(a) as K.ExportSummary;
+      const s = commands.backup_export_summary(a) as K.ExportSummary;
       toast(t('backup.export.done', { liczba: s.people, profile: s.profiles, sesje: s.sessions }));
       return s;
     },
-    backup_import_open: () => kopiaWybor ? null : ({
+    backup_import_open: () => backupPick ? null : ({
       file: 'kopia-walklevel-2026-11-20.bieznia', appVersion: '0.5.2', hasSettings: true, hasResults: true,
       description: 'WalkLevel 0.5.2 · 2 osoby · 4 profile gier · 61 sesji',
       people: [
-        { id: ludzie[0].id, name: ludzie[0].name, color: ludzie[0].color, profiles: 3, sessions: 48, exists: true },
+        { id: persons[0].id, name: persons[0].name, color: persons[0].color, profiles: 3, sessions: 48, exists: true },
         { id: 'nowa', name: 'Kuba', color: 'Limonka', profiles: 1, sessions: 13, exists: false },
       ],
     }) satisfies K.ImportPreview,
     backup_import_apply: () => {
       app.latestBackup = 'przed-importem-20261126-120000';
-      wyslij('app');
+      send('app');
       return { peopleAdded: 1, peopleMerged: 1, profilesAdded: 1, profilesUpdated: 2, sessionsAdded: 13, backup: app.latestBackup } satisfies K.ImportReport;
     },
     backup_restore_latest: () => {
       app.latestBackup = null;
-      wyslij('app');
+      send('app');
       toast(t('backup.import.restored'));
     },
 
-    report_send: (a) => new Promise((ok, nie) => {
+    report_send: (a) => new Promise((ok, reject) => {
       // characters as the core counts them (code points)
-      const dlugosc = [...String(a.description).trim()].length;
-      if (dlugosc === 0) return nie(blad('invalid', t('report.error.empty')));
-      if (dlugosc < 5) return nie(blad('invalid', t('report.error.too-short', { liczba: 5 - dlugosc })));
+      const length = [...String(a.description).trim()].length;
+      if (length === 0) return reject(cmdError('invalid', t('report.error.empty')));
+      if (length < 5) return reject(cmdError('invalid', t('report.error.too-short', { liczba: 5 - length })));
       report.busy = true;
       report.status = t('report.preparing');
-      wyslij('report');
-      pozniej(1000, () => {
+      send('report');
+      later(1000, () => {
         Object.assign(report, { busy: false, sentNumber: 'WL-1042', status: t('report.sent', { numer: 'WL-1042' }) });
-        wyslij('report');
+        send('report');
         ok(undefined);
       });
     }),
     report_save: () => {
       report.lastFile = 'zgloszenie-20261126-120000.zip';
       report.status = t('report.saved', { plik: report.lastFile, email_autora: 'kontakt@damnit.com.pl' });
-      wyslij('report');
+      send('report');
       return report.lastFile;
     },
     update_check: (a) => {
-      if (a.install) throw blad('unavailable', t('main.bar.update-unavailable'));
+      if (a.install) throw cmdError('unavailable', t('main.bar.update-unavailable'));
       update.busy = true;
       update.status = t('update.checking');
-      wyslij('update');
-      pozniej(900, () => {
+      send('update');
+      later(900, () => {
         update.busy = false;
         update.status = update.available ? t('update.available-short', { nowa_wersja: update.available }) : t('update.latest', { wersja: app.version });
-        wyslij('update');
+        send('update');
       });
     },
 
-    bubble_click: () => komendy.control_toggle({}),
+    bubble_click: () => commands.control_toggle({}),
     bubble_open: () => undefined,
     bubble_drag_start: () => undefined,
     bubble_drag_end: () => undefined,
-    language_pack: () => jezyk.pack(),
+    language_pack: () => language.pack(),
     languages_refresh: () => undefined,
     language_set: ({ code }) =>
-      jezyk.set(
+      language.set(
         String(code),
-        () => wyslij('language'),
+        () => send('language'),
         () => {
-          jezyk.view.error = t('language.error.offline');
-          wyslij('language');
+          language.view.error = t('language.error.offline');
+          send('language');
         },
       ),
     popup_ready: () => {
-      uruchomDemoPopupow();
-      return { items: popupy } satisfies K.PopupsView;
+      startPopupDemo();
+      return { items: popups } satisfies K.PopupsView;
     },
   };
 
-  // Zgłoś problem: stany do podglądu (?stan=zgloszenie-wyslano | zgloszenie-wysylanie |
-  // zgloszenie-email | zgloszenie-blad - wysyłka kończy się błędem braku internetu)
-  const stanZgloszenia = p.get('stan');
-  if (stanZgloszenia === 'zgloszenie-wyslano') Object.assign(report, { sentNumber: 'WL-1042', status: t('report.sent', { numer: 'WL-1042' }) });
-  if (stanZgloszenia === 'zgloszenie-wysylanie') Object.assign(report, { busy: true, status: t('report.preparing') });
-  if (stanZgloszenia === 'zgloszenie-email') app.reportEndpoint = false;
-  if (stanZgloszenia === 'zgloszenie-blad') {
-    komendy.report_send = () => new Promise((_ok, nie) => pozniej(600, () => nie(blad('offline', t('report.error.internet')))));
+  // Report a problem: preview states (?scenario=report-sent | report-sending |
+  // report-email | report-error - sending fails with no internet)
+  const reportState = p.get('scenario');
+  if (reportState === 'report-sent') Object.assign(report, { sentNumber: 'WL-1042', status: t('report.sent', { numer: 'WL-1042' }) });
+  if (reportState === 'report-sending') Object.assign(report, { busy: true, status: t('report.preparing') });
+  if (reportState === 'report-email') app.reportEndpoint = false;
+  if (reportState === 'report-error') {
+    commands.report_send = () => new Promise((_ok, reject) => later(600, () => reject(cmdError('offline', t('report.error.internet')))));
   }
-  // ?blad=account_set_upload,thresholds_set - these commands fail as without a network and the
+  // ?fail=account_set_upload,thresholds_set - these commands fail as without a network and the
   // state does not change (switches must go back, tests-ui/interactions.ts)
-  for (const nazwa of (p.get('blad') ?? '').split(',').filter((n) => n in komendy)) {
-    komendy[nazwa] = () => new Promise((_ok, nie) => pozniej(100, () => nie(blad('offline', t('account.error.internet')))));
+  for (const command of (p.get('fail') ?? '').split(',').filter((n) => n in commands)) {
+    commands[command] = () => new Promise((_ok, reject) => later(100, () => reject(cmdError('offline', t('account.error.internet')))));
   }
 
   function statics(): K.StaticData {
     return {
       appName: 'WalkLevel', author: 'damnit.com.pl Damian Skrzypiec', homepage: 'https://damnit.com.pl',
-      contact: 'kontakt@damnit.com.pl', palette: PALETA, defaultColor: 'Mięta', runAltColor: 'Malina',
-      glyphs: GLIFY, defaultGlyph: GLIF_POSTAC,
+      contact: 'kontakt@damnit.com.pl', palette: PALETTE, defaultColor: 'Mięta', runAltColor: 'Malina',
+      glyphs: GLYPHS, defaultGlyph: PERSON_GLYPH,
       modeNames: { keyboard: t('mode.keys.name'), gamepad: t('mode.pad.name'), treadmill: t('mode.walking.name'), training: t('mode.training.name') },
       maxSpeed: 12, hysteresis: 0.6, thresholdGap: 0.8,
       padPresets: {
@@ -1623,28 +1624,28 @@ export function utworzAtrape(): Silnik {
     };
   }
 
-  // Podgląd profilu osoby bez klikania (?ekran=onlinePerson): profil znajomego; &osoba=ja - własny,
-  // &osoba=obcy - osoba spoza znajomych (z podziałem na gry)
-  if (account.loggedIn && p.get('ekran') === 'onlinePerson') {
-    // scenariusz „obcy” (test:ui): profil spoza znajomych z podziałem na gry i „Inne gry”
-    const kto = p.get('osoba') ?? (p.get('stan') === 'obcy' ? 'obcy' : null);
-    void komendy.online_person_open({ userId: kto === 'ja' ? account.userId : kto === 'obcy' ? 'u-ania' : sc.tekstHtml ? 'u-html' : 'u-ola' });
+  // Person profile preview without clicking (?screen=onlinePerson): a friend's profile; &person=me - your own,
+  // &person=stranger - someone outside your friends (with the games breakdown)
+  if (account.loggedIn && p.get('screen') === 'onlinePerson') {
+    // scenario "stranger" (test:ui): a profile outside your friends with the games breakdown and "Other games"
+    const who = p.get('person') ?? (p.get('scenario') === 'stranger' ? 'stranger' : null);
+    void commands.online_person_open({ userId: who === 'me' ? account.userId : who === 'stranger' ? 'u-ania' : sc.htmlText ? 'u-html' : 'u-ola' });
   }
 
-  // Narzędzie z design.md 11.2 dostępne w konsoli przeglądarki i dla testu: window.wystaje()
-  void import('./overflow-check').then((m) => Object.assign(window, { wystaje: m.wystaje }));
+  // Tool from design.md 11.2 available in the browser console and for the test: window.overflowing()
+  void import('./overflow-check').then((m) => Object.assign(window, { overflowing: m.overflowing }));
 
   return {
-    async wywolaj(komenda, argumenty = {}) {
-      const f = komendy[komenda];
-      if (!f) throw blad('unavailable', `Atrapa nie zna komendy ${komenda}`);
-      return kopia(await f(argumenty));
+    async invoke(command, args = {}) {
+      const f = commands[command];
+      if (!f) throw cmdError('unavailable', `Mock core does not know command ${command}`);
+      return clone(await f(args));
     },
-    async sluchaj(zdarzenie, obsluga) {
-      const zbior = sluchacze.get(zdarzenie) ?? new Set();
-      sluchacze.set(zdarzenie, zbior);
-      zbior.add(obsluga);
-      return () => zbior.delete(obsluga);
+    async listen(event, handler) {
+      const handlers = listeners.get(event) ?? new Set();
+      listeners.set(event, handlers);
+      handlers.add(handler);
+      return () => handlers.delete(handler);
     },
   };
 }

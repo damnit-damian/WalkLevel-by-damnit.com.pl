@@ -1,13 +1,14 @@
-// Okno „przycisk” - pływający przycisk włączania sterowania nad grą (docs/contract.md 7.3,
-// docs/design.md 9.7). Okno 56 × 56 tworzy rdzeń: przezroczyste, bez ramki, bez fokusu
-// (klik nie zabiera gry). Klik - bubble_click, prawy klik - bubble_open, przeciąganie - okno
-// przesuwa system (startDragging) między bubble_drag_start i bubble_drag_end.
-// Podgląd w przeglądarce (atrapa rdzenia): /bubble.html?demo=1 (&stan=klawisze - włączone).
+// The "bubble" window: a floating button that turns control on and off over the game
+// (docs/contract.md 7.3, docs/design.md 9.7). The core creates the 56 × 56 window: transparent,
+// frameless, never focused (a click does not take focus from the game). Click - bubble_click,
+// right click - bubble_open, dragging - the system moves the window (startDragging) between
+// bubble_drag_start and bubble_drag_end.
+// Browser preview (mock core): /bubble.html?demo=1 (&scenario=keyboard - control on).
 import { mount } from 'svelte';
 import '../styles/tokens.css';
 import '../styles/base.css';
-import Przycisk from './bubble-window.svelte';
-import { logUiErrors, wTauri } from '../lib/api';
+import BubbleWindow from './bubble-window.svelte';
+import { logUiErrors, inTauri } from '../lib/api';
 import { loadLanguagePack, watchLanguage } from '../lib/language-sync';
 import { t } from '../lib/texts';
 import { trackKeyboardNav } from '../lib/keyboard-nav';
@@ -16,17 +17,17 @@ logUiErrors();
 trackKeyboardNav();
 
 const root = document.documentElement;
-// Motyw przed pierwszym malowaniem; potem z wycinka „bubble” (motyw osoby).
+// Theme before the first paint; later from the "bubble" slice (the person's theme).
 root.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-root.classList.add('okno-przezroczyste');
+root.classList.add('transparent-window');
 document.title = t('bubble.window-title');
-if (wTauri) addEventListener('contextmenu', (e) => e.preventDefault());
-// Podgląd: przycisk na środku strony na neutralnym tle (jak nad grą).
-else if (new URLSearchParams(location.search).has('demo')) root.classList.add('podglad-okna');
+if (inTauri) addEventListener('contextmenu', (e) => e.preventDefault());
+// Preview: the button in the middle of the page on a neutral background (as over a game).
+else if (new URLSearchParams(location.search).has('demo')) root.classList.add('window-preview');
 
-/** Przesuwanie okna przez system (poza Tauri podgląd przesuwa przycisk po stronie sam). */
-async function przeciagnijOkno(): Promise<void> {
-  if (!wTauri) return;
+/** The system moves the window (outside Tauri the preview moves the button on the page itself). */
+async function dragWindow(): Promise<void> {
+  if (!inTauri) return;
   const { getCurrentWindow } = await import('@tauri-apps/api/window');
   await getCurrentWindow().startDragging();
 }
@@ -34,4 +35,4 @@ async function przeciagnijOkno(): Promise<void> {
 await loadLanguagePack();
 await watchLanguage();
 
-export default mount(Przycisk, { target: document.getElementById('app')!, props: { przeciagnijOkno } });
+export default mount(BubbleWindow, { target: document.getElementById('app')!, props: { dragWindow } });

@@ -1,158 +1,159 @@
 <script lang="ts">
-  // Ekran: Zgłoś problem (trasa 'report'), docs/texts.md 18.3, kontrakt 6.11.
-  // Jedyny akcent: „Wyślij zgłoszenie”. Za krótki opis - błąd tuż pod polem z liczbą brakujących
-  // znaków, znika, gdy opis wystarcza. Stan wysyłki (report.busy/status) przychodzi z rdzenia;
-  // błąd komendy (poza walidacją opisu) pokazujemy w tym samym miejscu na czerwono.
-  import Strona from '../lib/ui/page.svelte';
-  import Pole from '../lib/ui/text-field.svelte';
-  import Segmentowy from '../lib/ui/segmented-control.svelte';
-  import Karta from '../lib/ui/card.svelte';
-  import Przycisk from '../lib/ui/button.svelte';
+  // Screen: Report a problem (route 'report'), docs/texts.md 18.3, contract 6.11.
+  // The only accent: "Send report". A description that is too short shows an error right under the
+  // field with the number of missing characters, gone once the description is long enough. The sending
+  // state (report.busy/status) comes from the core; a command error (other than the description
+  // check) shows in the same place in red.
+  import Page from '../lib/ui/page.svelte';
+  import TextField from '../lib/ui/text-field.svelte';
+  import SegmentedControl from '../lib/ui/segmented-control.svelte';
+  import Card from '../lib/ui/card.svelte';
+  import Button from '../lib/ui/button.svelte';
   import * as api from '../lib/api';
   import { t } from '../lib/texts';
-  import { stan, type PropsEkranu } from '../lib/state.svelte';
+  import { core, type ScreenProps } from '../lib/state.svelte';
 
-  let _props: PropsEkranu = $props();
+  let _props: ScreenProps = $props();
 
-  let formularz: HTMLDivElement;
-  let opis = $state('');
-  let kontakt = $state('');
-  let okres = $state(stan.statics.reportDefaultS);
-  /** Po próbie wysłania za krótkiego opisu - błąd pod polem, liczony na żywo. */
-  let pokazBlad = $state(false);
-  /** Komunikat błędu ostatniej komendy (sieć, dysk, serwer). */
-  let bladKomendy = $state('');
-  /** Komenda w toku, zanim rdzeń zgłosi report.busy - drugie kliknięcie nie wysyła drugi raz. */
-  let wysylam = $state(false);
+  let form: HTMLDivElement;
+  let description = $state('');
+  let contact = $state('');
+  let period = $state(core.statics.reportDefaultS);
+  /** After trying to send a description that is too short: the error under the field, counted live. */
+  let showError = $state(false);
+  /** Error message of the last command (network, disk, server). */
+  let commandError = $state('');
+  /** Command in progress before the core reports report.busy: a second click does not send twice. */
+  let sending = $state(false);
 
-  const minimum = $derived(stan.statics.reportMinChars);
+  const minimum = $derived(core.statics.reportMinChars);
   // characters as the core counts them (code points, so an emoji is one character)
-  const dlugosc = $derived([...opis.trim()].length);
+  const length = $derived([...description.trim()].length);
   /** Description error returned by the core (shown until the description changes). */
   let coreError = $state('');
-  const bladOpisu = $derived(
-    !pokazBlad
+  const descriptionError = $derived(
+    !showError
       ? ''
       : coreError ||
-          (dlugosc >= minimum
+          (length >= minimum
             ? ''
-            : dlugosc === 0
+            : length === 0
               ? t('report.error.empty')
-              : t('report.error.too-short', { liczba: minimum - dlugosc })),
+              : t('report.error.too-short', { liczba: minimum - length })),
   );
-  const okresy = $derived(stan.statics.reportPeriods.map((p) => ({ wartosc: p.seconds, napis: p.label })));
-  const serwer = $derived(stan.app.reportEndpoint);
-  const zajety = $derived(stan.report.busy || wysylam);
-  const status = $derived(bladKomendy || stan.report.status);
+  const periods = $derived(core.statics.reportPeriods.map((p) => ({ value: p.seconds, label: p.label })));
+  const server = $derived(core.app.reportEndpoint);
+  const busy = $derived(core.report.busy || sending);
+  const status = $derived(commandError || core.report.status);
 
-  function sprawdzOpis() {
+  function checkDescription() {
     coreError = '';
-    if (pokazBlad && dlugosc >= minimum) pokazBlad = false;
+    if (showError && length >= minimum) showError = false;
   }
 
-  function pokazBladOpisu() {
-    pokazBlad = true;
-    formularz.querySelector('textarea')?.focus();
+  function showDescriptionError() {
+    showError = true;
+    form.querySelector('textarea')?.focus();
   }
 
-  async function wykonajKomende(wysylka: boolean) {
-    if (zajety) return;
-    bladKomendy = '';
-    wysylam = true;
+  async function runCommand(send: boolean) {
+    if (busy) return;
+    commandError = '';
+    sending = true;
     try {
-      if (wysylka) {
-        await api.reportSend(opis.trim(), kontakt.trim(), okres);
-        // jak w 0.5.x: opis znika tylko po wysłaniu przez serwer; przy e-mailu zostaje
-        if (serwer) opis = '';
+      if (send) {
+        await api.reportSend(description.trim(), contact.trim(), period);
+        // as in 0.5.x: the description is cleared only after the server got it; with e-mail it stays
+        if (server) description = '';
       } else {
-        await api.reportSave(opis.trim(), kontakt.trim(), okres);
+        await api.reportSave(description.trim(), contact.trim(), period);
       }
     } catch (e) {
-      if (!api.jestBledemKomendy(e) || e.code === 'cancelled') return;
-      if (e.code === 'invalid' && wysylka) {
+      if (!api.isCmdError(e) || e.code === 'cancelled') return;
+      if (e.code === 'invalid' && send) {
         coreError = e.message;
-        pokazBladOpisu();
-      } else bladKomendy = e.message;
+        showDescriptionError();
+      } else commandError = e.message;
     } finally {
-      wysylam = false;
+      sending = false;
     }
   }
 
-  function wyslij() {
-    if (dlugosc < minimum) return pokazBladOpisu();
-    void wykonajKomende(true);
+  function submit() {
+    if (length < minimum) return showDescriptionError();
+    void runCommand(true);
   }
 </script>
 
-<Strona tytul={t('report.title')}>
-  <div class="zgloszenie" bind:this={formularz}>
-    <p class="wstep">{t('report.intro')}</p>
+<Page title={t('report.title')}>
+  <div class="report" bind:this={form}>
+    <p class="intro">{t('report.intro')}</p>
 
-    <Pole
-      typ="wielowierszowe"
-      etykieta={t('report.about-label')}
-      podpowiedz={t('report.about-example')}
-      blad={bladOpisu}
+    <TextField
+      type="multiline"
+      label={t('report.about-label')}
+      placeholder={t('report.about-example')}
+      error={descriptionError}
       maxlength={5000}
-      bind:wartosc={opis}
-      oninput={sprawdzOpis}
+      bind:value={description}
+      oninput={checkDescription}
     />
 
-    <Pole
-      etykieta={t('report.contact-label')}
-      podpowiedz={t('report.contact-example')}
+    <TextField
+      label={t('report.contact-label')}
+      placeholder={t('report.contact-example')}
       autocomplete="off"
       maxlength={200}
-      bind:wartosc={kontakt}
+      bind:value={contact}
     />
 
-    <div class="okres">
-      <span class="etykieta" aria-hidden="true">{t('report.period-label')}</span>
-      <Segmentowy opcje={okresy} etykieta={t('report.period-aria')} bind:wartosc={okres} />
-      <p class="podpowiedz">{t('report.period-about')}</p>
+    <div class="period">
+      <span class="label" aria-hidden="true">{t('report.period-label')}</span>
+      <SegmentedControl options={periods} label={t('report.period-aria')} bind:value={period} />
+      <p class="hint">{t('report.period-about')}</p>
     </div>
 
-    <Karta tytul={t('report.included-title')}>
-      <ul class="lista">
+    <Card title={t('report.included-title')}>
+      <ul class="list">
         <li>{t('report.included-1')}</li>
         <li>{t('report.included-2')}</li>
         <li>{t('report.included-3')}</li>
       </ul>
-      <p class="zdanie">{t('report.not-included')}</p>
-      <p class="zdanie">{serwer ? t('report.route-generic') : t('report.route-email')}</p>
-    </Karta>
+      <p class="sentence">{t('report.not-included')}</p>
+      <p class="sentence">{server ? t('report.route-generic') : t('report.route-email')}</p>
+    </Card>
 
-    <div class="akcje">
-      <Przycisk
-        wariant="glowny"
-        napis={serwer ? t('report.send') : t('report.prepare-email')}
-        disabled={zajety}
-        onclick={wyslij}
+    <div class="actions">
+      <Button
+        variant="primary"
+        text={server ? t('report.send') : t('report.prepare-email')}
+        disabled={busy}
+        onclick={submit}
       />
-      <Przycisk
-        napis={t('report.save')}
+      <Button
+        text={t('report.save')}
         title={t('report.save-hint')}
-        disabled={zajety}
-        onclick={() => wykonajKomende(false)}
+        disabled={busy}
+        onclick={() => runCommand(false)}
       />
     </div>
-    <p class="status" class:blad={!!bladKomendy} class:trwa={zajety} role="status" aria-live="polite">{status}</p>
+    <p class="status" class:error={!!commandError} class:pending={busy} role="status" aria-live="polite">{status}</p>
   </div>
-</Strona>
+</Page>
 
 <style>
-  .zgloszenie {
+  .report {
     display: flex;
     flex-direction: column;
     gap: var(--sp-4);
     min-width: 0;
   }
-  .wstep { color: var(--text-2); font-size: var(--fs-md); }
-  .okres { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .etykieta { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
-  .podpowiedz { font-size: var(--fs-sm); color: var(--text-2); }
+  .intro { color: var(--text-2); font-size: var(--fs-md); }
+  .period { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .label { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
+  .hint { font-size: var(--fs-sm); color: var(--text-2); }
 
-  .lista {
+  .list {
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -160,24 +161,24 @@
     list-style: disc;
     font-size: var(--fs-md);
   }
-  .lista li::marker { color: var(--text-2); }
-  .zdanie { font-size: var(--fs-sm); color: var(--text-2); }
+  .list li::marker { color: var(--text-2); }
+  .sentence { font-size: var(--fs-sm); color: var(--text-2); }
 
-  .akcje {
+  .actions {
     display: flex;
     flex-wrap: wrap;
     gap: var(--sp-2);
     min-width: 0;
   }
-  .akcje > :global(*) { flex: 1 1 200px; }
+  .actions > :global(*) { flex: 1 1 200px; }
 
-  /* Miejsce na dwie linie stanu zarezerwowane - przyciski nad nim nie skaczą */
+  /* Room for two status lines is reserved, so the buttons above it do not jump */
   .status {
     min-height: calc(2 * var(--lh-body) * var(--fs-md));
     margin-top: calc(-1 * var(--sp-2));
     font-size: var(--fs-md);
     color: var(--text);
   }
-  .status.trwa { color: var(--text-2); }
-  .status.blad { color: var(--danger); }
+  .status.pending { color: var(--text-2); }
+  .status.error { color: var(--danger); }
 </style>

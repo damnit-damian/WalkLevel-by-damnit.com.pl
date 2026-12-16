@@ -1,55 +1,55 @@
 <script lang="ts">
-  // Wiersz listy (design.md 8.14 „Wiersz wyboru”, 9.6 wiersz sesji): [początek] tytuł w jednej
-  // linii + opis zawijany | [koniec]. Z `onclick` cały wiersz jest przyciskiem (strzałka albo
-  // własny koniec). `wybrany` - neutralne zaznaczenie (ramka --ink).
+  // List row (design.md 8.14 "Choice row", 9.6 session row): [start] a one-line title and a
+  // wrapping description | [end]. With `onclick` the whole row is a button (an arrow or its own
+  // end). `selected`: a neutral highlight (--ink border).
   import type { Snippet } from 'svelte';
-  import Ikona, { type NazwaIkony } from './icon.svelte';
+  import Icon, { type IconName } from './icon.svelte';
 
   interface Props {
-    tytul: string;
-    opis?: string;
-    ikona?: NazwaIkony;
-    /** Znak fontu ikon (np. ikona profilu). */
-    znak?: string;
-    /** Element na początku (awatar, odznaka) zamiast ikony. */
-    poczatek?: Snippet;
-    /** Element na końcu (przełącznik, przycisk, wartość) - wtedy wiersz nie jest przyciskiem. */
-    koniec?: Snippet;
-    wybrany?: boolean;
-    etykieta?: string;
+    title: string;
+    description?: string;
+    icon?: IconName;
+    /** Icon font glyph (e.g. a profile icon). */
+    glyph?: string;
+    /** Element at the start (avatar, badge) instead of an icon. */
+    start?: Snippet;
+    /** Element at the end (switch, button, value); the row is then not a button. */
+    end?: Snippet;
+    selected?: boolean;
+    label?: string;
     onclick?: () => void;
   }
-  let { tytul, opis, ikona, znak, poczatek, koniec, wybrany = false, etykieta, onclick }: Props = $props();
-  const klikalny = $derived(!!onclick && !koniec);
+  let { title, description, icon, glyph, start, end, selected = false, label, onclick }: Props = $props();
+  const clickable = $derived(!!onclick && !end);
 </script>
 
-{#snippet wnetrze()}
-  {#if poczatek}
-    <span class="poczatek">{@render poczatek()}</span>
-  {:else if ikona || znak}
-    <span class="poczatek ikona"><Ikona nazwa={ikona} {znak} rozmiar={20} /></span>
+{#snippet inner()}
+  {#if start}
+    <span class="start">{@render start()}</span>
+  {:else if icon || glyph}
+    <span class="start icon"><Icon name={icon} {glyph} size={20} /></span>
   {/if}
-  <span class="tekst">
-    <span class="tytul jedna-linia dane" title={tytul}>{tytul}</span>
-    {#if opis}<span class="opis dane">{opis}</span>{/if}
+  <span class="text">
+    <span class="title one-line wrap-anywhere" title={title}>{title}</span>
+    {#if description}<span class="description wrap-anywhere">{description}</span>{/if}
   </span>
-  {#if koniec}
-    <span class="koniec">{@render koniec()}</span>
-  {:else if klikalny}
-    <span class="koniec strzalka"><Ikona nazwa="w_prawo" rozmiar={12} /></span>
+  {#if end}
+    <span class="end">{@render end()}</span>
+  {:else if clickable}
+    <span class="end arrow"><Icon name="right" size={12} /></span>
   {/if}
 {/snippet}
 
-{#if klikalny}
-  <button type="button" class="wiersz klikalny" class:wybrany aria-label={etykieta} aria-current={wybrany || undefined} {onclick}>
-    {@render wnetrze()}
+{#if clickable}
+  <button type="button" class="row clickable" class:selected aria-label={label} aria-current={selected || undefined} {onclick}>
+    {@render inner()}
   </button>
 {:else}
-  <div class="wiersz" class:wybrany>{@render wnetrze()}</div>
+  <div class="row" class:selected>{@render inner()}</div>
 {/if}
 
 <style>
-  .wiersz {
+  .row {
     display: flex;
     align-items: center;
     gap: var(--sp-3);
@@ -62,24 +62,24 @@
     background: var(--surface);
     text-align: start;
   }
-  .klikalny {
+  .clickable {
     transition:
       background-color var(--t-color) linear,
       border-color var(--t-color) linear;
   }
-  .klikalny:hover { background: var(--surface-2); border-color: var(--control); }
-  .wybrany { border: 2px solid var(--ink); padding: 7px 11px; }
-  .poczatek { display: grid; place-items: center; flex: none; }
-  .ikona {
+  .clickable:hover { background: var(--surface-2); border-color: var(--control); }
+  .selected { border: 2px solid var(--ink); padding: 7px 11px; }
+  .start { display: grid; place-items: center; flex: none; }
+  .icon {
     width: 38px;
     height: 38px;
     border-radius: var(--r-md);
     background: var(--surface-2);
     color: var(--text-2);
   }
-  .tekst { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-  .tytul { font-size: var(--fs-base); font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
-  .opis { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
-  .koniec { display: flex; align-items: center; flex: none; min-width: 0; max-width: 50%; }
-  .strzalka { color: var(--text-2); }
+  .text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  .title { font-size: var(--fs-base); font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
+  .description { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
+  .end { display: flex; align-items: center; flex: none; min-width: 0; max-width: 50%; }
+  .arrow { color: var(--text-2); }
 </style>

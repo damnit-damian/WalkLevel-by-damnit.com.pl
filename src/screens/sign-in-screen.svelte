@@ -1,232 +1,233 @@
 <script lang="ts">
-  // Ekran: Konto online - logowanie, rejestracja z kodem zaproszenia, przypomnienie hasła i
-  // „potwierdź e-mail” po rejestracji (trasa 'account', tryb z parametry.accountMode) -
-  // docs/texts.md 22.1-22.4, kontrakt 6.8. Pola sprawdzane od razu przy wysłaniu (te same zasady
-  // co w rdzeniu), błędy rdzenia przy polach albo pod formularzem. Jedna główna akcja na ekranie.
+  // Screen: Online account - sign-in, sign-up with an invitation code, password reminder and
+  // "confirm your e-mail" after sign-up (route 'account', mode from params.accountMode) -
+  // docs/texts.md 22.1-22.4, contract 6.8. Fields are checked right on submit (the same rules as
+  // in the core); core errors go next to the fields or under the form. One main action on the screen.
   //
-  // Konto dla nowej osoby (new_person): gdy wybrana osoba ma już konto albo ekran otwarto z
-  // parametry.personId === NEW_PERSON_ID (Ustawienia > Konto i osoby > Dodaj osobę z kontem online).
+  // Account for a new person (new_person): when the selected person already has an account or the
+  // screen was opened with params.personId === NEW_PERSON_ID (Settings > Account and people > Add a
+  // person with an online account).
   import { untrack } from 'svelte';
-  import Strona from '../lib/ui/page.svelte';
-  import Karta from '../lib/ui/card.svelte';
-  import Przycisk from '../lib/ui/button.svelte';
-  import Przelacznik from '../lib/ui/switch.svelte';
-  import Pole from '../lib/ui/text-field.svelte';
+  import Page from '../lib/ui/page.svelte';
+  import Card from '../lib/ui/card.svelte';
+  import Button from '../lib/ui/button.svelte';
+  import Switch from '../lib/ui/switch.svelte';
+  import TextField from '../lib/ui/text-field.svelte';
   import * as api from '../lib/api';
-  import { idz, stan, wykonaj, NEW_PERSON_ID, type PropsEkranu } from '../lib/state.svelte';
+  import { go, core, attempt, NEW_PERSON_ID, type ScreenProps } from '../lib/state.svelte';
   import { t } from '../lib/texts';
   import type { AccountFormMode } from '../lib/contract';
-  import { bladEmaila, bladHasla, bladPseudonimu, sprobuj, wersjaRegulaminu } from './online/helpers';
+  import { emailError, passwordError, nicknameError, tryCommand, termsVersion } from './online/helpers';
 
-  const TRYBY: AccountFormMode[] = ['login', 'register', 'reset', 'registered'];
+  const MODES: AccountFormMode[] = ['login', 'register', 'reset', 'registered'];
 
-  let { parametry, aktywny }: PropsEkranu = $props();
+  let { params, active }: ScreenProps = $props();
 
-  // podgląd w przeglądarce i zrzuty: ?formularz=register (w aplikacji tryb przychodzi w parametrach)
-  const zAdresu = new URLSearchParams(location.search).get('formularz') as AccountFormMode | null;
-  const tryb = $derived<AccountFormMode>(parametry.accountMode ?? (zAdresu && TRYBY.includes(zAdresu) ? zAdresu : 'login'));
+  // browser preview and screenshots: ?form=register (in the app the mode comes in the params)
+  const fromUrl = new URLSearchParams(location.search).get('form') as AccountFormMode | null;
+  const mode = $derived<AccountFormMode>(params.accountMode ?? (fromUrl && MODES.includes(fromUrl) ? fromUrl : 'login'));
 
-  const TYTULY: Record<AccountFormMode, string> = {
+  const TITLES: Record<AccountFormMode, string> = {
     login: t('account.sign-in.title'),
     register: t('account.sign-up.title'),
     reset: t('account.reset.title'),
     registered: t('account.confirm.title'),
   };
 
-  const konto = $derived(stan.account);
-  const zasady = $derived(stan.statics.account);
-  const nowaOsoba = $derived(parametry.personId === NEW_PERSON_ID || konto.loggedIn);
-  const osoba = $derived(stan.people.people.find((o) => o.id === stan.people.activePersonId)?.name ?? '');
-  const zajete = $derived(konto.busy.includes('login') || konto.busy.includes('register') || konto.busy.includes('reset'));
+  const account = $derived(core.account);
+  const rules = $derived(core.statics.account);
+  const newPerson = $derived(params.personId === NEW_PERSON_ID || account.loggedIn);
+  const personName = $derived(core.people.people.find((o) => o.id === core.people.activePersonId)?.name ?? '');
+  const busy = $derived(account.busy.includes('login') || account.busy.includes('register') || account.busy.includes('reset'));
 
-  // --- pola formularza ---
-  let kod = $state('');
+  // --- form fields ---
+  let code = $state('');
   let email = $state('');
-  let pseudonim = $state('');
-  let haslo = $state('');
-  let haslo2 = $state('');
-  let zapamietaj = $state(true);
-  let regulamin = $state(false);
-  let bledy = $state<Record<string, string>>({});
-  let bladOgolny = $state('');
+  let nickname = $state('');
+  let password = $state('');
+  let password2 = $state('');
+  let remember = $state(true);
+  let terms = $state(false);
+  let errors = $state<Record<string, string>>({});
+  let generalError = $state('');
 
-  // adres wybranej osoby jako podpowiedź (logowanie i przypomnienie hasła)
+  // the selected person's address as a suggestion (sign-in and password reminder)
   $effect(() => {
-    const adres = nowaOsoba ? '' : konto.email;
-    if (adres) untrack(() => email || (email = adres));
+    const address = newPerson ? '' : account.email;
+    if (address) untrack(() => email || (email = address));
   });
-  // hasła nie zostają w polach po wyjściu z ekranu; zmiana trybu czyści błędy
+  // passwords do not stay in the fields after leaving the screen; a mode change clears the errors
   $effect(() => {
-    if (!aktywny) haslo = haslo2 = '';
+    if (!active) password = password2 = '';
   });
   $effect(() => {
-    void tryb;
-    bledy = {};
-    bladOgolny = '';
+    void mode;
+    errors = {};
+    generalError = '';
   });
 
-  const czysc = (pole: string) => () => {
-    if (bledy[pole]) bledy = { ...bledy, [pole]: '' };
-    bladOgolny = '';
+  const clear = (field: string) => () => {
+    if (errors[field]) errors = { ...errors, [field]: '' };
+    generalError = '';
   };
 
-  async function poZalogowaniu() {
-    haslo = haslo2 = '';
-    if (zapamietaj !== stan.account.remember) await wykonaj(api.accountSetRemember(zapamietaj));
+  async function afterSignIn() {
+    password = password2 = '';
+    if (remember !== core.account.remember) await attempt(api.accountSetRemember(remember));
   }
 
-  async function zaloguj() {
-    bledy = { email: bladEmaila(email, zasady), password: haslo ? '' : t('account.error.sign-in') };
-    if (bledy.email || bledy.password) return;
-    const w = await sprobuj(api.accountLogin(email.trim(), haslo, nowaOsoba));
-    bledy = w.pola;
-    bladOgolny = w.blad;
-    if (w.ok) await poZalogowaniu(); // rdzeń sam przechodzi na Konto online
+  async function signIn() {
+    errors = { email: emailError(email, rules), password: password ? '' : t('account.error.sign-in') };
+    if (errors.email || errors.password) return;
+    const r = await tryCommand(api.accountLogin(email.trim(), password, newPerson));
+    errors = r.fields;
+    generalError = r.error;
+    if (r.ok) await afterSignIn(); // the core moves to the Online account screen itself
   }
 
-  async function zaloz() {
-    bledy = {
-      code: kod.trim().length >= zasady.codeMin ? '' : t('account.error.code'),
-      email: bladEmaila(email, zasady),
-      name: bladPseudonimu(pseudonim, zasady),
-      password: bladHasla(haslo, zasady),
-      password2: haslo === haslo2 ? '' : t('account.error.passwords-differ'),
-      terms: regulamin ? '' : t('account.error.terms'),
+  async function signUp() {
+    errors = {
+      code: code.trim().length >= rules.codeMin ? '' : t('account.error.code'),
+      email: emailError(email, rules),
+      name: nicknameError(nickname, rules),
+      password: passwordError(password, rules),
+      password2: password === password2 ? '' : t('account.error.passwords-differ'),
+      terms: terms ? '' : t('account.error.terms'),
     };
-    if (Object.values(bledy).some(Boolean)) return;
-    const w = await sprobuj(api.accountRegister(kod.trim(), email.trim(), haslo, pseudonim, nowaOsoba));
-    bledy = w.pola;
-    bladOgolny = w.blad;
-    if (w.ok) {
-      await poZalogowaniu();
-      idz('account', { accountMode: 'registered' });
+    if (Object.values(errors).some(Boolean)) return;
+    const r = await tryCommand(api.accountRegister(code.trim(), email.trim(), password, nickname, newPerson));
+    errors = r.fields;
+    generalError = r.error;
+    if (r.ok) {
+      await afterSignIn();
+      go('account', { accountMode: 'registered' });
     }
   }
 
-  async function przypomnij() {
-    bledy = { email: bladEmaila(email, zasady) };
-    if (bledy.email) return;
-    const w = await sprobuj(api.accountRemindPassword(email.trim()));
-    bledy = w.pola;
-    bladOgolny = w.blad;
+  async function remind() {
+    errors = { email: emailError(email, rules) };
+    if (errors.email) return;
+    const r = await tryCommand(api.accountRemindPassword(email.trim()));
+    errors = r.fields;
+    generalError = r.error;
   }
 
-  const wyslij = () => (tryb === 'login' ? zaloguj() : tryb === 'register' ? zaloz() : przypomnij());
-  const napisy = $derived(
-    tryb === 'login'
+  const submit = () => (mode === 'login' ? signIn() : mode === 'register' ? signUp() : remind());
+  const labels = $derived(
+    mode === 'login'
       ? [t('account.button.sign-in'), t('account.busy.sign-in')]
-      : tryb === 'register'
+      : mode === 'register'
         ? [t('account.button.sign-up'), t('account.busy.signing-up')]
         : [t('account.reset.send'), t('account.busy.sending')],
   );
-  const przejdz = (accountMode: AccountFormMode) => () => idz('account', { ...parametry, accountMode });
+  const switchTo = (accountMode: AccountFormMode) => () => go('account', { ...params, accountMode });
 </script>
 
-<Strona tytul={TYTULY[tryb]}>
-  {#if tryb === 'registered'}
-    <Karta>
-      <p class="tresc">{t('account.sign-up.done')}</p>
-      <div class="przyciski">
-        <Przycisk wariant="glowny" napis={t('account.link.go')} onclick={przejdz('login')} />
+<Page title={TITLES[mode]}>
+  {#if mode === 'registered'}
+    <Card>
+      <p class="body">{t('account.sign-up.done')}</p>
+      <div class="buttons">
+        <Button variant="primary" text={t('account.link.go')} onclick={switchTo('login')} />
       </div>
-    </Karta>
+    </Card>
   {:else}
-    <Karta>
-      <form class="formularz" novalidate onsubmit={(e) => { e.preventDefault(); wyslij(); }}>
-        {#if tryb === 'reset'}
-          <p class="opis">{t('account.reset.about')}</p>
+    <Card>
+      <form class="form" novalidate onsubmit={(e) => { e.preventDefault(); submit(); }}>
+        {#if mode === 'reset'}
+          <p class="description">{t('account.reset.about')}</p>
         {:else}
-          <p class="opis dane">{nowaOsoba ? t('account.new-person-about') : t('account.for-person', { osoba })}</p>
+          <p class="description wrap-anywhere">{newPerson ? t('account.new-person-about') : t('account.for-person', { osoba: personName })}</p>
         {/if}
 
-        {#if tryb === 'register'}
-          <Pole etykieta={t('account.field.code')} bind:wartosc={kod} blad={bledy.code} opis={t('account.code-about')} autocomplete="off" oninput={czysc('code')} />
+        {#if mode === 'register'}
+          <TextField label={t('account.field.code')} bind:value={code} error={errors.code} description={t('account.code-about')} autocomplete="off" oninput={clear('code')} />
         {/if}
-        <Pole etykieta={t('account.field.email')} typ="email" autocomplete="email" bind:wartosc={email} blad={bledy.email} oninput={czysc('email')} />
-        {#if tryb === 'register'}
-          <Pole
-            etykieta={t('account.field.nickname')}
-            bind:wartosc={pseudonim}
-            maxlength={zasady.nameMax}
+        <TextField label={t('account.field.email')} type="email" autocomplete="email" bind:value={email} error={errors.email} oninput={clear('email')} />
+        {#if mode === 'register'}
+          <TextField
+            label={t('account.field.nickname')}
+            bind:value={nickname}
+            maxlength={rules.nameMax}
             autocomplete="off"
-            blad={bledy.name}
-            opis={t('account.nickname-rules')}
-            oninput={czysc('name')}
+            error={errors.name}
+            description={t('account.nickname-rules')}
+            oninput={clear('name')}
           />
         {/if}
-        {#if tryb !== 'reset'}
-          <Pole
-            etykieta={t('account.field.password')}
-            typ="password"
-            autocomplete={tryb === 'register' ? 'new-password' : 'current-password'}
-            bind:wartosc={haslo}
-            blad={bledy.password}
-            opis={tryb === 'register' ? t('account.password-rules', { liczba: zasady.passwordMin }) : undefined}
-            etykietaPokaz={t('online.show-password')}
-            oninput={czysc('password')}
+        {#if mode !== 'reset'}
+          <TextField
+            label={t('account.field.password')}
+            type="password"
+            autocomplete={mode === 'register' ? 'new-password' : 'current-password'}
+            bind:value={password}
+            error={errors.password}
+            description={mode === 'register' ? t('account.password-rules', { liczba: rules.passwordMin }) : undefined}
+            showLabel={t('online.show-password')}
+            oninput={clear('password')}
           />
         {/if}
-        {#if tryb === 'register'}
-          <Pole
-            etykieta={t('account.field.password-2')}
-            typ="password"
+        {#if mode === 'register'}
+          <TextField
+            label={t('account.field.password-2')}
+            type="password"
             autocomplete="new-password"
-            bind:wartosc={haslo2}
-            blad={bledy.password2}
-            etykietaPokaz={t('online.show-password')}
-            oninput={czysc('password2')}
+            bind:value={password2}
+            error={errors.password2}
+            showLabel={t('online.show-password')}
+            oninput={clear('password2')}
           />
         {/if}
 
-        {#if tryb !== 'reset'}
-          <Przelacznik bind:wlaczony={zapamietaj} tytul={t('account.remember')} opis={t('account.remember-about')} />
+        {#if mode !== 'reset'}
+          <Switch bind:checked={remember} title={t('account.remember')} description={t('account.remember-about')} />
         {/if}
-        {#if tryb === 'register'}
-          <div class="regulamin">
-            <Przelacznik
-              bind:wlaczony={regulamin}
-              tytul={t('account.terms-consent')}
-              opis={konto.termsCurrent ? t('account.terms-version', { data: wersjaRegulaminu(konto.termsCurrent) }) : undefined}
-              onzmiana={() => czysc('terms')()}
+        {#if mode === 'register'}
+          <div class="terms">
+            <Switch
+              bind:checked={terms}
+              title={t('account.terms-consent')}
+              description={account.termsCurrent ? t('account.terms-version', { data: termsVersion(account.termsCurrent) }) : undefined}
+              onchange={() => clear('terms')()}
             />
-            {#if bledy.terms}<p class="blad" role="alert">{bledy.terms}</p>{/if}
-            <Przycisk wariant="link" napis={t('account.terms-read')} title={konto.termsUrl || undefined} onclick={() => wykonaj(api.openLink('regulamin'))} />
+            {#if errors.terms}<p class="error" role="alert">{errors.terms}</p>{/if}
+            <Button variant="link" text={t('account.terms-read')} title={account.termsUrl || undefined} onclick={() => attempt(api.openLink('regulamin'))} />
           </div>
         {/if}
 
-        {#if bladOgolny}<p class="blad" role="alert">{bladOgolny}</p>{/if}
-        {#if tryb === 'reset' && konto.message}<p class="opis" role="status">{konto.message}</p>{/if}
+        {#if generalError}<p class="error" role="alert">{generalError}</p>{/if}
+        {#if mode === 'reset' && account.message}<p class="description" role="status">{account.message}</p>{/if}
 
-        <Przycisk wariant="glowny" typ="submit" szeroki {napisy} napis={zajete ? napisy[1] : napisy[0]} disabled={zajete} />
+        <Button variant="primary" type="submit" wide texts={labels} text={busy ? labels[1] : labels[0]} disabled={busy} />
       </form>
-    </Karta>
+    </Card>
 
-    <div class="linki">
-      {#if tryb === 'login'}
-        <Przycisk wariant="link" napis={t('account.link.forgot-password')} onclick={przejdz('reset')} />
-        <Przycisk wariant="link" napis={t('account.link.sign-up')} onclick={przejdz('register')} />
-      {:else if tryb === 'register'}
-        <Przycisk wariant="link" napis={t('account.link.have-account')} onclick={przejdz('login')} />
+    <div class="links">
+      {#if mode === 'login'}
+        <Button variant="link" text={t('account.link.forgot-password')} onclick={switchTo('reset')} />
+        <Button variant="link" text={t('account.link.sign-up')} onclick={switchTo('register')} />
+      {:else if mode === 'register'}
+        <Button variant="link" text={t('account.link.have-account')} onclick={switchTo('login')} />
       {:else}
-        <Przycisk wariant="link" napis={t('account.link.to-sign-in')} onclick={przejdz('login')} />
+        <Button variant="link" text={t('account.link.to-sign-in')} onclick={switchTo('login')} />
       {/if}
     </div>
 
-    {#if tryb !== 'reset'}
-      <Karta tytul={t('account.what-we-send.title')}>
-        <p class="opis">{t('account.what-we-send')}</p>
-      </Karta>
+    {#if mode !== 'reset'}
+      <Card title={t('account.what-we-send.title')}>
+        <p class="description">{t('account.what-we-send')}</p>
+      </Card>
     {/if}
   {/if}
-</Strona>
+</Page>
 
 <style>
-  .formularz { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
-  .tresc { font-size: var(--fs-base); line-height: var(--lh-body); }
-  .opis { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
-  .blad { font-size: var(--fs-sm); color: var(--danger); line-height: var(--lh-body); }
-  .przyciski { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-  .regulamin { display: flex; flex-direction: column; gap: 2px; }
-  .regulamin > :global(button) { align-self: flex-start; }
-  .linki { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: var(--sp-4); padding-inline: 2px; }
+  .form { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+  .body { font-size: var(--fs-base); line-height: var(--lh-body); }
+  .description { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
+  .error { font-size: var(--fs-sm); color: var(--danger); line-height: var(--lh-body); }
+  .buttons { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+  .terms { display: flex; flex-direction: column; gap: 2px; }
+  .terms > :global(button) { align-self: flex-start; }
+  .links { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: var(--sp-4); padding-inline: 2px; }
 </style>

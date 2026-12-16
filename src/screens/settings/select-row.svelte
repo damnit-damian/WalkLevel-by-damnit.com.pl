@@ -1,37 +1,37 @@
 <script lang="ts">
-  // Wiersz wyboru osoby / profilu gry (docs/design.md 8.14): pierścień | obrazek | nazwa + opis |
-  // ołówek. Wybrany - neutralnie (ramka --ink, pełny pierścień), bez akcentu.
+  // Selection row for a person / game profile (docs/design.md 8.14): ring | picture | name +
+  // description | pencil. The selected one is neutral (--ink border, filled ring), no accent.
   import type { Snippet } from 'svelte';
-  import Ikona from '../../lib/ui/icon.svelte';
+  import Icon from '../../lib/ui/icon.svelte';
 
   interface Props {
-    tytul: string;
-    opis: string;
-    wybrany: boolean;
-    etykietaEdycji: string;
-    poczatek: Snippet;
-    onwybierz: () => void;
-    onedytuj: () => void;
+    title: string;
+    description: string;
+    selected: boolean;
+    editLabel: string;
+    start: Snippet;
+    onselect: () => void;
+    onedit: () => void;
   }
-  let { tytul, opis, wybrany, etykietaEdycji, poczatek, onwybierz, onedytuj }: Props = $props();
+  let { title, description, selected, editLabel, start, onselect, onedit }: Props = $props();
 </script>
 
-<div class="wiersz" class:wybrany>
-  <button type="button" class="wybor" aria-pressed={wybrany} onclick={onwybierz}>
-    <span class="pierscien" aria-hidden="true"></span>
-    {@render poczatek()}
-    <span class="tekst">
-      <span class="tytul jedna-linia" title={tytul}>{tytul}</span>
-      <span class="opis dane">{opis}</span>
+<div class="row" class:selected>
+  <button type="button" class="choice" aria-pressed={selected} onclick={onselect}>
+    <span class="ring" aria-hidden="true"></span>
+    {@render start()}
+    <span class="text">
+      <span class="title one-line" {title}>{title}</span>
+      <span class="description wrap-anywhere">{description}</span>
     </span>
   </button>
-  <button type="button" class="edytuj" aria-label={etykietaEdycji} title={etykietaEdycji} onclick={onedytuj}>
-    <Ikona nazwa="edytuj" />
+  <button type="button" class="edit" aria-label={editLabel} title={editLabel} onclick={onedit}>
+    <Icon name="edit" />
   </button>
 </div>
 
 <style>
-  .wiersz {
+  .row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 44px;
     align-items: center;
@@ -44,11 +44,11 @@
       background-color var(--t-color) linear,
       border-color var(--t-color) linear;
   }
-  .wiersz:hover { background: var(--surface-2); border-color: var(--control); }
-  /* 2 px ramki bez zmiany rozmiaru: druga linia jako obrys do środka */
-  .wybrany,
-  .wybrany:hover { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-  .wybor {
+  .row:hover { background: var(--surface-2); border-color: var(--control); }
+  /* a 2 px border without a size change: the second line is an inset outline */
+  .selected,
+  .selected:hover { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .choice {
     display: grid;
     grid-template-columns: 20px 38px minmax(0, 1fr);
     gap: var(--sp-3);
@@ -59,17 +59,17 @@
     border-radius: var(--r-md);
     text-align: start;
   }
-  .pierscien {
+  .ring {
     width: 20px;
     height: 20px;
     border: 2px solid var(--control);
     border-radius: var(--r-round);
   }
-  .wybrany .pierscien { border: 6px solid var(--ink); }
-  .tekst { display: flex; flex-direction: column; min-width: 0; }
-  .tytul { font-size: var(--fs-base); font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
-  .opis { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
-  .edytuj {
+  .selected .ring { border: 6px solid var(--ink); }
+  .text { display: flex; flex-direction: column; min-width: 0; }
+  .title { font-size: var(--fs-base); font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
+  .description { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
+  .edit {
     display: grid;
     place-items: center;
     width: 44px;
@@ -82,5 +82,5 @@
       border-color var(--t-color) linear,
       color var(--t-color) linear;
   }
-  .edytuj:hover { color: var(--text); border-color: var(--control); background: var(--surface); }
+  .edit:hover { color: var(--text); border-color: var(--control); background: var(--surface); }
 </style>

@@ -1,170 +1,170 @@
 <script lang="ts">
-  // Ekran: Kopia danych - zapis (trasa 'export'), docs/texts.md 17.1, kontrakt 6.10.
-  // Wybór osób i profili (pole osoby „częściowo”, gdy zaznaczona część profili), co zapisać,
-  // zakres wyników, podsumowanie liczone przez rdzeń na żywo i zapis pliku (okno systemowe).
-  // Akcent: tylko przycisk „Zapisz plik kopii…”.
+  // Screen: Data backup, saving (route 'export'), docs/texts.md 17.1, contract 6.10.
+  // Choice of people and profiles (a person's box is "partial" when only some profiles are checked),
+  // what to save, the results range, a summary the core counts live, and saving the file (system dialog).
+  // Accent: only the "Save backup file…" button.
   import { untrack } from 'svelte';
-  import Strona from '../lib/ui/page.svelte';
-  import Karta from '../lib/ui/card.svelte';
-  import Przycisk from '../lib/ui/button.svelte';
-  import Segmentowy from '../lib/ui/segmented-control.svelte';
-  import PoleWyboru, { type Zaznaczenie } from './backup/checkbox-row.svelte';
-  import Awatar from './backup/avatar.svelte';
-  import IkonaProfilu from './backup/profile-icon.svelte';
+  import Page from '../lib/ui/page.svelte';
+  import Card from '../lib/ui/card.svelte';
+  import Button from '../lib/ui/button.svelte';
+  import SegmentedControl from '../lib/ui/segmented-control.svelte';
+  import CheckboxRow, { type CheckState } from './backup/checkbox-row.svelte';
+  import Avatar from './backup/avatar.svelte';
+  import ProfileIcon from './backup/profile-icon.svelte';
   import * as api from '../lib/api';
   import { t, tl } from '../lib/texts';
-  import { stan, wroc, wykonaj, type PropsEkranu } from '../lib/state.svelte';
+  import { core, back, attempt, type ScreenProps } from '../lib/state.svelte';
   import type { ExportChoice, ExportRange, ExportSummary, Person } from '../lib/contract';
 
-  let { aktywny }: PropsEkranu = $props();
+  let { active }: ScreenProps = $props();
 
-  let wybrane = $state<Record<string, string[]>>({});
-  let ustawienia = $state(true);
-  let wyniki = $state(true);
-  let logi = $state(false);
-  let zakres = $state<ExportRange>('all');
-  let podsumowanie = $state<ExportSummary | null>(null);
-  let zapisuje = $state(false);
+  let chosen = $state<Record<string, string[]>>({});
+  let settings = $state(true);
+  let results = $state(true);
+  let logs = $state(false);
+  let range = $state<ExportRange>('all');
+  let summary = $state<ExportSummary | null>(null);
+  let saving = $state(false);
 
-  const osoby = $derived(stan.people?.people ?? []);
+  const people = $derived(core.people?.people ?? []);
 
-  // Każde wejście na ekran zaczyna od pełnego wyboru (jak w 0.5.x).
-  let byl = false;
+  // Every entry to the screen starts with everything chosen (as in 0.5.x).
+  let wasActive = false;
   $effect(() => {
-    const teraz = aktywny;
+    const now = active;
     untrack(() => {
-      if (teraz && !byl) {
-        wybrane = Object.fromEntries(osoby.map((o) => [o.id, o.profiles.map((p) => p.id)]));
-        ustawienia = true;
-        wyniki = true;
-        logi = false;
-        zakres = 'all';
+      if (now && !wasActive) {
+        chosen = Object.fromEntries(people.map((o) => [o.id, o.profiles.map((p) => p.id)]));
+        settings = true;
+        results = true;
+        logs = false;
+        range = 'all';
       }
     });
-    byl = teraz;
+    wasActive = now;
   });
 
-  const wybor = $derived<ExportChoice>({
+  const choice = $derived<ExportChoice>({
     people: Object.fromEntries(
-      osoby.map((o) => [o.id, o.profiles.map((p) => p.id).filter((id) => wybrane[o.id]?.includes(id))]),
+      people.map((o) => [o.id, o.profiles.map((p) => p.id).filter((id) => chosen[o.id]?.includes(id))]),
     ),
-    settings: ustawienia,
-    results: wyniki,
-    logs: logi,
-    range: zakres,
+    settings,
+    results,
+    logs,
+    range,
   });
-  const ileOsob = $derived(Object.values(wybor.people).filter((l) => l.length > 0).length);
-  const blad = $derived(
-    ileOsob === 0 ? t('backup.error.no-person') : !(ustawienia || wyniki || logi) ? t('backup.error.no-content') : null,
+  const peopleCount = $derived(Object.values(choice.people).filter((l) => l.length > 0).length);
+  const error = $derived(
+    peopleCount === 0 ? t('backup.error.no-person') : !(settings || results || logs) ? t('backup.error.no-content') : null,
   );
 
-  // Podsumowanie z rdzenia przy każdej zmianie wyboru; starsza odpowiedź nie nadpisze nowszej.
-  let numer = 0;
+  // Summary from the core on every change of the choice; an older reply does not overwrite a newer one.
+  let requestNo = 0;
   $effect(() => {
-    if (!aktywny || blad) return;
-    const c = $state.snapshot(wybor);
-    const n = ++numer;
+    if (!active || error) return;
+    const c = $state.snapshot(choice);
+    const n = ++requestNo;
     api.backupExportSummary(c).then(
-      (s) => { if (n === numer) podsumowanie = s; },
-      () => { if (n === numer) podsumowanie = null; },
+      (s) => { if (n === requestNo) summary = s; },
+      () => { if (n === requestNo) summary = null; },
     );
   });
 
-  const tekstStopki = $derived(
-    blad ??
-      (podsumowanie
-        ? t('backup.export.summary', { liczba: podsumowanie.people, profile: podsumowanie.profiles, sesje: podsumowanie.sessions })
+  const footerText = $derived(
+    error ??
+      (summary
+        ? t('backup.export.summary', { liczba: summary.people, profile: summary.profiles, sesje: summary.sessions })
         : ''),
   );
 
-  function zaznaczenieOsoby(o: Person): Zaznaczenie {
-    const ile = wybor.people[o.id]?.length ?? 0;
-    return ile === 0 ? 'nie' : ile === o.profiles.length ? 'tak' : 'czesciowo';
+  function personState(o: Person): CheckState {
+    const count = choice.people[o.id]?.length ?? 0;
+    return count === 0 ? 'no' : count === o.profiles.length ? 'yes' : 'partial';
   }
-  function przelaczOsobe(o: Person, wlacz: boolean) {
-    wybrane[o.id] = wlacz ? o.profiles.map((p) => p.id) : [];
+  function togglePerson(o: Person, on: boolean) {
+    chosen[o.id] = on ? o.profiles.map((p) => p.id) : [];
   }
-  function przelaczProfil(o: Person, id: string, wlacz: boolean) {
-    const obecne = (wybrane[o.id] ?? []).filter((x) => x !== id);
-    wybrane[o.id] = wlacz ? [...obecne, id] : obecne;
-  }
-
-  async function zapisz() {
-    if (blad || zapisuje) return;
-    zapisuje = true;
-    const wynik = await wykonaj(api.backupExport($state.snapshot(wybor)));
-    zapisuje = false;
-    if (wynik) wroc(); // null - okno zapisu zamknięte bez wyboru, zostajemy
+  function toggleProfile(o: Person, id: string, on: boolean) {
+    const current = (chosen[o.id] ?? []).filter((x) => x !== id);
+    chosen[o.id] = on ? [...current, id] : current;
   }
 
-  const [ustawieniaTytul, ustawieniaOpis] = tl('backup.export.settings');
-  const [wynikiTytul, wynikiOpis] = tl('backup.export.results');
-  const [logiTytul, logiOpis] = tl('backup.export.logs');
-  const zakresy: { wartosc: ExportRange; napis: string }[] = [
-    { wartosc: 'all', napis: t('backup.export.range.all') },
-    { wartosc: 'year', napis: t('backup.export.range.year') },
-    { wartosc: 'month', napis: t('backup.export.range.30') },
+  async function save() {
+    if (error || saving) return;
+    saving = true;
+    const result = await attempt(api.backupExport($state.snapshot(choice)));
+    saving = false;
+    if (result) back(); // null: the save dialog was closed without a choice, we stay
+  }
+
+  const [settingsTitle, settingsDescription] = tl('backup.export.settings');
+  const [resultsTitle, resultsDescription] = tl('backup.export.results');
+  const [logsTitle, logsDescription] = tl('backup.export.logs');
+  const ranges: { value: ExportRange; label: string }[] = [
+    { value: 'all', label: t('backup.export.range.all') },
+    { value: 'year', label: t('backup.export.range.year') },
+    { value: 'month', label: t('backup.export.range.30') },
   ];
 </script>
 
-<Strona tytul={t('backup.export.title')}>
-  <Karta tytul={t('backup.export.people')}>
-    <div class="lista">
-      {#each osoby as o (o.id)}
-        <div class="osoba">
-          <PoleWyboru
-            zaznaczenie={zaznaczenieOsoby(o)}
-            tytul={o.name}
-            opis={t('backup.export.selected-profiles', { liczba: wybor.people[o.id]?.length ?? 0, razem: o.profiles.length })}
-            onzmiana={(w) => przelaczOsobe(o, w)}
+<Page title={t('backup.export.title')}>
+  <Card title={t('backup.export.people')}>
+    <div class="list">
+      {#each people as o (o.id)}
+        <div class="person">
+          <CheckboxRow
+            checked={personState(o)}
+            title={o.name}
+            description={t('backup.export.selected-profiles', { liczba: choice.people[o.id]?.length ?? 0, razem: o.profiles.length })}
+            onchange={(w) => togglePerson(o, w)}
           >
-            {#snippet poczatek()}<Awatar nazwa={o.name} kolor={o.color} />{/snippet}
-          </PoleWyboru>
+            {#snippet start()}<Avatar name={o.name} color={o.color} />{/snippet}
+          </CheckboxRow>
           {#each o.profiles as p (p.id)}
-            <PoleWyboru
-              wciecie
-              zaznaczenie={wybor.people[o.id]?.includes(p.id) ? 'tak' : 'nie'}
-              tytul={p.name}
-              onzmiana={(w) => przelaczProfil(o, p.id, w)}
+            <CheckboxRow
+              indent
+              checked={choice.people[o.id]?.includes(p.id) ? 'yes' : 'no'}
+              title={p.name}
+              onchange={(w) => toggleProfile(o, p.id, w)}
             >
-              {#snippet poczatek()}<IkonaProfilu ikona={p.icon} />{/snippet}
-            </PoleWyboru>
+              {#snippet start()}<ProfileIcon icon={p.icon} />{/snippet}
+            </CheckboxRow>
           {/each}
         </div>
       {/each}
     </div>
-  </Karta>
+  </Card>
 
-  <Karta tytul={t('backup.export.what')}>
-    <div class="lista">
-      <PoleWyboru zaznaczenie={ustawienia ? 'tak' : 'nie'} tytul={ustawieniaTytul} opis={ustawieniaOpis} onzmiana={(w) => (ustawienia = w)} />
-      <PoleWyboru zaznaczenie={wyniki ? 'tak' : 'nie'} tytul={wynikiTytul} opis={wynikiOpis} onzmiana={(w) => (wyniki = w)} />
-      <PoleWyboru zaznaczenie={logi ? 'tak' : 'nie'} tytul={logiTytul} opis={logiOpis} onzmiana={(w) => (logi = w)} />
+  <Card title={t('backup.export.what')}>
+    <div class="list">
+      <CheckboxRow checked={settings ? 'yes' : 'no'} title={settingsTitle} description={settingsDescription} onchange={(w) => (settings = w)} />
+      <CheckboxRow checked={results ? 'yes' : 'no'} title={resultsTitle} description={resultsDescription} onchange={(w) => (results = w)} />
+      <CheckboxRow checked={logs ? 'yes' : 'no'} title={logsTitle} description={logsDescription} onchange={(w) => (logs = w)} />
     </div>
-  </Karta>
+  </Card>
 
-  <Karta tytul={t('backup.export.range')}>
-    <div class:wylaczony={!wyniki}>
-      <Segmentowy opcje={zakresy} bind:wartosc={zakres} etykieta={t('backup.export.range')} disabled={!wyniki} />
+  <Card title={t('backup.export.range')}>
+    <div class:disabled={!results}>
+      <SegmentedControl options={ranges} bind:value={range} label={t('backup.export.range')} disabled={!results} />
     </div>
-  </Karta>
+  </Card>
 
-  <div class="stopka">
-    <p class="podsumowanie" class:blad={!!blad} aria-live="polite">{tekstStopki}</p>
-    <span class="akcja">
-      <Przycisk wariant="glowny" szeroki napis={t('backup.export.save')} disabled={!!blad || zapisuje} onclick={zapisz} />
+  <div class="footer">
+    <p class="summary" class:error={!!error} aria-live="polite">{footerText}</p>
+    <span class="action">
+      <Button variant="primary" wide text={t('backup.export.save')} disabled={!!error || saving} onclick={save} />
     </span>
   </div>
-  <p class="uwaga">{t('backup.export.file-description')}</p>
-</Strona>
+  <p class="note">{t('backup.export.file-description')}</p>
+</Page>
 
 <style>
-  /* wiersze z polami mają własny odstęp wewnętrzny - wyrównanie do krawędzi tytułu karty */
-  .lista { display: flex; flex-direction: column; margin-inline: calc(-1 * var(--sp-2)); }
-  /* zakres bez znaczenia, gdy wyniki nie są zapisywane */
-  .wylaczony { opacity: 0.6; }
-  /* kreska między osobami wyrównana do treści wierszy (jak w wczytaniu kopii) */
-  .osoba + .osoba::before {
+  /* rows with boxes have their own inner padding: aligned with the edge of the card title */
+  .list { display: flex; flex-direction: column; margin-inline: calc(-1 * var(--sp-2)); }
+  /* the range does not matter when results are not saved */
+  .disabled { opacity: 0.6; }
+  /* line between people aligned with the row content (as when loading a backup) */
+  .person + .person::before {
     content: '';
     display: block;
     height: 1px;
@@ -172,22 +172,22 @@
     background: var(--line);
   }
 
-  .stopka {
+  .footer {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-2) var(--sp-4);
     margin-top: var(--sp-1);
   }
-  /* tekst zabiera wolne miejsce w rzędzie; po zawinięciu przycisk ma całą szerokość */
-  .podsumowanie {
+  /* the text takes the free space in the row; after wrapping the button has the full width */
+  .summary {
     flex: 999 1 220px;
     min-width: 0;
     min-height: calc(var(--fs-md) * var(--lh-body));
     font-size: var(--fs-md);
     color: var(--text-2);
   }
-  .podsumowanie.blad { color: var(--text); font-weight: var(--fw-semibold); }
-  .akcja { display: flex; flex: 1 0 auto; min-width: 0; }
-  .uwaga { font-size: var(--fs-sm); color: var(--text-2); }
+  .summary.error { color: var(--text); font-weight: var(--fw-semibold); }
+  .action { display: flex; flex: 1 0 auto; min-width: 0; }
+  .note { font-size: var(--fs-sm); color: var(--text-2); }
 </style>

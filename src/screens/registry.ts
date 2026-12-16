@@ -1,54 +1,54 @@
-// Rejestr ekranów: trasa -> komponent z src/screens/. Nowy ekran = nowy plik + wpis tutaj
-// (+ wpis w tests-ui/screens.ts, żeby test „nic nie wystaje” go sprawdzał).
+// Screen registry: route -> component from src/screens/. A new screen is a new file plus an entry
+// here (and an entry in tests-ui/screens.ts, so the "nothing sticks out" test checks it).
 import type { Component } from 'svelte';
-import type { PropsEkranu, Trasa } from '../lib/state.svelte';
-import type { Klucz } from '../lib/texts';
+import type { ScreenProps, ScreenRoute } from '../lib/state.svelte';
+import type { TextKey } from '../lib/texts';
 
-import Glowny from './main-screen.svelte';
-import Ustawienia from './settings-screen.svelte';
-import Historia from './history-screen.svelte';
-import Osiagniecia from './achievements-screen.svelte';
-import Szlak from './trail-screen.svelte';
-import KontoOnline from './online-screen.svelte';
-import ProfilOsoby from './user-profile-screen.svelte';
-import ZglosProblem from './report-screen.svelte';
-import Dziennik from './log-screen.svelte';
-import KopiaDanych from './backup-export-screen.svelte';
-import WczytanieKopii from './backup-import-screen.svelte';
-import ObslugiwaneBieznie from './models-screen.svelte';
-import Kreator from './wizard-screen.svelte';
-import WyborBiezni from './devices-screen.svelte';
-import ProfilGry from './game-profile-screen.svelte';
-import EdycjaOsoby from './person-edit-screen.svelte';
-import Sesja from './session-screen.svelte';
-import Logowanie from './sign-in-screen.svelte';
-import Wzornik from '../dev/component-gallery.svelte';
+import MainScreen from './main-screen.svelte';
+import SettingsScreen from './settings-screen.svelte';
+import HistoryScreen from './history-screen.svelte';
+import AchievementsScreen from './achievements-screen.svelte';
+import TrailScreen from './trail-screen.svelte';
+import OnlineScreen from './online-screen.svelte';
+import UserProfileScreen from './user-profile-screen.svelte';
+import ReportScreen from './report-screen.svelte';
+import LogScreen from './log-screen.svelte';
+import BackupExportScreen from './backup-export-screen.svelte';
+import BackupImportScreen from './backup-import-screen.svelte';
+import ModelsScreen from './models-screen.svelte';
+import WizardScreen from './wizard-screen.svelte';
+import DevicesScreen from './devices-screen.svelte';
+import GameProfileScreen from './game-profile-screen.svelte';
+import PersonEditScreen from './person-edit-screen.svelte';
+import SessionScreen from './session-screen.svelte';
+import SignInScreen from './sign-in-screen.svelte';
+import ComponentGallery from '../dev/component-gallery.svelte';
 
-export interface Ekran {
-  komponent: Component<PropsEkranu>;
-  /** Nazwa ekranu (klucz z docs/texts.md) - lista ekranów w podglądzie. */
-  nazwa: Klucz;
+export interface ScreenEntry {
+  component: Component<ScreenProps>;
+  /** Screen name (key from docs/texts.md) for the screen list in the preview. */
+  name: TextKey;
 }
 
-export const EKRANY: Record<Trasa, Ekran> = {
-  main: { komponent: Glowny, nazwa: 'app.name' },
-  settings: { komponent: Ustawienia, nazwa: 'settings.title' },
-  history: { komponent: Historia, nazwa: 'history.title' },
-  achievements: { komponent: Osiagniecia, nazwa: 'leveling.title' },
-  trail: { komponent: Szlak, nazwa: 'trail.title' },
-  online: { komponent: KontoOnline, nazwa: 'online.title-generic' },
-  onlinePerson: { komponent: ProfilOsoby, nazwa: 'online-profile.title' },
-  report: { komponent: ZglosProblem, nazwa: 'report.title' },
-  log: { komponent: Dziennik, nazwa: 'log.title' },
-  export: { komponent: KopiaDanych, nazwa: 'backup.export.title' },
-  import: { komponent: WczytanieKopii, nazwa: 'backup.import.title' },
-  models: { komponent: ObslugiwaneBieznie, nazwa: 'models.title' },
-  wizard: { komponent: Kreator, nazwa: 'wizard.name.title' },
-  devices: { komponent: WyborBiezni, nazwa: 'treadmill.list.title' },
-  profile: { komponent: ProfilGry, nazwa: 'profile.title-edit' },
-  profileNew: { komponent: ProfilGry, nazwa: 'profile.title-new' },
-  person: { komponent: EdycjaOsoby, nazwa: 'person.edit.title' },
-  session: { komponent: Sesja, nazwa: 'session.title' },
-  account: { komponent: Logowanie, nazwa: 'account.sign-in.title' },
-  wzornik: { komponent: Wzornik, nazwa: 'app.name' },
+export const SCREENS: Record<ScreenRoute, ScreenEntry> = {
+  main: { component: MainScreen, name: 'app.name' },
+  settings: { component: SettingsScreen, name: 'settings.title' },
+  history: { component: HistoryScreen, name: 'history.title' },
+  achievements: { component: AchievementsScreen, name: 'leveling.title' },
+  trail: { component: TrailScreen, name: 'trail.title' },
+  online: { component: OnlineScreen, name: 'online.title-generic' },
+  onlinePerson: { component: UserProfileScreen, name: 'online-profile.title' },
+  report: { component: ReportScreen, name: 'report.title' },
+  log: { component: LogScreen, name: 'log.title' },
+  export: { component: BackupExportScreen, name: 'backup.export.title' },
+  import: { component: BackupImportScreen, name: 'backup.import.title' },
+  models: { component: ModelsScreen, name: 'models.title' },
+  wizard: { component: WizardScreen, name: 'wizard.name.title' },
+  devices: { component: DevicesScreen, name: 'treadmill.list.title' },
+  profile: { component: GameProfileScreen, name: 'profile.title-edit' },
+  profileNew: { component: GameProfileScreen, name: 'profile.title-new' },
+  person: { component: PersonEditScreen, name: 'person.edit.title' },
+  session: { component: SessionScreen, name: 'session.title' },
+  account: { component: SignInScreen, name: 'account.sign-in.title' },
+  gallery: { component: ComponentGallery, name: 'app.name' },
 };

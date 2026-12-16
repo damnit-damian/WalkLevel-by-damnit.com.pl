@@ -1,43 +1,43 @@
 <script lang="ts">
-  // Karta (docs/design.md 8.4): płaska, ramka --line, bez paska z lewej i bez gradientu.
-  // Z `onclick` cała karta jest przyciskiem ze strzałką z prawej.
+  // Card (docs/design.md 8.4): flat, --line border, no stripe on the left and no gradient.
+  // With `onclick` the whole card is a button with an arrow on the right.
   import type { Snippet } from 'svelte';
-  import Ikona from './icon.svelte';
+  import Icon from './icon.svelte';
 
   interface Props {
-    tytul?: string;
-    /** Dynamiczna część tytułu (np. nazwa osoby) - druga linia albo z prawej. */
-    podpis?: string;
-    podpisZPrawej?: boolean;
-    /** Nazwa dostępna karty klikalnej. */
-    etykieta?: string;
+    title?: string;
+    /** Dynamic part of the title (e.g. the person's name): a second line or on the right. */
+    subtitle?: string;
+    subtitleEnd?: boolean;
+    /** Accessible name of a clickable card. */
+    label?: string;
     onclick?: () => void;
     children?: Snippet;
   }
-  let { tytul, podpis, podpisZPrawej = false, etykieta, onclick, children }: Props = $props();
+  let { title, subtitle, subtitleEnd = false, label, onclick, children }: Props = $props();
 </script>
 
-{#snippet tresc()}
-  {#if tytul}
-    <svelte:element this={onclick ? 'span' : 'div'} class="naglowek" class:w-rzedzie={podpisZPrawej}>
-      <svelte:element this={onclick ? 'span' : 'h2'} class="tytul jedna-linia" title={tytul}>{tytul}</svelte:element>
-      {#if podpis}<span class="podpis jedna-linia" title={podpis}>{podpis}</span>{/if}
+{#snippet body()}
+  {#if title}
+    <svelte:element this={onclick ? 'span' : 'div'} class="header" class:inline={subtitleEnd}>
+      <svelte:element this={onclick ? 'span' : 'h2'} class="title one-line" title={title}>{title}</svelte:element>
+      {#if subtitle}<span class="subtitle one-line" title={subtitle}>{subtitle}</span>{/if}
     </svelte:element>
   {/if}
   {@render children?.()}
 {/snippet}
 
 {#if onclick}
-  <button type="button" class="karta klikalna" aria-label={etykieta} {onclick}>
-    <span class="srodek">{@render tresc()}</span>
-    <span class="strzalka"><Ikona nazwa="w_prawo" rozmiar={12} /></span>
+  <button type="button" class="card clickable" aria-label={label} {onclick}>
+    <span class="middle">{@render body()}</span>
+    <span class="arrow"><Icon name="right" size={12} /></span>
   </button>
 {:else}
-  <section class="karta">{@render tresc()}</section>
+  <section class="card">{@render body()}</section>
 {/if}
 
 <style>
-  .karta {
+  .card {
     display: flex;
     flex-direction: column;
     gap: var(--sp-2);
@@ -48,7 +48,7 @@
     background: var(--surface);
     contain: layout paint;
   }
-  .klikalna {
+  .clickable {
     flex-direction: row;
     align-items: center;
     width: 100%;
@@ -57,14 +57,14 @@
       background-color var(--t-color) linear,
       border-color var(--t-color) linear;
   }
-  .klikalna:hover { background: var(--surface-2); border-color: var(--control); }
-  .srodek { display: flex; flex-direction: column; gap: var(--sp-2); flex: 1; min-width: 0; }
-  .strzalka { color: var(--text-2); flex: none; }
+  .clickable:hover { background: var(--surface-2); border-color: var(--control); }
+  .middle { display: flex; flex-direction: column; gap: var(--sp-2); flex: 1; min-width: 0; }
+  .arrow { color: var(--text-2); flex: none; }
 
-  .naglowek { display: flex; flex-direction: column; min-width: 0; }
-  .tytul { display: block; }
-  .naglowek.w-rzedzie { flex-direction: row; align-items: baseline; gap: var(--sp-2); }
-  .tytul { font-size: var(--fs-base); font-weight: var(--fw-bold); line-height: var(--lh-tight); }
-  .podpis { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); }
-  .w-rzedzie .podpis { margin-inline-start: auto; flex-shrink: 2; }
+  .header { display: flex; flex-direction: column; min-width: 0; }
+  .title { display: block; }
+  .header.inline { flex-direction: row; align-items: baseline; gap: var(--sp-2); }
+  .title { font-size: var(--fs-base); font-weight: var(--fw-bold); line-height: var(--lh-tight); }
+  .subtitle { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); }
+  .inline .subtitle { margin-inline-start: auto; flex-shrink: 2; }
 </style>

@@ -1,62 +1,62 @@
 <script lang="ts">
-  // Karta poziomu (docs/design.md 8.14, 9.4): odznaka z liczbą poziomu | „POZIOM 12” + XP z prawej,
-  // ranga, pasek XP (--ink, neutralnie), podpowiedź. Bez gradientu i kolorowego tła.
-  // Z `onclick` cała karta jest przyciskiem (Znajomi: mój profil oczami innych).
-  import Karta from '../../lib/ui/card.svelte';
-  import OdznakaRzadkosci, { rzadkoscPoziomu } from '../../lib/ui/rarity-badge.svelte';
-  import PasekXP from '../../lib/ui/xp-bar.svelte';
-  import { stan } from '../../lib/state.svelte';
+  // Level card (docs/design.md 8.14, 9.4): badge with the level number | "LEVEL 12" + XP on the right,
+  // rank, XP bar (--ink, neutral), hint. No gradient and no colored background.
+  // With `onclick` the whole card is a button (Friends: my profile as others see it).
+  import Card from '../../lib/ui/card.svelte';
+  import RarityBadge, { levelRarity } from '../../lib/ui/rarity-badge.svelte';
+  import XpBar from '../../lib/ui/xp-bar.svelte';
+  import { core } from '../../lib/state.svelte';
   import { t } from '../../lib/texts';
-  import { granicePoziomu, rangaPoziomu } from './helpers';
+  import { levelBounds, rankForLevel } from './helpers';
 
   interface Props {
-    poziom: number;
-    /** Łączne XP (null - serwer nie podał: bez paska). */
+    level: number;
+    /** Total XP (null: the server did not send it, no bar). */
     xp: number | null;
-    podpowiedz?: string;
-    rozmiar?: 62 | 70;
-    etykieta?: string;
+    hint?: string;
+    size?: 62 | 70;
+    label?: string;
     onclick?: () => void;
   }
-  let { poziom, xp: xpLaczne, podpowiedz = '', rozmiar = 62, etykieta, onclick }: Props = $props();
+  let { level, xp: totalXp, hint = '', size = 62, label, onclick }: Props = $props();
 
-  const defs = $derived(stan.statics.definitions);
-  const ranga = $derived(rangaPoziomu(defs, poziom));
-  const granice = $derived(granicePoziomu(defs, poziom));
-  // XP niezgodne z poziomem (np. stara odpowiedź serwera) - bez paska, żeby nie pokazywać bzdur
-  const xp = $derived(xpLaczne !== null && xpLaczne >= granice.od ? xpLaczne : null);
-  const najwyzszy = $derived(granice.do <= granice.od);
-  const ulamek = $derived(xp === null || najwyzszy ? 1 : (xp - granice.od) / (granice.do - granice.od));
-  const tekstXp = $derived(
-    xp === null ? '' : najwyzszy ? t('main.level.xp-max', { xp }) : t('leveling.xp', { xp, xp_max: granice.do }),
+  const defs = $derived(core.statics.definitions);
+  const rank = $derived(rankForLevel(defs, level));
+  const bounds = $derived(levelBounds(defs, level));
+  // XP that does not match the level (e.g. an old server response): no bar rather than nonsense
+  const xp = $derived(totalXp !== null && totalXp >= bounds.from ? totalXp : null);
+  const highest = $derived(bounds.to <= bounds.from);
+  const fraction = $derived(xp === null || highest ? 1 : (xp - bounds.from) / (bounds.to - bounds.from));
+  const xpText = $derived(
+    xp === null ? '' : highest ? t('main.level.xp-max', { xp }) : t('leveling.xp', { xp, xp_max: bounds.to }),
   );
 </script>
 
-<Karta {onclick} {etykieta}>
-  <span class="poziom">
-    <OdznakaRzadkosci
-      rzadkosc={rzadkoscPoziomu(poziom)}
-      liczba={poziom}
-      {rozmiar}
-      etykieta={t('leveling.rank-aria', { poziom, ranga: ranga?.name ?? '' })}
+<Card {onclick} {label}>
+  <span class="level">
+    <RarityBadge
+      rarity={levelRarity(level)}
+      number={level}
+      {size}
+      label={t('leveling.rank-aria', { poziom: level, ranga: rank?.name ?? '' })}
     />
-    <span class="kolumna">
-      <span class="gora">
-        <span class="hud wyciszony">{t('leveling.heading', { poziom })}</span>
-        {#if tekstXp}<span class="xp liczba wyciszony">{tekstXp}</span>{/if}
+    <span class="column">
+      <span class="top">
+        <span class="hud muted">{t('leveling.heading', { poziom: level })}</span>
+        {#if xpText}<span class="xp num muted">{xpText}</span>{/if}
       </span>
-      {#if ranga}<span class="ranga dane">{ranga.name}</span>{/if}
-      {#if xp !== null}<PasekXP wartosc={ulamek} opis={tekstXp} />{/if}
-      {#if podpowiedz}<span class="podpowiedz">{podpowiedz}</span>{/if}
+      {#if rank}<span class="rank wrap-anywhere">{rank.name}</span>{/if}
+      {#if xp !== null}<XpBar value={fraction} label={xpText} />{/if}
+      {#if hint}<span class="hint">{hint}</span>{/if}
     </span>
   </span>
-</Karta>
+</Card>
 
 <style>
-  .poziom { display: flex; align-items: center; gap: 14px; min-width: 0; }
-  .kolumna { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
-  .gora { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: var(--sp-3); }
+  .level { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .column { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+  .top { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: var(--sp-3); }
   .xp { font-size: var(--fs-xs); line-height: var(--lh-caps); }
-  .ranga { font-size: var(--fs-lg); font-weight: var(--fw-bold); line-height: var(--lh-tight); }
-  .podpowiedz { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
+  .rank { font-size: var(--fs-lg); font-weight: var(--fw-bold); line-height: var(--lh-tight); }
+  .hint { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
 </style>

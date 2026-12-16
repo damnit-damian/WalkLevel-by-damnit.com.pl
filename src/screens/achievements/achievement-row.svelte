@@ -1,73 +1,73 @@
 <script lang="ts">
-  // Wiersz osiągnięcia (docs/design.md 9.5): karta neutralna, odznaka 58 | nazwa (zawija się),
-  // pod nią napis rzadkości, opis kursywą, warunek, pasek postępu z podpisem, stopka z XP.
-  // Kolor niesie tylko odznaka, jej napis i pasek postępu (kolory danych, design.md 3).
-  import OdznakaRzadkosci from '../../lib/ui/rarity-badge.svelte';
-  import PasekXP from '../../lib/ui/xp-bar.svelte';
+  // Achievement row (docs/design.md 9.5): a neutral card, badge 58 | name (wraps), under it the
+  // rarity name, the flavor text in italics, the condition, a progress bar with its caption and a
+  // footer with XP. Only the badge, its caption and the progress bar carry color (data colors, design.md 3).
+  import RarityBadge from '../../lib/ui/rarity-badge.svelte';
+  import XpBar from '../../lib/ui/xp-bar.svelte';
   import { rarityName, t } from '../../lib/texts';
-  import { liczba } from '../../lib/format';
-  import { kiedy, podpisPostepu, type Pozycja } from './achievement-progress';
+  import { num } from '../../lib/format';
+  import { earnedWhen, progressCaption, type Entry } from './achievement-progress';
 
   interface Props {
-    pozycja: Pozycja;
+    entry: Entry;
     xp: number;
-    /** Bez opisu (niezdobyte w „Pozostałych” - krótsza lista). */
-    zwiezly?: boolean;
-    /** Dziś (do „zdobyte wczoraj”), odświeżane przy wejściu na ekran. */
-    teraz: Date;
-    /** Ile procent graczy ma to osiągnięcie (konto online; brak - bez dopisku). */
-    procent?: number;
+    /** Without the flavor text (not earned, in "Remaining": a shorter list). */
+    compact?: boolean;
+    /** Today (for "earned yesterday"), refreshed on entering the screen. */
+    now: Date;
+    /** Percentage of players who have this achievement (online account; missing means no note). */
+    percent?: number;
   }
-  let { pozycja, xp, zwiezly = false, teraz, procent }: Props = $props();
+  let { entry, xp, compact = false, now, percent }: Props = $props();
 
-  const a = $derived(pozycja.a);
-  const p = $derived(pozycja.p);
-  const rzadkosc = $derived(rarityName(a.rarity));
-  const postep = $derived(pozycja.zdobyte ? '' : podpisPostepu(a, p));
-  const stopka = $derived(
+  const a = $derived(entry.a);
+  const p = $derived(entry.p);
+  const rarity = $derived(rarityName(a.rarity));
+  const progress = $derived(entry.earned ? '' : progressCaption(a, p));
+  const footer = $derived(
     [
-      pozycja.zdobyte && p.earnedAt ? t('leveling.achievement.earned', { kiedy: kiedy(p.earnedAt, teraz) }) : '',
-      t('leveling.achievement.xp', { xp: liczba(xp) }),
-      procent === undefined ? '' : t('achievements.player-percent', { procent: liczba(procent, procent < 10 ? 1 : 0) }),
+      entry.earned && p.earnedAt ? t('leveling.achievement.earned', { kiedy: earnedWhen(p.earnedAt, now) }) : '',
+      t('leveling.achievement.xp', { xp: num(xp) }),
+      percent === undefined ? '' : t('achievements.player-percent', { procent: num(percent, percent < 10 ? 1 : 0) }),
     ]
       .filter(Boolean)
       .join(' · '),
   );
-  const dostepnosc = $derived(
+  const ariaLabel = $derived(
     t('achievements.aria', {
       nazwa: a.name,
-      rzadkosc,
-      stan: pozycja.zdobyte ? t('achievements.earned') : t('leveling.achievement.to-earn'),
+      rzadkosc: rarity,
+      stan: entry.earned ? t('achievements.earned') : t('leveling.achievement.to-earn'),
       warunek: a.condition,
     }),
   );
 </script>
 
-<li class="osiagniecie" aria-label={dostepnosc}>
-  <OdznakaRzadkosci
-    rzadkosc={a.rarity}
-    znak={a.mark}
-    rozmiar={58}
-    zablokowana={!pozycja.zdobyte}
-    postep={pozycja.zdobyte ? 0 : p.fraction}
+<li class="achievement" aria-label={ariaLabel}>
+  <RarityBadge
+    rarity={a.rarity}
+    mark={a.mark}
+    size={58}
+    locked={!entry.earned}
+    progress={entry.earned ? 0 : p.fraction}
   />
-  <div class="tekst">
-    <h3 class="nazwa">{a.name}</h3>
-    <p class="rzadkosc hud" style:color="var(--rarity-{a.rarity}-text)">{rzadkosc}</p>
-    {#if !zwiezly}<p class="opis">{a.flavor}</p>{/if}
-    <p class="warunek">{a.condition}</p>
-    {#if postep}
-      <div class="postep">
-        <PasekXP wartosc={p.fraction} wysokosc={8} odcinki={0} kolor="var(--rarity-{a.rarity})" opis={postep} />
-        <span class="podpis-postepu" aria-hidden="true">{postep}</span>
+  <div class="text">
+    <h3 class="name">{a.name}</h3>
+    <p class="rarity hud" style:color="var(--rarity-{a.rarity}-text)">{rarity}</p>
+    {#if !compact}<p class="flavor">{a.flavor}</p>{/if}
+    <p class="condition">{a.condition}</p>
+    {#if progress}
+      <div class="progress">
+        <XpBar value={p.fraction} height={8} segments={0} color="var(--rarity-{a.rarity})" label={progress} />
+        <span class="progress-caption" aria-hidden="true">{progress}</span>
       </div>
     {/if}
-    <p class="stopka">{stopka}</p>
+    <p class="footer">{footer}</p>
   </div>
 </li>
 
 <style>
-  .osiagniecie {
+  .achievement {
     display: grid;
     grid-template-columns: 58px minmax(0, 1fr);
     gap: var(--sp-3);
@@ -77,40 +77,40 @@
     border-radius: var(--r-md);
     background: var(--surface);
     contain: layout paint;
-    /* długa lista: wiersze poza widokiem nie są układane ani malowane (design.md 6.3) */
+    /* long list: rows out of view are not laid out or painted (design.md 6.3) */
     content-visibility: auto;
     contain-intrinsic-size: auto 132px;
   }
-  .tekst { display: flex; flex-direction: column; min-width: 0; }
-  .nazwa {
+  .text { display: flex; flex-direction: column; min-width: 0; }
+  .name {
     font-size: var(--fs-base);
     font-weight: var(--fw-bold);
     line-height: var(--lh-tight);
     overflow-wrap: anywhere;
   }
-  .rzadkosc { margin-block: 2px 4px; padding-block-start: 0.12em; }
-  .opis {
+  .rarity { margin-block: 2px 4px; padding-block-start: 0.12em; }
+  .flavor {
     font-size: var(--fs-sm);
     font-style: italic;
     color: var(--text-2);
     line-height: var(--lh-body);
   }
-  .warunek { font-size: var(--fs-sm); line-height: var(--lh-body); }
-  .postep {
+  .condition { font-size: var(--fs-sm); line-height: var(--lh-body); }
+  .progress {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--sp-2);
     align-items: center;
     margin-block-start: 6px;
   }
-  .podpis-postepu {
+  .progress-caption {
     font-family: var(--font-num);
     font-size: var(--fs-xs);
     font-variant-numeric: tabular-nums;
     color: var(--text-2);
     white-space: nowrap;
   }
-  .stopka {
+  .footer {
     margin-block-start: 4px;
     font-family: var(--font-num);
     font-size: var(--fs-xs);

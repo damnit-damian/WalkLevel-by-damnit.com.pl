@@ -1,31 +1,32 @@
 <script lang="ts">
-  // Ustawienia > Wygląd i okno: kolor profilu gry, motyw, duży tekst, okno, przycisk na ekranie,
-  // panel znajomych (docs/texts.md 11.1, 16, dodatki 0.6.2). Kolor zapisuje się w aktywnym profilu (profile_update).
-  import Karta from '../../lib/ui/card.svelte';
-  import Przelacznik from '../../lib/ui/switch.svelte';
-  import Segmentowy from '../../lib/ui/segmented-control.svelte';
-  import Paleta from './color-palette.svelte';
-  import { t, tytulIPodpis } from '../../lib/texts';
-  import { stan, ui, wykonaj, succeeded } from '../../lib/state.svelte';
-  import { rozwinMotyw, ustawMotyw } from '../../lib/theme';
+  // Settings > Look and window: the game profile color, theme, large text, window, the on-screen
+  // button, the friends panel (docs/texts.md 11.1, 16, additions in 0.6.2). The color is saved in
+  // the active profile (profile_update).
+  import Card from '../../lib/ui/card.svelte';
+  import Switch from '../../lib/ui/switch.svelte';
+  import SegmentedControl from '../../lib/ui/segmented-control.svelte';
+  import ColorPalette from './color-palette.svelte';
+  import { t, splitTitle } from '../../lib/texts';
+  import { core, ui, attempt, succeeded } from '../../lib/state.svelte';
+  import { resolveTheme, applyTheme } from '../../lib/theme';
   import * as api from '../../lib/api';
-  import { zmienPanel } from '../../lib/friends-panel.svelte';
+  import { setPanel } from '../../lib/friends-panel.svelte';
   import type { PanelSide, SettingKey, ThemeChoice } from '../../lib/contract';
 
-  const osoba = $derived(stan.people.people.find((o) => o.id === stan.people.activePersonId));
-  const profil = $derived(osoba?.profiles.find((p) => p.id === stan.people.activeProfileId));
-  const kolor = $derived(tytulIPodpis(t('settings.appearance.color', { profil: profil?.name ?? '' })));
+  const person = $derived(core.people.people.find((o) => o.id === core.people.activePersonId));
+  const profile = $derived(person?.profiles.find((p) => p.id === core.people.activeProfileId));
+  const color = $derived(splitTitle(t('settings.appearance.color', { profil: profile?.name ?? '' })));
 
-  const motywy: { wartosc: ThemeChoice; napis: string }[] = [
-    { wartosc: 'system', napis: t('settings.appearance.theme.system') },
-    { wartosc: 'light', napis: t('settings.appearance.theme.light') },
-    { wartosc: 'dark', napis: t('settings.appearance.theme.dark') },
+  const themes: { value: ThemeChoice; label: string }[] = [
+    { value: 'system', label: t('settings.appearance.theme.system') },
+    { value: 'light', label: t('settings.appearance.theme.light') },
+    { value: 'dark', label: t('settings.appearance.theme.dark') },
   ];
-  const strony: { wartosc: PanelSide; napis: string }[] = [
-    { wartosc: 'left', napis: t('settings.appearance.panel-side.left') },
-    { wartosc: 'right', napis: t('settings.appearance.panel-side.right') },
+  const sides: { value: PanelSide; label: string }[] = [
+    { value: 'left', label: t('settings.appearance.panel-side.left') },
+    { value: 'right', label: t('settings.appearance.panel-side.right') },
   ];
-  const PRZELACZNIKI = [
+  const SWITCHES = [
     ['largeText', 'settings.appearance.large-text', 'settings.appearance.large-text-about'],
     ['alwaysOnTop', 'settings.appearance.on-top', 'settings.appearance.on-top-about'],
     ['floatingButton', 'settings.appearance.button', 'settings.appearance.button-about'],
@@ -33,69 +34,69 @@
   ] as const satisfies ReadonlyArray<readonly [SettingKey, string, string]>;
 </script>
 
-<Karta tytul={t('settings.appearance.title')}>
-  {#if profil}
-    <div class="grupa">
-      <span class="etykieta">{kolor.tytul}</span>
-      {#if kolor.podpis}<span class="opis dane">{kolor.podpis}</span>{/if}
-      <Paleta
-        paleta={stan.statics.palette}
-        wybrany={profil.color}
-        zIkony={profil.iconColor}
-        etykieta={t('color.aria', { kolor: profil.color })}
-        onwybor={(k) => wykonaj(api.profileUpdate(profil.id, { color: k }))}
+<Card title={t('settings.appearance.title')}>
+  {#if profile}
+    <div class="group">
+      <span class="label">{color.title}</span>
+      {#if color.subtitle}<span class="description wrap-anywhere">{color.subtitle}</span>{/if}
+      <ColorPalette
+        palette={core.statics.palette}
+        selected={profile.color}
+        fromIcon={profile.iconColor}
+        label={t('color.aria', { kolor: profile.color })}
+        onselect={(k) => attempt(api.profileUpdate(profile.id, { color: k }))}
       />
     </div>
   {/if}
-  <div class="grupa">
-    <span class="etykieta">{t('settings.appearance.theme')}</span>
-    <Segmentowy
-      opcje={motywy}
-      wartosc={stan.settings.theme}
-      etykieta={t('settings.appearance.theme')}
-      onzmiana={(v) => {
-        // od razu, bez czekania na rdzeń (zapis idzie w tle, stan wróci tym samym motywem)
-        ustawMotyw(rozwinMotyw(v, ui.ciemnySystem));
-        void wykonaj(api.settingsSet('theme', v));
+  <div class="group">
+    <span class="label">{t('settings.appearance.theme')}</span>
+    <SegmentedControl
+      options={themes}
+      value={core.settings.theme}
+      label={t('settings.appearance.theme')}
+      onchange={(v) => {
+        // at once, without waiting for the core (saving runs in the background, the core comes back with the same theme)
+        applyTheme(resolveTheme(v, ui.systemDark));
+        void attempt(api.settingsSet('theme', v));
       }}
     />
   </div>
-  {#each PRZELACZNIKI as [klucz, tytul, opis] (klucz)}
-    <Przelacznik
-      tytul={t(tytul)}
-      opis={t(opis)}
-      wlaczony={stan.settings[klucz]}
-      onzmiana={(v) => succeeded(api.settingsSet(klucz, v))}
+  {#each SWITCHES as [key, title, about] (key)}
+    <Switch
+      title={t(title)}
+      description={t(about)}
+      checked={core.settings[key]}
+      onchange={(v) => succeeded(api.settingsSet(key, v))}
     />
   {/each}
-  <!-- panel znajomych (0.6.2): wł./wył., strona, powiadomienie (domyślnie wyłączone) -->
-  <Przelacznik
-    tytul={t('settings.appearance.panel')}
-    opis={t('settings.appearance.panel-about')}
-    wlaczony={stan.settings.friendsPanel}
-    onzmiana={(v) => zmienPanel('friendsPanel', v)}
+  <!-- friends panel (0.6.2): on/off, side, notification (off by default) -->
+  <Switch
+    title={t('settings.appearance.panel')}
+    description={t('settings.appearance.panel-about')}
+    checked={core.settings.friendsPanel}
+    onchange={(v) => setPanel('friendsPanel', v)}
   />
-  {#if stan.settings.friendsPanel}
-    <div class="grupa">
-      <span class="etykieta">{t('settings.appearance.panel-side')}</span>
-      <Segmentowy
-        opcje={strony}
-        wartosc={stan.settings.friendsPanelSide}
-        etykieta={t('settings.appearance.panel-side')}
-        onzmiana={(v) => succeeded(api.settingsSet('friendsPanelSide', v))}
+  {#if core.settings.friendsPanel}
+    <div class="group">
+      <span class="label">{t('settings.appearance.panel-side')}</span>
+      <SegmentedControl
+        options={sides}
+        value={core.settings.friendsPanelSide}
+        label={t('settings.appearance.panel-side')}
+        onchange={(v) => succeeded(api.settingsSet('friendsPanelSide', v))}
       />
     </div>
-    <Przelacznik
-      tytul={t('settings.appearance.panel-notify')}
-      opis={t('settings.appearance.panel-notify-about')}
-      wlaczony={stan.settings.friendsNotify}
-      onzmiana={(v) => succeeded(api.settingsSet('friendsNotify', v))}
+    <Switch
+      title={t('settings.appearance.panel-notify')}
+      description={t('settings.appearance.panel-notify-about')}
+      checked={core.settings.friendsNotify}
+      onchange={(v) => succeeded(api.settingsSet('friendsNotify', v))}
     />
   {/if}
-</Karta>
+</Card>
 
 <style>
-  .grupa { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .etykieta { font-size: var(--fs-base); line-height: var(--lh-tight); }
-  .opis { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); }
+  .group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .label { font-size: var(--fs-base); line-height: var(--lh-tight); }
+  .description { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); }
 </style>

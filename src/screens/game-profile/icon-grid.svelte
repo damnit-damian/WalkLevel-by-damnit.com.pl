@@ -1,88 +1,88 @@
 <script lang="ts">
-  // Siatka ikon profilu (docs/design.md 8.14): 12 znaków w polach 48 x 48, 2 rzędy po 6
-  // (w kontenerze węższym niż 6 pól - 3 rzędy po 4). Wybrana: ramka 2 px --ink i tło --surface-2
-  // (neutralnie, design.md 3). Ikona z gry = nic nie jest wybrane. Strzałki, Home i End chodzą
-  // po siatce.
-  import Ikona from '../../lib/ui/icon.svelte';
-  import { stan } from '../../lib/state.svelte';
-  import { jestKlucz, t } from '../../lib/texts';
+  // Profile icon grid (docs/design.md 8.14): 12 glyphs in 48 x 48 cells, 2 rows of 6 (in a
+  // container narrower than 6 cells, 3 rows of 4). Chosen: a 2 px --ink border and a --surface-2
+  // background (neutral, design.md 3). An icon from the game means nothing is chosen. Arrows, Home
+  // and End move around the grid.
+  import Icon from '../../lib/ui/icon.svelte';
+  import { core } from '../../lib/state.svelte';
+  import { isTextKey, t } from '../../lib/texts';
 
   interface Props {
-    /** Wybrany znak (null - ikona z pliku gry). */
-    wartosc: string | null;
-    etykieta: string;
-    onzmiana?: (znak: string) => void;
+    /** The chosen glyph (null: the icon from the game file). */
+    value: string | null;
+    label: string;
+    onchange?: (glyph: string) => void;
   }
-  let { wartosc, etykieta, onzmiana }: Props = $props();
+  let { value, label, onchange }: Props = $props();
 
-  let siatka: HTMLDivElement;
-  let wybrany = $derived(wartosc);
-  const znaki = $derived(stan.statics.glyphs);
-  const indeks = $derived(znaki.findIndex((g) => g.code === wybrany));
+  let grid: HTMLDivElement;
+  let selected = $derived(value);
+  const glyphs = $derived(core.statics.glyphs);
+  const index = $derived(glyphs.findIndex((g) => g.code === selected));
 
   /** Name of an icon on screen: "fire" -> profile.icon.fire (docs/texts.md 11). */
-  function nazwa(n: string): string {
-    const klucz = `profile.icon.${n}`;
-    return jestKlucz(klucz) ? t(klucz) : n;
+  function iconName(n: string): string {
+    const key = `profile.icon.${n}`;
+    return isTextKey(key) ? t(key) : n;
   }
 
-  function wybierz(i: number) {
-    const g = znaki[i];
-    if (!g || g.code === wybrany) return;
-    wybrany = g.code;
-    onzmiana?.(g.code);
+  function choose(i: number) {
+    const g = glyphs[i];
+    if (!g || g.code === selected) return;
+    selected = g.code;
+    onchange?.(g.code);
   }
 
-  function klawisz(e: KeyboardEvent) {
-    const przyciski = [...siatka.querySelectorAll<HTMLElement>('[role="radio"]')];
-    // od pola z fokusem - przy ikonie z gry nic nie jest wybrane, a fokus stoi na pierwszym
-    const biezacy = Math.max(0, przyciski.indexOf(e.currentTarget as HTMLElement));
-    const gora = przyciski[0]?.offsetTop ?? 0;
-    const kolumny = Math.max(1, przyciski.filter((p) => p.offsetTop === gora).length);
-    const krok: Record<string, number> = {
-      ArrowRight: 1, ArrowLeft: -1, ArrowDown: kolumny, ArrowUp: -kolumny,
-      Home: -biezacy, End: znaki.length - 1 - biezacy,
+  function onKey(e: KeyboardEvent) {
+    const buttons = [...grid.querySelectorAll<HTMLElement>('[role="radio"]')];
+    // from the focused cell: with an icon from the game nothing is chosen and focus is on the first one
+    const current = Math.max(0, buttons.indexOf(e.currentTarget as HTMLElement));
+    const top = buttons[0]?.offsetTop ?? 0;
+    const columns = Math.max(1, buttons.filter((p) => p.offsetTop === top).length);
+    const step: Record<string, number> = {
+      ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns,
+      Home: -current, End: glyphs.length - 1 - current,
     };
-    if (!(e.key in krok)) return;
+    if (!(e.key in step)) return;
     e.preventDefault();
-    const nowy = Math.min(znaki.length - 1, Math.max(0, biezacy + krok[e.key]));
-    wybierz(nowy);
-    przyciski[nowy]?.focus();
+    const next = Math.min(glyphs.length - 1, Math.max(0, current + step[e.key]));
+    choose(next);
+    buttons[next]?.focus();
   }
 </script>
 
-<div class="kontener">
-  <div class="siatka" role="radiogroup" aria-label={etykieta} bind:this={siatka}>
-    {#each znaki as g, i (g.code)}
+<div class="container">
+  <div class="grid" role="radiogroup" aria-label={label} bind:this={grid}>
+    {#each glyphs as g, i (g.code)}
       <button
         type="button"
         role="radio"
-        class="pole"
-        aria-checked={i === indeks}
-        aria-label={t('profile.icon-aria', { nazwa: nazwa(g.name) })}
-        title={nazwa(g.name)}
-        tabindex={i === indeks || (indeks < 0 && i === 0) ? 0 : -1}
-        onclick={() => wybierz(i)}
-        onkeydown={klawisz}
+        class="cell"
+        aria-checked={i === index}
+        aria-label={t('profile.icon-aria', { nazwa: iconName(g.name) })}
+        title={iconName(g.name)}
+        tabindex={i === index || (index < 0 && i === 0) ? 0 : -1}
+        onclick={() => choose(i)}
+        onkeydown={onKey}
       >
-        <Ikona znak={g.code} rozmiar={20} />
+        <Icon glyph={g.code} size={20} />
       </button>
     {/each}
   </div>
 </div>
 
 <style>
-  .kontener { min-width: 0; container-type: inline-size; }
-  .siatka {
+  .container { min-width: 0; container-type: inline-size; }
+  .grid {
     display: grid;
     grid-template-columns: repeat(6, 48px);
     gap: var(--sp-2);
   }
-  /* 6 x 48 + 5 odstępów = 328 px; węższy kontener (design.md 7.1: 320) - po 4 w rzędzie */
+  /* 6 x 48 + 5 gaps = 328 px; a narrower container (design.md 7.1: 320) gets 4 in a row */
   @container (max-width: 327px) {
-    .siatka { grid-template-columns: repeat(4, 48px); }
+    .grid { grid-template-columns: repeat(4, 48px); }
   }
-  .pole {
+  .cell {
     display: grid;
     place-items: center;
     width: 48px;
@@ -96,8 +96,8 @@
       border-color var(--t-color) linear,
       color var(--t-color) linear;
   }
-  .pole:hover { background: var(--surface-2); color: var(--text); }
-  .pole[aria-checked='true'] {
+  .cell:hover { background: var(--surface-2); color: var(--text); }
+  .cell[aria-checked='true'] {
     border: 2px solid var(--ink);
     background: var(--surface-2);
     color: var(--text);

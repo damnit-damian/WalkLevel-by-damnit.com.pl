@@ -1,125 +1,125 @@
 <script lang="ts">
-  // Stopka panelu znajomych (docs/design.md 8.16): moja odznaka, pseudonim i status dla
-  // znajomych; klik otwiera menu (lista rozwijana jak 8.14): „Mój profil” (mój profil oczami
-  // innych), „Pokazuj grę i tempo” / „Pokazuj tylko, że chodzę” / „Niewidoczny” i pole „Opis dla
-  // znajomych” (Enter zapisuje, błąd pod polem). Status to samo ustawienie co w Konto online >
-  // Moje konto.
-  import OdznakaRzadkosci, { rzadkoscPoziomu } from '../../lib/ui/rarity-badge.svelte';
-  import Ikona from '../../lib/ui/icon.svelte';
-  import Pole from '../../lib/ui/text-field.svelte';
+  // Friends panel footer (docs/design.md 8.16): my badge, nickname and status for friends; a click
+  // opens the menu (dropdown as in 8.14): "My profile" (my profile as others see it), "Show game and
+  // pace" / "Show only that I'm walking" / "Invisible" and the "Description for friends" field
+  // (Enter saves, the error goes under the field). The status is the same setting as in Online
+  // account > My account.
+  import RarityBadge, { levelRarity } from '../../lib/ui/rarity-badge.svelte';
+  import Icon from '../../lib/ui/icon.svelte';
+  import TextField from '../../lib/ui/text-field.svelte';
   import * as api from '../../lib/api';
-  import { stan, wykonaj } from '../../lib/state.svelte';
+  import { core, attempt } from '../../lib/state.svelte';
   import { liveStatusText, t } from '../../lib/texts';
-  import { rangaPoziomu, sprobuj } from '../online/helpers';
+  import { rankForLevel, tryCommand } from '../online/helpers';
   import type { LiveStatus } from '../../lib/contract';
 
   interface Props {
-    waski: boolean;
-    otwarte: boolean;
-    onprzelacz: () => void;
-    onzamknij: () => void;
+    narrow: boolean;
+    open: boolean;
+    ontoggle: () => void;
+    onclose: () => void;
   }
-  let { waski, otwarte, onprzelacz, onzamknij }: Props = $props();
+  let { narrow, open, ontoggle, onclose }: Props = $props();
 
-  const OPIS_MAX = 40;
-  const STATUSY: LiveStatus[] = ['wszystko', 'chodze', 'niewidoczny'];
-  const konto = $derived(stan.account);
-  const poziom = $derived(stan.levels?.level ?? 1);
-  const ranga = $derived(rangaPoziomu(stan.statics.definitions, poziom));
-  const ja = $derived(t('panel.person', { pseudonim: konto.name, poziom, ranga: ranga?.name ?? '' }));
+  const DESCRIPTION_MAX = 40;
+  const STATUSES: LiveStatus[] = ['wszystko', 'chodze', 'niewidoczny'];
+  const account = $derived(core.account);
+  const level = $derived(core.levels?.level ?? 1);
+  const rank = $derived(rankForLevel(core.statics.definitions, level));
+  const me = $derived(t('panel.person', { pseudonim: account.name, poziom: level, ranga: rank?.name ?? '' }));
 
-  let opis = $state('');
-  let bladOpisu = $state('');
+  let description = $state('');
+  let descriptionError = $state('');
   $effect(() => {
-    if (otwarte) {
-      opis = konto.description;
-      bladOpisu = '';
+    if (open) {
+      description = account.description;
+      descriptionError = '';
     }
   });
 
-  async function wybierz(s: LiveStatus) {
-    onzamknij();
-    if (s !== konto.liveStatus) await wykonaj(api.accountSetLiveStatus(s));
+  async function choose(s: LiveStatus) {
+    onclose();
+    if (s !== account.liveStatus) await attempt(api.accountSetLiveStatus(s));
   }
-  function mojProfil() {
-    onzamknij();
-    if (!konto.userId || konto.busy.includes('person')) return;
-    void wykonaj(api.onlinePersonOpen(konto.userId));
+  function myProfile() {
+    onclose();
+    if (!account.userId || account.busy.includes('person')) return;
+    void attempt(api.onlinePersonOpen(account.userId));
   }
-  async function zapiszOpis() {
-    const w = await sprobuj(api.accountSetDescription(opis));
-    if (w.ok) onzamknij();
-    else bladOpisu = w.pola.description || w.blad || Object.values(w.pola)[0] || '';
+  async function saveDescription() {
+    const r = await tryCommand(api.accountSetDescription(description));
+    if (r.ok) onclose();
+    else descriptionError = r.fields.description || r.error || Object.values(r.fields)[0] || '';
   }
 </script>
 
-<footer class="stopka" class:waski>
-  <span class="moja" title={ja}>
-    <OdznakaRzadkosci rzadkosc={rzadkoscPoziomu(poziom)} liczba={poziom} rozmiar={34} etykieta={ja} />
+<footer class="panel-footer" class:narrow>
+  <span class="mine" title={me}>
+    <RarityBadge rarity={levelRarity(level)} number={level} size={34} label={me} />
   </span>
-  {#if !waski}
+  {#if !narrow}
     <button
       type="button"
       class="status"
       aria-haspopup="menu"
-      aria-expanded={otwarte}
+      aria-expanded={open}
       aria-label={t('panel.status')}
-      onclick={onprzelacz}
+      onclick={ontoggle}
     >
-      <span class="tresc">
-        <span class="nick jedna-linia dane" title={konto.name}>{konto.name}</span>
-        <span class="linia">
-          <Ikona nazwa={konto.liveStatus === 'niewidoczny' ? 'oko' : 'chod'} rozmiar={12} />
-          {#if konto.description}
-            <span class="jedna-linia dane opis" title={konto.description}>{konto.description}</span>
+      <span class="body">
+        <span class="nick one-line wrap-anywhere" title={account.name}>{account.name}</span>
+        <span class="line">
+          <Icon name={account.liveStatus === 'niewidoczny' ? 'eye' : 'walk'} size={12} />
+          {#if account.description}
+            <span class="one-line wrap-anywhere about" title={account.description}>{account.description}</span>
           {:else}
-            <span class="jedna-linia">{liveStatusText(konto.liveStatus)}</span>
+            <span class="one-line">{liveStatusText(account.liveStatus)}</span>
           {/if}
         </span>
       </span>
-      <span class="strzalka"><Ikona nazwa="w_gore" rozmiar={12} /></span>
+      <span class="arrow"><Icon name="up" size={12} /></span>
     </button>
   {/if}
 
-  {#if otwarte && !waski}
+  {#if open && !narrow}
     <div class="menu" role="menu" aria-label={t('panel.status')}>
       <button
         type="button"
-        class="pozycja akcja"
+        class="item action"
         role="menuitem"
-        disabled={!konto.userId || konto.busy.includes('person')}
-        onclick={mojProfil}
+        disabled={!account.userId || account.busy.includes('person')}
+        onclick={myProfile}
       >
-        <span class="znak"><Ikona nazwa="konto" rozmiar={16} /></span>
-        <span class="t">{t('panel.my-profile')}</span>
+        <span class="mark"><Icon name="account" size={16} /></span>
+        <span class="title">{t('panel.my-profile')}</span>
       </button>
       <hr />
-      {#each STATUSY as s (s)}
+      {#each STATUSES as s (s)}
         <button
           type="button"
-          class="pozycja"
+          class="item"
           role="menuitemradio"
-          aria-checked={konto.liveStatus === s}
-          disabled={konto.busy.includes('live')}
-          onclick={() => wybierz(s)}
+          aria-checked={account.liveStatus === s}
+          disabled={account.busy.includes('live')}
+          onclick={() => choose(s)}
         >
-          <span class="znak"><Ikona nazwa="zaznacz" rozmiar={14} /></span>
-          <span class="opis-pozycji">
-            <span class="t">{liveStatusText(s)}</span>
-            <span class="o">{liveStatusText(s, 'about')}</span>
+          <span class="mark"><Icon name="check" size={14} /></span>
+          <span class="item-text">
+            <span class="title">{liveStatusText(s)}</span>
+            <span class="note">{liveStatusText(s, 'about')}</span>
           </span>
         </button>
       {/each}
       <hr />
-      <div class="pole-opisu">
-        <Pole
-          bind:wartosc={opis}
-          etykieta={t('panel.about', { liczba: OPIS_MAX })}
-          podpowiedz={t('panel.about-hint')}
-          maxlength={OPIS_MAX}
-          blad={bladOpisu}
-          oninput={() => (bladOpisu = '')}
-          onenter={zapiszOpis}
+      <div class="description-field">
+        <TextField
+          bind:value={description}
+          label={t('panel.about', { liczba: DESCRIPTION_MAX })}
+          placeholder={t('panel.about-hint')}
+          maxlength={DESCRIPTION_MAX}
+          error={descriptionError}
+          oninput={() => (descriptionError = '')}
+          onenter={saveDescription}
         />
       </div>
     </div>
@@ -127,7 +127,7 @@
 </footer>
 
 <style>
-  .stopka {
+  .panel-footer {
     position: relative;
     display: grid;
     grid-template-columns: 34px minmax(0, 1fr);
@@ -138,8 +138,8 @@
     border-top: 1px solid var(--line);
     background: var(--surface);
   }
-  .waski { grid-template-columns: 34px; justify-content: center; padding: 14px 0; }
-  .moja { display: grid; place-items: center; width: 34px; height: 34px; }
+  .narrow { grid-template-columns: 34px; justify-content: center; padding: 14px 0; }
+  .mine { display: grid; place-items: center; width: 34px; height: 34px; }
   .status {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -155,9 +155,9 @@
   }
   .status:hover,
   .status[aria-expanded='true'] { background: var(--surface-2); }
-  .tresc { display: grid; gap: 2px; min-width: 0; }
+  .body { display: grid; gap: 2px; min-width: 0; }
   .nick { font-size: 0.9375rem; font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
-  .linia {
+  .line {
     display: flex;
     align-items: center;
     gap: 5px;
@@ -166,11 +166,11 @@
     color: var(--text-2);
     line-height: var(--lh-tight);
   }
-  .linia :global(.ikona) { color: var(--text); }
-  .opis { font-style: italic; }
-  .strzalka { color: var(--text-2); }
+  .line :global(.icon-glyph) { color: var(--text); }
+  .about { font-style: italic; }
+  .arrow { color: var(--text-2); }
 
-  /* lista rozwijana (design.md 8.14): --surface-2, ramka --control, promień 12, cień */
+  /* dropdown (design.md 8.14): --surface-2, --control border, radius 12, shadow */
   .menu {
     position: absolute;
     left: 8px;
@@ -186,9 +186,9 @@
     border-radius: var(--r-lg);
     background: var(--surface-2);
     box-shadow: var(--shadow-pop);
-    animation: wl-rozwin var(--t-in) var(--ease-enter);
+    animation: wl-expand var(--t-in) var(--ease-enter);
   }
-  .pozycja {
+  .item {
     display: grid;
     grid-template-columns: 16px minmax(0, 1fr);
     gap: 10px;
@@ -200,17 +200,17 @@
     color: var(--text);
     transition: background-color var(--t-color) linear;
   }
-  .pozycja:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
-  .znak { padding-top: 1px; visibility: hidden; }
-  .pozycja[aria-checked='true'] .znak { visibility: visible; }
-  .akcja { align-items: center; }
-  .akcja .znak { padding-top: 0; visibility: visible; }
-  .akcja:disabled { color: var(--text-2); }
-  .akcja:disabled:hover { background: none; }
-  .opis-pozycji { display: grid; gap: 2px; min-width: 0; }
-  .t { font-size: var(--fs-md); line-height: var(--lh-tight); }
-  .pozycja[aria-checked='true'] .t { font-weight: var(--fw-bold); }
-  .o { font-size: var(--fs-xs); color: var(--text-2); line-height: var(--lh-tight); }
+  .item:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+  .mark { padding-top: 1px; visibility: hidden; }
+  .item[aria-checked='true'] .mark { visibility: visible; }
+  .action { align-items: center; }
+  .action .mark { padding-top: 0; visibility: visible; }
+  .action:disabled { color: var(--text-2); }
+  .action:disabled:hover { background: none; }
+  .item-text { display: grid; gap: 2px; min-width: 0; }
+  .title { font-size: var(--fs-md); line-height: var(--lh-tight); }
+  .item[aria-checked='true'] .title { font-weight: var(--fw-bold); }
+  .note { font-size: var(--fs-xs); color: var(--text-2); line-height: var(--lh-tight); }
   hr { margin: 4px 6px; border: 0; border-top: 1px solid var(--control); opacity: 0.6; }
-  .pole-opisu { padding: 4px 6px; min-width: 0; }
+  .description-field { padding: 4px 6px; min-width: 0; }
 </style>

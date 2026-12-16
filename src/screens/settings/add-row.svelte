@@ -1,21 +1,21 @@
 <script lang="ts">
-  // „Dodaj…” (docs/design.md 8.14): wysokość 50, ramka przerywana --control, tekst --text.
-  import Ikona from '../../lib/ui/icon.svelte';
+  // "Add…" (docs/design.md 8.14): height 50, dashed --control border, --text text.
+  import Icon from '../../lib/ui/icon.svelte';
 
   interface Props {
-    napis: string;
+    text: string;
     onclick: () => void;
   }
-  let { napis, onclick }: Props = $props();
+  let { text, onclick }: Props = $props();
 </script>
 
-<button type="button" class="dodaj" {onclick}>
-  <Ikona nazwa="dodaj" />
-  <span class="jedna-linia">{napis}</span>
+<button type="button" class="add" {onclick}>
+  <Icon name="add" />
+  <span class="one-line">{text}</span>
 </button>
 
 <style>
-  .dodaj {
+  .add {
     display: flex;
     align-items: center;
     gap: var(--sp-3);
@@ -29,5 +29,5 @@
     font-weight: var(--fw-semibold);
     transition: background-color var(--t-color) linear;
   }
-  .dodaj:hover { background: var(--surface-2); }
+  .add:hover { background: var(--surface-2); }
 </style>

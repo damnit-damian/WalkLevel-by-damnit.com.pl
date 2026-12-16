@@ -1,40 +1,40 @@
 <script lang="ts">
-  // Pole liczby km/h: tytuł + opis | − wartość + (docs/design.md 8.6 „Wartość steppera”).
-  // Klik ±0,1; przytrzymanie powtarza, po 6 powtórzeniach co 0,5. W wartość można kliknąć i
-  // wpisać liczbę: strzałki ±0,1, PageUp/PageDown ±0,5, Enter zapisuje, Esc przywraca.
-  // `stala` - zamiast liczby stały napis (np. „Taśma staje”), bez zmiany.
-  import Ikona from '../../lib/ui/icon.svelte';
+  // km/h number field: title + description | − value + (docs/design.md 8.6 "Stepper value").
+  // A click is ±0.1; holding repeats, and after 6 repeats the step is 0.5. The value can be
+  // clicked and typed: arrows ±0.1, PageUp/PageDown ±0.5, Enter saves, Esc restores.
+  // `fixed`: a fixed label instead of the number (e.g. "Belt stops"), not editable.
+  import Icon from '../../lib/ui/icon.svelte';
   import { t } from '../../lib/texts';
-  import { liczba } from '../../lib/format';
+  import { num } from '../../lib/format';
 
   interface Props {
-    tytul: string;
-    opis?: string;
-    wartosc: number;
+    title: string;
+    description?: string;
+    value: number;
     min: number;
     max: number;
-    stala?: string;
-    onzmiana: (kmh: number) => unknown;
+    fixed?: string;
+    onchange: (kmh: number) => unknown;
   }
-  let { tytul, opis, wartosc, min, max, stala, onzmiana }: Props = $props();
+  let { title, description, value, min, max, fixed, onchange }: Props = $props();
 
-  /** Wartość ustawiona tu, zanim rdzeń odeśle nową (przytrzymanie, wpisywanie). */
-  let lokalna = $state<number | null>(null);
-  let edycja = $state<string | null>(null);
-  const biezaca = $derived(lokalna ?? wartosc);
-  const pokazana = $derived(edycja ?? t('field.kmh', { kmh: liczba(biezaca, 1) }));
+  /** The value set here before the core sends the new one back (holding, typing). */
+  let local = $state<number | null>(null);
+  let editing = $state<string | null>(null);
+  const current = $derived(local ?? value);
+  const shown = $derived(editing ?? t('field.kmh', { kmh: num(current, 1) }));
 
   $effect(() => {
-    void wartosc;
-    lokalna = null;
+    void value;
+    local = null;
   });
 
-  /** Zwraca false, gdy wartość już jest na granicy (nic do zmiany). */
-  function ustaw(v: number) {
+  /** Returns false when the value is already at the limit (nothing to change). */
+  function set(v: number) {
     const n = Math.round(Math.min(max, Math.max(min, v)) * 10) / 10;
-    if (n === biezaca) return false;
-    lokalna = n;
-    settle(onzmiana(n));
+    if (n === current) return false;
+    local = n;
+    settle(onchange(n));
     return true;
   }
 
@@ -46,127 +46,127 @@
     const n = ++latest;
     void Promise.resolve(result)
       .catch(() => {})
-      .then(() => setTimeout(() => n === latest && (lokalna = null), SETTLE_MS));
+      .then(() => setTimeout(() => n === latest && (local = null), SETTLE_MS));
   }
 
-  // --- przytrzymanie − / + ---
-  // Puszczenie łapie też okno: przycisk na granicy staje się `disabled` i sam może nie dostać
-  // pointerup - powtarzanie nie może wtedy chodzić dalej. Na granicy powtarzanie się kończy.
-  let zegar: ReturnType<typeof setTimeout> | undefined;
-  let powtorzenia = 0;
-  function trzymaj(kierunek: 1 | -1) {
-    pusc();
-    powtorzenia = 0;
-    if (!ustaw(biezaca + kierunek * 0.1)) return;
-    const dalej = () => {
-      powtorzenia++;
-      if (!ustaw(biezaca + kierunek * (powtorzenia > 6 ? 0.5 : 0.1))) return pusc();
-      zegar = setTimeout(dalej, 70);
+  // --- holding − / + ---
+  // The window also catches the release: a button at the limit becomes `disabled` and may not get
+  // pointerup itself, and the repeating must not go on then. At the limit the repeating stops.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let repeats = 0;
+  function hold(direction: 1 | -1) {
+    release();
+    repeats = 0;
+    if (!set(current + direction * 0.1)) return;
+    const next = () => {
+      repeats++;
+      if (!set(current + direction * (repeats > 6 ? 0.5 : 0.1))) return release();
+      timer = setTimeout(next, 70);
     };
-    zegar = setTimeout(dalej, 350);
-    window.addEventListener('pointerup', pusc);
-    window.addEventListener('pointercancel', pusc);
+    timer = setTimeout(next, 350);
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
   }
-  function pusc() {
-    clearTimeout(zegar);
-    window.removeEventListener('pointerup', pusc);
-    window.removeEventListener('pointercancel', pusc);
+  function release() {
+    clearTimeout(timer);
+    window.removeEventListener('pointerup', release);
+    window.removeEventListener('pointercancel', release);
   }
-  $effect(() => pusc);
+  $effect(() => release);
 
-  // Klik z klawiatury (Enter/Spacja) nie ma pointerdown - detail === 0
-  const klik = (kierunek: 1 | -1) => (e: MouseEvent) => {
-    if (e.detail === 0) ustaw(biezaca + kierunek * 0.1);
+  // A click from the keyboard (Enter/Space) has no pointerdown: detail === 0
+  const click = (direction: 1 | -1) => (e: MouseEvent) => {
+    if (e.detail === 0) set(current + direction * 0.1);
   };
 
-  function zatwierdz() {
-    if (edycja === null) return;
-    // puste pole nie zeruje wartości; 0 można wpisać, gdy dopuszcza je `min` (np. „Chód od”)
-    const tekst = edycja.replace(',', '.').replace(/[^\d.]/g, '');
-    const n = Number(tekst);
-    edycja = null;
-    if (tekst && Number.isFinite(n)) ustaw(n);
+  function commit() {
+    if (editing === null) return;
+    // an empty field does not reset the value; 0 can be typed when `min` allows it (e.g. "Walk from")
+    const text = editing.replace(',', '.').replace(/[^\d.]/g, '');
+    const n = Number(text);
+    editing = null;
+    if (text && Number.isFinite(n)) set(n);
   }
-  function klawisz(e: KeyboardEvent) {
-    const krok = { ArrowUp: 0.1, ArrowRight: 0.1, ArrowDown: -0.1, ArrowLeft: -0.1, PageUp: 0.5, PageDown: -0.5 }[e.key];
-    const pole = e.currentTarget as HTMLInputElement;
-    if (krok) {
+  function onKey(e: KeyboardEvent) {
+    const step = { ArrowUp: 0.1, ArrowRight: 0.1, ArrowDown: -0.1, ArrowLeft: -0.1, PageUp: 0.5, PageDown: -0.5 }[e.key];
+    const field = e.currentTarget as HTMLInputElement;
+    if (step) {
       e.preventDefault();
-      edycja = null;
-      ustaw(biezaca + krok);
-      edycja = liczba(lokalna ?? biezaca, 1);
+      editing = null;
+      set(current + step);
+      editing = num(local ?? current, 1);
     } else if (e.key === 'Enter') {
-      zatwierdz();
-      pole.blur();
+      commit();
+      field.blur();
     } else if (e.key === 'Escape') {
-      edycja = null;
-      pole.blur();
+      editing = null;
+      field.blur();
     }
   }
 </script>
 
-<div class="wiersz">
-  <div class="tekst">
-    <span class="tytul dane">{tytul}</span>
-    {#if opis}<span class="opis dane">{opis}</span>{/if}
+<div class="row">
+  <div class="text">
+    <span class="title wrap-anywhere">{title}</span>
+    {#if description}<span class="description wrap-anywhere">{description}</span>{/if}
   </div>
-  <div class="kontrolka">
+  <div class="control">
     <button
       type="button"
       class="pm"
-      aria-label={t('field.less', { nazwa: tytul })}
-      disabled={!!stala || biezaca <= min}
-      onpointerdown={() => trzymaj(-1)}
-      onpointerup={pusc}
-      onpointerleave={pusc}
-      onpointercancel={pusc}
-      onclick={klik(-1)}><Ikona nazwa="minus" /></button
+      aria-label={t('field.less', { nazwa: title })}
+      disabled={!!fixed || current <= min}
+      onpointerdown={() => hold(-1)}
+      onpointerup={release}
+      onpointerleave={release}
+      onpointercancel={release}
+      onclick={click(-1)}><Icon name="minus" /></button
     >
-    {#if stala}
-      <span class="wartosc stala jedna-linia" title={stala}>{stala}</span>
+    {#if fixed}
+      <span class="value fixed one-line" title={fixed}>{fixed}</span>
     {:else}
       <input
-        class="wartosc liczba"
-        value={pokazana}
+        class="value num"
+        value={shown}
         inputmode="decimal"
-        aria-label={t('field.type', { nazwa: tytul })}
+        aria-label={t('field.type', { nazwa: title })}
         title={t('field.type-hint')}
         onfocus={(e) => {
-          edycja = liczba(biezaca, 1);
-          const pole = e.currentTarget;
-          requestAnimationFrame(() => pole.select());
+          editing = num(current, 1);
+          const field = e.currentTarget;
+          requestAnimationFrame(() => field.select());
         }}
-        oninput={(e) => (edycja = e.currentTarget.value)}
-        onblur={zatwierdz}
-        onkeydown={klawisz}
+        oninput={(e) => (editing = e.currentTarget.value)}
+        onblur={commit}
+        onkeydown={onKey}
       />
     {/if}
     <button
       type="button"
       class="pm"
-      aria-label={t('field.more', { nazwa: tytul })}
-      disabled={!!stala || biezaca >= max}
-      onpointerdown={() => trzymaj(1)}
-      onpointerup={pusc}
-      onpointerleave={pusc}
-      onpointercancel={pusc}
-      onclick={klik(1)}><Ikona nazwa="dodaj" /></button
+      aria-label={t('field.more', { nazwa: title })}
+      disabled={!!fixed || current >= max}
+      onpointerdown={() => hold(1)}
+      onpointerup={release}
+      onpointerleave={release}
+      onpointercancel={release}
+      onclick={click(1)}><Icon name="add" /></button
     >
   </div>
 </div>
 
 <style>
-  .wiersz {
+  .row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--sp-2);
     align-items: center;
     min-height: var(--control-h);
   }
-  .tekst { display: flex; flex-direction: column; min-width: 0; }
-  .tytul { font-size: var(--fs-base); font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
-  .opis { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); }
-  .kontrolka { display: flex; align-items: center; gap: var(--sp-1); }
+  .text { display: flex; flex-direction: column; min-width: 0; }
+  .title { font-size: var(--fs-base); font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
+  .description { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); }
+  .control { display: flex; align-items: center; gap: var(--sp-1); }
   .pm {
     display: grid;
     place-items: center;
@@ -182,7 +182,7 @@
   }
   .pm:hover:not(:disabled) { background: var(--surface-2); border-color: var(--control); }
   .pm:disabled { color: var(--text-2); opacity: 0.5; }
-  .wartosc {
+  .value {
     display: grid;
     place-items: center;
     width: 96px;
@@ -198,7 +198,7 @@
       background-color var(--t-color) linear,
       border-color var(--t-color) linear;
   }
-  input.wartosc:hover { border-color: var(--line); }
-  input.wartosc:focus { outline: none; border-color: var(--text); background: var(--surface-2); }
-  .stala { display: block; line-height: var(--control-h); color: var(--text-2); font-size: var(--fs-sm); }
+  input.value:hover { border-color: var(--line); }
+  input.value:focus { outline: none; border-color: var(--text); background: var(--surface-2); }
+  .fixed { display: block; line-height: var(--control-h); color: var(--text-2); font-size: var(--fs-sm); }
 </style>

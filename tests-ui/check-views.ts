@@ -1,239 +1,229 @@
-// Test „nic nie wystaje” + zrzuty (docs/design.md 11.2). Uruchomienie: npm run test:ui
-//   [--no-build] [--screen=history|interakcje] [--no-screenshots]
-// Buduje aplikację (produkcyjnie - bez atrapy, i z atrapą do dist-atrapa/), serwuje ją
-// (vite preview) z atrapą rdzenia i w zainstalowanym Microsoft Edge
-// (playwright-core, bez pobierania przeglądarek) sprawdza każdy ekran x scenariusz x szerokość x
-// motyw: brak poziomego przewijania, żaden widoczny element poza oknem ani ucięty bez
-// wielokropka, żaden tekst na innym tekście (window.wystaje z src/dev/overflow-check.ts), brak
-// błędów w konsoli, aktywny ten ekran, o który chodziło. Na końcu zachowanie po kliknięciach (tests-ui/interactions.ts).
-// Zrzuty: docs/screenshots/<ekran>-<scenariusz>-<szer>-<motyw>[-<język>][-duzy].png (cała wysokość
-// treści ekranu); po polsku wszystkie szerokości i motywy, po angielsku i w en-XA (też z dużym
-// tekstem) najwęższe okno.
+// "Nothing sticks out" test + screenshots (docs/design.md 11.2). Run: npm run test:ui
+//   [--no-build] [--screen=history|interactions] [--no-screenshots]
+// Builds the app (for production without the mock core, and with it into dist-mock/), serves it
+// (vite preview) with the mock core and in the installed Microsoft Edge (playwright-core, no
+// browser downloads) checks every screen x scenario x width x theme: no horizontal scrolling, no
+// visible element outside the window or clipped without an ellipsis, no text over other text
+// (window.overflowing from src/dev/overflow-check.ts), no console errors, the intended screen is
+// active. At the end, behaviour after clicks (tests-ui/interactions.ts).
+// Screenshots: docs/screenshots/<screen>-<scenario>-<width>-<theme>[-<language>][-large].png (the
+// whole height of the screen content); in Polish every width and theme, in English and en-XA
+// (also with large text) the narrowest window.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from 'playwright-core';
-import { DOMYSLNE, DUZY_TEKST, EKRANY, JEZYKI, MOTYWY, OKNA, SZEROKOSCI, WYSOKOSC } from './screens.ts';
+import { DEFAULT_WIDTHS, LARGE_TEXT, SCREENS, LANGUAGES, THEMES, WINDOWS, WIDTHS, HEIGHT } from './screens.ts';
 import { buildMock, previewMock, productionBuildProblems } from './mock-build.ts';
 import { checkInteractions } from './interactions.ts';
 
-const katalog = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const zrzuty = path.join(katalog, 'docs', 'screenshots');
-const arg = (nazwa: string) => process.argv.find((a) => a.startsWith(`--${nazwa}`));
-const tylkoEkran = arg('screen=')?.split('=')[1];
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const screenshots = path.join(root, 'docs', 'screenshots');
+const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}`));
+const onlyScreen = arg('screen=')?.split('=')[1];
 
-// 1. słownik tekstów zgodny z docs/texts.md
-const teksty = spawnSync(process.execPath, [path.join(katalog, 'tests-ui', 'texts.ts'), '--check'], { stdio: 'inherit' });
-if (teksty.status !== 0) process.exit(1);
+// 1. text dictionary matches docs/texts.md
+const texts = spawnSync(process.execPath, [path.join(root, 'tests-ui', 'texts.ts'), '--check'], { stdio: 'inherit' });
+if (texts.status !== 0) process.exit(1);
 
-// 2. build without the mock core (what the app ships), then with it (dist-atrapa/) and preview
+// 2. build without the mock core (what the app ships), then with it (dist-mock/) and preview
 if (!arg('no-build')) {
-  const produkcja = await productionBuildProblems();
-  if (produkcja.length) {
-    console.log(`BŁĄD build produkcyjny\n  ${produkcja.join('\n  ')}`);
+  const production = await productionBuildProblems();
+  if (production.length) {
+    console.log(`FAIL production build\n  ${production.join('\n  ')}`);
     process.exit(1);
   }
   await buildMock();
 }
-const serwer = await previewMock(4173);
-const adres = serwer.resolvedUrls!.local[0];
+const server = await previewMock(4173);
+const address = server.resolvedUrls!.local[0];
 
-const bledy: { nazwa: string; problemy: string[] }[] = [];
-const widziane = new Set<string>();
-let sprawdzone = 0;
-interface Widok {
-  ekran: string;
-  scenariusz: string;
-  szer: number;
-  motyw: string;
+const failures: { name: string; problems: string[] }[] = [];
+const seen = new Set<string>();
+let checked = 0;
+interface View {
+  screen: string;
+  scenario: string;
+  width: number;
+  theme: string;
   /** null - Polish (the mock's default language) */
-  jezyk: string | null;
+  lang: string | null;
   /** large text (x1.15, Settings > Appearance) */
-  duzy?: boolean;
+  large?: boolean;
+}
+
+function report(name: string, problems: string[]) {
+  checked++;
+  if (problems.length) {
+    failures.push({ name, problems });
+    console.log(`FAIL ${name}\n  ${problems.slice(0, 12).join('\n  ')}`);
+  } else {
+    console.log(`ok   ${name}`);
+  }
 }
 
 /** One screen x scenario x width x theme (x language): nothing sticks out, no console errors. */
-async function sprawdzEkran(strona: Page, konsola: string[], w: Widok) {
-  const { ekran, scenariusz, szer, motyw, jezyk, duzy } = w;
-  const nazwa = `${ekran}-${scenariusz.replace(/[@=]/g, '-')}-${szer}-${motyw}${jezyk ? `-${jezyk}` : ''}${duzy ? '-duzy' : ''}`;
-  // "dlugie@zakladka=ranking": scenario dlugie plus the address parameter zakladka=ranking
-  const [stanAtrapy, ...parametry] = scenariusz.split('@');
-  const dodatki = [...parametry, ...(jezyk ? [`jezyk=${jezyk}`] : []), ...(duzy ? ['tekst=duzy'] : [])].map((p) => `&${p}`).join('');
-  if (widziane.has(nazwa)) throw new Error(`tests-ui/screens.ts: ${nazwa} jest na liście więcej niż raz`);
-  widziane.add(nazwa);
-  await strona.setViewportSize({ width: szer, height: WYSOKOSC });
-  await strona.goto(`${adres}?ekran=${ekran}&stan=${stanAtrapy}&motyw=${motyw}${dodatki}`);
-  await strona.waitForFunction(
-    (m) => document.documentElement.dataset.gotowe === '1' && document.documentElement.dataset.theme === m && typeof window.wystaje === 'function',
-    motyw === 'jasny' ? 'light' : 'dark',
+async function checkScreen(page: Page, consoleErrors: string[], v: View) {
+  const { screen, scenario, width, theme, lang, large } = v;
+  const name = `${screen}-${scenario.replace(/[@=]/g, '-')}-${width}-${theme}${lang ? `-${lang}` : ''}${large ? '-large' : ''}`;
+  // "long@tab=ranking": scenario long plus the address parameter tab=ranking
+  const [mockScenario, ...params] = scenario.split('@');
+  const extra = [...params, ...(lang ? [`lang=${lang}`] : []), ...(large ? ['text=large'] : [])].map((p) => `&${p}`).join('');
+  if (seen.has(name)) throw new Error(`tests-ui/screens.ts: ${name} is on the list more than once`);
+  seen.add(name);
+  await page.setViewportSize({ width, height: HEIGHT });
+  await page.goto(`${address}?screen=${screen}&scenario=${mockScenario}&theme=${theme}${extra}`);
+  await page.waitForFunction(
+    (t) => document.documentElement.dataset.ready === '1' && document.documentElement.dataset.theme === t && typeof window.overflowing === 'function',
+    theme,
   );
-  await strona.evaluate(() => document.fonts.ready);
-  await strona.waitForTimeout(300); // nawigacja z rdzenia (np. konfigurator), pomiary ResizeObserver
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(300); // navigation from the core (e.g. the wizard), ResizeObserver measurements
 
-  const wynik = await strona.evaluate((jezykStrony) => ({
-    przewijanie: document.documentElement.scrollWidth - window.innerWidth,
-    wystaje: window.wystaje(document.body),
-    aktywny: document.querySelector('.ekran[data-stan="aktywny"]')?.getAttribute('data-ekran') ?? '',
-    lang: document.documentElement.lang === (jezykStrony ?? 'pl') ? '' : document.documentElement.lang,
-  }), jezyk);
-  const problemy = [
+  const result = await page.evaluate((pageLang) => ({
+    scroll: document.documentElement.scrollWidth - window.innerWidth,
+    overflowing: window.overflowing(document.body),
+    active: document.querySelector('.screen[data-state="active"]')?.getAttribute('data-screen') ?? '',
+    lang: document.documentElement.lang === (pageLang ?? 'pl') ? '' : document.documentElement.lang,
+  }), lang);
+  report(name, [
     // a scenario that ends on another screen would check the wrong view
-    ...(wynik.aktywny !== ekran ? [`aktywny ekran: ${wynik.aktywny || 'brak'} zamiast ${ekran}`] : []),
-    ...(wynik.przewijanie > 0 ? [`poziome przewijanie strony: ${wynik.przewijanie} px`] : []),
-    ...(wynik.lang ? [`lang dokumentu: ${wynik.lang}`] : []),
-    ...wynik.wystaje,
-    ...konsola.map((k) => `konsola: ${k}`),
-  ];
-  sprawdzone++;
-  if (problemy.length) {
-    bledy.push({ nazwa, problemy });
-    console.log(`BŁĄD ${nazwa}\n  ${problemy.slice(0, 12).join('\n  ')}`);
-  } else {
-    console.log(`ok   ${nazwa}`);
-  }
+    ...(result.active !== screen ? [`active screen: ${result.active || 'none'} instead of ${screen}`] : []),
+    ...(result.scroll > 0 ? [`horizontal page scroll: ${result.scroll} px`] : []),
+    ...(result.lang ? [`document lang: ${result.lang}`] : []),
+    ...result.overflowing,
+    ...consoleErrors.map((k) => `console: ${k}`),
+  ]);
 
   if (!arg('no-screenshots')) {
-    // cała wysokość treści: okno wydłużone do wysokości przewijanej kolumny aktywnego ekranu
-    const pelna = await strona.evaluate(() => {
-      const e = document.querySelector('.ekran[data-stan="aktywny"]');
-      const p = e?.querySelector('.przewijanie');
+    // the whole content height: the window stretched to the height of the active screen's scroll column
+    const full = await page.evaluate(() => {
+      const e = document.querySelector('.screen[data-state="active"]');
+      const p = e?.querySelector('.page-scroll');
       return p ? Math.ceil(p.getBoundingClientRect().top + p.scrollHeight) : 0;
     });
-    if (pelna > WYSOKOSC) await strona.setViewportSize({ width: szer, height: Math.min(pelna, 6000) });
-    await strona.screenshot({ path: path.join(zrzuty, `${nazwa}.png`) });
+    if (full > HEIGHT) await page.setViewportSize({ width, height: Math.min(full, 6000) });
+    await page.screenshot({ path: path.join(screenshots, `${name}.png`) });
   }
 }
 
-const przegladarka = await chromium.launch({ channel: 'msedge', headless: true });
-fs.mkdirSync(zrzuty, { recursive: true });
+/** Collects console errors and page errors of one page into the returned array. */
+function watchConsole(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('pageerror', (e) => errors.push(String(e)));
+  return errors;
+}
+
+const browser = await chromium.launch({ channel: 'msedge', headless: true });
+fs.mkdirSync(screenshots, { recursive: true });
 
 try {
-  for (const motyw of MOTYWY) {
-    for (const szer of SZEROKOSCI) {
-      const kontekst = await przegladarka.newContext({
-        viewport: { width: szer, height: WYSOKOSC },
+  for (const theme of THEMES) {
+    for (const width of WIDTHS) {
+      const context = await browser.newContext({
+        viewport: { width, height: HEIGHT },
         reducedMotion: 'reduce',
-        colorScheme: motyw === 'jasny' ? 'light' : 'dark',
+        colorScheme: theme === 'light' ? 'light' : 'dark',
         locale: 'pl-PL',
       });
-      const strona = await kontekst.newPage();
-      const konsola: string[] = [];
-      strona.on('console', (m) => m.type() === 'error' && konsola.push(m.text()));
-      strona.on('pageerror', (e) => konsola.push(String(e)));
+      const page = await context.newPage();
+      const consoleErrors = watchConsole(page);
 
-      for (const { ekran, scenariusze, szerokosci = DOMYSLNE } of EKRANY) {
-        if (tylkoEkran && ekran !== tylkoEkran) continue;
-        if (!szerokosci.includes(szer)) continue;
-        for (const scenariusz of scenariusze) {
-          konsola.length = 0;
-          await sprawdzEkran(strona, konsola, { ekran, scenariusz, szer, motyw, jezyk: null });
+      for (const { screen, scenarios, widths = DEFAULT_WIDTHS } of SCREENS) {
+        if (onlyScreen && screen !== onlyScreen) continue;
+        if (!widths.includes(width)) continue;
+        for (const scenario of scenarios) {
+          consoleErrors.length = 0;
+          await checkScreen(page, consoleErrors, { screen, scenario, width, theme, lang: null });
         }
       }
-      await kontekst.close();
+      await context.close();
     }
   }
 
-  // Inne języki (docs/i18n.md): każdy ekran i scenariusz w najwęższym oknie po angielsku i w
-  // pseudo-języku en-XA (teksty dłuższe o ~40%, z akcentami) - nic nie może wystawać. Na końcu
-  // najdłuższe teksty z dużym tekstem (docs/design.md 7.2 p. 8).
-  const przebiegi = [...JEZYKI.map((jezyk) => ({ jezyk, duzy: false })), { jezyk: DUZY_TEKST, duzy: true }];
-  for (const { jezyk, duzy } of przebiegi) {
-    const motyw = 'jasny';
-    const kontekst = await przegladarka.newContext({ viewport: { width: 420, height: WYSOKOSC }, reducedMotion: 'reduce', colorScheme: 'light', locale: 'en-US' });
-    const strona = await kontekst.newPage();
-    const konsola: string[] = [];
-    strona.on('console', (m) => m.type() === 'error' && konsola.push(m.text()));
-    strona.on('pageerror', (e) => konsola.push(String(e)));
-    const zrobione = new Set<string>();
-    for (const { ekran, scenariusze, szerokosci = DOMYSLNE } of EKRANY) {
-      if (tylkoEkran && ekran !== tylkoEkran) continue;
-      const szer = szerokosci.includes(420) ? 420 : Math.min(...szerokosci);
-      for (const scenariusz of scenariusze) {
-        if (zrobione.has(`${ekran}-${scenariusz}-${szer}`)) continue;
-        zrobione.add(`${ekran}-${scenariusz}-${szer}`);
-        konsola.length = 0;
-        await sprawdzEkran(strona, konsola, { ekran, scenariusz, szer, motyw, jezyk, duzy });
+  // Other languages (docs/i18n.md): every screen and scenario in the narrowest window in English
+  // and in the pseudo-language en-XA (texts ~40% longer, with accents) - nothing may stick out.
+  // Last, the longest texts with large text (docs/design.md 7.2 p. 8).
+  const runs = [...LANGUAGES.map((lang) => ({ lang, large: false })), { lang: LARGE_TEXT, large: true }];
+  for (const { lang, large } of runs) {
+    const theme = 'light';
+    const context = await browser.newContext({ viewport: { width: 420, height: HEIGHT }, reducedMotion: 'reduce', colorScheme: 'light', locale: 'en-US' });
+    const page = await context.newPage();
+    const consoleErrors = watchConsole(page);
+    const done = new Set<string>();
+    for (const { screen, scenarios, widths = DEFAULT_WIDTHS } of SCREENS) {
+      if (onlyScreen && screen !== onlyScreen) continue;
+      const width = widths.includes(420) ? 420 : Math.min(...widths);
+      for (const scenario of scenarios) {
+        if (done.has(`${screen}-${scenario}-${width}`)) continue;
+        done.add(`${screen}-${scenario}-${width}`);
+        consoleErrors.length = 0;
+        await checkScreen(page, consoleErrors, { screen, scenario, width, theme, lang, large });
       }
     }
-    await kontekst.close();
+    await context.close();
   }
 
-  // Osobne okna (popup, przycisk): stały rozmiar, podgląd ?demo=1 z marginesem 16 px wokół okna
-  const oknaJezyki: [string, string | null][] = [...MOTYWY.map((m): [string, null] => [m, null]), ...JEZYKI.map((j): [string, string] => ['jasny', j])];
-  for (const [motyw, jezyk] of oknaJezyki) {
-    for (const { ekran, strona: plik, okno, scenariusze } of OKNA) {
-      if (tylkoEkran && ekran !== tylkoEkran) continue;
-      const kontekst = await przegladarka.newContext({
-        viewport: { width: okno.szer + 32, height: okno.wys + 32 },
+  // Separate windows (popup, bubble): fixed size, preview ?demo=1 with a 16 px margin around the window
+  const windowRuns: [string, string | null][] = [...THEMES.map((t): [string, null] => [t, null]), ...LANGUAGES.map((l): [string, string] => ['light', l])];
+  for (const [theme, lang] of windowRuns) {
+    for (const { screen, page: file, size, scenarios } of WINDOWS) {
+      if (onlyScreen && screen !== onlyScreen) continue;
+      const context = await browser.newContext({
+        viewport: { width: size.width + 32, height: size.height + 32 },
         deviceScaleFactor: 2,
         reducedMotion: 'reduce',
-        colorScheme: motyw === 'jasny' ? 'light' : 'dark',
+        colorScheme: theme === 'light' ? 'light' : 'dark',
         locale: 'pl-PL',
       });
-      const strona = await kontekst.newPage();
-      let konsola: string[] = [];
-      strona.on('console', (m) => m.type() === 'error' && konsola.push(m.text()));
-      strona.on('pageerror', (e) => konsola.push(String(e)));
-      for (const { nazwa: scenariusz, zapytanie, okno: oknoScenariusza } of scenariusze) {
-        const nazwa = `${ekran}-${scenariusz}-${motyw}${jezyk ? `-${jezyk}` : ''}`;
-        konsola = [];
-        // scenariusz może mieć własny rozmiar okna (przycisk w trybie Trening)
-        const o = oknoScenariusza ?? okno;
-        await strona.setViewportSize({ width: o.szer + 32, height: o.wys + 32 });
-        await strona.goto(`${adres}${plik}?demo=1&${zapytanie}&motyw=${motyw}${jezyk ? `&jezyk=${jezyk}` : ''}`);
-        await strona.waitForFunction(() => document.documentElement.dataset.gotowe === '1' && typeof window.wystaje === 'function');
-        await strona.evaluate(() => document.fonts.ready);
-        await strona.waitForTimeout(300);
-        const wynik = await strona.evaluate(({ szer, wys }) => {
+      const page = await context.newPage();
+      const consoleErrors = watchConsole(page);
+      for (const { name: scenario, query, size: scenarioSize } of scenarios) {
+        const name = `${screen}-${scenario}-${theme}${lang ? `-${lang}` : ''}`;
+        consoleErrors.length = 0;
+        // a scenario may have its own window size (the bubble in Training)
+        const s = scenarioSize ?? size;
+        await page.setViewportSize({ width: s.width + 32, height: s.height + 32 });
+        await page.goto(`${address}${file}?demo=1&${query}&theme=${theme}${lang ? `&lang=${lang}` : ''}`);
+        await page.waitForFunction(() => document.documentElement.dataset.ready === '1' && typeof window.overflowing === 'function');
+        await page.evaluate(() => document.fonts.ready);
+        await page.waitForTimeout(300);
+        const result = await page.evaluate(({ width, height }) => {
           const app = document.getElementById('app')!;
           const o = app.getBoundingClientRect();
-          const rozmiar = Math.round(o.width) !== szer || Math.round(o.height) !== wys
-            ? [`okno ${Math.round(o.width)} × ${Math.round(o.height)} zamiast ${szer} × ${wys}`]
+          const wrongSize = Math.round(o.width) !== width || Math.round(o.height) !== height
+            ? [`window ${Math.round(o.width)} × ${Math.round(o.height)} instead of ${width} × ${height}`]
             : [];
-          const poza = [...app.querySelectorAll('*')]
+          const outside = [...app.querySelectorAll('*')]
             .filter((el) => el.checkVisibility({ visibilityProperty: true }))
             .filter((el) => {
               const r = el.getBoundingClientRect();
               return (r.width || r.height) && (r.bottom > o.bottom + 0.5 || r.top < o.top - 0.5 || r.left < o.left - 0.5);
             })
-            .map((el) => `poza oknem (góra/dół/lewo): ${el.tagName.toLowerCase()}.${el.getAttribute('class') ?? ''}`);
-          return { wystaje: [...rozmiar, ...window.wystaje(app, o.right + 0.5), ...poza], elementy: app.querySelectorAll('*').length };
-        }, o);
-        const problemy = [
-          ...wynik.wystaje,
-          ...(wynik.elementy === 0 ? ['okno puste'] : []),
-          ...konsola.map((k) => `konsola: ${k}`),
-        ];
-        sprawdzone++;
-        if (problemy.length) {
-          bledy.push({ nazwa, problemy });
-          console.log(`BŁĄD ${nazwa}\n  ${problemy.slice(0, 12).join('\n  ')}`);
-        } else {
-          console.log(`ok   ${nazwa}`);
-        }
-        if (!arg('no-screenshots')) await strona.screenshot({ path: path.join(zrzuty, `${nazwa}.png`) });
+            .map((el) => `outside the window (top/bottom/left): ${el.tagName.toLowerCase()}.${el.getAttribute('class') ?? ''}`);
+          return { overflowing: [...wrongSize, ...window.overflowing(app, o.right + 0.5), ...outside], elements: app.querySelectorAll('*').length };
+        }, s);
+        report(name, [
+          ...result.overflowing,
+          ...(result.elements === 0 ? ['empty window'] : []),
+          ...consoleErrors.map((k) => `console: ${k}`),
+        ]);
+        if (!arg('no-screenshots')) await page.screenshot({ path: path.join(screenshots, `${name}.png`) });
       }
-      await kontekst.close();
+      await context.close();
     }
   }
 
   // 3. behaviour (clicks, failed commands, panel header) - tests-ui/interactions.ts
-  if (!tylkoEkran || tylkoEkran === 'interakcje') {
-    for (const wynik of await checkInteractions(przegladarka, adres)) {
-      sprawdzone++;
-      if (wynik.problemy.length) {
-        bledy.push(wynik);
-        console.log(`BŁĄD ${wynik.nazwa}\n  ${wynik.problemy.slice(0, 12).join('\n  ')}`);
-      } else {
-        console.log(`ok   ${wynik.nazwa}`);
-      }
-    }
+  if (!onlyScreen || onlyScreen === 'interactions') {
+    for (const result of await checkInteractions(browser, address)) report(result.name, result.problems);
   }
 } finally {
-  await przegladarka.close();
-  await new Promise((ok) => serwer.httpServer.close(ok));
+  await browser.close();
+  await new Promise((ok) => server.httpServer.close(ok));
 }
 
-console.log(`\nSprawdzone widoki: ${sprawdzone}, z problemami: ${bledy.length}`);
-if (bledy.length) process.exit(1);
+console.log(`\nViews checked: ${checked}, with problems: ${failures.length}`);
+if (failures.length) process.exit(1);

@@ -1,35 +1,35 @@
 <script lang="ts">
-  // Pasek tytułu strony (docs/design.md 9.1): [wstecz] tytuł w jednej linii + podpis pod spodem
-  // (dynamiczna część, np. pseudonim) | akcje. Stała wysokość z podpisem i bez. Nie przewija się.
+  // Page title bar (docs/design.md 9.1): [back] a one-line title with the subtitle below it (the
+  // dynamic part, e.g. a nickname) | actions. Same height with or without a subtitle. Does not scroll.
   import type { Snippet } from 'svelte';
-  import Przycisk from './button.svelte';
+  import Button from './button.svelte';
   import { t } from '../texts';
 
   interface Props {
-    tytul: string;
-    podpis?: string;
-    /** Bez `onwroc` nie ma przycisku Wróć (ekran główny). */
-    onwroc?: () => void;
-    /** Tytuł nigdy nie skracany (nazwa aplikacji na ekranie głównym). */
-    pelnyTytul?: boolean;
-    akcje?: Snippet;
+    title: string;
+    subtitle?: string;
+    /** Without `onback` there is no Back button (main screen). */
+    onback?: () => void;
+    /** The title is never shortened (the app name on the main screen). */
+    fullTitle?: boolean;
+    actions?: Snippet;
   }
-  let { tytul, podpis = '', onwroc, pelnyTytul = false, akcje }: Props = $props();
+  let { title, subtitle = '', onback, fullTitle = false, actions }: Props = $props();
 </script>
 
-<header class="pasek" class:z-powrotem={!!onwroc} class:pelny={pelnyTytul}>
-  {#if onwroc}
-    <Przycisk wariant="ikona" ikona="wstecz" etykieta={t('app.back')} onclick={onwroc} />
+<header class="bar" class:with-back={!!onback} class:full={fullTitle}>
+  {#if onback}
+    <Button variant="icon" icon="back" label={t('app.back')} onclick={onback} />
   {/if}
-  <div class="tytuly">
-    <h1 class="tytul jedna-linia" title={tytul}>{tytul}</h1>
-    <p class="podpis jedna-linia" title={podpis || undefined}>{podpis}</p>
+  <div class="titles">
+    <h1 class="title one-line" title={title}>{title}</h1>
+    <p class="subtitle one-line" title={subtitle || undefined}>{subtitle}</p>
   </div>
-  {#if akcje}<div class="akcje">{@render akcje()}</div>{/if}
+  {#if actions}<div class="actions">{@render actions()}</div>{/if}
 </header>
 
 <style>
-  .pasek {
+  .bar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--sp-2);
@@ -37,14 +37,14 @@
     height: max(var(--pagebar-h), calc(var(--fs-xl) * 1.25 + var(--fs-sm) * 1.25 + 20px));
     padding: 8px var(--sp-4) 8px;
   }
-  .z-powrotem { grid-template-columns: var(--icon-btn) minmax(0, 1fr) auto; padding-inline-start: var(--sp-2); }
-  .tytuly { display: flex; flex-direction: column; min-width: 0; }
-  /* Nazwa aplikacji nigdy nie skracana: kolumna co najmniej tak szeroka jak tytuł, podpis
-     (width 0 + min-width 100%) nie poszerza jej i skraca się wielokropkiem */
-  .pelny { grid-template-columns: minmax(min-content, 1fr) auto; }
-  .pelny .tytul { overflow: visible; }
-  .pelny .podpis { width: 0; min-width: 100%; }
-  .tytul { font-size: var(--fs-xl); font-weight: var(--fw-semibold); line-height: 1.25; }
-  .podpis { font-size: var(--fs-sm); color: var(--text-2); line-height: 1.25; min-height: 1.25em; }
-  .akcje { display: flex; align-items: center; gap: 2px; min-width: 0; }
+  .with-back { grid-template-columns: var(--icon-btn) minmax(0, 1fr) auto; padding-inline-start: var(--sp-2); }
+  .titles { display: flex; flex-direction: column; min-width: 0; }
+  /* The app name is never shortened: the column is at least as wide as the title, and the
+     subtitle (width 0 + min-width 100%) does not widen it and gets an ellipsis */
+  .full { grid-template-columns: minmax(min-content, 1fr) auto; }
+  .full .title { overflow: visible; }
+  .full .subtitle { width: 0; min-width: 100%; }
+  .title { font-size: var(--fs-xl); font-weight: var(--fw-semibold); line-height: 1.25; }
+  .subtitle { font-size: var(--fs-sm); color: var(--text-2); line-height: 1.25; min-height: 1.25em; }
+  .actions { display: flex; align-items: center; gap: 2px; min-width: 0; }
 </style>

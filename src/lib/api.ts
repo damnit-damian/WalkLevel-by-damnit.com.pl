@@ -1,41 +1,41 @@
-// Jedyne miejsce z invoke/listen w interfejsie (docs/architecture.md, docs/contract.md rozdz. 6).
-// Ekrany wołają tylko funkcje z tego pliku. W zwykłej przeglądarce (bez Tauri) te same
-// funkcje obsługuje atrapa rdzenia (src/dev/mock.ts), ładowana dopiero wtedy (poza buildem
-// produkcyjnym).
+// The only place with invoke/listen in the interface (docs/architecture.md, docs/contract.md ch. 6).
+// Screens call only the functions in this file. In a plain browser (without Tauri) the same
+// functions are served by the mock core (src/dev/mock.ts), loaded only then (never in the
+// production build).
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type * as K from './contract';
 import { t } from './texts';
 
-/** Okno działa w Tauri (WebView2 z rdzeniem), a nie w zwykłej przeglądarce. */
-export const wTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+/** The window runs in Tauri (WebView2 with the core), not in a plain browser. */
+export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
-export interface Silnik {
-  wywolaj(komenda: string, argumenty?: Record<string, unknown>): Promise<unknown>;
-  sluchaj(zdarzenie: string, obsluga: (tresc: unknown) => void): Promise<() => void>;
+export interface Backend {
+  invoke(command: string, args?: Record<string, unknown>): Promise<unknown>;
+  listen(event: string, handler: (payload: unknown) => void): Promise<() => void>;
 }
 
-let silnik: Promise<Silnik> | null = null;
+let backend: Promise<Backend> | null = null;
 
 // The mock core stays out of the production build (`vite build`); `npm run dev` and the view
-// tests (`vite build --mode atrapa`) include it.
-const mockCore = (): Promise<Silnik> =>
+// tests (`vite build --mode mock`) include it.
+const mockCore = (): Promise<Backend> =>
   import.meta.env.MODE !== 'production'
-    ? import('../dev/mock').then((m) => m.utworzAtrape())
+    ? import('../dev/mock').then((m) => m.createMockCore())
     : Promise.reject(new Error('WalkLevel runs only inside its Tauri window.'));
 
-function pobierzSilnik(): Promise<Silnik> {
-  silnik ??= wTauri
-    ? Promise.resolve<Silnik>({
-        wywolaj: (komenda, argumenty) => invoke(komenda, argumenty),
-        sluchaj: (zdarzenie, obsluga) => listen(zdarzenie, (e) => obsluga(e.payload)),
+function getBackend(): Promise<Backend> {
+  backend ??= inTauri
+    ? Promise.resolve<Backend>({
+        invoke: (command, args) => invoke(command, args),
+        listen: (event, handler) => listen(event, (e) => handler(e.payload)),
       })
     : mockCore();
-  return silnik;
+  return backend;
 }
 
-/** Odrzucona obietnica komendy zawsze niesie CmdError (komunikat po polsku). */
-export function jestBledemKomendy(e: unknown): e is K.CmdError {
+/** A rejected command promise always carries a CmdError (with a message ready to show). */
+export function isCmdError(e: unknown): e is K.CmdError {
   return typeof e === 'object' && e !== null && 'code' in e && 'message' in e;
 }
 
@@ -59,55 +59,55 @@ function describeError(e: unknown): string {
 
 /** Error of the interface to the core log; it never reports its own failure. */
 export function logUiError(kind: UiErrorKind, message: string): void {
-  if (!wTauri) return;
+  if (!inTauri) return;
   invoke('log_ui_error', { kind, message }).catch(() => undefined);
 }
 
 /** window.onerror and unhandled promises of this window go to the core log. */
 export function logUiErrors(): void {
-  if (!wTauri) return;
+  if (!inTauri) return;
   addEventListener('error', (e) => {
     logUiError('error', `${e.message || describeError(e.error)} @ ${e.filename}:${e.lineno}:${e.colno}`);
   });
   addEventListener('unhandledrejection', (e) => {
     const reason: unknown = e.reason;
     if (typeof reason === 'object' && reason !== null && loggedErrors.has(reason)) return;
-    if (jestBledemKomendy(reason)) logUiError('command-error', `code ${reason.code}`);
+    if (isCmdError(reason)) logUiError('command-error', `code ${reason.code}`);
     else logUiError('rejection', describeError(reason));
   });
 }
 
-function naBlad(komenda: string, e: unknown): K.CmdError {
-  if (jestBledemKomendy(e)) return e;
-  // Nieprzewidziany błąd (np. komenda bez rejestracji albo bez uprawnienia okna) - nigdy
-  // surowy komunikat dla gracza.
-  console.error('Błąd komendy', e);
-  logUiError('command', `${komenda}: ${describeError(e)}`);
-  const blad: K.CmdError = { code: 'server', message: t('common.unknown-error') };
-  loggedErrors.add(blad);
-  return blad;
+function toCmdError(command: string, e: unknown): K.CmdError {
+  if (isCmdError(e)) return e;
+  // Unexpected error (e.g. an unregistered command or one the window may not call): never a raw
+  // message for the player.
+  console.error('Command error', e);
+  logUiError('command', `${command}: ${describeError(e)}`);
+  const error: K.CmdError = { code: 'server', message: t('common.unknown-error') };
+  loggedErrors.add(error);
+  return error;
 }
 
-async function wywolaj<T>(komenda: string, argumenty?: Record<string, unknown>): Promise<T> {
-  const s = await pobierzSilnik();
+async function wywolaj<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  const b = await getBackend();
   try {
-    return (await s.wywolaj(komenda, argumenty)) as T;
+    return (await b.invoke(command, args)) as T;
   } catch (e) {
-    throw naBlad(komenda, e);
+    throw toCmdError(command, e);
   }
 }
 
-/** Nasłuch zdarzenia rdzenia; zwraca funkcję kończącą nasłuch. */
-export async function sluchaj<N extends keyof K.Zdarzenia>(
-  zdarzenie: N,
-  obsluga: (tresc: K.Zdarzenia[N]) => void,
+/** Listens to a core event; returns the function that ends listening. */
+export async function subscribe<N extends keyof K.CoreEvents>(
+  event: N,
+  handler: (payload: K.CoreEvents[N]) => void,
 ): Promise<() => void> {
-  const s = await pobierzSilnik();
-  return s.sluchaj(zdarzenie, (tresc) => obsluga(tresc as K.Zdarzenia[N]));
+  const b = await getBackend();
+  return b.listen(event, (payload) => handler(payload as K.CoreEvents[N]));
 }
 
 // ============================================================================
-// 6.1 Start, okna, ogólne
+// 6.1 Start, windows, general
 // ============================================================================
 
 export const appSnapshot = () => wywolaj<K.AppSnapshot>('app_snapshot');
@@ -117,7 +117,7 @@ export const languagesRefresh = () => wywolaj<void>('languages_refresh');
 export const uiReady = (window: K.WindowLabel) => wywolaj<void>('ui_ready', { window });
 export const appQuit = () => wywolaj<void>('app_quit');
 export const windowShowMain = () => wywolaj<void>('window_show_main');
-/** Tło okna głównego i WebView2 w kolorze motywu (--bg), żeby odsłonięte przy zmianie rozmiaru miejsce nie prześwitywało. */
+/** Main window and WebView2 background in the theme color (--bg), so space uncovered by a resize does not show through. */
 export const windowTheme = (dark: boolean) => wywolaj<void>('window_theme', { dark });
 export const openFolder = (kind: K.FolderKind) => wywolaj<void>('open_folder', { kind });
 export const openLink = (kind: K.LinkKind) => wywolaj<void>('open_link', { kind });
@@ -125,7 +125,7 @@ export const logTail = () => wywolaj<string[]>('log_tail');
 export const diagnosticsRun = () => wywolaj<string>('diagnostics_run');
 
 // ============================================================================
-// 6.2 Ustawienia
+// 6.2 Settings
 // ============================================================================
 
 export const settingsSet = <S extends K.SettingKey>(key: S, value: K.Settings[S]) =>
@@ -143,10 +143,10 @@ export const padCaptureStart = () => wywolaj<void>('pad_capture_start');
 export const padCaptureCancel = () => wywolaj<void>('pad_capture_cancel');
 
 // ============================================================================
-// 6.3 Sterowanie i trening
+// 6.3 Control and training
 // ============================================================================
 
-/** `keyboard` - przełącznik użyty Enterem albo spacją (dopisek w dzienniku rdzenia). */
+/** `keyboard`: the switch was used with Enter or Space (a note in the core log). */
 export const controlSet = (on: boolean, keyboard = false) => wywolaj<void>('control_set', { on, keyboard });
 export const controlToggle = () => wywolaj<void>('control_toggle');
 export const trainingLevelSet = (level: 0 | 1 | 2 | 3) => wywolaj<void>('training_level_set', { level });
@@ -154,7 +154,7 @@ export const trainingLevelStep = (step: 1 | -1) => wywolaj<void>('training_level
 export const trainingStop = () => wywolaj<void>('training_stop');
 
 // ============================================================================
-// 6.4 Bieżnia
+// 6.4 Treadmill
 // ============================================================================
 
 export const deviceScan = () => wywolaj<void>('device_scan');
@@ -169,7 +169,7 @@ export const modelsAddFile = () => wywolaj<string | null>('models_add_file');
 export const modelsRemove = (id: string) => wywolaj<void>('models_remove', { id });
 
 // ============================================================================
-// 6.5 Osoby i profile gier
+// 6.5 People and game profiles
 // ============================================================================
 
 export const wizardSeed = (mode: K.WizardMode) => wywolaj<K.WizardSeed>('wizard_seed', { mode });
@@ -178,7 +178,7 @@ export const wizardFinish = (result: K.WizardResult) => wywolaj<void>('wizard_fi
 export const personSwitch = (personId: string) => wywolaj<void>('person_switch', { personId });
 export const personUpdate = (personId: string, patch: K.PersonPatch) => wywolaj<void>('person_update', { personId, patch });
 export const personRemove = (personId: string) => wywolaj<void>('person_remove', { personId });
-/** `from` i `keyboard` trafiają tylko do dziennika rdzenia (skąd przyszła zmiana profilu). */
+/** `from` and `keyboard` only go to the core log (where the profile change came from). */
 export const profileSwitch = (profileId: string, from: 'main' | 'settings', keyboard = false) =>
   wywolaj<void>('profile_switch', { profileId, from, keyboard });
 export const gamePick = (kind: K.GamePickKind) => wywolaj<K.GamePick | null>('game_pick', { kind });
@@ -190,7 +190,7 @@ export const profileDuplicate = (profileId: string) => wywolaj<string>('profile_
 export const profileRemove = (profileId: string) => wywolaj<void>('profile_remove', { profileId });
 
 // ============================================================================
-// 6.6 Historia
+// 6.6 History
 // ============================================================================
 
 export const historyQuery = (query: K.HistoryQuery) => wywolaj<K.HistoryView>('history_query', { query });
@@ -200,14 +200,14 @@ export const historySessionHideOnline = (sessionId: string, hidden: boolean) =>
   wywolaj<void>('history_session_hide_online', { sessionId, hidden });
 
 // ============================================================================
-// 6.7 Poziomy i osiągnięcia
+// 6.7 Levels and achievements
 // ============================================================================
 
 export const levelsRefresh = () => wywolaj<void>('levels_refresh');
 export const levelsSamplePopup = () => wywolaj<void>('levels_sample_popup');
 
 // ============================================================================
-// 6.8 Konto online (wybranej osoby)
+// 6.8 Online account (of the selected person)
 // ============================================================================
 
 export const accountLogin = (email: string, password: string, newPerson: boolean) =>
@@ -236,7 +236,7 @@ export const accountUploadNow = () => wywolaj<number>('account_upload_now');
 export const accountExportMyData = () => wywolaj<string>('account_export_my_data');
 
 // ============================================================================
-// 6.9 Dane online
+// 6.9 Online data
 // ============================================================================
 
 export const onlineLoad = (tab: K.OnlineTab, force: boolean) => wywolaj<void>('online_load', { tab, force });
@@ -254,7 +254,7 @@ export const onlineFriendRemove = (friendId: string) => wywolaj<void>('online_fr
 export const onlineRegistrationCode = () => wywolaj<K.RegistrationCode>('online_registration_code');
 
 // ============================================================================
-// 6.10 Kopia danych
+// 6.10 Data backup
 // ============================================================================
 
 export const backupExportSummary = (choice: K.ExportChoice) =>
@@ -265,7 +265,7 @@ export const backupImportApply = (choice: K.ImportChoice) => wywolaj<K.ImportRep
 export const backupRestoreLatest = () => wywolaj<void>('backup_restore_latest');
 
 // ============================================================================
-// 6.11 Zgłoszenia, 6.12 Aktualizacje
+// 6.11 Reports, 6.12 Updates
 // ============================================================================
 
 export const reportSend = (description: string, contact: string, periodS: number) =>
@@ -275,7 +275,7 @@ export const reportSave = (description: string, contact: string, periodS: number
 export const updateCheck = (install: boolean) => wywolaj<void>('update_check', { install });
 
 // ============================================================================
-// 6.13 Okna pomocnicze (przycisk, popup)
+// 6.13 Helper windows (bubble, popup)
 // ============================================================================
 
 export const bubbleClick = () => wywolaj<void>('bubble_click');

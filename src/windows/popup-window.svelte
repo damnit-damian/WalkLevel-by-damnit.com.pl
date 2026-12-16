@@ -1,72 +1,72 @@
 <script lang="ts">
-  // Stos powiadomień nad grą (docs/design.md 8.13): najwyżej 3 karty 380 × 96, najnowsza na
-  // dole, starsze wyżej (odstęp 10). Wejście opacity + translateY(12px -> 0) 220 ms, wyjście
-  // (leaving z rdzenia) opacity 180 ms, pozostałe karty dosuwają się transformem (FLIP).
-  // Akcent: tylko kolor rzadkości odznaki i nadtytułu; bez gradientu i paska z lewej.
+  // Notification stack over the game (docs/design.md 8.13): at most 3 cards of 380 × 96, the newest
+  // at the bottom, older ones above (gap 10). Enter opacity + translateY(12px -> 0) 220 ms, leave
+  // (leaving from the core) opacity 180 ms, the other cards close up with a transform (FLIP).
+  // Accent: only the rarity color of the badge and the kicker; no gradient, no stripe on the left.
   import { onMount } from 'svelte';
   import { flip } from 'svelte/animate';
   import { cubicOut } from 'svelte/easing';
   import type { PopupItem } from '../lib/contract';
   import * as api from '../lib/api';
   import { t } from '../lib/texts';
-  import OdznakaRzadkosci from '../lib/ui/rarity-badge.svelte';
-  import PasekXP from '../lib/ui/xp-bar.svelte';
+  import RarityBadge from '../lib/ui/rarity-badge.svelte';
+  import XpBar from '../lib/ui/xp-bar.svelte';
 
   let items = $state<PopupItem[]>([]);
-  const spokojnie = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const przesuniecie = { duration: spokojnie ? 0 : 140, easing: cubicOut };
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const shift = { duration: reducedMotion ? 0 : 140, easing: cubicOut };
 
   onMount(() => {
-    let zamkniete = false;
-    let koniec: (() => void) | undefined;
-    let poZdarzeniu = false;
+    let closed = false;
+    let unsubscribe: (() => void) | undefined;
+    let gotEvent = false;
     (async () => {
-      const stop = await api.sluchaj('wl:popups', (v) => {
-        poZdarzeniu = true;
+      const stop = await api.subscribe('wl:popups', (v) => {
+        gotEvent = true;
         items = v.items;
       });
-      if (zamkniete) return stop();
-      koniec = stop;
+      if (closed) return stop();
+      unsubscribe = stop;
       const start = await api.popupReady();
-      // Zdarzenie, które przyszło w trakcie, jest nowsze niż stan startowy.
-      if (!poZdarzeniu) items = start.items;
+      // An event that arrived in the meantime is newer than the start state.
+      if (!gotEvent) items = start.items;
       await api.uiReady('popup');
     })()
-      .catch((e) => console.error('Start okna powiadomień nie powiódł się', e))
-      .finally(() => (document.documentElement.dataset.gotowe = '1'));
+      .catch((e) => console.error('Popup window start failed', e))
+      .finally(() => (document.documentElement.dataset.ready = '1'));
     return () => {
-      zamkniete = true;
-      koniec?.();
+      closed = true;
+      unsubscribe?.();
     };
   });
 
-  // Tytuł okna (np. dla czytnika ekranu): najnowsze powiadomienie
+  // Window title (e.g. for screen readers): the newest notification
   $effect(() => {
-    const najnowszy = items.at(-1);
-    document.title = najnowszy ? t('notification.window-title', { tytul: najnowszy.title }) : t('app.name');
+    const newest = items.at(-1);
+    document.title = newest ? t('notification.window-title', { tytul: newest.title }) : t('app.name');
   });
 </script>
 
-<div class="stos" aria-live="polite">
+<div class="stack" aria-live="polite">
   {#each items as it (it.id)}
-    <div class="miejsce" animate:flip={przesuniecie}>
-      <!-- „Powiadomienie o osiągnięciu” tylko przy osiągnięciach (bez liczby poziomu); awans
-           i podsumowanie historii czytnik nazywa samą treścią. Wychodząca karta znika też dla czytnika. -->
+    <div class="slot" animate:flip={shift}>
+      <!-- "Achievement notification" only for achievements (no level number); a level-up and a
+           history summary are read out by their content alone. A leaving card is hidden from screen readers too. -->
       <article
-        class="karta"
-        class:wychodzi={it.leaving}
+        class="card"
+        class:leaving={it.leaving}
         aria-label={it.badgeText === null ? t('notification.aria') : undefined}
         aria-hidden={it.leaving || undefined}
-        style:--kolor={it.color}
+        style:--color={it.color}
       >
-        <OdznakaRzadkosci rzadkosc={it.rarity} znak={it.mark || undefined} liczba={it.badgeText ?? undefined} rozmiar={64} />
-        <div class="tresc">
-          <p class="nad hud jedna-linia">{it.kicker}</p>
-          <p class="tytul jedna-linia">{it.title}</p>
+        <RarityBadge rarity={it.rarity} mark={it.mark || undefined} number={it.badgeText ?? undefined} size={64} />
+        <div class="body">
+          <p class="kicker hud one-line">{it.kicker}</p>
+          <p class="title one-line">{it.title}</p>
           {#if it.progress !== null}
-            <PasekXP wartosc={it.progress} wysokosc={8} kolor={it.color} opis={it.line} />
+            <XpBar value={it.progress} height={8} color={it.color} label={it.line} />
           {/if}
-          <p class="linia jedna-linia">{it.line}</p>
+          <p class="line one-line">{it.line}</p>
         </div>
       </article>
     </div>
@@ -74,14 +74,14 @@
 </div>
 
 <style>
-  /* Okno przezroczyste: widać tylko karty */
-  :global(html.okno-przezroczyste),
-  :global(html.okno-przezroczyste body) { background: transparent; }
-  :global(html.okno-przezroczyste #app) { position: relative; }
+  /* Transparent window: only the cards are visible */
+  :global(html.transparent-window),
+  :global(html.transparent-window body) { background: transparent; }
+  :global(html.transparent-window #app) { position: relative; }
 
-  /* Podgląd w przeglądarce (?demo=1): okno 380 × 308 w prawym dolnym rogu, margines 16 */
-  :global(html.podglad-okna body) { background: var(--control); }
-  :global(html.podglad-okna #app) {
+  /* Browser preview (?demo=1): a 380 × 308 window in the bottom right corner, margin 16 */
+  :global(html.window-preview body) { background: var(--control); }
+  :global(html.window-preview #app) {
     position: fixed;
     right: var(--sp-4);
     bottom: var(--sp-4);
@@ -89,7 +89,7 @@
     height: 308px;
   }
 
-  .stos {
+  .stack {
     position: absolute;
     inset: 0;
     display: flex;
@@ -100,9 +100,9 @@
     pointer-events: none;
     user-select: none;
   }
-  .miejsce { flex: none; }
+  .slot { flex: none; }
 
-  .karta {
+  .card {
     display: grid;
     grid-template-columns: 64px minmax(0, 1fr);
     gap: var(--sp-3);
@@ -114,36 +114,36 @@
     border: 1px solid var(--popup-line);
     border-radius: 8px;
     color: var(--popup-text);
-    animation: wejscie var(--t-in) var(--ease-enter) backwards;
+    animation: card-enter var(--t-in) var(--ease-enter) backwards;
     transition: opacity var(--t-out) var(--ease-exit);
   }
-  .karta.wychodzi { opacity: 0; }
+  .card.leaving { opacity: 0; }
 
-  .tresc {
+  .body {
     display: flex;
     flex-direction: column;
     gap: 2px;
     min-width: 0;
   }
-  .nad {
-    color: var(--kolor);
+  .kicker {
+    color: var(--color);
     letter-spacing: 0.15em;
-    padding-block-start: 0.12em;   /* kreski nad Ó, Ś, Ż w wersalikach Bahnschrift */
+    padding-block-start: 0.12em;   /* accents over Ó, Ś, Ż in Bahnschrift capitals */
   }
-  .tytul {
+  .title {
     font-family: var(--font-num);
     font-size: 1.0625rem;
     font-weight: var(--fw-bold);
     line-height: 1.2;
     padding-block-start: 0.06em;
   }
-  .linia {
+  .line {
     color: var(--popup-text-2);
     font-size: var(--fs-xs);
     line-height: var(--lh-body);
   }
 
-  @keyframes wejscie {
+  @keyframes card-enter {
     from { opacity: 0; transform: translateY(12px); }
     to { opacity: 1; transform: none; }
   }

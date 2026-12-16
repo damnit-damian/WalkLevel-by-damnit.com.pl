@@ -1,5 +1,5 @@
-/* Reset, typografia i animacje wspólne (docs/design.md, rozdz. 4-6).
-   Animacje wyłącznie na transform i opacity. */
+/* Reset, typography and shared animations (docs/design.md, chapters 4-6).
+   Animations use only transform and opacity. */
 
 *,
 *::before,
@@ -17,7 +17,7 @@ html {
 }
 
 body {
-  overflow: hidden;              /* każda strona ma własny kontener przewijania */
+  overflow: hidden;              /* every page has its own scroll container */
   background: var(--bg-window);
   color: var(--text);
   font-family: var(--font-ui);
@@ -60,8 +60,8 @@ h1, h2, h3, h4 {
 
 ul, ol { padding: 0; list-style: none; }
 
-/* Obwódka fokusu tylko przy przechodzeniu Tab / strzałkami (data-keyboard-nav, lib/keyboard-nav.ts),
-   neutralna. Komponenty zmieniają --focus-w / --focus-offset, a własny wariant też tylko pod
+/* Neutral focus ring only when moving with Tab or arrows (data-keyboard-nav, lib/keyboard-nav.ts).
+   Components change --focus-w / --focus-offset, and their own variant also only under
    [data-keyboard-nav] (docs/design.md 8.1). */
 :focus { outline: none; }
 [data-keyboard-nav] :focus-visible {
@@ -71,21 +71,21 @@ ul, ol { padding: 0; list-style: none; }
 
 ::selection { background: color-mix(in srgb, var(--text) 22%, transparent); }
 
-/* Cienki pasek przewijania (CalmScrollBar z 0.5.x) */
+/* Thin scrollbar (CalmScrollBar from 0.5.x) */
 ::-webkit-scrollbar { width: var(--scrollbar-w); height: var(--scrollbar-w); }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--control); border-radius: 4px; }
 
-/* ---------- typografia pomocnicza ---------- */
+/* ---------- helper typography ---------- */
 
-/* Zmieniające się liczby: Bahnschrift, cyfry tabelaryczne */
-.liczba {
+/* Changing numbers: Bahnschrift, tabular digits */
+.num {
   font-family: var(--font-num);
   font-weight: var(--fw-bold);
   font-variant-numeric: tabular-nums;
 }
 
-/* Podpis HUD wersalikami (POZIOM 12, EPICKIE, TU JESTEŚ) */
+/* Uppercase HUD caption (POZIOM 12, EPICKIE, TU JESTEŚ) */
 .hud {
   font-family: var(--font-num);
   font-weight: var(--fw-bold);
@@ -95,25 +95,25 @@ ul, ol { padding: 0; list-style: none; }
   letter-spacing: 0.12em;
 }
 
-/* Jedna linia z wielokropkiem (pełna treść w title) */
-.jedna-linia {
+/* One line with an ellipsis (full text in title) */
+.one-line {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  /* overflow: hidden przycina do wysokości linii (1,25), a ogonki g/y/ę w Segoe UI sięgają niżej -
-     obszar przycinania większy o zapas, układ bez zmian (ujemny margines go oddaje) */
+  /* overflow: hidden clips to the line height (1.25), and the descenders of g/y/ę in Segoe UI reach
+     lower, so the clip area gets some extra room; the layout stays the same (the negative margin gives it back) */
   padding-block: 0.12em;
   margin-block: -0.12em;
 }
 
-.wyciszony { color: var(--text-2); }
+.muted { color: var(--text-2); }
 
-/* Nazwy z danych (pseudonimy, gry, urządzenia) łamią się w dowolnym miejscu */
-.dane { overflow-wrap: anywhere; }
+/* Names from data (nicknames, games, devices) may break anywhere */
+.wrap-anywhere { overflow-wrap: anywhere; }
 
-/* Tylko dla czytnika ekranu */
-.niewidoczne {
+/* Screen readers only */
+.sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -125,29 +125,29 @@ ul, ol { padding: 0; list-style: none; }
   border: 0;
 }
 
-/* ---------- animacje (transform/opacity) ---------- */
+/* ---------- animations (transform/opacity) ---------- */
 
-@keyframes wl-wejscie {
-  from { opacity: 0; transform: translateX(var(--wl-przesun, 8px)); }
+@keyframes wl-enter {
+  from { opacity: 0; transform: translateX(var(--wl-shift, 8px)); }
   to { opacity: 1; transform: none; }
 }
 
-@keyframes wl-wyjscie {
+@keyframes wl-exit {
   from { opacity: 1; }
   to { opacity: 0; }
 }
 
-@keyframes wl-wjazd-w-gore {
+@keyframes wl-rise {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
 
-@keyframes wl-rozwin {
+@keyframes wl-expand {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: none; }
 }
 
-@keyframes wl-puls {
+@keyframes wl-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; }
 }
@@ -162,17 +162,17 @@ ul, ol { padding: 0; list-style: none; }
   }
 }
 
-/* Zmiana motywu: na jedną klatkę bez przejść kolorów - cały ekran przełącza się naraz */
-:root.bez-przejsc *,
-:root.bez-przejsc *::before,
-:root.bez-przejsc *::after {
+/* Theme change: no color transitions for one frame, so the whole screen switches at once */
+:root.no-transitions *,
+:root.no-transitions *::before,
+:root.no-transitions *::after {
   transition: none !important;
 }
 
-/* Podgląd w przeglądarce z ?szer=420: aplikacja w kolumnie o szerokości okna */
-:root.podglad-szer body {
-  width: var(--podglad-szer);
+/* Browser preview with ?width=420: the app in a column as wide as the window */
+:root.preview-width body {
+  width: var(--preview-width);
   margin-inline: auto;
-  transform: translateZ(0);      /* position: fixed liczy się względem tej kolumny */
+  transform: translateZ(0);      /* position: fixed is relative to this column */
   box-shadow: 0 0 0 1px var(--line);
 }

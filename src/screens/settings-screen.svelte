@@ -1,150 +1,152 @@
 <script module lang="ts">
-  const zapamietane: { otwarte?: Record<string, boolean> } = {};
+  const remembered: { open?: Record<string, boolean> } = {};
 </script>
 
 <script lang="ts">
-  // Ekran: Ustawienia (trasa 'settings'), docs/design.md 8.5, 9.3; docs/texts.md 9-18.
-  // Akordeon 8 kategorii: otwierają się niezależnie, kliknięty nagłówek stoi w miejscu (zmienia się
-  // tylko to, co pod nim), bez automatycznego przewijania. Wartości przy nagłówkach liczone na
-  // żywo ze stanu. Otwarte kategorie zostają po powrocie (ekran montowany raz). Bez akcentu.
-  import Strona from '../lib/ui/page.svelte';
-  import NaglowekAkordeonu from '../lib/ui/accordion-header.svelte';
-  import type { NazwaIkony } from '../lib/ui/icon.svelte';
-  import KatOsoby from './settings/people-section.svelte';
-  import KatSterowanie from './settings/control-section.svelte';
-  import KatBieznia from './settings/treadmill-section.svelte';
-  import KatPoziomy from './settings/levels-section.svelte';
-  import KatWyglad from './settings/appearance-section.svelte';
-  import KatJezyk from './settings/language-section.svelte';
-  import KatDane from './settings/data-section.svelte';
-  import KatPomoc from './settings/help-section.svelte';
-  import { t, tl, type Klucz } from '../lib/texts';
+  // Screen: Settings (route 'settings'), docs/design.md 8.5, 9.3; docs/texts.md 9-18.
+  // An accordion of 8 categories: they open independently, the clicked header stays in place
+  // (only what is under it changes), no automatic scrolling. The values next to the headers are
+  // computed live from the state. Open categories stay open after coming back (the screen is
+  // mounted once). No accent.
+  import Page from '../lib/ui/page.svelte';
+  import AccordionHeader from '../lib/ui/accordion-header.svelte';
+  import type { IconName } from '../lib/ui/icon.svelte';
+  import PeopleSection from './settings/people-section.svelte';
+  import ControlSection from './settings/control-section.svelte';
+  import TreadmillSection from './settings/treadmill-section.svelte';
+  import LevelsSection from './settings/levels-section.svelte';
+  import AppearanceSection from './settings/appearance-section.svelte';
+  import LanguageSection from './settings/language-section.svelte';
+  import DataSection from './settings/data-section.svelte';
+  import HelpSection from './settings/help-section.svelte';
+  import { t, tl, type TextKey } from '../lib/texts';
   import { language } from '../lib/i18n.svelte';
-  import { stan, type PropsEkranu } from '../lib/state.svelte';
+  import { core, type ScreenProps } from '../lib/state.svelte';
   import * as api from '../lib/api';
 
-  let { parametry, aktywny }: PropsEkranu = $props();
+  let { params, active }: ScreenProps = $props();
 
-  type Kategoria = 'osoby' | 'sterowanie' | 'bieznia' | 'poziomy' | 'wyglad' | 'jezyk' | 'dane' | 'pomoc';
-  interface OpisKategorii {
-    klucz: Kategoria;
-    ikona: NazwaIkony;
-    nazwa: Klucz;
-    opis: Klucz;
+  type Category = 'people' | 'control' | 'treadmill' | 'levels' | 'appearance' | 'language' | 'data' | 'help';
+  interface CategoryInfo {
+    key: Category;
+    icon: IconName;
+    name: TextKey;
+    about: TextKey;
   }
-  const KATEGORIE: OpisKategorii[] = [
-    { klucz: 'osoby', ikona: 'konto', nazwa: 'settings.category.people.name', opis: 'settings.category.people.about' },
-    { klucz: 'sterowanie', ikona: 'pad', nazwa: 'settings.category.control.name', opis: 'settings.category.control.about' },
-    { klucz: 'bieznia', ikona: 'bieznia', nazwa: 'settings.category.treadmill.name', opis: 'settings.category.treadmill.about' },
-    { klucz: 'poziomy', ikona: 'gwiazda', nazwa: 'settings.category.levels.name', opis: 'settings.category.levels.about' },
-    { klucz: 'wyglad', ikona: 'wyglad', nazwa: 'settings.category.appearance.name', opis: 'settings.category.appearance.about' },
-    { klucz: 'jezyk', ikona: 'jezyk', nazwa: 'language.category.name', opis: 'language.category.about' },
-    { klucz: 'dane', ikona: 'dane', nazwa: 'settings.category.data.name', opis: 'settings.category.data.about' },
-    { klucz: 'pomoc', ikona: 'pomoc', nazwa: 'settings.category.help.name', opis: 'settings.category.help.about' },
+  const CATEGORIES: CategoryInfo[] = [
+    { key: 'people', icon: 'account', name: 'settings.category.people.name', about: 'settings.category.people.about' },
+    { key: 'control', icon: 'pad', name: 'settings.category.control.name', about: 'settings.category.control.about' },
+    { key: 'treadmill', icon: 'treadmill', name: 'settings.category.treadmill.name', about: 'settings.category.treadmill.about' },
+    { key: 'levels', icon: 'star', name: 'settings.category.levels.name', about: 'settings.category.levels.about' },
+    { key: 'appearance', icon: 'appearance', name: 'settings.category.appearance.name', about: 'settings.category.appearance.about' },
+    { key: 'language', icon: 'language', name: 'language.category.name', about: 'language.category.about' },
+    { key: 'data', icon: 'data', name: 'settings.category.data.name', about: 'settings.category.data.about' },
+    { key: 'help', icon: 'help', name: 'settings.category.help.name', about: 'settings.category.help.about' },
   ];
 
   /**
-   * Podgląd w przeglądarce (atrapa, test zrzutów): `?otwarte=osoby,pomoc` albo `?otwarte=wszystkie`;
-   * scenariusze atrapy `ustawienia*` otwierają wszystkie kategorie, `kategoria-<klucz>` tylko jedną
-   * (np. `kategoria-jezyk`). W aplikacji wszystkie zwinięte.
+   * Browser preview (mock core, screenshot test): `?open=people,help` or `?open=all`; the mock
+   * scenarios `settings*` open every category, `category-<key>` only one (e.g.
+   * `category-language`). In the app all are collapsed.
    */
-  function naStart(): Record<Kategoria, boolean> {
-    const wynik = Object.fromEntries(KATEGORIE.map((k) => [k.klucz, false])) as Record<Kategoria, boolean>;
-    if (api.wTauri) return wynik;
+  function initial(): Record<Category, boolean> {
+    const result = Object.fromEntries(CATEGORIES.map((k) => [k.key, false])) as Record<Category, boolean>;
+    if (api.inTauri) return result;
     const p = new URLSearchParams(location.search);
-    const scenariusz = p.get('stan') ?? '';
-    const lista =
-      p.get('otwarte') ??
-      (scenariusz.startsWith('ustawienia') ? 'wszystkie' : scenariusz.startsWith('kategoria-') ? scenariusz.slice(10) : '');
-    for (const k of KATEGORIE) wynik[k.klucz] = lista === 'wszystkie' || lista.split(',').includes(k.klucz);
-    return wynik;
+    const scenario = p.get('scenario') ?? '';
+    const list =
+      p.get('open') ??
+      (scenario.startsWith('settings') ? 'all' : scenario.startsWith('category-') ? scenario.slice(9) : '');
+    for (const k of CATEGORIES) result[k.key] = list === 'all' || list.split(',').includes(k.key);
+    return result;
   }
-  // otwarte kategorie przetrwają przebudowę widoków po zmianie języka (App.svelte {#key})
-  const otwarte = $state<Record<Kategoria, boolean>>(zapamietane.otwarte ?? naStart());
+  // open categories survive the views being rebuilt after a language change (App.svelte {#key})
+  const open = $state<Record<Category, boolean>>(remembered.open ?? initial());
   $effect(() => {
-    zapamietane.otwarte = { ...otwarte };
+    remembered.open = { ...open };
   });
-  // Wejście z odnośnika („Zarządzaj profilami gier”, klawisz włączania na ekranie głównym) rozwija
-  // wskazaną kategorię; pozostałe zostają, jak były.
+  // Coming from a link ("Manage game profiles", the toggle key on the main screen) expands the
+  // given category; the others stay as they were.
   $effect(() => {
-    if (aktywny && parametry.kategoria) otwarte[parametry.kategoria] = true;
+    if (active && params.category) open[params.category] = true;
   });
 
-  const osoba = $derived(stan.people.people.find((o) => o.id === stan.people.activePersonId));
-  const profil = $derived(osoba?.profiles.find((p) => p.id === stan.people.activeProfileId));
-  const motyw = $derived.by(() => {
-    const [system, jasny, ciemny] = tl('settings.value.theme');
-    return { system, light: jasny, dark: ciemny }[stan.settings.theme];
+  const person = $derived(core.people.people.find((o) => o.id === core.people.activePersonId));
+  const profile = $derived(person?.profiles.find((p) => p.id === core.people.activeProfileId));
+  const theme = $derived.by(() => {
+    const [system, light, dark] = tl('settings.value.theme');
+    return { system, light, dark }[core.settings.theme];
   });
-  const bieznia = $derived(
-    stan.settings.simulator
+  const treadmill = $derived(
+    core.settings.simulator
       ? t('settings.value.treadmill-simulator')
-      : !stan.device.remembered
+      : !core.device.remembered
         ? t('settings.value.treadmill-none')
         : t('settings.value.treadmill', {
-            model: stan.device.device?.model || stan.device.label.split('\n')[0] || stan.settings.deviceName,
+            model: core.device.device?.model || core.device.label.split('\n')[0] || core.settings.deviceName,
           }),
   );
-  // Ktoś, kto przez pomyłkę wybrał nieznany sobie język, znajdzie kategorię po angielskim słowie:
-  // dopisek dokłada kod, nie tłumaczenie, więc nie zgubi go żaden pakiet (docs/i18n.md).
-  const tytulJezyka = $derived.by(() => {
-    const nazwa = t('language.category.name');
-    return language.code.split('-')[0] === 'en' || nazwa === 'Language' ? nazwa : `${nazwa} · Language`;
+  // Someone who picked an unfamiliar language by mistake finds the category by the English word:
+  // the suffix adds the code, not a translation, so no language pack can lose it (docs/i18n.md).
+  const languageTitle = $derived.by(() => {
+    const name = t('language.category.name');
+    return language.code.split('-')[0] === 'en' || name === 'Language' ? name : `${name} · Language`;
   });
-  // wybrany język w opisie, nie w wartości: opis widać też poniżej 440 px, wartość tam znika
-  const jezyk = $derived(stan.language.languages.find((l) => l.code === stan.language.chosen)?.name ?? stan.language.chosen);
-  const wartosci = $derived<Record<Kategoria, string | undefined>>({
-    osoby: !osoba
+  // the chosen language goes in the description, not the value: the description is shown below
+  // 440 px too, the value disappears there
+  const chosenLanguage = $derived(core.language.languages.find((l) => l.code === core.language.chosen)?.name ?? core.language.chosen);
+  const values = $derived<Record<Category, string | undefined>>({
+    people: !person
       ? undefined
-      : stan.account.loggedIn && stan.account.name
-        ? t('settings.value.people', { osoba: osoba.name, pseudonim: stan.account.name })
-        : osoba.name,
-    sterowanie: t('settings.value.control', {
-      profil: profil?.name ?? '',
-      tryb: stan.statics.modeNames[stan.settings.direction],
-      klawisz_wlaczania: stan.settings.toggleKey.label,
+      : core.account.loggedIn && core.account.name
+        ? t('settings.value.people', { osoba: person.name, pseudonim: core.account.name })
+        : person.name,
+    control: t('settings.value.control', {
+      profil: profile?.name ?? '',
+      tryb: core.statics.modeNames[core.settings.direction],
+      klawisz_wlaczania: core.settings.toggleKey.label,
     }),
-    bieznia,
-    poziomy: t(stan.settings.achievementPopups ? 'settings.value.levels-on' : 'settings.value.levels-off'),
-    wyglad: motyw,
-    jezyk: undefined,
-    dane: undefined,
-    pomoc: t('settings.value.help', { wersja: stan.app.version }),
+    treadmill,
+    levels: t(core.settings.achievementPopups ? 'settings.value.levels-on' : 'settings.value.levels-off'),
+    appearance: theme,
+    language: undefined,
+    data: undefined,
+    help: t('settings.value.help', { wersja: core.app.version }),
   });
 </script>
 
-<Strona tytul={t('settings.title')}>
-  <div class="kategorie">
-    {#each KATEGORIE as k (k.klucz)}
-      <NaglowekAkordeonu
-        ikona={k.ikona}
-        tytul={k.klucz === 'jezyk' ? tytulJezyka : t(k.nazwa)}
-        opis={k.klucz === 'jezyk' ? t(k.opis, { jezyk }) : t(k.opis)}
-        wartosc={wartosci[k.klucz]}
-        bind:otwarty={otwarte[k.klucz]}
+<Page title={t('settings.title')}>
+  <div class="categories">
+    {#each CATEGORIES as k (k.key)}
+      <AccordionHeader
+        icon={k.icon}
+        title={k.key === 'language' ? languageTitle : t(k.name)}
+        description={k.key === 'language' ? t(k.about, { jezyk: chosenLanguage }) : t(k.about)}
+        value={values[k.key]}
+        bind:open={open[k.key]}
       >
-        {#if k.klucz === 'osoby'}
-          <KatOsoby />
-        {:else if k.klucz === 'sterowanie'}
-          <KatSterowanie />
-        {:else if k.klucz === 'bieznia'}
-          <KatBieznia />
-        {:else if k.klucz === 'poziomy'}
-          <KatPoziomy />
-        {:else if k.klucz === 'wyglad'}
-          <KatWyglad />
-        {:else if k.klucz === 'jezyk'}
-          <KatJezyk />
-        {:else if k.klucz === 'dane'}
-          <KatDane />
+        {#if k.key === 'people'}
+          <PeopleSection />
+        {:else if k.key === 'control'}
+          <ControlSection />
+        {:else if k.key === 'treadmill'}
+          <TreadmillSection />
+        {:else if k.key === 'levels'}
+          <LevelsSection />
+        {:else if k.key === 'appearance'}
+          <AppearanceSection />
+        {:else if k.key === 'language'}
+          <LanguageSection />
+        {:else if k.key === 'data'}
+          <DataSection />
         {:else}
-          <KatPomoc />
+          <HelpSection />
         {/if}
-      </NaglowekAkordeonu>
+      </AccordionHeader>
     {/each}
   </div>
-</Strona>
+</Page>
 
 <style>
-  .kategorie { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+  .categories { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
 </style>

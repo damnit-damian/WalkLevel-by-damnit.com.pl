@@ -1,32 +1,33 @@
 <script lang="ts">
-  // Ikona profilu gry (IconRef): obrazek z gry albo znak Segoe Fluent na kolorze profilu (dane).
+  // Game profile icon (IconRef): an image from the game or a Segoe Fluent glyph on the profile
+  // color (a data color).
   import type { IconRef } from '../../lib/contract';
-  import Ikona from '../../lib/ui/icon.svelte';
-  import { stan } from '../../lib/state.svelte';
-  import { probka } from '../../lib/theme';
+  import Icon from '../../lib/ui/icon.svelte';
+  import { core } from '../../lib/state.svelte';
+  import { swatch } from '../../lib/theme';
 
   interface Props {
-    ikona: IconRef;
-    rozmiar?: number;
+    icon: IconRef;
+    size?: number;
   }
-  let { ikona, rozmiar = 38 }: Props = $props();
+  let { icon, size = 38 }: Props = $props();
 </script>
 
-{#if ikona.url}
-  <img class="ikona" src={ikona.url} alt="" width={rozmiar} height={rozmiar} />
+{#if icon.url}
+  <img class="profile-icon" src={icon.url} alt="" width={size} height={size} />
 {:else}
   <span
-    class="ikona znak"
+    class="profile-icon glyph"
     aria-hidden="true"
-    style:width="{rozmiar}px"
-    style:height="{rozmiar}px"
-    style:background={probka(ikona.color, stan.statics.palette)}
+    style:width="{size}px"
+    style:height="{size}px"
+    style:background={swatch(icon.color, core.statics.palette)}
   >
-    <Ikona znak={ikona.glyph ?? stan.statics.defaultGlyph} rozmiar={Math.round(rozmiar * 0.5)} />
+    <Icon glyph={icon.glyph ?? core.statics.defaultGlyph} size={Math.round(size * 0.5)} />
   </span>
 {/if}
 
 <style>
-  .ikona { flex: none; border-radius: var(--r-md); object-fit: contain; }
-  .znak { display: grid; place-items: center; color: var(--on-rarity); }
+  .profile-icon { flex: none; border-radius: var(--r-md); object-fit: contain; }
+  .glyph { display: grid; place-items: center; color: var(--on-rarity); }
 </style>

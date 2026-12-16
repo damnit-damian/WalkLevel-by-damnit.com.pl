@@ -1,25 +1,25 @@
-// Daty i godziny sesji (czas lokalny komputera): „Dziś”/„Wczoraj”/„24.11”, „18:20”, „26.11.2026”.
+// Session dates and times (the computer's local time): "Today"/"Yesterday"/"24.11", "18:20", "26.11.2026".
 import { t } from '../../lib/texts';
-import { data as formatDaty } from '../../lib/format';
+import { formatDate } from '../../lib/format';
 
-/** Początek dnia lokalnego (ms). */
-const poczatekDnia = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+/** Start of the local day (ms). */
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
-/** „Dziś”, „Wczoraj” albo „24.11” dla chwili `utcS` (sekundy UTC). */
-export function dzien(utcS: number, teraz = new Date()): string {
+/** "Today", "Yesterday" or "24.11" for the moment `utcS` (UTC seconds). */
+export function dayLabel(utcS: number, now = new Date()): string {
   const d = new Date(utcS * 1000);
-  const roznica = Math.round((poczatekDnia(teraz) - poczatekDnia(d)) / 86_400_000);
-  if (roznica === 0) return t('history.sessions.today');
-  if (roznica === 1) return t('history.sessions.yesterday');
-  return formatDaty(d, 'dzien');
+  const days = Math.round((startOfDay(now) - startOfDay(d)) / 86_400_000);
+  if (days === 0) return t('history.sessions.today');
+  if (days === 1) return t('history.sessions.yesterday');
+  return formatDate(d, 'day');
 }
 
-/** „18:20”. */
-export function godzina(utcS: number): string {
-  return formatDaty(new Date(utcS * 1000), 'godzina');
+/** "18:20". */
+export function clockTime(utcS: number): string {
+  return formatDate(new Date(utcS * 1000), 'time');
 }
 
-/** „26.11.2026”. */
-export function data(utcS: number): string {
-  return formatDaty(new Date(utcS * 1000));
+/** "26.11.2026". */
+export function fullDate(utcS: number): string {
+  return formatDate(new Date(utcS * 1000));
 }

@@ -1,189 +1,190 @@
 <script lang="ts">
-  // Ekran: Historia kroków (trasa 'history'), docs/design.md 8.15 i 9.6, docs/texts.md 20.
-  // Zakres i „czyja” zostają w ekranie (montowany raz). Dane z history_query - pobierane przy
-  // wejściu i ponownie, gdy zmieni się history.stamp albo zapytanie; do czasu odpowiedzi zostaje
-  // poprzedni widok (bez migania i bez zmiany wysokości). Akcentu brak: słupki w kolorach profili.
-  import Strona from '../lib/ui/page.svelte';
-  import Karta from '../lib/ui/card.svelte';
-  import Segmentowy from '../lib/ui/segmented-control.svelte';
-  import SiatkaKafelkow from '../lib/ui/tile-grid.svelte';
-  import KafelekStatystyki from '../lib/ui/stat-tile.svelte';
-  import WykresKrokow from './history/steps-chart.svelte';
-  import WierszSesji from './history/session-row.svelte';
-  import IkonaProfilu from './history/profile-icon.svelte';
-  import { czas, t, tl } from '../lib/texts';
-  import { liczba, zJednostka } from '../lib/format';
-  import { stan, idz, wykonaj, type PropsEkranu } from '../lib/state.svelte';
+  // Screen: step History (route 'history'), docs/design.md 8.15 and 9.6, docs/texts.md 20.
+  // The range and "whose" stay in the screen (mounted once). Data from history_query, fetched on
+  // entry and again when history.stamp or the query changes; until the reply the previous view
+  // stays (no flicker, no height change). No accent: the bars use the profile colors.
+  import Page from '../lib/ui/page.svelte';
+  import Card from '../lib/ui/card.svelte';
+  import SegmentedControl from '../lib/ui/segmented-control.svelte';
+  import TileGrid from '../lib/ui/tile-grid.svelte';
+  import StatTile from '../lib/ui/stat-tile.svelte';
+  import StepsChart from './history/steps-chart.svelte';
+  import SessionRow from './history/session-row.svelte';
+  import ProfileIcon from './history/profile-icon.svelte';
+  import { duration, t, tl } from '../lib/texts';
+  import { num, withUnit } from '../lib/format';
+  import { core, go, attempt, type ScreenProps } from '../lib/state.svelte';
   import * as api from '../lib/api';
   import type * as K from '../lib/contract';
 
-  let { aktywny }: PropsEkranu = $props();
+  let { active }: ScreenProps = $props();
 
-  let zakres = $state<K.HistoryRange>('week'); // jak w 0.5.x
-  let czyja = $state<K.HistoryScope>('me');
-  let widok = $state.raw<K.HistoryView | null>(null);
-  let teraz = $state.raw(new Date());
+  let range = $state<K.HistoryRange>('week'); // as in 0.5.x
+  let whose = $state<K.HistoryScope>('me');
+  let view = $state.raw<K.HistoryView | null>(null);
+  let now = $state.raw(new Date());
 
-  const osoba = $derived(stan.people.people.find((o) => o.id === stan.people.activePersonId));
-  const wiele = $derived(stan.people.people.length > 1);
-  const dostepna = $derived(stan.people.ready && stan.history.available);
+  const person = $derived(core.people.people.find((o) => o.id === core.people.activePersonId));
+  const several = $derived(core.people.people.length > 1);
+  const available = $derived(core.people.ready && core.history.available);
 
-  let numer = 0;
+  let requestNo = 0;
   $effect(() => {
-    if (!aktywny || !dostepna) return;
-    const zapytanie: K.HistoryQuery = { scope: czyja, range: zakres };
-    void stan.history.stamp;
-    const moj = ++numer;
-    wykonaj(api.historyQuery(zapytanie)).then((v) => {
-      if (!v || moj !== numer) return;
-      widok = v;
-      teraz = new Date();
+    if (!active || !available) return;
+    const query: K.HistoryQuery = { scope: whose, range };
+    void core.history.stamp;
+    const mine = ++requestNo;
+    attempt(api.historyQuery(query)).then((v) => {
+      if (!v || mine !== requestNo) return;
+      view = v;
+      now = new Date();
     });
   });
 
-  const wszyscy = $derived(widok?.everyone ?? false);
-  const podpis = $derived(wiele ? (czyja === 'all' ? t('history.whose.everyone') : (osoba?.name ?? '')) : '');
-  const sumy = $derived(widok?.totals ?? null);
-  /** Tytuł wykresu z pokazanych danych (nie z wybranego zakresu - do odpowiedzi zostaje stary wykres). */
-  const godzinowy = $derived(widok ? widok.chart.hourly : zakres === 'day');
+  const everyone = $derived(view?.everyone ?? false);
+  const subtitle = $derived(several ? (whose === 'all' ? t('history.whose.everyone') : (person?.name ?? '')) : '');
+  const totals = $derived(view?.totals ?? null);
+  /** Chart title from the data shown (not from the chosen range: the old chart stays until the reply). */
+  const hourly = $derived(view ? view.chart.hourly : range === 'day');
 
-  const ZAKRESY: Array<{ wartosc: K.HistoryRange; napis: string }> = [
-    { wartosc: 'day', napis: t('history.range.today') },
-    { wartosc: 'week', napis: t('history.range.7') },
-    { wartosc: 'month', napis: t('history.range.30') },
-    { wartosc: 'all', napis: t('history.range.all') },
+  const RANGES: Array<{ value: K.HistoryRange; label: string }> = [
+    { value: 'day', label: t('history.range.today') },
+    { value: 'week', label: t('history.range.7') },
+    { value: 'month', label: t('history.range.30') },
+    { value: 'all', label: t('history.range.all') },
   ];
-  const CZYJA: Array<{ wartosc: K.HistoryScope; napis: string }> = [
-    { wartosc: 'me', napis: t('history.whose.mine') },
-    { wartosc: 'all', napis: t('history.whose.everyone') },
+  const WHOSE: Array<{ value: K.HistoryScope; label: string }> = [
+    { value: 'me', label: t('history.whose.mine') },
+    { value: 'all', label: t('history.whose.everyone') },
   ];
 
-  /** Osoba grupy (podział na osoby) - kolor awatara z kontraktu, nazwa z grupy. */
-  const osobaGrupy = (g: K.HistoryGroup) => (g.avatarColor ? { name: g.name, color: g.avatarColor } : null);
+  /** Person of a group (breakdown by people): avatar color from the contract, name from the group. */
+  const groupPerson = (g: K.HistoryGroup) => (g.avatarColor ? { name: g.name, color: g.avatarColor } : null);
 
-  function ukryjOnline(s: K.SessionRow, ukryta: boolean) {
-    wykonaj(api.historySessionHideOnline(s.id, ukryta));
+  function hideOnline(s: K.SessionRow, hidden: boolean) {
+    attempt(api.historySessionHideOnline(s.id, hidden));
   }
 </script>
 
-<Strona tytul={t('history.title')} {podpis}>
-  {#if !stan.people.ready}
+<Page title={t('history.title')} {subtitle}>
+  {#if !core.people.ready}
     <p class="info">{t('history.no-person')}</p>
-  {:else if !stan.history.available}
+  {:else if !core.history.available}
     <p class="info">{t('history.unavailable')}</p>
   {:else}
-    <div class="wybor">
-      {#if wiele}
-        <Segmentowy etykieta={t('history.whose')} opcje={CZYJA} bind:wartosc={czyja} />
+    <div class="pickers">
+      {#if several}
+        <SegmentedControl label={t('history.whose')} options={WHOSE} bind:value={whose} />
       {/if}
-      <Segmentowy etykieta={t('history.range')} opcje={ZAKRESY} bind:wartosc={zakres} />
+      <SegmentedControl label={t('history.range')} options={RANGES} bind:value={range} />
     </div>
 
-    <SiatkaKafelkow>
-      <KafelekStatystyki tytul={t('history.totals.steps')} wartosc={sumy ? liczba(sumy.steps) : null} />
-      <KafelekStatystyki tytul={t('history.totals.distance')} wartosc={sumy ? zJednostka(sumy.distanceKm, 'km', 2) : null} />
-      <KafelekStatystyki tytul={t('history.totals.time')} wartosc={sumy ? czas(sumy.activeS) : null} />
-      <KafelekStatystyki tytul={t('history.totals.average')} wartosc={sumy ? zJednostka(sumy.avgKmh, 'km/h', 1) : null} />
-    </SiatkaKafelkow>
+    <TileGrid>
+      <StatTile title={t('history.totals.steps')} value={totals ? num(totals.steps) : null} />
+      <StatTile title={t('history.totals.distance')} value={totals ? withUnit(totals.distanceKm, 'km', 2) : null} />
+      <StatTile title={t('history.totals.time')} value={totals ? duration(totals.activeS) : null} />
+      <StatTile title={t('history.totals.average')} value={totals ? withUnit(totals.avgKmh, 'km/h', 1) : null} />
+    </TileGrid>
 
-    <Karta tytul={t(godzinowy ? 'history.chart.day' : 'history.chart.days')}>
-      {#if widok}
-        <WykresKrokow wykres={widok.chart} {teraz} />
+    <Card title={t(hourly ? 'history.chart.day' : 'history.chart.days')}>
+      {#if view}
+        <StepsChart chart={view.chart} {now} />
       {:else}
-        <div class="miejsce-wykresu"></div>
+        <div class="chart-placeholder"></div>
       {/if}
-    </Karta>
+    </Card>
 
-    {#if widok?.groups.length}
-      <Karta tytul={t(widok.groupKey === 'person' ? 'history.breakdown.people' : 'history.breakdown.profiles')}>
-        <ul class="grupy">
-          {#each widok.groups as g (g.name)}
-            {@const [kroki, reszta] = tl('history.breakdown.row', {
+    {#if view?.groups.length}
+      <Card title={t(view.groupKey === 'person' ? 'history.breakdown.people' : 'history.breakdown.profiles')}>
+        <ul class="groups">
+          {#each view.groups as g (g.name)}
+            {@const [steps, rest] = tl('history.breakdown.row', {
               kroki: g.totals.steps,
-              km: liczba(g.totals.distanceKm, 1),
-              czas: czas(g.totals.activeS),
+              km: num(g.totals.distanceKm, 1),
+              czas: duration(g.totals.activeS),
               procent: Math.round(g.share * 100),
             })}
-            <li class="grupa">
-              <IkonaProfilu ikona={g.icon} osoba={osobaGrupy(g)} rozmiar={36} />
-              <div class="grupa-tekst">
-                <div class="grupa-gora">
-                  <span class="grupa-nazwa jedna-linia dane" title={g.name}>{g.name}</span>
-                  <span class="grupa-kroki liczby">{kroki}</span>
+            <li class="group">
+              <ProfileIcon icon={g.icon} person={groupPerson(g)} size={36} />
+              <div class="group-text">
+                <div class="group-top">
+                  <span class="group-name one-line wrap-anywhere" title={g.name}>{g.name}</span>
+                  <span class="group-steps digits">{steps}</span>
                 </div>
-                <span class="udzial" aria-hidden="true">
-                  <span class="udzial-pasek" style:background={g.color} style:transform="scaleX({Math.min(1, Math.max(0, g.share))})"></span>
+                <span class="share" aria-hidden="true">
+                  <span class="share-bar" style:background={g.color} style:transform="scaleX({Math.min(1, Math.max(0, g.share))})"></span>
                 </span>
-                <span class="grupa-opis">{reszta}</span>
+                <span class="group-description">{rest}</span>
               </div>
             </li>
           {/each}
         </ul>
-      </Karta>
+      </Card>
     {/if}
 
-    <!-- „Jeszcze nie ma sesji” tylko dla zakresu Wszystko - w krótszym zakresie starsze sesje mogą
-         być (np. Dziś bez sesji po wczorajszym spacerze), a pusty okres opisuje już wykres -->
-    {#if widok && (widok.recent.length || widok.query.range === 'all')}
-      <Karta tytul={t('history.sessions.title')}>
-        {#if widok.recent.length}
-          <ul class="sesje">
-            {#each widok.recent as s (s.id)}
-              <WierszSesji
-                sesja={widok.online ? s : { ...s, online: null }}
-                {wszyscy}
-                {teraz}
-                onotworz={() => idz('session', { sessionId: s.id })}
-                onoko={(ukryta) => ukryjOnline(s, ukryta)}
+    <!-- "No sessions yet" only for the All range: a shorter range may have older sessions before
+         it (e.g. Today without a session after yesterday's walk), and the chart already describes
+         an empty period -->
+    {#if view && (view.recent.length || view.query.range === 'all')}
+      <Card title={t('history.sessions.title')}>
+        {#if view.recent.length}
+          <ul class="sessions">
+            {#each view.recent as s (s.id)}
+              <SessionRow
+                session={view.online ? s : { ...s, online: null }}
+                {everyone}
+                {now}
+                onopen={() => go('session', { sessionId: s.id })}
+                oneye={(hidden) => hideOnline(s, hidden)}
               />
             {/each}
           </ul>
         {:else}
-          <p class="wyciszony opis-karty">{t('history.sessions.empty')}</p>
+          <p class="muted card-text">{t('history.sessions.empty')}</p>
         {/if}
-      </Karta>
+      </Card>
     {/if}
   {/if}
-</Strona>
+</Page>
 
 <style>
   .info { color: var(--text-2); font-size: var(--fs-md); }
-  .wybor { display: flex; flex-direction: column; gap: var(--sp-2); }
-  .miejsce-wykresu { height: 190px; }
-  .opis-karty { font-size: var(--fs-md); }
+  .pickers { display: flex; flex-direction: column; gap: var(--sp-2); }
+  .chart-placeholder { height: 190px; }
+  .card-text { font-size: var(--fs-md); }
 
-  .grupy { display: flex; flex-direction: column; gap: var(--sp-3); }
-  .grupa {
+  .groups { display: flex; flex-direction: column; gap: var(--sp-3); }
+  .group {
     display: grid;
     grid-template-columns: 36px minmax(0, 1fr);
     gap: var(--sp-3);
     align-items: center;
   }
-  .grupa-tekst { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .grupa-gora { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
-  .grupa-nazwa { flex: 1; font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
-  .grupa-kroki {
+  .group-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .group-top { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
+  .group-name { flex: 1; font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
+  .group-steps {
     flex: none;
     font-size: var(--fs-md);
     color: var(--text);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .udzial {
+  .share {
     display: block;
     height: 6px;
     overflow: hidden;
     border-radius: var(--r-xs);
     background: var(--surface-2);
   }
-  .udzial-pasek {
+  .share-bar {
     display: block;
     height: 100%;
     border-radius: var(--r-xs);
     transform-origin: left;
     transition: transform var(--t-gauge) var(--ease-enter);
   }
-  .grupa-opis { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
+  .group-description { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
 
-  .sesje { display: flex; flex-direction: column; }
+  .sessions { display: flex; flex-direction: column; }
 </style>

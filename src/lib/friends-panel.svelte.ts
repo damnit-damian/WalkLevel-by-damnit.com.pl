@@ -1,132 +1,134 @@
-// Układ panelu znajomych w oknie (docs/design.md 8.16) i przejście przy zwijaniu, rozwijaniu,
-// włączaniu i wyłączaniu panelu. Okno zmienia szerokość (window.rs), a WebView2 dogania nowy
-// rozmiar o kilka klatek - bez przejścia główna kolumna drgała, a w miejscu panelu prześwitywał
-// pulpit. Dlatego na czas przejścia szerokość głównej kolumny jest zamrożona w pikselach, a
-// panel bierze resztę okna:
-// - zwijanie / wyłączanie: najpierw w środku pasek (albo puste tło), po klatce okno się zwęża;
-// - rozwijanie / włączanie: najpierw okno się poszerza (nowe miejsce w kolorze panelu), po
-//   zdarzeniu resize (albo po czasie, gdy okno się nie zmienia, np. zmaksymalizowane) pełny panel.
-// W aplikacji (0.6.3): miejsce panelu ma zawsze 288 px i zawsze jest w nim pełny panel; zwinięty
-// to pasek nałożony na jego brzeg od strony kolumny, a WebView wysunięty o 224 px poza okno od
-// strony panelu (window.rs `hidden`). Zwijanie i rozwijanie zmienia tylko okno - WebView nie
-// zmienia rozmiaru ani miejsca, szerokość strony i miejsce głównej kolumny zostają (WebView2 przy
-// zmianie rozmiaru pokazywał klatkę samego tła albo pustego panelu). Kolejność: zwijanie -
-// najpierw pasek nałożony, po klatce okno; rozwijanie - najpierw okno, pasek znika po zdarzeniu
-// `wl:panel-window`. W klatce „pomiędzy” widać pełny panel z paskiem na brzegu, nigdy pustki.
-// Podgląd w przeglądarce (bez Tauri) - układ z przejściem z zamrożoną kolumną jak wyżej.
+// Layout of the friends panel in the window (docs/design.md 8.16) and the transition when the
+// panel is collapsed, expanded, turned on or off. The window changes width (window.rs) and
+// WebView2 catches up with the new size a few frames later: without a transition the main column
+// shook and the desktop showed through where the panel was. So during the transition the main
+// column width is frozen in pixels and the panel takes the rest of the window:
+// - collapsing / turning off: first the strip (or an empty background) inside, a frame later the
+//   window narrows;
+// - expanding / turning on: first the window widens (the new space in the panel color), after the
+//   resize event (or after a timeout when the window does not change, e.g. maximized) the full panel.
+// In the app (0.6.3) the panel place is always 288 px with the full panel in it; collapsed is a
+// strip laid over its edge on the column side, and the WebView is pushed 224 px out of the window
+// on the panel side (window.rs `hidden`). Collapsing and expanding change only the window: the
+// WebView keeps its size and place, so the page width and the main column stay put (on a resize
+// WebView2 showed a frame of bare background or an empty panel). Order: collapsing - the strip
+// first, the window a frame later; expanding - the window first, the strip goes away after the
+// `wl:panel-window` event. The frame in between shows the full panel with the strip on its edge,
+// never an empty space.
+// Browser preview (without Tauri): the layout with the frozen-column transition described above.
 import * as api from './api';
-import { stan, ui, wykonaj } from './state.svelte';
+import { core, ui, attempt } from './state.svelte';
 import type { SettingKey, Settings } from './contract';
 
-export type TrybPanelu = 'pelny' | 'waski' | 'wylaczony';
-export const PANEL_PELNY = 288;
-export const PANEL_WASKI = 64;
-const KOLUMNA_MIN = 420;
-/** Okno nie zmieniło rozmiaru (zmaksymalizowane, przyciągnięte) - koniec przejścia po tym czasie. */
-const PRZEJSCIE_MAX_MS = 500;
+export type PanelMode = 'full' | 'narrow' | 'off';
+export const PANEL_FULL = 288;
+export const PANEL_NARROW = 64;
+const COLUMN_MIN = 420;
+/** The window did not change size (maximized, snapped): the transition ends after this time. */
+const TRANSITION_MAX_MS = 500;
 
-export const szerokoscPanelu = (tryb: TrybPanelu) => (tryb === 'pelny' ? PANEL_PELNY : tryb === 'waski' ? PANEL_WASKI : 0);
+export const panelWidth = (mode: PanelMode) => (mode === 'full' ? PANEL_FULL : mode === 'narrow' ? PANEL_NARROW : 0);
 
-/** Panel w aplikacji (nie w podglądzie): pełny panel pod spodem, pasek nakładany. */
-const wAplikacji = (s: Settings) => api.wTauri && s.friendsPanel && stan.account.enabled;
+/** Panel in the app (not in the preview): the full panel underneath, the strip laid over it. */
+const inApp = (s: Settings) => api.inTauri && s.friendsPanel && core.account.enabled;
 
-class UkladPanelu {
-  szerOkna = $state(typeof window === 'undefined' ? 1200 : window.innerWidth);
-  /** W trakcie przejścia: szerokość głównej kolumny (px) i to, co panel pokazuje. */
-  kolumna = $state<number | null>(null);
-  pokaz = $state<TrybPanelu>('wylaczony');
-  /** Szerokość okna, której czekamy (koniec przejścia). */
-  cel = 0;
+class PanelLayout {
+  windowWidth = $state(typeof window === 'undefined' ? 1200 : window.innerWidth);
+  /** During a transition: width of the main column (px) and what the panel shows. */
+  column = $state<number | null>(null);
+  shown = $state<PanelMode>('off');
+  /** Window width we wait for (end of the transition). */
+  target = 0;
 
-  /** Okno ma WebView wysunięty poza okno (zdarzenie z rdzenia; null - przed pierwszym). */
-  oknoWysuniete = $state<boolean | null>(null);
-  /** Zwijanie: pasek nałożony, zanim okno się zwęzi. */
-  przedZwinieciem = $state(false);
-  /** Panel w aplikacji: stałe miejsce 288 px, pod spodem pełny panel. */
-  staly = $derived(ui.gotowy && ui.trasa !== 'wizard' && wAplikacji(stan.settings));
-  /** Pasek nałożony na brzeg pełnego panelu od strony kolumny (zwinięty albo zwijany). */
-  nakladka = $derived(
-    this.staly && (this.przedZwinieciem || (this.oknoWysuniete ?? stan.settings.friendsPanelCollapsed)),
+  /** The WebView is pushed out of the window (event from the core; null before the first one). */
+  windowShifted = $state<boolean | null>(null);
+  /** Collapsing: the strip is laid over before the window narrows. */
+  collapsing = $state(false);
+  /** Panel in the app: a fixed 288 px place with the full panel underneath. */
+  fixed = $derived(ui.ready && ui.route !== 'wizard' && inApp(core.settings));
+  /** Strip laid over the edge of the full panel on the column side (collapsed or collapsing). */
+  overlay = $derived(
+    this.fixed && (this.collapsing || (this.windowShifted ?? core.settings.friendsPanelCollapsed)),
   );
-  /** Część strony wysunięta poza okno od strony panelu (px): 224, gdy okno jest zwinięte. */
-  ukryte = $derived(this.staly && (this.oknoWysuniete ?? stan.settings.friendsPanelCollapsed) ? PANEL_PELNY - PANEL_WASKI : 0);
-  /** Tryb z ustawień i szerokości okna: gdy za wąsko - pasek, a przy 420 px bez panelu. */
-  tryb = $derived.by((): TrybPanelu => {
-    if (!ui.gotowy || !stan.settings.friendsPanel || !stan.account.enabled || ui.trasa === 'wizard') return 'wylaczony';
-    const chce = stan.settings.friendsPanelCollapsed ? 'waski' : 'pelny';
-    const widac = this.szerOkna - this.ukryte;
-    if (chce === 'pelny' && widac >= KOLUMNA_MIN + PANEL_PELNY) return 'pelny';
-    return widac >= KOLUMNA_MIN + PANEL_WASKI ? 'waski' : 'wylaczony';
+  /** Part of the page pushed out of the window on the panel side (px): 224 when collapsed. */
+  hidden = $derived(this.fixed && (this.windowShifted ?? core.settings.friendsPanelCollapsed) ? PANEL_FULL - PANEL_NARROW : 0);
+  /** Mode from the settings and the window width: too narrow - the strip, and at 420 px no panel. */
+  mode = $derived.by((): PanelMode => {
+    if (!ui.ready || !core.settings.friendsPanel || !core.account.enabled || ui.route === 'wizard') return 'off';
+    const wants = core.settings.friendsPanelCollapsed ? 'narrow' : 'full';
+    const visible = this.windowWidth - this.hidden;
+    if (wants === 'full' && visible >= COLUMN_MIN + PANEL_FULL) return 'full';
+    return visible >= COLUMN_MIN + PANEL_NARROW ? 'narrow' : 'off';
   });
-  /** Co rysować teraz: w przejściu `pokaz`, inaczej `tryb`. */
-  widoczny = $derived(this.kolumna === null ? this.tryb : this.pokaz);
-  strona = $derived<'left' | 'right'>(ui.gotowy && stan.settings.friendsPanelSide === 'left' ? 'left' : 'right');
-  /** Szerokość miejsca panelu w stronie (w aplikacji zawsze 288 - z ukrytą częścią). */
-  slot = $derived(this.staly ? PANEL_PELNY : szerokoscPanelu(this.widoczny));
+  /** What to draw now: `shown` during a transition, `mode` otherwise. */
+  visible = $derived(this.column === null ? this.mode : this.shown);
+  side = $derived<'left' | 'right'>(ui.ready && core.settings.friendsPanelSide === 'left' ? 'left' : 'right');
+  /** Width of the panel place in the page (in the app always 288, the hidden part included). */
+  slot = $derived(this.fixed ? PANEL_FULL : panelWidth(this.visible));
 }
-export const panel = new UkladPanelu();
+export const panel = new PanelLayout();
 
-let zegar: ReturnType<typeof setTimeout> | undefined;
+let timer: ReturnType<typeof setTimeout> | undefined;
 
-function koniec() {
-  clearTimeout(zegar);
-  panel.kolumna = null;
+function finish() {
+  clearTimeout(timer);
+  panel.column = null;
 }
 
-/** Nasłuch zdarzenia rdzenia po zmianie okna pod panel (App, raz). */
-export function sluchajOknaPanelu(): Promise<() => void> {
-  return api.sluchaj('wl:panel-window', (wysuniete) => {
-    panel.oknoWysuniete = wysuniete;
-    panel.przedZwinieciem = false;
+/** Listens to the core event sent after the window changed for the panel (App, once). */
+export function listenPanelWindow(): Promise<() => void> {
+  return api.subscribe('wl:panel-window', (shifted) => {
+    panel.windowShifted = shifted;
+    panel.collapsing = false;
   });
 }
 
-/** Zdarzenie resize okna (App): po dojściu do celu - pełny układ w następnej klatce. */
-export function oknoZmienione(szer: number) {
-  panel.szerOkna = szer;
-  if (panel.kolumna !== null && Math.abs(szer - panel.cel) <= 1) requestAnimationFrame(koniec);
+/** Window resize event (App): once the target is reached, the full layout in the next frame. */
+export function windowResized(width: number) {
+  panel.windowWidth = width;
+  if (panel.column !== null && Math.abs(width - panel.target) <= 1) requestAnimationFrame(finish);
 }
 
-const klatka = () => new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
+const nextFrame = () => new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
 
 /**
- * Zmiana ustawienia panelu (zwiń/rozwiń, wł./wył.) z przejściem bez drgań: główna kolumna stoi,
- * zmienia się tylko miejsce panelu. Strona panelu i inne klucze - zwykłe `settings_set`.
+ * Changes a panel setting (collapse/expand, on/off) with a transition that does not shake: the
+ * main column stays, only the panel place changes. The panel side and other keys are a plain `settings_set`.
  */
-export async function zmienPanel<S extends SettingKey>(klucz: S, wartosc: Settings[S]): Promise<void> {
-  if (panel.staly && klucz === 'friendsPanelCollapsed') {
-    // zwijanie - najpierw pasek na pełnym panelu, po klatce okno (rozwijanie: okno, potem pasek
-    // znika po `wl:panel-window`); strona nie zmienia szerokości
-    if (wartosc) {
-      panel.przedZwinieciem = true;
-      await klatka();
+export async function setPanel<S extends SettingKey>(key: S, value: Settings[S]): Promise<void> {
+  if (panel.fixed && key === 'friendsPanelCollapsed') {
+    // collapsing: the strip over the full panel first, the window a frame later (expanding: the
+    // window, then the strip goes away after `wl:panel-window`); the page keeps its width
+    if (value) {
+      panel.collapsing = true;
+      await nextFrame();
     }
-    const ok = await wykonaj(api.settingsSet(klucz, wartosc).then(() => true));
-    if (!ok) panel.przedZwinieciem = false;
+    const ok = await attempt(api.settingsSet(key, value).then(() => true));
+    if (!ok) panel.collapsing = false;
     return;
   }
-  const przed = panel.tryb;
-  const s = { ...stan.settings, [klucz]: wartosc } as Settings;
-  const po: TrybPanelu = !s.friendsPanel || !stan.account.enabled ? 'wylaczony' : s.friendsPanelCollapsed ? 'waski' : 'pelny';
-  // w aplikacji miejsce panelu ma 288 (włączanie/wyłączanie - z przejściem jak w podglądzie)
-  const stara = panel.slot;
-  const nowa = wAplikacji(s) && po !== 'wylaczony' ? PANEL_PELNY : szerokoscPanelu(po);
-  if (stara === nowa || (klucz !== 'friendsPanel' && klucz !== 'friendsPanelCollapsed')) {
-    await wykonaj(api.settingsSet(klucz, wartosc));
+  const before = panel.mode;
+  const s = { ...core.settings, [key]: value } as Settings;
+  const after: PanelMode = !s.friendsPanel || !core.account.enabled ? 'off' : s.friendsPanelCollapsed ? 'narrow' : 'full';
+  // in the app the panel place is 288 (turning on/off has the same transition as the preview)
+  const oldSlot = panel.slot;
+  const newSlot = inApp(s) && after !== 'off' ? PANEL_FULL : panelWidth(after);
+  if (oldSlot === newSlot || (key !== 'friendsPanel' && key !== 'friendsPanelCollapsed')) {
+    await attempt(api.settingsSet(key, value));
     return;
   }
-  clearTimeout(zegar);
-  panel.kolumna = panel.szerOkna - stara;
-  panel.cel = panel.kolumna + nowa;
-  if (nowa < stara) {
-    // zwijanie: najpierw pasek w panelu (CSS), po klatce okno się zwęża
-    panel.pokaz = po;
-    await klatka();
+  clearTimeout(timer);
+  panel.column = panel.windowWidth - oldSlot;
+  panel.target = panel.column + newSlot;
+  if (newSlot < oldSlot) {
+    // collapsing: the strip in the panel first (CSS), a frame later the window narrows
+    panel.shown = after;
+    await nextFrame();
   } else {
-    // rozwijanie: panel zostaje, jaki był, aż okno się poszerzy
-    panel.pokaz = przed;
+    // expanding: the panel stays as it was until the window widens
+    panel.shown = before;
   }
-  zegar = setTimeout(koniec, PRZEJSCIE_MAX_MS);
-  const wynik = await wykonaj(api.settingsSet(klucz, wartosc).then(() => true));
-  if (!wynik) koniec();
+  timer = setTimeout(finish, TRANSITION_MAX_MS);
+  const result = await attempt(api.settingsSet(key, value).then(() => true));
+  if (!result) finish();
 }

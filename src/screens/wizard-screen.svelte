@@ -1,346 +1,346 @@
 <script lang="ts">
-  // Ekran: Kreator osoby (trasa 'wizard'), docs/texts.md 19; zachowanie jak Wizard z
-  // bieznia/gui/ekrany/osoba.py. Trzy kroki: nazwa i kolor osoby, pierwszy profil gry, tryb
-  // sterowania. Tryb 'first' (pierwsze uruchomienie, bez Wróć) albo 'add' (nowa osoba).
-  // Przy każdym wejściu kreator zaczyna od nowa (api.wizardSeed). Akcent: Dalej/Gotowe.
+  // Screen: Person wizard (route 'wizard'), docs/texts.md 19; behaves like the Wizard from
+  // bieznia/gui/ekrany/osoba.py. Three steps: the person's name and color, the first game profile,
+  // the control mode. Mode 'first' (first start, no Back) or 'add' (a new person).
+  // On every entry the wizard starts over (api.wizardSeed). Accent: Next/Done.
   import { untrack } from 'svelte';
-  import Strona from '../lib/ui/page.svelte';
-  import Przycisk from '../lib/ui/button.svelte';
-  import Pole from '../lib/ui/text-field.svelte';
-  import Przelacznik from '../lib/ui/switch.svelte';
-  import Ikona, { type NazwaIkony } from '../lib/ui/icon.svelte';
-  import Opcja from './wizard/option-row.svelte';
-  import Paleta from './wizard/color-palette.svelte';
-  import { t, tl, type Klucz } from '../lib/texts';
-  import { probka } from '../lib/theme';
+  import Page from '../lib/ui/page.svelte';
+  import Button from '../lib/ui/button.svelte';
+  import TextField from '../lib/ui/text-field.svelte';
+  import Switch from '../lib/ui/switch.svelte';
+  import Icon, { type IconName } from '../lib/ui/icon.svelte';
+  import OptionRow from './wizard/option-row.svelte';
+  import ColorPalette from './wizard/color-palette.svelte';
+  import { t, tl, type TextKey } from '../lib/texts';
+  import { swatch } from '../lib/theme';
   import * as api from '../lib/api';
-  import { idz, stan, wroc, wykonaj, type PropsEkranu } from '../lib/state.svelte';
+  import { go, core, back, attempt, type ScreenProps } from '../lib/state.svelte';
   import type { ColorName, Direction, GamePick, WizardMode } from '../lib/contract';
 
-  let { parametry, aktywny }: PropsEkranu = $props();
+  let { params, active }: ScreenProps = $props();
 
-  const tryb = $derived<WizardMode>(parametry.wizardMode ?? (stan.people.ready ? 'add' : 'first'));
-  const pierwszy = $derived(tryb === 'first');
-  const migracja = $derived(pierwszy && stan.app.legacy02);
-  const osoba = $derived(stan.people.people.find((o) => o.id === stan.people.activePersonId) ?? null);
+  const mode = $derived<WizardMode>(params.wizardMode ?? (core.people.ready ? 'add' : 'first'));
+  const first = $derived(mode === 'first');
+  const migration = $derived(first && core.app.legacy02);
+  const person = $derived(core.people.people.find((o) => o.id === core.people.activePersonId) ?? null);
 
-  // ---------------- stan kreatora ----------------
-  let krok = $state<1 | 2 | 3>(1);
-  let nazwa = $state('');
-  let nazwaStartowa = '';
-  let sugestie = $state<string[]>([]);
-  let kolor = $state<ColorName>('Mięta');
-  let gra = $state<GamePick | null>(null);
-  let nazwaGry = $state('');
-  let kolorGry = $state<ColorName>('Mięta');
-  let uzyjGry = $state(false);
-  let paletaGry = $state(false);
-  let kopiuj = $state(false);
-  let kierunek = $state<Direction>('keyboard');
-  let pracuje = $state(false);
+  // ---------------- wizard state ----------------
+  let step = $state<1 | 2 | 3>(1);
+  let name = $state('');
+  let initialName = '';
+  let suggestions = $state<string[]>([]);
+  let color = $state<ColorName>('Mięta');
+  let game = $state<GamePick | null>(null);
+  let gameName = $state('');
+  let gameColor = $state<ColorName>('Mięta');
+  let useGame = $state(false);
+  let gamePalette = $state(false);
+  let copyProfiles = $state(false);
+  let direction = $state<Direction>('keyboard');
+  let busy = $state(false);
 
-  let postep: HTMLDivElement | undefined;
+  let progress: HTMLDivElement | undefined;
 
-  /** Nowy krok zaczyna się od góry (pasek postępu i tytuł widoczne także w niskim oknie). */
-  function naKrok(n: 1 | 2 | 3) {
-    krok = n;
-    postep?.closest('.przewijanie')?.scrollTo({ top: 0 });
+  /** A new step starts at the top (the progress bar and title stay visible in a low window too). */
+  function goToStep(n: 1 | 2 | 3) {
+    step = n;
+    progress?.closest('.page-scroll')?.scrollTo({ top: 0 });
   }
 
-  /** Nowy kreator przy wejściu na ekran (ekran jest montowany raz i tylko chowany). */
-  async function zacznij(m: WizardMode) {
-    naKrok(1);
-    gra = null;
-    nazwaGry = '';
-    uzyjGry = false;
-    paletaGry = false;
-    kopiuj = false;
-    pracuje = false;
-    // jak w 0.5: przy dodawaniu osoby i po aktualizacji z 0.2 obecny tryb, inaczej Klawisze
-    const d = stan.settings.direction;
-    const zUstawien = m === 'add' || stan.app.legacy02;
-    kierunek = zUstawien ? d : 'keyboard';
-    const seed = await wykonaj(api.wizardSeed(m));
+  /** A fresh wizard on entering the screen (the screen is mounted once and then only hidden). */
+  async function begin(m: WizardMode) {
+    goToStep(1);
+    game = null;
+    gameName = '';
+    useGame = false;
+    gamePalette = false;
+    copyProfiles = false;
+    busy = false;
+    // as in 0.5: when adding a person and after the update from 0.2 the current mode, otherwise Keys
+    const d = core.settings.direction;
+    const fromSettings = m === 'add' || core.app.legacy02;
+    direction = fromSettings ? d : 'keyboard';
+    const seed = await attempt(api.wizardSeed(m));
     if (!seed) return;
-    nazwa = nazwaStartowa = seed.name;
-    sugestie = seed.suggestions;
-    kolor = seed.color;
+    name = initialName = seed.name;
+    suggestions = seed.suggestions;
+    color = seed.color;
   }
 
-  /** Wskazana, ale niezapisana gra - tymczasowa ikona do usunięcia. */
-  function porzucGre() {
-    if (gra) void wykonaj(api.gamePickDiscard(gra.pickId));
-    gra = null;
+  /** A picked but unsaved game: its temporary icon has to be removed. */
+  function dropGame() {
+    if (game) void attempt(api.gamePickDiscard(game.pickId));
+    game = null;
   }
 
-  let byl = false;
+  let wasActive = false;
   $effect(() => {
-    const a = aktywny;
-    const m = tryb;
+    const a = active;
+    const m = mode;
     untrack(() => {
-      if (a && !byl) void zacznij(m);
-      if (!a && byl) porzucGre();
-      byl = a;
+      if (a && !wasActive) void begin(m);
+      if (!a && wasActive) dropGame();
+      wasActive = a;
     });
   });
 
-  // ---------------- krok 1: nazwa i kolor ----------------
-  const inicjal = $derived((nazwa.trim() || '?').charAt(0).toLocaleUpperCase('pl'));
+  // ---------------- step 1: name and color ----------------
+  const initial = $derived((name.trim() || '?').charAt(0).toLocaleUpperCase('pl'));
 
-  async function losuj() {
-    const n = await wykonaj(api.nameRandom());
-    if (n) nazwa = n;
+  async function randomName() {
+    const n = await attempt(api.nameRandom());
+    if (n) name = n;
   }
 
-  // ---------------- krok 2: pierwszy profil gry ----------------
-  async function wskazGre() {
-    const g = await wykonaj(api.gamePick('folder'));
+  // ---------------- step 2: the first game profile ----------------
+  async function pickGame() {
+    const g = await attempt(api.gamePick('folder'));
     if (!g) return;
-    if (gra) void wykonaj(api.gamePickDiscard(gra.pickId));
-    gra = g;
-    nazwaGry = g.name;
-    kolorGry = g.iconColor;
-    uzyjGry = true;
-    paletaGry = false;
+    if (game) void attempt(api.gamePickDiscard(game.pickId));
+    game = g;
+    gameName = g.name;
+    gameColor = g.iconColor;
+    useGame = true;
+    gamePalette = false;
   }
 
-  const nazwaProfilu = $derived(uzyjGry && gra ? nazwaGry.trim() || gra.name : t('names.default-profile'));
-  const [graTytul, graOpis] = $derived(tl('wizard.game.browse'));
-  const [domTytul, domOpis] = $derived(tl(migracja ? 'wizard.game.keep' : 'wizard.game.default'));
+  const profileName = $derived(useGame && game ? gameName.trim() || game.name : t('names.default-profile'));
+  const [gameTitle, gameDescription] = $derived(tl('wizard.game.browse'));
+  const [defaultTitle, defaultDescription] = $derived(tl(migration ? 'wizard.game.keep' : 'wizard.game.default'));
 
-  // ---------------- krok 3: tryb sterowania ----------------
-  const TRYBY: Array<{ kierunek: Direction; ikona: NazwaIkony; klucz: Klucz }> = [
-    { kierunek: 'keyboard', ikona: 'klawiatura', klucz: 'wizard.mode.keys' },
-    { kierunek: 'gamepad', ikona: 'pad', klucz: 'wizard.mode.pad' },
-    { kierunek: 'treadmill', ikona: 'chod', klucz: 'wizard.mode.walking' },
-    { kierunek: 'training', ikona: 'trening', klucz: 'wizard.mode.training' },
+  // ---------------- step 3: control mode ----------------
+  const MODES: Array<{ direction: Direction; icon: IconName; key: TextKey }> = [
+    { direction: 'keyboard', icon: 'keyboard', key: 'wizard.mode.keys' },
+    { direction: 'gamepad', icon: 'pad', key: 'wizard.mode.pad' },
+    { direction: 'treadmill', icon: 'walk', key: 'wizard.mode.walking' },
+    { direction: 'training', icon: 'training', key: 'wizard.mode.training' },
   ];
 
-  // ---------------- nawigacja ----------------
-  const tytul = $derived(
-    krok === 1
-      ? t(migracja ? 'wizard.name.title-migration' : 'wizard.name.title')
-      : krok === 2 ? t('wizard.game.title') : t('wizard.mode.title'),
+  // ---------------- navigation ----------------
+  const title = $derived(
+    step === 1
+      ? t(migration ? 'wizard.name.title-migration' : 'wizard.name.title')
+      : step === 2 ? t('wizard.game.title') : t('wizard.mode.title'),
   );
 
-  function wstecz() {
-    if (krok > 1) {
-      naKrok(krok === 3 ? 2 : 1);
+  function goBack() {
+    if (step > 1) {
+      goToStep(step === 3 ? 2 : 1);
       return;
     }
-    porzucGre();
-    wroc();
+    dropGame();
+    back();
   }
 
-  async function dalej() {
-    if (krok === 1) {
-      nazwa = nazwa.trim() || nazwaStartowa || t('wizard.name.default');
-      naKrok(2);
-    } else if (krok === 2) {
-      naKrok(3);
+  async function next() {
+    if (step === 1) {
+      name = name.trim() || initialName || t('wizard.name.default');
+      goToStep(2);
+    } else if (step === 2) {
+      goToStep(3);
     } else {
-      await zakoncz();
+      await finish();
     }
   }
 
-  async function zakoncz() {
-    if (pracuje) return;
-    pracuje = true;
-    const g = uzyjGry && gra ? { pickId: gra.pickId, name: nazwaGry.trim() || gra.name, color: kolorGry } : null;
-    const ok = await wykonaj(
+  async function finish() {
+    if (busy) return;
+    busy = true;
+    const g = useGame && game ? { pickId: game.pickId, name: gameName.trim() || game.name, color: gameColor } : null;
+    const ok = await attempt(
       api.wizardFinish({
-        mode: tryb,
-        name: nazwa.trim() || t('wizard.name.default'),
-        color: kolor,
-        copyProfiles: tryb === 'add' && kopiuj,
+        mode,
+        name: name.trim() || t('wizard.name.default'),
+        color,
+        copyProfiles: mode === 'add' && copyProfiles,
         game: g,
-        direction: kierunek,
+        direction,
       }).then(() => true),
     );
-    pracuje = false;
+    busy = false;
     if (!ok) return;
-    gra = null; // ikona należy już do nowego profilu
-    idz('main');
+    game = null; // the icon belongs to the new profile now
+    go('main');
   }
 </script>
 
-<Strona {tytul} podpis={t('wizard.step', { liczba: krok })} glowny={pierwszy}>
-  <div class="postep" aria-hidden="true" bind:this={postep}>
-    {#each [1, 2, 3] as n (n)}<span class="odcinek" class:zrobiony={n <= krok}></span>{/each}
+<Page {title} subtitle={t('wizard.step', { liczba: step })} home={first}>
+  <div class="progress" aria-hidden="true" bind:this={progress}>
+    {#each [1, 2, 3] as n (n)}<span class="segment" class:done={n <= step}></span>{/each}
   </div>
 
-  {#if krok === 1}
-    <p class="opis">{t(migracja ? 'wizard.name.about-migration' : 'wizard.name.about')}</p>
-    <div class="awatar" style:--probka={probka(kolor, stan.statics.palette)} aria-hidden="true">{inicjal}</div>
-    <div class="nazwa">
-      <Pole bind:wartosc={nazwa} etykietaDostepna={t('wizard.name.field')} maxlength={40} onenter={() => void dalej()} />
-      <Przycisk wariant="ikona" ikona="losuj" etykieta={t('wizard.name.random')} onclick={() => void losuj()} />
+  {#if step === 1}
+    <p class="description">{t(migration ? 'wizard.name.about-migration' : 'wizard.name.about')}</p>
+    <div class="avatar" style:--swatch={swatch(color, core.statics.palette)} aria-hidden="true">{initial}</div>
+    <div class="name">
+      <TextField bind:value={name} ariaLabel={t('wizard.name.field')} maxlength={40} onenter={() => void next()} />
+      <Button variant="icon" icon="shuffle" label={t('wizard.name.random')} onclick={() => void randomName()} />
     </div>
-    {#if sugestie.length}
-      <p class="maly">{t('wizard.name.suggestions')}</p>
-      <div class="sugestie">
-        {#each sugestie as s (s)}
-          <span class="sugestia"><Przycisk napis={s} szeroki onclick={() => (nazwa = s)} /></span>
+    {#if suggestions.length}
+      <p class="small">{t('wizard.name.suggestions')}</p>
+      <div class="suggestions">
+        {#each suggestions as s (s)}
+          <span class="suggestion"><Button text={s} wide onclick={() => (name = s)} /></span>
         {/each}
       </div>
     {/if}
-    <h2 class="sekcja">{t('wizard.name.color')}</h2>
-    <Paleta paleta={stan.statics.palette} wartosc={kolor} etykieta={t('wizard.name.color')} onzmiana={(k) => (kolor = k)} />
-  {:else if krok === 2}
-    <p class="opis">{t('wizard.game.about')}</p>
-    <div class="opcje" role="radiogroup" aria-label={t('wizard.game.title')}>
-      <Opcja
-        ikona="folder"
-        tytul={graTytul}
-        opis={graOpis}
-        wybrany={uzyjGry && !!gra}
-        onclick={() => (gra ? (uzyjGry = true) : void wskazGre())}
+    <h2 class="section">{t('wizard.name.color')}</h2>
+    <ColorPalette palette={core.statics.palette} value={color} label={t('wizard.name.color')} onchange={(k) => (color = k)} />
+  {:else if step === 2}
+    <p class="description">{t('wizard.game.about')}</p>
+    <div class="options" role="radiogroup" aria-label={t('wizard.game.title')}>
+      <OptionRow
+        icon="folder"
+        title={gameTitle}
+        description={gameDescription}
+        selected={useGame && !!game}
+        onclick={() => (game ? (useGame = true) : void pickGame())}
       >
-        {#if gra}
-          <div class="gra">
-            <span class="plik">
-              <span class="ikona-gry" style:--probka={probka(kolorGry, stan.statics.palette)}>
-                {#if gra.icon.url}
-                  <img src={gra.icon.url} alt="" width="28" height="28" />
+        {#if game}
+          <div class="game">
+            <span class="file">
+              <span class="game-icon" style:--swatch={swatch(gameColor, core.statics.palette)}>
+                {#if game.icon.url}
+                  <img src={game.icon.url} alt="" width="28" height="28" />
                 {:else}
-                  <Ikona znak={gra.icon.glyph ?? stan.statics.defaultGlyph} rozmiar={20} />
+                  <Icon glyph={game.icon.glyph ?? core.statics.defaultGlyph} size={20} />
                 {/if}
               </span>
-              <span class="plik-tekst">
-                <span class="plik-nazwa jedna-linia" title={gra.exe}>{gra.exeName}</span>
-                <span class="maly jedna-linia" title={gra.exe}>…\{gra.folderName}</span>
+              <span class="file-text">
+                <span class="file-name one-line" title={game.exe}>{game.exeName}</span>
+                <span class="small one-line" title={game.exe}>…\{game.folderName}</span>
               </span>
             </span>
-            <span class="gra-akcje">
-              <Przycisk
-                etykieta={t('color.aria', { kolor: kolorGry })}
-                title={t('color.aria', { kolor: kolorGry })}
-                onclick={() => (paletaGry = !paletaGry)}
+            <span class="game-actions">
+              <Button
+                label={t('color.aria', { kolor: gameColor })}
+                title={t('color.aria', { kolor: gameColor })}
+                onclick={() => (gamePalette = !gamePalette)}
               >
-                <span class="kolor-przycisk"><span class="kropka-koloru" style:--probka={probka(kolorGry, stan.statics.palette)}></span>{t('color.button')}</span>
-              </Przycisk>
-              <Przycisk napis={t('wizard.game.change')} onclick={() => void wskazGre()} />
+                <span class="color-button"><span class="color-dot" style:--swatch={swatch(gameColor, core.statics.palette)}></span>{t('color.button')}</span>
+              </Button>
+              <Button text={t('wizard.game.change')} onclick={() => void pickGame()} />
             </span>
           </div>
-          <Pole
-            bind:wartosc={nazwaGry}
-            etykietaDostepna={t('wizard.game.name-aria')}
-            podpowiedz={t('wizard.game.name')}
-            maxlength={stan.statics.account.gameNameMax}
+          <TextField
+            bind:value={gameName}
+            ariaLabel={t('wizard.game.name-aria')}
+            placeholder={t('wizard.game.name')}
+            maxlength={core.statics.account.gameNameMax}
           />
-          {#if paletaGry}
-            <div class="rozwin">
-              <Paleta
-                paleta={stan.statics.palette}
-                wartosc={kolorGry}
-                etykieta={t('color.button')}
-                dopisek={kolorGry === gra.iconColor ? t('color.from-icon') : t('color.manual', { kolor: gra.iconColor })}
-                onzmiana={(k) => (kolorGry = k)}
+          {#if gamePalette}
+            <div class="expand">
+              <ColorPalette
+                palette={core.statics.palette}
+                value={gameColor}
+                label={t('color.button')}
+                note={gameColor === game.iconColor ? t('color.from-icon') : t('color.manual', { kolor: game.iconColor })}
+                onchange={(k) => (gameColor = k)}
               />
             </div>
-          {:else if kolorGry === gra.iconColor}
-            <p class="maly">{t('wizard.game.color-from-icon', { kolor: kolorGry })}</p>
+          {:else if gameColor === game.iconColor}
+            <p class="small">{t('wizard.game.color-from-icon', { kolor: gameColor })}</p>
           {/if}
         {/if}
-      </Opcja>
-      <Opcja ikona="chod" tytul={domTytul} opis={domOpis} wybrany={!(uzyjGry && gra)} onclick={() => (uzyjGry = false)} />
+      </OptionRow>
+      <OptionRow icon="walk" title={defaultTitle} description={defaultDescription} selected={!(useGame && game)} onclick={() => (useGame = false)} />
     </div>
-    {#if tryb === 'add' && osoba}
-      <div class="kopiuj">
-        <Przelacznik
-          tytul={t('wizard.game.copy-from', { osoba: osoba.name })}
-          opis={t('wizard.game.copy-about')}
-          bind:wlaczony={kopiuj}
+    {#if mode === 'add' && person}
+      <div class="copy">
+        <Switch
+          title={t('wizard.game.copy-from', { osoba: person.name })}
+          description={t('wizard.game.copy-about')}
+          bind:checked={copyProfiles}
         />
       </div>
     {/if}
   {:else}
-    <p class="opis">{t('wizard.mode.about', { profil: nazwaProfilu })}</p>
-    <div class="opcje" role="radiogroup" aria-label={t('wizard.mode.title')}>
-      {#each TRYBY as o (o.kierunek)}
-        {@const [nazwaTrybu, opisTrybu] = tl(o.klucz)}
-        <Opcja ikona={o.ikona} tytul={nazwaTrybu} opis={opisTrybu} wybrany={kierunek === o.kierunek} onclick={() => (kierunek = o.kierunek)} />
+    <p class="description">{t('wizard.mode.about', { profil: profileName })}</p>
+    <div class="options" role="radiogroup" aria-label={t('wizard.mode.title')}>
+      {#each MODES as o (o.direction)}
+        {@const [modeName, modeDescription] = tl(o.key)}
+        <OptionRow icon={o.icon} title={modeName} description={modeDescription} selected={direction === o.direction} onclick={() => (direction = o.direction)} />
       {/each}
     </div>
   {/if}
 
-  <div class="nawigacja">
-    {#if krok > 1 || !pierwszy}
-      <span class="wstecz">
-        <Przycisk napis={krok > 1 ? t('wizard.back') : t('wizard.cancel')} szeroki onclick={wstecz} />
+  <div class="navigation">
+    {#if step > 1 || !first}
+      <span class="back">
+        <Button text={step > 1 ? t('wizard.back') : t('wizard.cancel')} wide onclick={goBack} />
       </span>
     {/if}
-    <span class="dalej">
-      <Przycisk
-        wariant="glowny"
-        napis={krok === 3 ? t('wizard.done') : t('wizard.next')}
-        napisy={[t('wizard.next'), t('wizard.done')]}
-        szeroki
-        disabled={pracuje}
-        onclick={() => void dalej()}
+    <span class="next">
+      <Button
+        variant="primary"
+        text={step === 3 ? t('wizard.done') : t('wizard.next')}
+        texts={[t('wizard.next'), t('wizard.done')]}
+        wide
+        disabled={busy}
+        onclick={() => void next()}
       />
     </span>
   </div>
-</Strona>
+</Page>
 
 <style>
-  .postep {
+  .progress {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 6px;
   }
-  .odcinek {
+  .segment {
     height: 6px;
     border-radius: var(--r-xs);
     background: var(--surface-3);
   }
-  .odcinek.zrobiony { background: var(--ink); }
+  .segment.done { background: var(--ink); }
 
-  .opis { font-size: var(--fs-md); color: var(--text-2); }
-  .maly { font-size: var(--fs-sm); color: var(--text-2); }
-  .sekcja { margin-top: var(--sp-2); font-size: var(--fs-base); font-weight: var(--fw-bold); }
+  .description { font-size: var(--fs-md); color: var(--text-2); }
+  .small { font-size: var(--fs-sm); color: var(--text-2); }
+  .section { margin-top: var(--sp-2); font-size: var(--fs-base); font-weight: var(--fw-bold); }
 
-  .awatar {
+  .avatar {
     display: grid;
     place-items: center;
     align-self: center;
     width: 76px;
     height: 76px;
     border-radius: var(--r-round);
-    background: var(--probka);
-    color: #0f1f1a;              /* tekst na próbce koloru (design.md 2.4) */
+    background: var(--swatch);
+    color: #0f1f1a;              /* text on a color swatch (design.md 2.4) */
     font-family: var(--font-num);
     font-size: 2rem;
     font-weight: var(--fw-bold);
     line-height: 1;
     user-select: none;
   }
-  .nazwa {
+  .name {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--sp-2);
   }
-  /* równe kolumny: 3 w rzędzie albo 2 + 1 bez rozciągania ostatniej na całą szerokość */
-  .sugestie {
+  /* equal columns: 3 in a row or 2 + 1 without stretching the last one to the full width */
+  .suggestions {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
     gap: var(--sp-2);
     margin-top: calc(var(--sp-1) * -1);
   }
-  .sugestia { display: flex; min-width: 0; }
-  .sugestia :global(.przycisk) { font-weight: var(--fw-regular); }
+  .suggestion { display: flex; min-width: 0; }
+  .suggestion :global(.button) { font-weight: var(--fw-regular); }
 
-  .opcje { display: flex; flex-direction: column; gap: var(--sp-2); }
+  .options { display: flex; flex-direction: column; gap: var(--sp-2); }
 
-  .gra {
+  .game {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-2) var(--sp-3);
     min-width: 0;
   }
-  .plik { display: flex; align-items: center; gap: var(--sp-3); flex: 1 1 160px; min-width: 0; }
-  .ikona-gry {
+  .file { display: flex; align-items: center; gap: var(--sp-3); flex: 1 1 160px; min-width: 0; }
+  .game-icon {
     display: grid;
     place-items: center;
     width: 40px;
@@ -348,33 +348,33 @@
     flex: none;
     border-radius: var(--r-md);
     background: var(--surface-3);
-    color: var(--probka);
+    color: var(--swatch);
   }
-  .plik-tekst { display: flex; flex-direction: column; min-width: 0; }
-  .plik-nazwa { font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
-  .gra-akcje { display: flex; gap: var(--sp-2); flex: none; }
-  .kolor-przycisk { display: inline-flex; align-items: center; gap: var(--sp-2); }
-  .kropka-koloru {
+  .file-text { display: flex; flex-direction: column; min-width: 0; }
+  .file-name { font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
+  .game-actions { display: flex; gap: var(--sp-2); flex: none; }
+  .color-button { display: inline-flex; align-items: center; gap: var(--sp-2); }
+  .color-dot {
     width: 14px;
     height: 14px;
     flex: none;
     border-radius: var(--r-round);
-    background: var(--probka);
+    background: var(--swatch);
   }
-  .rozwin { animation: wl-rozwin var(--t-in) var(--ease-enter); }
+  .expand { animation: wl-expand var(--t-in) var(--ease-enter); }
 
-  .kopiuj {
+  .copy {
     padding: 0 14px;
     border: 1px solid var(--line);
     border-radius: var(--r-md);
     background: var(--surface);
   }
 
-  .nawigacja {
+  .navigation {
     display: flex;
     gap: var(--sp-2);
     margin-top: var(--sp-2);
   }
-  .wstecz { display: flex; flex: 1 1 0; min-width: 0; }
-  .dalej { display: flex; flex: 2 1 0; min-width: 0; }
+  .back { display: flex; flex: 1 1 0; min-width: 0; }
+  .next { display: flex; flex: 2 1 0; min-width: 0; }
 </style>

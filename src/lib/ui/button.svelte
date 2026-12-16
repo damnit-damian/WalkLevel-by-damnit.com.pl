@@ -1,92 +1,92 @@
 <script lang="ts">
-  // Przycisk (docs/design.md 8.1). Warianty: zwykly, glowny (najwyżej jeden na ekranie), ikona,
-  // link, stop, potwierdz (akcja niebezpieczna: pierwsze kliknięcie pyta „Na pewno?”, drugie
-  // w ciągu 4 s wykonuje).
+  // Button (docs/design.md 8.1). Variants: plain, primary (at most one per screen), icon, link,
+  // stop, confirm (a dangerous action: the first click asks "Are you sure?", a second one within
+  // 4 s does it).
   import type { Snippet } from 'svelte';
-  import Ikona, { type NazwaIkony } from './icon.svelte';
+  import Icon, { type IconName } from './icon.svelte';
   import { t } from '../texts';
 
-  type Wariant = 'zwykly' | 'glowny' | 'ikona' | 'link' | 'stop' | 'potwierdz';
+  type Variant = 'plain' | 'primary' | 'icon' | 'link' | 'stop' | 'confirm';
   interface Props {
-    wariant?: Wariant;
-    /** Bieżący napis (albo children). */
-    napis?: string;
-    /** Wszystkie napisy, które przycisk może pokazać - szerokość = najdłuższy (7.2 pkt 6). */
-    napisy?: string[];
-    ikona?: NazwaIkony;
-    /** Nazwa dostępna i podpowiedź; dla wariantu „ikona” obowiązkowa. */
-    etykieta?: string;
+    variant?: Variant;
+    /** Current text (or children). */
+    text?: string;
+    /** Every text the button can show; the width fits the longest (7.2 item 6). */
+    texts?: string[];
+    icon?: IconName;
+    /** Accessible name and tooltip; required for the "icon" variant. */
+    label?: string;
     title?: string;
     disabled?: boolean;
-    typ?: 'button' | 'submit';
-    /** Rozciąga przycisk na całą szerokość kontenera. */
-    szeroki?: boolean;
+    type?: 'button' | 'submit';
+    /** Stretches the button to the full container width. */
+    wide?: boolean;
     onclick?: () => void;
     children?: Snippet;
   }
   let {
-    wariant = 'zwykly', napis, napisy, ikona, etykieta, title, disabled = false, typ = 'button',
-    szeroki = false, onclick, children,
+    variant = 'plain', text, texts, icon, label, title, disabled = false, type = 'button',
+    wide = false, onclick, children,
   }: Props = $props();
 
-  // --- potwierdz: dwa kliknięcia ---
-  const CZAS_PYTANIA_MS = 4000;
-  let pyta = $state(false);
-  let zegar: ReturnType<typeof setTimeout> | undefined;
+  // --- confirm: two clicks ---
+  const ASK_MS = 4000;
+  let asking = $state(false);
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
-  function klikPotwierdz() {
+  function confirmClick() {
     if (disabled) return;
-    clearTimeout(zegar);
-    if (pyta) {
-      pyta = false;
+    clearTimeout(timer);
+    if (asking) {
+      asking = false;
       onclick?.();
       return;
     }
-    pyta = true;
-    zegar = setTimeout(() => (pyta = false), CZAS_PYTANIA_MS);
+    asking = true;
+    timer = setTimeout(() => (asking = false), ASK_MS);
   }
-  $effect(() => () => clearTimeout(zegar));
+  $effect(() => () => clearTimeout(timer));
 
-  const potwierdz = $derived(wariant === 'potwierdz');
-  const pytanie = t('common.confirm');
-  const tekst = $derived(potwierdz && pyta ? pytanie : (napis ?? ''));
-  // szerokość = dłuższy z napisów, żeby przycisk nie skakał przy pytaniu
-  const wszystkie = $derived(potwierdz && !children ? [napis ?? '', pytanie] : napisy);
-  const nazwaDostepna = $derived(
-    potwierdz && !pyta ? t('common.confirm-aria', { tekst: etykieta ?? napis ?? '' }) : (etykieta ?? undefined),
+  const confirm = $derived(variant === 'confirm');
+  const question = t('common.confirm');
+  const shown = $derived(confirm && asking ? question : (text ?? ''));
+  // the width fits the longer text, so the button does not jump when it asks
+  const all = $derived(confirm && !children ? [text ?? '', question] : texts);
+  const accessibleName = $derived(
+    confirm && !asking ? t('common.confirm-aria', { tekst: label ?? text ?? '' }) : (label ?? undefined),
   );
-  const podpowiedz = $derived(title ?? (wariant === 'ikona' ? etykieta : tekst || undefined));
+  const tooltip = $derived(title ?? (variant === 'icon' ? label : shown || undefined));
 </script>
 
 <button
-  type={typ}
-  class="przycisk {wariant}"
-  class:szeroki
-  class:pyta
+  type={type}
+  class="button {variant}"
+  class:wide
+  class:asking
   {disabled}
-  aria-label={nazwaDostepna}
-  title={podpowiedz}
-  onclick={potwierdz ? klikPotwierdz : onclick}
-  onblur={potwierdz ? () => { clearTimeout(zegar); pyta = false; } : undefined}
+  aria-label={accessibleName}
+  title={tooltip}
+  onclick={confirm ? confirmClick : onclick}
+  onblur={confirm ? () => { clearTimeout(timer); asking = false; } : undefined}
 >
-  {#if ikona}<Ikona nazwa={ikona} />{/if}
-  {#if wariant !== 'ikona'}
+  {#if icon}<Icon name={icon} />{/if}
+  {#if variant !== 'icon'}
     {#if children}
-      <span class="napis jedna-linia">{@render children()}</span>
-    {:else if wszystkie?.length}
-      <span class="napisy">
-        {#each wszystkie as n (n)}
-          <span class="napis jedna-linia" class:ukryty={n !== tekst} aria-hidden={n !== tekst}>{n}</span>
+      <span class="label one-line">{@render children()}</span>
+    {:else if all?.length}
+      <span class="labels">
+        {#each all as n (n)}
+          <span class="label one-line" class:hidden={n !== shown} aria-hidden={n !== shown}>{n}</span>
         {/each}
       </span>
-    {:else if tekst}
-      <span class="napis jedna-linia">{tekst}</span>
+    {:else if shown}
+      <span class="label one-line">{shown}</span>
     {/if}
   {/if}
 </button>
 
 <style>
-  .przycisk {
+  .button {
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -110,29 +110,29 @@
       border-color var(--t-color) linear,
       color var(--t-color) linear;
   }
-  .szeroki { width: 100%; }
-  .przycisk:hover:not(:disabled) { background: var(--surface-2); }
-  .przycisk:active:not(:disabled) { background: var(--surface-3); transition-duration: var(--t-press); }
-  .przycisk:disabled { color: var(--text-2); border-color: var(--line); }
+  .wide { width: 100%; }
+  .button:hover:not(:disabled) { background: var(--surface-2); }
+  .button:active:not(:disabled) { background: var(--surface-3); transition-duration: var(--t-press); }
+  .button:disabled { color: var(--text-2); border-color: var(--line); }
 
-  .napis { display: block; }
-  /* Wszystkie napisy w jednej komórce: szerokość najdłuższego, widoczny tylko bieżący */
-  .napisy { display: grid; min-width: 0; }
-  .napisy > .napis { grid-area: 1 / 1; text-align: center; }
-  .ukryty { visibility: hidden; }
+  .label { display: block; }
+  /* All labels in one cell: the width of the longest, only the current one visible */
+  .labels { display: grid; min-width: 0; }
+  .labels > .label { grid-area: 1 / 1; text-align: center; }
+  .hidden { visibility: hidden; }
 
-  .glowny { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  .glowny:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 85%, var(--text)); }
-  .glowny:active:not(:disabled) { background: color-mix(in srgb, var(--accent) 75%, var(--text)); }
-  .glowny:disabled { background: var(--surface); }
+  .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 85%, var(--text)); }
+  .primary:active:not(:disabled) { background: color-mix(in srgb, var(--accent) 75%, var(--text)); }
+  .primary:disabled { background: var(--surface); }
 
-  .ikona {
+  .icon {
     width: var(--icon-btn);
     padding: 0;
     border-color: transparent;
     background: transparent;
   }
-  .ikona:hover:not(:disabled) { border-color: var(--control); }
+  .icon:hover:not(:disabled) { border-color: var(--control); }
 
   .link {
     min-width: 0;
@@ -148,11 +148,11 @@
   .link:active:not(:disabled) { background: transparent; }
 
   .stop,
-  .potwierdz { border-color: var(--danger); color: var(--danger); font-weight: var(--fw-bold); }
+  .confirm { border-color: var(--danger); color: var(--danger); font-weight: var(--fw-bold); }
   .stop:hover:not(:disabled) { background: var(--danger); color: var(--bg); }
   .stop:active:not(:disabled) { background: color-mix(in srgb, var(--danger) 80%, var(--text)); color: var(--bg); }
-  .potwierdz:hover:not(:disabled) { background: var(--surface-2); }
-  /* pytanie „Na pewno?”: pełne tło ostrzeżenia - drugie kliknięcie usuwa */
-  .potwierdz.pyta,
-  .potwierdz.pyta:hover:not(:disabled) { background: var(--danger); color: var(--bg); }
+  .confirm:hover:not(:disabled) { background: var(--surface-2); }
+  /* the "Are you sure?" question: full danger background, the second click deletes */
+  .confirm.asking,
+  .confirm.asking:hover:not(:disabled) { background: var(--danger); color: var(--bg); }
 </style>

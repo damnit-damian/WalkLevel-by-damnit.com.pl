@@ -1,25 +1,25 @@
 <script lang="ts">
-  // Statystyki z prawej w dwóch liniach (docs/design.md 8.11, 9.4): „12 345” krojem liczb +
-  // „kroków” mniejszym, pod spodem „12,3 km” (albo inna druga linia). Do prawej, bez zawijania
-  // liczby w pół.
+  // Stats on the right in two lines (docs/design.md 8.11, 9.4): "12 345" in the number font +
+  // smaller "steps", below "12.3 km" (or another second line). Right-aligned, a number never wraps
+  // in half.
   interface Props {
-    liczba: string;
-    jednostka: string;
-    dol?: string;
+    value: string;
+    unit: string;
+    below?: string;
   }
-  let { liczba, jednostka, dol = '' }: Props = $props();
+  let { value, unit, below = '' }: Props = $props();
 </script>
 
-<span class="statystyki">
-  <span class="gora"><span class="wartosc liczba">{liczba}</span> <span class="jednostka">{jednostka}</span></span>
-  {#if dol}<span class="dol">{dol}</span>{/if}
+<span class="stats">
+  <span class="top"><span class="value num">{value}</span> <span class="unit">{unit}</span></span>
+  {#if below}<span class="below">{below}</span>{/if}
 </span>
 
 <style>
-  .statystyki { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; text-align: end; }
-  .gora { line-height: var(--lh-tight); }
-  .wartosc { font-size: var(--fs-base); white-space: nowrap; }
-  .jednostka,
-  .dol { font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
-  .dol { line-height: var(--lh-tight); }
+  .stats { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; text-align: end; }
+  .top { line-height: var(--lh-tight); }
+  .value { font-size: var(--fs-base); white-space: nowrap; }
+  .unit,
+  .below { font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
+  .below { line-height: var(--lh-tight); }
 </style>

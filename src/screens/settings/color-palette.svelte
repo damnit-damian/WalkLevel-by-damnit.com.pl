@@ -1,73 +1,73 @@
 <script lang="ts">
-  // Paleta kolorów profilu (docs/design.md 8.14): próbki 32 px w zawijającej siatce, wybrana z
-  // pierścieniem --text i znakiem zaznaczenia; pod spodem nazwa i skąd kolor. Próbki to dane
-  // (kolory profili), nie akcent. Strzałki po siatce.
-  import Ikona from '../../lib/ui/icon.svelte';
+  // Profile color palette (docs/design.md 8.14): 32 px swatches in a wrapping grid, the selected
+  // one with a --text ring and a check mark; below, the name and where the color comes from. The
+  // swatches are data (profile colors), not the accent. Arrow keys move through the grid.
+  import Icon from '../../lib/ui/icon.svelte';
   import { t } from '../../lib/texts';
   import type { ColorName, PaletteColor } from '../../lib/contract';
 
   interface Props {
-    paleta: PaletteColor[];
-    wybrany: ColorName;
-    zIkony: ColorName | null;
-    etykieta: string;
-    onwybor: (kolor: ColorName) => void;
+    palette: PaletteColor[];
+    selected: ColorName;
+    fromIcon: ColorName | null;
+    label: string;
+    onselect: (color: ColorName) => void;
   }
-  let { paleta, wybrany, zIkony, etykieta, onwybor }: Props = $props();
-  let siatka: HTMLDivElement;
+  let { palette, selected, fromIcon, label, onselect }: Props = $props();
+  let grid: HTMLDivElement;
 
-  const opis = $derived(
-    zIkony === wybrany
-      ? `${wybrany} ${t('color.from-icon')}`
-      : zIkony
-        ? `${wybrany} ${t('color.manual', { kolor: zIkony })}`
-        : wybrany,
+  const description = $derived(
+    fromIcon === selected
+      ? `${selected} ${t('color.from-icon')}`
+      : fromIcon
+        ? `${selected} ${t('color.manual', { kolor: fromIcon })}`
+        : selected,
   );
-  const indeks = $derived(Math.max(0, paleta.findIndex((k) => k.name === wybrany)));
+  const index = $derived(Math.max(0, palette.findIndex((k) => k.name === selected)));
 
-  function klawisz(e: KeyboardEvent) {
-    const kolumny = Math.max(1, Math.floor((siatka.clientWidth + 6) / 38));
-    const krok = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: kolumny, ArrowUp: -kolumny }[e.key];
-    if (!krok) return;
+  function onKey(e: KeyboardEvent) {
+    const columns = Math.max(1, Math.floor((grid.clientWidth + 6) / 38));
+    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns }[e.key];
+    if (!step) return;
     e.preventDefault();
-    const nowy = Math.min(paleta.length - 1, Math.max(0, indeks + krok));
-    onwybor(paleta[nowy].name);
-    siatka.querySelectorAll<HTMLElement>('[role="radio"]')[nowy]?.focus();
+    const next = Math.min(palette.length - 1, Math.max(0, index + step));
+    onselect(palette[next].name);
+    grid.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
   }
 </script>
 
-<div class="paleta">
-  <div class="siatka" role="radiogroup" aria-label={etykieta} bind:this={siatka}>
-    {#each paleta as k, i (k.name)}
+<div class="palette">
+  <div class="grid" role="radiogroup" aria-label={label} bind:this={grid}>
+    {#each palette as k, i (k.name)}
       <button
         type="button"
         role="radio"
-        class="probka"
-        aria-checked={k.name === wybrany}
+        class="swatch"
+        aria-checked={k.name === selected}
         aria-label={t('color.swatch', { kolor: k.name })}
         title={k.name}
-        tabindex={i === indeks ? 0 : -1}
+        tabindex={i === index ? 0 : -1}
         style:background={k.dark}
-        onclick={() => k.name !== wybrany && onwybor(k.name)}
-        onkeydown={klawisz}
+        onclick={() => k.name !== selected && onselect(k.name)}
+        onkeydown={onKey}
       >
-        {#if k.name === wybrany}<Ikona nazwa="zaznacz" rozmiar={14} />{/if}
+        {#if k.name === selected}<Icon name="check" size={14} />{/if}
       </button>
     {/each}
   </div>
-  <p class="opis">{opis}</p>
+  <p class="description">{description}</p>
 </div>
 
 <style>
-  .paleta { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
-  .siatka {
+  .palette { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+  .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, 32px);
     gap: 6px;
     padding: 5px;
-    margin-inline-start: -5px; /* próbki w linii z tekstem; miejsce na pierścień zostaje */
+    margin-inline-start: -5px; /* swatches in line with the text; room for the ring stays */
   }
-  .probka {
+  .swatch {
     position: relative;
     display: grid;
     place-items: center;
@@ -76,12 +76,12 @@
     border-radius: var(--r-round);
     color: var(--on-rarity);
   }
-  .probka[aria-checked='true']::after {
+  .swatch[aria-checked='true']::after {
     content: '';
     position: absolute;
     inset: -5px;
     border: 3px solid var(--text);
     border-radius: var(--r-round);
   }
-  .opis { font-size: var(--fs-sm); color: var(--text-2); }
+  .description { font-size: var(--fs-sm); color: var(--text-2); }
 </style>

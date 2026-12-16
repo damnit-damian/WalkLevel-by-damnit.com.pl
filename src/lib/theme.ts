@@ -1,52 +1,52 @@
-// Motyw, akcent profilu i wielkość tekstu (docs/design.md 2.3-2.4, 6.3). Zmiana to tylko
-// podmiana zmiennych CSS na <html> - bez przebudowy widoków.
+// Theme, profile accent and text size (docs/design.md 2.3-2.4, 6.3). A change only swaps CSS
+// variables on <html>, the views are not rebuilt.
 import type { ColorName, PaletteColor } from './contract';
 
-const BIEG_MALINA = { d: '#f0426e', l: '#e21246' };
+const RUN_RASPBERRY = { d: '#f0426e', l: '#e21246' };
 
 /**
- * Motyw „light”/„dark” na <html data-theme> - natychmiast. 26.11: przenikanie zrzutów (View
- * Transitions) szło przez szarą klatkę i zamrażało obraz (zaznaczenie przeskakiwało z opóźnieniem).
- * Na jedną klatkę wyłączamy przejścia kolorów, żeby elementy nie dojeżdżały do nowych barw osobno.
+ * Sets "light" or "dark" on <html data-theme> at once. 26.11: a cross-fade of snapshots (View
+ * Transitions) went through a grey frame and froze the picture (the selection jumped late).
+ * Color transitions are off for one frame so elements do not reach the new colors one by one.
  */
-export function ustawMotyw(motyw: 'light' | 'dark') {
+export function applyTheme(theme: 'light' | 'dark') {
   const root = document.documentElement;
-  if (root.dataset.theme === motyw) return;
-  root.classList.add('bez-przejsc');
-  root.dataset.theme = motyw;
-  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('bez-przejsc')));
+  if (root.dataset.theme === theme) return;
+  root.classList.add('no-transitions');
+  root.dataset.theme = theme;
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('no-transitions')));
 }
 
-/** Motyw do pokazania z wyboru użytkownika („system” wg Windows). */
-export function rozwinMotyw(wybor: 'system' | 'light' | 'dark', ciemnySystem: boolean): 'light' | 'dark' {
-  return wybor === 'system' ? (ciemnySystem ? 'dark' : 'light') : wybor;
+/** Theme to show for the user's choice ("system" follows Windows). */
+export function resolveTheme(choice: 'system' | 'light' | 'dark', systemDark: boolean): 'light' | 'dark' {
+  return choice === 'system' ? (systemDark ? 'dark' : 'light') : choice;
 }
 
-/** Akcent = kolor aktywnego profilu. Profile w odcieniach 10-70° dostają bieg w kolorze Malina. */
-export function ustawAkcent(nazwa: ColorName, paleta: PaletteColor[]) {
-  const k = paleta.find((x) => x.name === nazwa) ?? paleta.find((x) => x.name === 'Mięta');
+/** Accent = color of the active profile. Profiles with hues 10-70° get the run color Malina. */
+export function applyAccent(name: ColorName, palette: PaletteColor[]) {
+  const c = palette.find((x) => x.name === name) ?? palette.find((x) => x.name === 'Mięta');
   const s = document.documentElement.style;
-  if (!k || k.name === 'Mięta') {
+  if (!c || c.name === 'Mięta') {
     for (const v of ['--accent-d', '--accent-l', '--run-d', '--run-l']) s.removeProperty(v);
     return;
   }
-  s.setProperty('--accent-d', k.dark);
-  s.setProperty('--accent-l', k.light);
-  if (k.hue >= 10 && k.hue <= 70) {
-    s.setProperty('--run-d', BIEG_MALINA.d);
-    s.setProperty('--run-l', BIEG_MALINA.l);
+  s.setProperty('--accent-d', c.dark);
+  s.setProperty('--accent-l', c.light);
+  if (c.hue >= 10 && c.hue <= 70) {
+    s.setProperty('--run-d', RUN_RASPBERRY.d);
+    s.setProperty('--run-l', RUN_RASPBERRY.l);
   } else {
     s.removeProperty('--run-d');
     s.removeProperty('--run-l');
   }
 }
 
-/** „Duży tekst”: wszystkie napisy ×1,15 (odstępy bez zmian). */
-export function ustawDuzyTekst(duzy: boolean) {
-  document.documentElement.style.setProperty('--text-scale', duzy ? '1.15' : '1');
+/** "Large text": all text x1.15 (spacing unchanged). */
+export function applyLargeText(large: boolean) {
+  document.documentElement.style.setProperty('--text-scale', large ? '1.15' : '1');
 }
 
-/** Kolor próbki (awatar, wykres, paleta) - odcień „d” z palety. */
-export function probka(nazwa: ColorName, paleta: PaletteColor[]): string {
-  return (paleta.find((x) => x.name === nazwa) ?? paleta.find((x) => x.name === 'Mięta'))?.dark ?? '#8fc2b0';
+/** Swatch color (avatar, chart, palette): the "d" shade from the palette. */
+export function swatch(name: ColorName, palette: PaletteColor[]): string {
+  return (palette.find((x) => x.name === name) ?? palette.find((x) => x.name === 'Mięta'))?.dark ?? '#8fc2b0';
 }

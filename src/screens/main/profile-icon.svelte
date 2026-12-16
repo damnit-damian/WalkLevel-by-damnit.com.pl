@@ -1,22 +1,22 @@
 <script lang="ts">
-  // Ikona profilu gry: obrazek z gry albo znak Segoe Fluent na neutralnym polu (kolor profilu
-  // jest akcentem ekranu, więc ikona go nie powtarza).
+  // Game profile icon: an image from the game or a Segoe Fluent glyph on a neutral field (the
+  // profile color is the screen accent, so the icon does not repeat it).
   import type { IconRef } from '../../lib/contract';
-  import Ikona from '../../lib/ui/icon.svelte';
+  import Icon from '../../lib/ui/icon.svelte';
 
-  let { ikona, rozmiar = 40 }: { ikona: IconRef; rozmiar?: number } = $props();
+  let { icon, size = 40 }: { icon: IconRef; size?: number } = $props();
 </script>
 
-<span class="ikona-profilu" aria-hidden="true" style:width="{rozmiar}px" style:height="{rozmiar}px">
-  {#if ikona.url}
-    <img src={ikona.url} alt="" width={rozmiar} height={rozmiar} />
+<span class="profile-icon" aria-hidden="true" style:width="{size}px" style:height="{size}px">
+  {#if icon.url}
+    <img src={icon.url} alt="" width={size} height={size} />
   {:else}
-    <Ikona znak={ikona.glyph ?? ''} rozmiar={Math.round(rozmiar * 0.5)} />
+    <Icon glyph={icon.glyph ?? ''} size={Math.round(size * 0.5)} />
   {/if}
 </span>
 
 <style>
-  .ikona-profilu {
+  .profile-icon {
     display: inline-grid;
     place-items: center;
     flex: none;

@@ -1,125 +1,125 @@
 <script lang="ts">
-  // Ekran: Twój szlak (trasa 'trail'), docs/design.md 8.10; docs/texts.md 21.2; definicje v2.
-  // Pionowa oś przystanków (osiągnięcia „dystans” wg km) z wierszem „TU JESTEŚ” na miejscu
-  // przebytych km. Po wejściu „Tu jesteś” w 1/3 wysokości widoku, ustawione przed malowaniem.
+  // Screen: Your trail (route 'trail'), docs/design.md 8.10; docs/texts.md 21.2; definitions v2.
+  // A vertical axis of stops ("dystans" achievements by km) with the "YOU ARE HERE" row at the
+  // walked km. On entry "You are here" sits at 1/3 of the view height, set before painting.
   import { untrack } from 'svelte';
-  import Strona from '../lib/ui/page.svelte';
-  import OdznakaRzadkosci from '../lib/ui/rarity-badge.svelte';
-  import WierszSzlaku from './trail/trail-row.svelte';
-  import { kmKrotko } from './achievements/achievement-progress';
+  import Page from '../lib/ui/page.svelte';
+  import RarityBadge from '../lib/ui/rarity-badge.svelte';
+  import TrailRow from './trail/trail-row.svelte';
+  import { shortKm } from './achievements/achievement-progress';
   import type { Achievement } from '../lib/contract';
   import { rarityName, t } from '../lib/texts';
-  import { liczba } from '../lib/format';
-  import { stan, type PropsEkranu } from '../lib/state.svelte';
+  import { num } from '../lib/format';
+  import { core, type ScreenProps } from '../lib/state.svelte';
 
-  let { aktywny }: PropsEkranu = $props();
+  let { active }: ScreenProps = $props();
 
-  type Wiersz =
-    | { typ: 'przystanek'; a: Achievement; km: number; przebyty: boolean }
-    | { typ: 'tu'; km: number; nastepny: number | null };
+  type Row =
+    | { kind: 'stop'; a: Achievement; km: number; passed: boolean }
+    | { kind: 'here'; km: number; next: number | null };
 
-  const poziomy = $derived(stan.levels);
-  const kmTeraz = $derived(poziomy?.km ?? 0);
+  const levels = $derived(core.levels);
+  const kmNow = $derived(levels?.km ?? 0);
 
-  const szlak = $derived(
-    stan.statics.definitions.achievements
+  const trail = $derived(
+    core.statics.definitions.achievements
       .filter((a) => a.kind === 'dystans' && a.km !== null)
       .sort((x, y) => (x.km ?? 0) - (y.km ?? 0)),
   );
-  const zdobyte = $derived(new Set(poziomy?.progress.filter((p) => p.earnedAt !== null).map((p) => p.id) ?? []));
+  const earned = $derived(new Set(levels?.progress.filter((p) => p.earnedAt !== null).map((p) => p.id) ?? []));
 
-  const wiersze = $derived.by((): Wiersz[] => {
-    const wynik: Wiersz[] = [];
-    const nastepny = szlak.find((a) => (a.km ?? 0) > kmTeraz);
-    let tu = false;
-    for (const a of szlak) {
+  const rows = $derived.by((): Row[] => {
+    const result: Row[] = [];
+    const next = trail.find((a) => (a.km ?? 0) > kmNow);
+    let here = false;
+    for (const a of trail) {
       const km = a.km ?? 0;
-      if (!tu && km > kmTeraz) {
-        wynik.push({ typ: 'tu', km: kmTeraz, nastepny: km });
-        tu = true;
+      if (!here && km > kmNow) {
+        result.push({ kind: 'here', km: kmNow, next: km });
+        here = true;
       }
-      // zdobyte „przed czasem” (próg v1 niższy niż v2) też jest przebyte
-      wynik.push({ typ: 'przystanek', a, km, przebyty: km <= kmTeraz || zdobyte.has(a.id) });
+      // earned "ahead of time" (the v1 threshold lower than v2) also counts as passed
+      result.push({ kind: 'stop', a, km, passed: km <= kmNow || earned.has(a.id) });
     }
-    if (!tu) wynik.push({ typ: 'tu', km: kmTeraz, nastepny: nastepny?.km ?? null });
-    return wynik;
+    if (!here) result.push({ kind: 'here', km: kmNow, next: next?.km ?? null });
+    return result;
   });
 
-  const przebyte = $derived(szlak.filter((a) => (a.km ?? 0) <= kmTeraz || zdobyte.has(a.id)).length);
+  const passedCount = $derived(trail.filter((a) => (a.km ?? 0) <= kmNow || earned.has(a.id)).length);
 
-  /** Odcinek szyny od wiersza do wiersza jest przebyty, gdy jego koniec leży w przebytych km. */
-  const odcinek = (i: number, j: number): 'brak' | 'przebyta' | 'przyszla' => {
-    const w = wiersze[i];
-    const v = wiersze[j];
-    if (!w || !v) return 'brak';
-    return Math.max(w.km, v.km) <= kmTeraz ? 'przebyta' : 'przyszla';
+  /** The rail segment between two rows is passed when its end lies within the walked km. */
+  const segment = (i: number, j: number): 'none' | 'passed' | 'ahead' => {
+    const w = rows[i];
+    const v = rows[j];
+    if (!w || !v) return 'none';
+    return Math.max(w.km, v.km) <= kmNow ? 'passed' : 'ahead';
   };
 
-  function zdanieTu(nastepny: number | null): string {
-    if (nastepny === null) return t('trail.end');
-    const zostalo = nastepny - kmTeraz;
-    return t('trail.next', { km: kmKrotko(zostalo), dni: Math.max(1, Math.round(zostalo / 5)) });
+  function hereSentence(next: number | null): string {
+    if (next === null) return t('trail.end');
+    const left = next - kmNow;
+    return t('trail.next', { km: shortKm(left), dni: Math.max(1, Math.round(left / 5)) });
   }
 
-  let lista = $state<HTMLElement>();
+  let list = $state<HTMLElement>();
 
-  // Wejście na ekran: „Tu jesteś” w 1/3 wysokości kontenera przewijania (bez animacji).
+  // Entering the screen: "You are here" at 1/3 of the scroll container height (no animation).
   $effect(() => {
-    if (!aktywny || !lista) return;
+    if (!active || !list) return;
     untrack(() => {
-      const tu = lista?.querySelector<HTMLElement>('.tu');
-      const kontener = lista?.closest<HTMLElement>('.przewijanie');
-      if (!tu || !kontener) return;
-      const k = kontener.getBoundingClientRect();
-      const r = tu.getBoundingClientRect();
-      kontener.scrollTop += r.top + r.height / 2 - (k.top + k.height / 3);
+      const here = list?.querySelector<HTMLElement>('.here');
+      const container = list?.closest<HTMLElement>('.page-scroll');
+      if (!here || !container) return;
+      const c = container.getBoundingClientRect();
+      const r = here.getBoundingClientRect();
+      container.scrollTop += r.top + r.height / 2 - (c.top + c.height / 3);
     });
   });
 </script>
 
-<Strona tytul={t('trail.title')} podpis={poziomy ? t('trail.km', { km: kmKrotko(kmTeraz) }) : ''}>
-  <section class="naglowek">
-    <span class="suma">{t('trail.km', { km: liczba(kmTeraz, 1) })}</span>
-    <span class="opis">{t('trail.total', { liczba: przebyte, razem: szlak.length })}</span>
+<Page title={t('trail.title')} subtitle={levels ? t('trail.km', { km: shortKm(kmNow) }) : ''}>
+  <section class="header">
+    <span class="total">{t('trail.km', { km: num(kmNow, 1) })}</span>
+    <span class="description">{t('trail.total', { liczba: passedCount, razem: trail.length })}</span>
   </section>
 
-  <ol class="szlak" bind:this={lista} aria-label={t('trail.stops')}>
-    {#each wiersze as w, i (w.typ === 'tu' ? 'tu' : w.a.id)}
-      {#if w.typ === 'tu'}
-        <WierszSzlaku km={t('trail.km', { km: kmKrotko(w.km) })} wezel="tu" gora={odcinek(i - 1, i)} dol={odcinek(i, i + 1)}>
-          <p class="tu-jestes hud">{t('trail.you-are-here')}</p>
-          <p class="zdanie">{zdanieTu(w.nastepny)}</p>
-        </WierszSzlaku>
+  <ol class="trail" bind:this={list} aria-label={t('trail.stops')}>
+    {#each rows as w, i (w.kind === 'here' ? 'here' : w.a.id)}
+      {#if w.kind === 'here'}
+        <TrailRow km={t('trail.km', { km: shortKm(w.km) })} node="here" above={segment(i - 1, i)} below={segment(i, i + 1)}>
+          <p class="you-are-here hud">{t('trail.you-are-here')}</p>
+          <p class="sentence">{hereSentence(w.next)}</p>
+        </TrailRow>
       {:else}
-        <WierszSzlaku
-          km={t('trail.km', { km: kmKrotko(w.km) })}
-          wezel={w.przebyty ? 'przebyty' : 'przyszly'}
-          rzadkosc={w.a.rarity}
-          gora={odcinek(i - 1, i)}
-          dol={odcinek(i, i + 1)}
+        <TrailRow
+          km={t('trail.km', { km: shortKm(w.km) })}
+          node={w.passed ? 'passed' : 'ahead'}
+          rarity={w.a.rarity}
+          above={segment(i - 1, i)}
+          below={segment(i, i + 1)}
         >
-          <div class="przystanek">
-            <OdznakaRzadkosci
-              rzadkosc={w.a.rarity}
-              znak={w.a.mark}
-              rozmiar={44}
-              zablokowana={!w.przebyty}
-              etykieta={w.przebyty ? t('achievements.earned') : t('leveling.achievement.to-earn')}
+          <div class="stop">
+            <RarityBadge
+              rarity={w.a.rarity}
+              mark={w.a.mark}
+              size={44}
+              locked={!w.passed}
+              label={w.passed ? t('achievements.earned') : t('leveling.achievement.to-earn')}
             />
-            <div class="tekst">
-              <p class="nazwa" title={w.a.name}>{w.a.name}</p>
-              <p class="rzadkosc hud" style:color="var(--rarity-{w.a.rarity}-text)">{rarityName(w.a.rarity)}</p>
-              <p class="opis-przystanku" class:przebyty={w.przebyty}>{w.a.flavor}</p>
+            <div class="text">
+              <p class="name" title={w.a.name}>{w.a.name}</p>
+              <p class="rarity hud" style:color="var(--rarity-{w.a.rarity}-text)">{rarityName(w.a.rarity)}</p>
+              <p class="stop-description" class:passed={w.passed}>{w.a.flavor}</p>
             </div>
           </div>
-        </WierszSzlaku>
+        </TrailRow>
       {/if}
     {/each}
   </ol>
-</Strona>
+</Page>
 
 <style>
-  .naglowek {
+  .header {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -130,7 +130,7 @@
     border-radius: var(--r-md);
     background: var(--surface);
   }
-  .suma {
+  .total {
     font-family: var(--font-num);
     font-size: var(--fs-num-lg);
     font-weight: var(--fw-bold);
@@ -138,18 +138,18 @@
     line-height: 1.1;
     white-space: nowrap;
   }
-  .opis { min-width: 0; font-size: var(--fs-sm); color: var(--text-2); }
+  .description { min-width: 0; font-size: var(--fs-sm); color: var(--text-2); }
 
-  .szlak { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .trail { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 
-  .przystanek {
+  .stop {
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr);
     gap: 10px;
     align-items: center;
   }
-  .tekst { display: flex; flex-direction: column; min-width: 0; }
-  .nazwa {
+  .text { display: flex; flex-direction: column; min-width: 0; }
+  .name {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -160,14 +160,14 @@
     font-weight: var(--fw-bold);
     line-height: var(--lh-tight);
   }
-  .rzadkosc { padding-block-start: 0.12em; }
-  .opis-przystanku { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
-  .opis-przystanku.przebyty { font-style: italic; }
+  .rarity { padding-block-start: 0.12em; }
+  .stop-description { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
+  .stop-description.passed { font-style: italic; }
 
-  .tu-jestes {
+  .you-are-here {
     padding-block-start: 0.12em;
     font-size: var(--fs-xs);
     color: var(--accent);
   }
-  .zdanie { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
+  .sentence { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
 </style>

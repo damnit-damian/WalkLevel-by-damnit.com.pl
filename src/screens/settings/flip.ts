@@ -1,31 +1,31 @@
-// FLIP dla zmian wysokości w Ustawieniach (docs/design.md 6.2): zmiana DOM dzieje się od razu,
-// a elementy pod nią zjeżdżają/podjeżdżają przez transform. Element, który się zmienia, i wszystko
-// nad nim stoi w miejscu - kliknięta kontrolka nie ucieka spod kursora.
+// FLIP for height changes in Settings (docs/design.md 6.2): the DOM change happens at once and
+// the elements under it slide down or up through a transform. The changing element and
+// everything above it stay put, so the clicked control does not run away from the cursor.
 import { tick } from 'svelte';
 
-/** Rodzeństwo `el` i jego przodków leżące za nim, aż do kontenera przewijania strony. */
-function ponizej(el: HTMLElement): HTMLElement[] {
-  const wynik: HTMLElement[] = [];
+/** Siblings of `el` and of its ancestors that come after it, up to the page scroll container. */
+function below(el: HTMLElement): HTMLElement[] {
+  const result: HTMLElement[] = [];
   let w: HTMLElement | null = el;
-  while (w?.parentElement && !w.parentElement.classList.contains('przewijanie')) {
-    for (let s = w.nextElementSibling; s; s = s.nextElementSibling) if (s instanceof HTMLElement) wynik.push(s);
+  while (w?.parentElement && !w.parentElement.classList.contains('page-scroll')) {
+    for (let s = w.nextElementSibling; s; s = s.nextElementSibling) if (s instanceof HTMLElement) result.push(s);
     w = w.parentElement;
   }
-  return wynik;
+  return result;
 }
 
-/** Wykonuje `zmiana` (np. inny tryb na karcie sterowania) i płynnie przesuwa to, co pod `el`. */
-export async function flip(el: HTMLElement | undefined, zmiana: () => unknown) {
-  const lista = el ? ponizej(el) : [];
-  const przed = lista.map((e) => e.getBoundingClientRect().top);
-  zmiana();
+/** Runs `change` (e.g. another mode on the control card) and smoothly moves what is under `el`. */
+export async function flip(el: HTMLElement | undefined, change: () => unknown) {
+  const list = el ? below(el) : [];
+  const before = list.map((e) => e.getBoundingClientRect().top);
+  change();
   await tick();
-  if (!lista.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const styl = getComputedStyle(document.documentElement);
-  const czas = parseFloat(styl.getPropertyValue('--t-morph')) || 0;
-  const krzywa = styl.getPropertyValue('--ease-smooth').trim() || 'ease';
-  lista.forEach((e, i) => {
-    const roznica = przed[i] - e.getBoundingClientRect().top;
-    if (roznica) e.animate([{ transform: `translateY(${roznica}px)` }, { transform: 'none' }], { duration: czas, easing: krzywa });
+  if (!list.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const style = getComputedStyle(document.documentElement);
+  const duration = parseFloat(style.getPropertyValue('--t-morph')) || 0;
+  const easing = style.getPropertyValue('--ease-smooth').trim() || 'ease';
+  list.forEach((e, i) => {
+    const delta = before[i] - e.getBoundingClientRect().top;
+    if (delta) e.animate([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], { duration, easing });
   });
 }

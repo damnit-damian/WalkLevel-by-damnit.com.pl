@@ -1,95 +1,95 @@
 <script lang="ts">
-  // Ekran: Osiągnięcia (trasa 'achievements'), docs/design.md 8.8-8.9, 9.5; docs/texts.md 21.1.
-  // Pasek rzadkości, przejście do szlaku, grupy: Ostatnio zdobyte, Najbliżej zdobycia, Pozostałe.
-  // Bez akcentu (kolory niosą odznaki). Listy liczone z definicji i postępu (kontrakt 6.7).
+  // Screen: Achievements (route 'achievements'), docs/design.md 8.8-8.9, 9.5; docs/texts.md 21.1.
+  // The rarity bar, the way to the trail, groups: Recently earned, Closest to earning, Remaining.
+  // No accent (the badges carry the colors). Lists are built from the definitions and progress (contract 6.7).
   import { untrack } from 'svelte';
-  import Strona from '../lib/ui/page.svelte';
-  import Przycisk from '../lib/ui/button.svelte';
-  import OdznakaRzadkosci from '../lib/ui/rarity-badge.svelte';
-  import WierszOsiagniecia from './achievements/achievement-row.svelte';
-  import { kmKrotko, type Pozycja } from './achievements/achievement-progress';
+  import Page from '../lib/ui/page.svelte';
+  import Button from '../lib/ui/button.svelte';
+  import RarityBadge from '../lib/ui/rarity-badge.svelte';
+  import AchievementRow from './achievements/achievement-row.svelte';
+  import { shortKm, type Entry } from './achievements/achievement-progress';
   import { rarityName, t } from '../lib/texts';
   import * as api from '../lib/api';
-  import { stan, ui, idz, wykonaj, type PropsEkranu } from '../lib/state.svelte';
+  import { core, ui, go, attempt, type ScreenProps } from '../lib/state.svelte';
 
-  let { aktywny }: PropsEkranu = $props();
+  let { active }: ScreenProps = $props();
 
-  let tresc = $state<HTMLElement>();
-  let teraz = $state(new Date());
+  let content = $state<HTMLElement>();
+  let now = $state(new Date());
 
-  // Wejście na ekran: przeliczenie bez okienek (levels_refresh); z ekranu głównego od góry,
-  // powrót ze szlaku zostawia miejsce na liście.
+  // Entering the screen: recount without popups (levels_refresh); from the main screen start at the
+  // top, coming back from the trail keeps the place in the list.
   $effect(() => {
-    if (!aktywny) return;
+    if (!active) return;
     untrack(() => {
-      teraz = new Date();
-      if (ui.kierunek === 1) tresc?.closest('.przewijanie')?.scrollTo({ top: 0 });
-      void wykonaj(api.levelsRefresh());
-      // „Ma to X% graczy”: z konta online, rdzeń pobiera najwyżej raz na dobę; bez konta albo
-      // sieci - bez dopisku
-      if (stan.account.loggedIn) {
-        api.onlineLoad('achievements', false).catch((e: unknown) => console.warn('Statystyki osiągnięć', e));
+      now = new Date();
+      if (ui.direction === 1) content?.closest('.page-scroll')?.scrollTo({ top: 0 });
+      void attempt(api.levelsRefresh());
+      // "X% of players have it": from the online account, the core fetches it at most once a day;
+      // without an account or network there is no note
+      if (core.account.loggedIn) {
+        api.onlineLoad('achievements', false).catch((e: unknown) => console.warn('Achievement stats', e));
       }
     });
   });
 
-  const defs = $derived(stan.statics.definitions);
-  const poziomy = $derived(stan.levels);
+  const defs = $derived(core.statics.definitions);
+  const levels = $derived(core.levels);
 
-  const pozycje = $derived.by((): Pozycja[] => {
-    if (!poziomy) return [];
-    const wgId = new Map(defs.achievements.map((a) => [a.id, a]));
-    const wynik: Pozycja[] = [];
-    for (const p of poziomy.progress) {
-      const a = wgId.get(p.id);
-      if (a) wynik.push({ a, p, zdobyte: p.earnedAt !== null });
+  const entries = $derived.by((): Entry[] => {
+    if (!levels) return [];
+    const byId = new Map(defs.achievements.map((a) => [a.id, a]));
+    const result: Entry[] = [];
+    for (const p of levels.progress) {
+      const a = byId.get(p.id);
+      if (a) result.push({ a, p, earned: p.earnedAt !== null });
     }
-    return wynik;
+    return result;
   });
 
-  const ostatnie = $derived(
-    pozycje
-      .filter((x) => x.zdobyte)
+  const recent = $derived(
+    entries
+      .filter((x) => x.earned)
       .sort((x, y) => (y.p.earnedAt ?? 0) - (x.p.earnedAt ?? 0))
       .slice(0, 3),
   );
-  const najblizej = $derived(
-    pozycje
-      .filter((x) => !x.zdobyte && x.p.current > 0)
+  const closest = $derived(
+    entries
+      .filter((x) => !x.earned && x.p.current > 0)
       .sort((x, y) => y.p.fraction - x.p.fraction)
       .slice(0, 3),
   );
-  const pozostale = $derived.by(() => {
-    const pokazane = new Set([...ostatnie, ...najblizej].map((x) => x.a.id));
-    return pozycje
-      .filter((x) => !pokazane.has(x.a.id))
-      .sort((x, y) => Number(y.zdobyte) - Number(x.zdobyte) || y.p.fraction - x.p.fraction);
+  const remaining = $derived.by(() => {
+    const shown = new Set([...recent, ...closest].map((x) => x.a.id));
+    return entries
+      .filter((x) => !shown.has(x.a.id))
+      .sort((x, y) => Number(y.earned) - Number(x.earned) || y.p.fraction - x.p.fraction);
   });
 
-  const rzadkosci = $derived(
+  const rarities = $derived(
     defs.rarities.map((r) => {
-      const wszystkie = pozycje.filter((x) => x.a.rarity === r);
-      return { r, zdobyte: wszystkie.filter((x) => x.zdobyte).length, razem: wszystkie.length };
+      const all = entries.filter((x) => x.a.rarity === r);
+      return { r, earned: all.filter((x) => x.earned).length, total: all.length };
     }),
   );
 
-  const podpis = $derived(
-    poziomy ? t('achievements.caption', { liczba: poziomy.earnedCount, razem: poziomy.total }) : '',
+  const subtitle = $derived(
+    levels ? t('achievements.caption', { liczba: levels.earnedCount, razem: levels.total }) : '',
   );
 </script>
 
-{#snippet grupa(tytul: string, lista: Pozycja[], zwiezle: boolean)}
-  {#if lista.length}
-    <section class="grupa">
-      <h2 class="tytul-grupy">{tytul}</h2>
-      <ul class="lista">
-        {#each lista as pozycja (pozycja.a.id)}
-          <WierszOsiagniecia
-            {pozycja}
-            {teraz}
-            procent={stan.online.achievementStats?.percent[pozycja.a.id]}
-            xp={defs.rarityXp[pozycja.a.rarity]}
-            zwiezly={zwiezle && !pozycja.zdobyte}
+{#snippet group(title: string, list: Entry[], compact: boolean)}
+  {#if list.length}
+    <section class="group">
+      <h2 class="group-title">{title}</h2>
+      <ul class="list">
+        {#each list as entry (entry.a.id)}
+          <AchievementRow
+            {entry}
+            {now}
+            percent={core.online.achievementStats?.percent[entry.a.id]}
+            xp={defs.rarityXp[entry.a.rarity]}
+            compact={compact && !entry.earned}
           />
         {/each}
       </ul>
@@ -97,39 +97,39 @@
   {/if}
 {/snippet}
 
-<Strona tytul={t('achievements.title')} {podpis}>
-  <div class="ekran-osiagniec" bind:this={tresc}>
-    {#if poziomy}
-      <ul class="rzadkosci karta" aria-label={t('achievements.rarity-list')}>
-        {#each rzadkosci as { r, zdobyte, razem } (r)}
-          {@const nazwa = rarityName(r)}
-          <li class="rzadkosc" aria-label={t('achievements.rarity-aria', { rzadkosc: nazwa, liczba: zdobyte, razem })}>
-            <OdznakaRzadkosci rzadkosc={r} liczba={zdobyte} rozmiar={34} zablokowana={zdobyte === 0} />
-            <span class="nazwa-rzadkosci hud jedna-linia" style:color="var(--rarity-{r}-text)" aria-hidden="true">{nazwa}</span>
-            <span class="licznik" aria-hidden="true">{t('leveling.group-count', { liczba: zdobyte, razem })}</span>
+<Page title={t('achievements.title')} {subtitle}>
+  <div class="achievements-screen" bind:this={content}>
+    {#if levels}
+      <ul class="rarities card" aria-label={t('achievements.rarity-list')}>
+        {#each rarities as { r, earned, total } (r)}
+          {@const name = rarityName(r)}
+          <li class="rarity" aria-label={t('achievements.rarity-aria', { rzadkosc: name, liczba: earned, razem: total })}>
+            <RarityBadge rarity={r} number={earned} size={34} locked={earned === 0} />
+            <span class="rarity-name hud one-line" style:color="var(--rarity-{r}-text)" aria-hidden="true">{name}</span>
+            <span class="counter" aria-hidden="true">{t('leveling.group-count', { liczba: earned, razem: total })}</span>
           </li>
         {/each}
       </ul>
 
-      <Przycisk szeroki napis={t('trail.title-km', { km: kmKrotko(poziomy.km) })} onclick={() => idz('trail')} />
+      <Button wide text={t('trail.title-km', { km: shortKm(levels.km) })} onclick={() => go('trail')} />
 
-      {#if poziomy.earnedCount === 0}
-        <p class="pusto">{t('leveling.no-achievements')}</p>
+      {#if levels.earnedCount === 0}
+        <p class="empty">{t('leveling.no-achievements')}</p>
       {/if}
 
-      {@render grupa(t('leveling.recent'), ostatnie, false)}
-      {@render grupa(t('leveling.closest'), najblizej, false)}
-      {@render grupa(t('leveling.remaining'), pozostale, true)}
+      {@render group(t('leveling.recent'), recent, false)}
+      {@render group(t('leveling.closest'), closest, false)}
+      {@render group(t('leveling.remaining'), remaining, true)}
 
-      <p class="uwaga">{t('leveling.simulator')}</p>
+      <p class="note">{t('leveling.simulator')}</p>
     {:else}
-      <p class="pusto">{t('leveling.no-achievements')}</p>
+      <p class="empty">{t('leveling.no-achievements')}</p>
     {/if}
   </div>
-</Strona>
+</Page>
 
 <style>
-  .ekran-osiagniec {
+  .achievements-screen {
     display: flex;
     flex-direction: column;
     gap: var(--sp-3);
@@ -137,21 +137,21 @@
     container-type: inline-size;
   }
 
-  .karta {
+  .card {
     padding: var(--card-pad);
     border: 1px solid var(--line);
     border-radius: var(--r-md);
     background: var(--surface);
   }
 
-  /* Pasek rzadkości: 5 równych kolumn; w wąskim kontenerze 3 + 2 (design.md 7.3), drugi rząd
-     przesunięty o pół komórki - komórki pod sobą stoją na przemian, bez nierównych odstępów */
-  .rzadkosci {
+  /* Rarity bar: 5 equal columns; in a narrow container 3 + 2 (design.md 7.3), the second row
+     shifted by half a cell, so the cells alternate under each other without uneven gaps */
+  .rarities {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: var(--sp-3) var(--sp-2);
   }
-  .rzadkosc {
+  .rarity {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -159,18 +159,18 @@
     min-width: 0;
   }
   @container (max-width: 459px) {
-    .rzadkosci { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-    .rzadkosc { grid-column: span 2; }
-    .rzadkosc:nth-child(4) { grid-column: 2 / span 2; }
+    .rarities { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .rarity { grid-column: span 2; }
+    .rarity:nth-child(4) { grid-column: 2 / span 2; }
   }
-  .rzadkosc :global(.odznaka) { margin-block-end: 2px; }
-  .nazwa-rzadkosci {
+  .rarity :global(.rarity-badge) { margin-block-end: 2px; }
+  .rarity-name {
     max-width: 100%;
     font-size: 0.625rem;
     letter-spacing: 0.08em;
     padding-block-start: 0.12em;
   }
-  .licznik {
+  .counter {
     font-family: var(--font-num);
     font-size: var(--fs-cap);
     font-variant-numeric: tabular-nums;
@@ -178,17 +178,17 @@
     line-height: var(--lh-caps);
   }
 
-  .grupa { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
-  .tytul-grupy {
+  .group { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+  .group-title {
     margin-block-start: var(--sp-2);
     font-size: var(--fs-base);
     font-weight: var(--fw-bold);
     line-height: var(--lh-tight);
   }
-  .lista { display: flex; flex-direction: column; gap: var(--sp-2); }
+  .list { display: flex; flex-direction: column; gap: var(--sp-2); }
 
-  .pusto { color: var(--text-2); font-size: var(--fs-md); }
-  .uwaga {
+  .empty { color: var(--text-2); font-size: var(--fs-md); }
+  .note {
     margin-block-start: var(--sp-2);
     color: var(--text-2);
     font-size: var(--fs-sm);

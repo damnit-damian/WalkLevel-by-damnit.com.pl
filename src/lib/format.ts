@@ -1,24 +1,24 @@
-// Liczby i daty w interfejsie (docs/i18n.md, docs/design.md 4.2). Liczby według języka
-// (Intl.NumberFormat: PL „2,5” i „12 345”, EN „2.5” i „12,345”), jednostka po U+00A0.
-// Daty DD.MM.RRRR we wszystkich językach (decyzja właściciela) - tylko przez `data`.
+// Numbers and dates in the interface (docs/i18n.md, docs/design.md 4.2). Numbers follow the
+// language (Intl.NumberFormat: PL "2,5" and "12 345", EN "2.5" and "12,345"), the unit goes after
+// U+00A0. Dates are DD.MM.YYYY in every language (owner's decision), always through `formatDate`.
 import { formatNumber } from './i18n.svelte';
 
-const NBSP = ' ';
-const dwa = (n: number) => String(n).padStart(2, '0');
+const NBSP = '\u00a0';
+const pad2 = (n: number) => String(n).padStart(2, '0');
 
-/** `liczba(12345)` -> „12 345”, `liczba(2.5, 1)` -> „2,5”, `liczba(6, 1)` -> „6,0” (po polsku). */
-export function liczba(x: number, miejsca = 0): string {
-  return formatNumber(x, miejsca);
+/** `num(12345)` -> "12 345", `num(2.5, 1)` -> "2,5", `num(6, 1)` -> "6,0" (in Polish). */
+export function num(x: number, places = 0): string {
+  return formatNumber(x, places);
 }
 
-/** Liczba z jednostką po twardej spacji: `zJednostka(2.5, 'km/h', 1)` -> „2,5 km/h”. */
-export function zJednostka(x: number, jednostka: string, miejsca = 0): string {
-  return liczba(x, miejsca) + NBSP + jednostka;
+/** Number with a unit after a no-break space: `withUnit(2.5, 'km/h', 1)` -> "2,5 km/h". */
+export function withUnit(x: number, unit: string, places = 0): string {
+  return num(x, places) + NBSP + unit;
 }
 
-/** Jedyne miejsce formatu daty: „26.11.2026” (`pelna`), „26.11” (`dzien`), „18:20” (`godzina`). */
-export function data(d: Date, rodzaj: 'pelna' | 'dzien' | 'godzina' = 'pelna'): string {
-  if (rodzaj === 'godzina') return `${dwa(d.getHours())}:${dwa(d.getMinutes())}`;
-  const dzien = `${dwa(d.getDate())}.${dwa(d.getMonth() + 1)}`;
-  return rodzaj === 'dzien' ? dzien : `${dzien}.${d.getFullYear()}`;
+/** The only place with the date format: "26.11.2026" (`full`), "26.11" (`day`), "18:20" (`time`). */
+export function formatDate(d: Date, kind: 'full' | 'day' | 'time' = 'full'): string {
+  if (kind === 'time') return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  const day = `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}`;
+  return kind === 'day' ? day : `${day}.${d.getFullYear()}`;
 }

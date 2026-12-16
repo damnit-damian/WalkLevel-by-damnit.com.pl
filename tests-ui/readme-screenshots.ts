@@ -1,60 +1,60 @@
-// Zrzuty do README (docs/readme/*.png) z atrapą rdzenia: node tests-ui/readme-screenshots.ts [plik ...]
-// Serwer deweloperski Vite (bez budowania, dist/ nietknięte), Microsoft Edge przez playwright-core.
-// Zegar strony przewinięty o `minut`,
-// żeby licznik sesji atrapy pokazał kroki, dystans i czas (moment dobrany tak, by wskaźnik był w strefie chodu).
+// README screenshots (docs/readme/*.png) with the mock core: node tests-ui/readme-screenshots.ts [file ...]
+// Vite dev server (no build, dist/ untouched), Microsoft Edge through playwright-core.
+// The page clock is moved forward by `minutes`, so the mock's session counter shows steps,
+// distance and time (the moment is picked so that the gauge is in the walking zone).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { chromium } from 'playwright-core';
 
-const katalog = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const cel = path.join(katalog, 'docs', 'readme');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const target = path.join(root, 'docs', 'readme');
 
-const ZRZUTY = [
-  { plik: 'main-window-dark', ekran: 'main', stan: 'chodzenie', motyw: 'ciemny', szer: 720, minut: 17.58 },
-  { plik: 'history-dark', ekran: 'history', stan: 'panel-wylaczony', motyw: 'ciemny', szer: 480, klik: ['Ten miesiąc'] },
-  { plik: 'achievements-dark', ekran: 'achievements', stan: 'panel-wylaczony', motyw: 'ciemny', szer: 480 },
-  { plik: 'ranking-dark', ekran: 'online', stan: 'panel-wylaczony', motyw: 'ciemny', szer: 480, klik: ['Ranking'] },
-  { plik: 'settings-dark', ekran: 'settings', stan: 'panel-wylaczony', motyw: 'ciemny', szer: 480, klik: ['Gry i sterowanie'] },
-  { plik: 'main-window-light', ekran: 'main', stan: 'klawisze', motyw: 'jasny', szer: 720, minut: 26 + 4 / 60 },
+const SHOTS = [
+  { file: 'main-window-dark', screen: 'main', scenario: 'treadmill', theme: 'dark', width: 720, minutes: 17.58 },
+  { file: 'history-dark', screen: 'history', scenario: 'panel-off', theme: 'dark', width: 480, clicks: ['Ten miesiąc'] },
+  { file: 'achievements-dark', screen: 'achievements', scenario: 'panel-off', theme: 'dark', width: 480 },
+  { file: 'ranking-dark', screen: 'online', scenario: 'panel-off', theme: 'dark', width: 480, clicks: ['Ranking'] },
+  { file: 'settings-dark', screen: 'settings', scenario: 'panel-off', theme: 'dark', width: 480, clicks: ['Gry i sterowanie'] },
+  { file: 'main-window-light', screen: 'main', scenario: 'keyboard', theme: 'light', width: 720, minutes: 26 + 4 / 60 },
 ];
-const WYSOKOSC = 860;
-const tylko = process.argv.slice(2);
+const HEIGHT = 860;
+const only = process.argv.slice(2);
 
-const serwer = await createServer({ root: katalog, logLevel: 'warn', server: { port: 5191, strictPort: false } });
-await serwer.listen();
-const adres = serwer.resolvedUrls!.local[0];
-const przegladarka = await chromium.launch({ channel: 'msedge', headless: true });
-fs.mkdirSync(cel, { recursive: true });
+const server = await createServer({ root, logLevel: 'warn', server: { port: 5191, strictPort: false } });
+await server.listen();
+const address = server.resolvedUrls!.local[0];
+const browser = await chromium.launch({ channel: 'msedge', headless: true });
+fs.mkdirSync(target, { recursive: true });
 
 try {
-  for (const { plik, ekran, stan, motyw, szer, minut = 0, klik = [] } of ZRZUTY) {
-    if (tylko.length && !tylko.includes(plik)) continue;
-    const kontekst = await przegladarka.newContext({
-      viewport: { width: szer, height: WYSOKOSC },
+  for (const { file, screen, scenario, theme, width, minutes = 0, clicks = [] } of SHOTS) {
+    if (only.length && !only.includes(file)) continue;
+    const context = await browser.newContext({
+      viewport: { width, height: HEIGHT },
       deviceScaleFactor: 2,
       reducedMotion: 'reduce',
-      colorScheme: motyw === 'jasny' ? 'light' : 'dark',
+      colorScheme: theme === 'light' ? 'light' : 'dark',
       locale: 'pl-PL',
     });
-    const strona = await kontekst.newPage();
-    await strona.clock.install();
-    await strona.goto(`${adres}?ekran=${ekran}&stan=${stan}&motyw=${motyw}`);
-    await strona.clock.runFor(1000);
-    await strona.waitForFunction(() => document.documentElement.dataset.gotowe === '1', null, { polling: 100 });
-    await strona.evaluate(() => document.fonts.ready);
-    for (const tekst of klik) {
-      await strona.getByText(tekst, { exact: true }).first().click();
-      await strona.clock.runFor(500);
+    const page = await context.newPage();
+    await page.clock.install();
+    await page.goto(`${address}?screen=${screen}&scenario=${scenario}&theme=${theme}`);
+    await page.clock.runFor(1000);
+    await page.waitForFunction(() => document.documentElement.dataset.ready === '1', null, { polling: 100 });
+    await page.evaluate(() => document.fonts.ready);
+    for (const text of clicks) {
+      await page.getByText(text, { exact: true }).first().click();
+      await page.clock.runFor(500);
     }
-    if (minut) await strona.clock.runFor(minut * 60_000);
-    await strona.clock.runFor(1000);
-    await strona.screenshot({ path: path.join(cel, `${plik}.png`) });
-    console.log(`ok   ${plik}`);
-    await kontekst.close();
+    if (minutes) await page.clock.runFor(minutes * 60_000);
+    await page.clock.runFor(1000);
+    await page.screenshot({ path: path.join(target, `${file}.png`) });
+    console.log(`ok   ${file}`);
+    await context.close();
   }
 } finally {
-  await przegladarka.close();
-  await serwer.close();
+  await browser.close();
+  await server.close();
 }

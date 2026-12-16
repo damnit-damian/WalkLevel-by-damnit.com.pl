@@ -7,11 +7,11 @@
   import ListRow from '../../lib/ui/list-row.svelte';
   import ErrorCard from '../../lib/ui/error-card.svelte';
   import { t } from '../../lib/texts';
-  import { stan, wykonaj } from '../../lib/state.svelte';
+  import { core, attempt } from '../../lib/state.svelte';
   import * as api from '../../lib/api';
   import type { LanguageEntry } from '../../lib/contract';
 
-  const view = $derived(stan.language);
+  const view = $derived(core.language);
 
   // languages newer than this version, from the repository (silently local without internet)
   onMount(() => {
@@ -32,27 +32,27 @@
   }
 </script>
 
-<Card tytul={t('language.title')}>
+<Card title={t('language.title')}>
   <p class="description">{t('language.description')}</p>
   <ul class="languages" aria-label={t('language.list')}>
     {#each view.languages as l (l.code)}
       <li lang={l.code}>
         <ListRow
-          tytul={l.name}
-          opis={caption(l)}
-          wybrany={l.code === view.chosen}
-          etykieta={`${l.name}: ${caption(l)}`}
-          onclick={() => void wykonaj(api.languageSet(l.code))}
+          title={l.name}
+          description={caption(l)}
+          selected={l.code === view.chosen}
+          label={`${l.name}: ${caption(l)}`}
+          onclick={() => void attempt(api.languageSet(l.code))}
         />
       </li>
     {/each}
   </ul>
   {#if view.error}
     <ErrorCard
-      tytul={t('language.error.title')}
-      opis={view.error}
-      zajete={view.download !== null}
-      onponow={() => void wykonaj(api.languageSet(view.chosen))}
+      title={t('language.error.title')}
+      description={view.error}
+      busy={view.download !== null}
+      onretry={() => void attempt(api.languageSet(view.chosen))}
     />
   {:else if view.shown !== view.chosen && view.download === null}
     <p class="description">{t('language.shown-instead')}</p>

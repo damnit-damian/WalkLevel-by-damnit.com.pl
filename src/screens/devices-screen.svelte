@@ -1,96 +1,96 @@
 <script lang="ts">
-  // Ekran: Wybierz bieżnię (trasa 'devices'), docs/texts.md 4.2. Wyniki skanowania z
-  // stan.device: bieżnie, inne urządzenia, wskazówki przy pustej liście, symulator.
-  // „Szukaj ponownie” stoi na górze - wyniki pojawiają się pod nim, przycisk nie ucieka.
-  // Akcent: „Szukaj ponownie”.
-  import Strona from '../lib/ui/page.svelte';
-  import Karta from '../lib/ui/card.svelte';
-  import Przycisk from '../lib/ui/button.svelte';
-  import Przelacznik from '../lib/ui/switch.svelte';
-  import WierszListy from '../lib/ui/list-row.svelte';
-  import { t, type Klucz } from '../lib/texts';
+  // Screen: Choose a treadmill (route 'devices'), docs/texts.md 4.2. Scan results from
+  // core.device: treadmills, other devices, tips for an empty list, the simulator.
+  // "Search again" sits at the top: results appear under it, so the button does not move away.
+  // Accent: "Search again".
+  import Page from '../lib/ui/page.svelte';
+  import Card from '../lib/ui/card.svelte';
+  import Button from '../lib/ui/button.svelte';
+  import Switch from '../lib/ui/switch.svelte';
+  import ListRow from '../lib/ui/list-row.svelte';
+  import { t, type TextKey } from '../lib/texts';
   import * as api from '../lib/api';
-  import { idz, stan, wykonaj, type PropsEkranu, succeeded } from '../lib/state.svelte';
+  import { go, core, attempt, type ScreenProps, succeeded } from '../lib/state.svelte';
   import type { FoundDevice } from '../lib/contract';
 
-  let _props: PropsEkranu = $props();
+  let _props: ScreenProps = $props();
 
-  const d = $derived(stan.device);
-  const bieznie = $derived(d.devices.filter((u) => u.treadmill));
-  const inne = $derived(d.devices.filter((u) => !u.treadmill).slice(0, 12));
+  const d = $derived(core.device);
+  const treadmills = $derived(d.devices.filter((u) => u.treadmill));
+  const others = $derived(d.devices.filter((u) => !u.treadmill).slice(0, 12));
 
-  /** Progi z docs/texts.md 0.3: >= -60 silny, -61…-75 średni, < -75 słaby. */
-  const sygnal = (rssi: number) =>
+  /** Thresholds from docs/texts.md 0.3: >= -60 strong, -61…-75 medium, < -75 weak. */
+  const signal = (rssi: number) =>
     t(rssi >= -60 ? 'treadmill.signal.strong' : rssi >= -75 ? 'treadmill.signal.medium' : 'treadmill.signal.weak');
-  const nazwa = (u: FoundDevice) => u.name || t('treadmill.list.unnamed');
-  const zapamietana = (u: FoundDevice) => d.remembered && u.address === stan.settings.deviceAddress;
+  const deviceName = (u: FoundDevice) => u.name || t('treadmill.list.unnamed');
+  const remembered = (u: FoundDevice) => d.remembered && u.address === core.settings.deviceAddress;
 
-  function opisBiezni(u: FoundDevice) {
+  function treadmillCaption(u: FoundDevice) {
     const model = u.model && u.model !== u.name ? u.model : t('treadmill.list.treadmill-generic');
-    const zm = { model, sygnal: sygnal(u.rssi) };
-    return zapamietana(u) ? t('treadmill.list.yours-caption', zm) : t('treadmill.list.treadmill-caption', zm);
+    const values = { model, sygnal: signal(u.rssi) };
+    return remembered(u) ? t('treadmill.list.yours-caption', values) : t('treadmill.list.treadmill-caption', values);
   }
 
-  async function polacz(u: FoundDevice) {
-    const ok = await wykonaj(api.deviceConnect(u.address, u.name).then(() => true));
-    if (ok) idz('main');
+  async function connect(u: FoundDevice) {
+    const ok = await attempt(api.deviceConnect(u.address, u.name).then(() => true));
+    if (ok) go('main');
   }
 
-  const pusta = $derived(d.bluetoothOff ? 'treadmill.list.bt-off' : 'treadmill.list.none');
-  const kroki = $derived(
-    (d.bluetoothOff ? ['step-1', 'step-2', 'step-3'] : ['step-1', 'step-2', 'step-3', 'step-4']).map((k) => `${pusta}.${k}` as Klucz),
+  const emptyKey = $derived(d.bluetoothOff ? 'treadmill.list.bt-off' : 'treadmill.list.none');
+  const steps = $derived(
+    (d.bluetoothOff ? ['step-1', 'step-2', 'step-3'] : ['step-1', 'step-2', 'step-3', 'step-4']).map((k) => `${emptyKey}.${k}` as TextKey),
   );
 </script>
 
-<Strona tytul={t('treadmill.list.title')} podpis={d.scanText}>
-  <Przycisk
-    wariant="glowny"
-    napis={t('treadmill.list.search-again')}
-    szeroki
+<Page title={t('treadmill.list.title')} subtitle={d.scanText}>
+  <Button
+    variant="primary"
+    text={t('treadmill.list.search-again')}
+    wide
     disabled={d.scanning}
-    onclick={() => void wykonaj(api.deviceScan())}
+    onclick={() => void attempt(api.deviceScan())}
   />
 
   {#if d.scanning}
-    <div class="szukam" role="status">
-      <span class="kropka" aria-hidden="true"></span>
+    <div class="searching" role="status">
+      <span class="dot" aria-hidden="true"></span>
       <span>{t('main.status.scanning.subtitle')}</span>
     </div>
   {:else}
-    {#if bieznie.length}
-      <ul class="lista">
-        {#each bieznie as u (u.address)}
+    {#if treadmills.length}
+      <ul class="list">
+        {#each treadmills as u (u.address)}
           <li>
-            <WierszListy
-              tytul={nazwa(u)}
-              opis={opisBiezni(u)}
-              ikona="bieznia"
-              wybrany={zapamietana(u)}
-              onclick={() => void polacz(u)}
+            <ListRow
+              title={deviceName(u)}
+              description={treadmillCaption(u)}
+              icon="treadmill"
+              selected={remembered(u)}
+              onclick={() => void connect(u)}
             />
           </li>
         {/each}
       </ul>
     {:else}
-      <Karta tytul={t(`${pusta}.title` as Klucz)}>
-        <ol class="kroki">
-          {#each kroki as k (k)}
+      <Card title={t(`${emptyKey}.title` as TextKey)}>
+        <ol class="steps">
+          {#each steps as k (k)}
             <li>{t(k)}</li>
           {/each}
         </ol>
-      </Karta>
+      </Card>
     {/if}
 
-    {#if inne.length}
-      <h2 class="naglowek">{t('treadmill.list.others-heading')}</h2>
-      <ul class="lista">
-        {#each inne as u (u.address)}
+    {#if others.length}
+      <h2 class="heading">{t('treadmill.list.others-heading')}</h2>
+      <ul class="list">
+        {#each others as u (u.address)}
           <li>
-            <WierszListy
-              tytul={nazwa(u)}
-              opis={t('treadmill.list.others-caption', { sygnal: sygnal(u.rssi) })}
-              ikona="bluetooth"
-              onclick={() => void polacz(u)}
+            <ListRow
+              title={deviceName(u)}
+              description={t('treadmill.list.others-caption', { sygnal: signal(u.rssi) })}
+              icon="bluetooth"
+              onclick={() => void connect(u)}
             />
           </li>
         {/each}
@@ -98,34 +98,34 @@
     {/if}
   {/if}
 
-  <Karta>
-    <Przelacznik
-      tytul={t('settings.treadmill.simulator')}
-      opis={t('settings.treadmill.simulator-switch-about', {
-        klawisz_szybciej: stan.settings.fasterKey.label,
-        klawisz_wolniej: stan.settings.slowerKey.label,
+  <Card>
+    <Switch
+      title={t('settings.treadmill.simulator')}
+      description={t('settings.treadmill.simulator-switch-about', {
+        klawisz_szybciej: core.settings.fasterKey.label,
+        klawisz_wolniej: core.settings.slowerKey.label,
       })}
-      wlaczony={stan.settings.simulator}
-      onzmiana={(v) => succeeded(api.settingsSet('simulator', v))}
+      checked={core.settings.simulator}
+      onchange={(v) => succeeded(api.settingsSet('simulator', v))}
     />
-  </Karta>
-</Strona>
+  </Card>
+</Page>
 
 <style>
-  .lista { display: flex; flex-direction: column; gap: var(--sp-2); }
-  .naglowek {
+  .list { display: flex; flex-direction: column; gap: var(--sp-2); }
+  .heading {
     margin-top: var(--sp-2);
     font-size: var(--fs-base);
     font-weight: var(--fw-bold);
   }
-  .kroki {
+  .steps {
     display: flex;
     flex-direction: column;
     gap: var(--sp-1);
     font-size: var(--fs-md);
     color: var(--text-2);
   }
-  .szukam {
+  .searching {
     display: flex;
     align-items: flex-start;
     gap: var(--sp-3);
@@ -134,13 +134,13 @@
     font-size: var(--fs-md);
     color: var(--text-2);
   }
-  .kropka {
+  .dot {
     width: 10px;
     height: 10px;
     flex: none;
-    margin-top: calc((1lh - 10px) / 2);   /* środek pierwszej linii */
+    margin-top: calc((1lh - 10px) / 2);   /* middle of the first line */
     border-radius: var(--r-round);
     background: var(--status-busy);
-    animation: wl-puls 1000ms var(--ease-smooth) infinite;
+    animation: wl-pulse 1000ms var(--ease-smooth) infinite;
   }
 </style>

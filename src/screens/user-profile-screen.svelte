@@ -1,173 +1,173 @@
 <script lang="ts">
-  // Ekran: Profil osoby z kontem online (trasa 'onlinePerson') - docs/design.md 9.4,
-  // docs/texts.md 22.10. Dane: stan.online.person (ostatnio otwarty profil). Kolejność: dopisek
-  // przy własnym profilu, karta poziomu (odznaka 70), osiągnięcia (4 najnowsze + Pokaż wszystkie),
-  // profil (od kiedy, bieżnia, znajomość + zaproszenie albo usunięcie), ostatnie 7 dni, razem, gry.
-  import Strona from '../lib/ui/page.svelte';
-  import Karta from '../lib/ui/card.svelte';
-  import Przycisk from '../lib/ui/button.svelte';
-  import KartaPoziomu from './online/level-card.svelte';
-  import WierszOsiagniecia from './online/achievement-row.svelte';
-  import ListaGier from './online/game-list.svelte';
+  // Screen: Profile of a person with an online account (route 'onlinePerson') - docs/design.md 9.4,
+  // docs/texts.md 22.10. Data: core.online.person (the last opened profile). Order: a note on my own
+  // profile, level card (badge 70), achievements (4 newest + Show all), profile (member since,
+  // treadmill, friendship + invite or remove), last 7 days, total, games.
+  import Page from '../lib/ui/page.svelte';
+  import Card from '../lib/ui/card.svelte';
+  import Button from '../lib/ui/button.svelte';
+  import LevelCard from './online/level-card.svelte';
+  import AchievementRow from './online/achievement-row.svelte';
+  import GameList from './online/game-list.svelte';
   import * as api from '../lib/api';
-  import { stan, wykonaj, type PropsEkranu } from '../lib/state.svelte';
-  import { czas, t, tytulIPodpis } from '../lib/texts';
-  import { liczba } from '../lib/format';
+  import { core, attempt, type ScreenProps } from '../lib/state.svelte';
+  import { duration, t, splitTitle } from '../lib/texts';
+  import { num } from '../lib/format';
   import type { Achievement, PeriodTotals } from '../lib/contract';
-  import { data, rangaPoziomu } from './online/helpers';
+  import { utcDate, rankForLevel } from './online/helpers';
 
-  let _props: PropsEkranu = $props();
+  let _props: ScreenProps = $props();
 
-  const NA_START = 4;
-  const osoba = $derived(stan.online.person);
-  const defs = $derived(stan.statics.definitions);
-  const zajete = (a: 'invite' | 'removeFriend') => stan.account.busy.includes(a);
+  const INITIAL = 4;
+  const person = $derived(core.online.person);
+  const defs = $derived(core.statics.definitions);
+  const busy = (a: 'invite' | 'removeFriend') => core.account.busy.includes(a);
 
-  // Poziom i XP: z serwera; przy własnym profilu, gdy serwer nie podał - z aplikacji
-  const poziom = $derived(osoba?.level ?? (osoba?.me ? stan.levels?.level : null) ?? null);
-  const xp = $derived(osoba?.xp ?? (osoba?.me ? stan.levels?.xp : null) ?? null);
-  const ranga = $derived(poziom === null ? null : rangaPoziomu(defs, poziom));
+  // Level and XP: from the server; on my own profile, when the server did not send them, from the app
+  const level = $derived(person?.level ?? (person?.me ? core.levels?.level : null) ?? null);
+  const xp = $derived(person?.xp ?? (person?.me ? core.levels?.xp : null) ?? null);
+  const rank = $derived(level === null ? null : rankForLevel(defs, level));
 
-  // Zdobyte osiągnięcia od najnowszego; null - serwer nie podał listy (własny: z aplikacji).
-  // Cudzy profil nie ma czasów zdobycia (prywatność) - kolejność z listy serwera, bez dat.
-  const zdobyte = $derived.by((): Array<{ a: Achievement; kiedy: number | null }> | null => {
-    if (!osoba) return null;
-    const lista =
-      osoba.achievements ??
-      (osoba.me && stan.levels
-        ? stan.levels.progress.filter((p) => p.earnedAt !== null).map((p) => ({ id: p.id, earnedAt: p.earnedAt }))
+  // Earned achievements, newest first; null: the server sent no list (my own: from the app).
+  // Someone else's profile has no earn times (privacy): order from the server list, no dates.
+  const earned = $derived.by((): Array<{ a: Achievement; when: number | null }> | null => {
+    if (!person) return null;
+    const list =
+      person.achievements ??
+      (person.me && core.levels
+        ? core.levels.progress.filter((p) => p.earnedAt !== null).map((p) => ({ id: p.id, earnedAt: p.earnedAt }))
         : null);
-    if (!lista) return null;
-    const wg = new Map(defs.achievements.map((a) => [a.id, a]));
-    const wynik = lista
+    if (!list) return null;
+    const byId = new Map(defs.achievements.map((a) => [a.id, a]));
+    const result = list
       .flatMap((x) => {
-        const a = wg.get(x.id);
-        return a ? [{ a, kiedy: x.earnedAt }] : [];
+        const a = byId.get(x.id);
+        return a ? [{ a, when: x.earnedAt }] : [];
       });
-    return lista.every((x) => x.earnedAt !== null) ? wynik.sort((p, q) => (q.kiedy ?? 0) - (p.kiedy ?? 0)) : wynik;
+    return list.every((x) => x.earnedAt !== null) ? result.sort((p, q) => (q.when ?? 0) - (p.when ?? 0)) : result;
   });
-  const osiagnieciaNaglowek = $derived(
-    tytulIPodpis(t('leveling.achievements-title', { liczba: zdobyte?.length ?? 0, razem: defs.achievements.length })),
+  const achievementsHeading = $derived(
+    splitTitle(t('leveling.achievements-title', { liczba: earned?.length ?? 0, razem: defs.achievements.length })),
   );
 
-  // Rozwinięcie listy, zaproszenie i usunięcie - stan lokalny jednego otwartego profilu
-  let wszystkie = $state(false);
-  let zaproszono = $state(false);
-  let usunieto = $state(false);
-  let poprzedni = '';
+  // Expanded list, invite and remove: local state of the one open profile
+  let showAll = $state(false);
+  let invited = $state(false);
+  let removed = $state(false);
+  let previousId = '';
   $effect(() => {
-    const id = osoba?.id ?? '';
-    if (id !== poprzedni) {
-      poprzedni = id;
-      wszystkie = zaproszono = usunieto = false;
+    const id = person?.id ?? '';
+    if (id !== previousId) {
+      previousId = id;
+      showAll = invited = removed = false;
     }
   });
-  const znajomy = $derived(!!osoba?.friend && !usunieto);
+  const isFriend = $derived(!!person?.friend && !removed);
 
-  async function zapros(id: string) {
-    const wynik = await wykonaj(api.onlineInviteUser(id));
-    if (wynik) zaproszono = true;
+  async function invite(id: string) {
+    const result = await attempt(api.onlineInviteUser(id));
+    if (result) invited = true;
   }
-  async function usun(id: string) {
-    const wynik = await wykonaj(api.onlineFriendRemove(id).then(() => true));
-    if (wynik) usunieto = true;
+  async function remove(id: string) {
+    const result = await attempt(api.onlineFriendRemove(id).then(() => true));
+    if (result) removed = true;
   }
 
-  const wiersz = (s: PeriodTotals) => t('online-profile.row', { kroki: s.steps, km: liczba(s.distanceKm, 2), czas: czas(s.activeS) });
-  const sesje = (s: PeriodTotals) => (s.sessions === null ? '' : t('online-profile.sessions', { liczba: s.sessions }));
-  const gry = $derived(tytulIPodpis(t('online-profile.games')));
+  const totalsRow = (s: PeriodTotals) => t('online-profile.row', { kroki: s.steps, km: num(s.distanceKm, 2), czas: duration(s.activeS) });
+  const sessions = (s: PeriodTotals) => (s.sessions === null ? '' : t('online-profile.sessions', { liczba: s.sessions }));
+  const games = $derived(splitTitle(t('online-profile.games')));
 </script>
 
-<Strona tytul={t('online-profile.title')} podpis={osoba?.name ?? ''}>
-  {#if !osoba}
-    <p class="opis uwaga">{stan.online.loading.includes('person') ? t('online.loading') : '–'}</p>
+<Page title={t('online-profile.title')} subtitle={person?.name ?? ''}>
+  {#if !person}
+    <p class="description note">{core.online.loading.includes('person') ? t('online.loading') : '–'}</p>
   {:else}
-    {#if osoba.me}<p class="opis uwaga">{t('online-profile.my-about')}</p>{/if}
+    {#if person.me}<p class="description note">{t('online-profile.my-about')}</p>{/if}
 
-    {#if poziom !== null}
-      <KartaPoziomu {poziom} {xp} rozmiar={70} podpowiedz={ranga?.about ?? ''} />
+    {#if level !== null}
+      <LevelCard {level} {xp} size={70} hint={rank?.about ?? ''} />
     {/if}
 
-    {#if zdobyte}
-      <Karta tytul={osiagnieciaNaglowek.tytul} podpis={osiagnieciaNaglowek.podpis}>
-        {#if zdobyte.length === 0}
-          <p class="opis">{t('online-profile.no-achievements')}</p>
+    {#if earned}
+      <Card title={achievementsHeading.title} subtitle={achievementsHeading.subtitle}>
+        {#if earned.length === 0}
+          <p class="description">{t('online-profile.no-achievements')}</p>
         {:else}
-          <ul class="osiagniecia">
-            {#each wszystkie ? zdobyte : zdobyte.slice(0, NA_START) as z (z.a.id)}
-              <WierszOsiagniecia osiagniecie={z.a} zdobyte={z.kiedy} />
+          <ul class="achievements">
+            {#each showAll ? earned : earned.slice(0, INITIAL) as e (e.a.id)}
+              <AchievementRow achievement={e.a} earnedAt={e.when} />
             {/each}
           </ul>
-          {#if !wszystkie && zdobyte.length > NA_START}
-            <Przycisk szeroki napis={t('leveling.show-all', { liczba: zdobyte.length })} onclick={() => (wszystkie = true)} />
+          {#if !showAll && earned.length > INITIAL}
+            <Button wide text={t('leveling.show-all', { liczba: earned.length })} onclick={() => (showAll = true)} />
           {/if}
         {/if}
-      </Karta>
+      </Card>
     {/if}
 
-    <Karta>
-      <ul class="fakty">
-        {#if osoba.description}<li class="opis-znajomego dane">{osoba.description}</li>{/if}
-        {#if osoba.since}<li>{t('online-profile.since', { data: data(osoba.since) })}</li>{/if}
-        {#if poziom === null && !osoba.me}<li>{t('online.level-hidden')}</li>{/if}
-        {#if osoba.treadmillModel}<li class="dane">{t('online-profile.treadmill', { model: osoba.treadmillModel })}</li>{/if}
-        {#if !osoba.me}<li>{znajomy ? t('online-profile.friend') : t('online-profile.stranger')}</li>{/if}
+    <Card>
+      <ul class="facts">
+        {#if person.description}<li class="friend-about wrap-anywhere">{person.description}</li>{/if}
+        {#if person.since}<li>{t('online-profile.since', { data: utcDate(person.since) })}</li>{/if}
+        {#if level === null && !person.me}<li>{t('online.level-hidden')}</li>{/if}
+        {#if person.treadmillModel}<li class="wrap-anywhere">{t('online-profile.treadmill', { model: person.treadmillModel })}</li>{/if}
+        {#if !person.me}<li>{isFriend ? t('online-profile.friend') : t('online-profile.stranger')}</li>{/if}
       </ul>
-      {#if !osoba.me}
-        <div class="przyciski">
-          {#if znajomy}
-            <Przycisk wariant="potwierdz" napis={t('friends.remove')} disabled={zajete('removeFriend')} onclick={() => usun(osoba.id)} />
+      {#if !person.me}
+        <div class="buttons">
+          {#if isFriend}
+            <Button variant="confirm" text={t('friends.remove')} disabled={busy('removeFriend')} onclick={() => remove(person.id)} />
           {:else}
-            <Przycisk
-              napisy={[t('online-people.invite'), t('online-people.sent')]}
-              napis={zaproszono ? t('online-people.sent') : t('online-people.invite')}
-              disabled={zaproszono || zajete('invite')}
-              onclick={() => zapros(osoba.id)}
+            <Button
+              texts={[t('online-people.invite'), t('online-people.sent')]}
+              text={invited ? t('online-people.sent') : t('online-people.invite')}
+              disabled={invited || busy('invite')}
+              onclick={() => invite(person.id)}
             />
           {/if}
         </div>
       {/if}
-    </Karta>
+    </Card>
 
-    {#if osoba.today}
-      <Karta tytul={t('online-profile.today')} podpis={sesje(osoba.today)} podpisZPrawej>
-        <p class="wynik">{wiersz(osoba.today)}</p>
-      </Karta>
+    {#if person.today}
+      <Card title={t('online-profile.today')} subtitle={sessions(person.today)} subtitleEnd>
+        <p class="totals">{totalsRow(person.today)}</p>
+      </Card>
     {/if}
-    {#if osoba.week}
-      <Karta tytul={t('online-profile.7-days')} podpis={sesje(osoba.week)} podpisZPrawej>
-        <p class="wynik">{wiersz(osoba.week)}</p>
-      </Karta>
+    {#if person.week}
+      <Card title={t('online-profile.7-days')} subtitle={sessions(person.week)} subtitleEnd>
+        <p class="totals">{totalsRow(person.week)}</p>
+      </Card>
     {/if}
-    {#if osoba.total}
-      <Karta tytul={t('online-profile.total')} podpis={sesje(osoba.total)} podpisZPrawej>
-        <p class="wynik">{wiersz(osoba.total)}</p>
-      </Karta>
+    {#if person.total}
+      <Card title={t('online-profile.total')} subtitle={sessions(person.total)} subtitleEnd>
+        <p class="totals">{totalsRow(person.total)}</p>
+      </Card>
     {/if}
 
-    <Karta tytul={gry.tytul} podpis={gry.podpis}>
-      {#if osoba.gamesHidden}
-        <p class="opis">{t('online-profile.games-hidden')}</p>
-      {:else if osoba.games?.length || osoba.otherGames}
-        <div class="gry"><ListaGier gry={osoba.games ?? []} inne={osoba.otherGames} /></div>
+    <Card title={games.title} subtitle={games.subtitle}>
+      {#if person.gamesHidden}
+        <p class="description">{t('online-profile.games-hidden')}</p>
+      {:else if person.games?.length || person.otherGames}
+        <div class="game-split"><GameList games={person.games ?? []} others={person.otherGames} /></div>
       {:else}
-        <p class="opis">{t('online-profile.no-games')}</p>
+        <p class="description">{t('online-profile.no-games')}</p>
       {/if}
-    </Karta>
+    </Card>
 
-    <p class="opis uwaga">{osoba.me ? t('online-profile.mine-hidden') : t('online-profile.others-hidden')}</p>
+    <p class="description note">{person.me ? t('online-profile.mine-hidden') : t('online-profile.others-hidden')}</p>
   {/if}
-</Strona>
+</Page>
 
 <style>
-  .opis { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
-  /* notatki poza kartami - lekko wcięte jak w pozostałych ekranach; w kartach bez wcięcia */
-  .uwaga { padding-inline: 2px; }
-  .osiagniecia { display: flex; flex-direction: column; }
-  .opis-znajomego { font-style: italic; color: var(--text); overflow-wrap: anywhere; }
-  .fakty { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-md); color: var(--text-2); line-height: var(--lh-body); }
-  .przyciski { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-  .przyciski > :global(button) { flex: 0 1 auto; }
-  .wynik { font-size: var(--fs-base); }
-  .gry :global(.gra:first-child) { border-top: 0; }
+  .description { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
+  /* notes outside cards are slightly indented as on the other screens; inside cards no indent */
+  .note { padding-inline: 2px; }
+  .achievements { display: flex; flex-direction: column; }
+  .friend-about { font-style: italic; color: var(--text); overflow-wrap: anywhere; }
+  .facts { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-md); color: var(--text-2); line-height: var(--lh-body); }
+  .buttons { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+  .buttons > :global(button) { flex: 0 1 auto; }
+  .totals { font-size: var(--fs-base); }
+  .game-split :global(.game:first-child) { border-top: 0; }
 </style>

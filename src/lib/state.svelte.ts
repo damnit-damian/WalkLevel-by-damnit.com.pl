@@ -1,127 +1,127 @@
-// Stan interfejsu (docs/contract.md rozdz. 1 i 3): wycinki rdzenia w jednym obiekcie $state,
-// telemetria osobno ($state.raw, 10-20 Hz), nawigacja jednego okna (stos ekranów).
-// Komponenty tylko czytają: `stan.control.enabled`, `zywo.telemetria?.speedKmh`, `ui.trasa`.
+// Interface state (docs/contract.md ch. 1 and 3): core slices in one $state object, telemetry
+// apart ($state.raw, 10-20 Hz), navigation of a single window (a stack of screens).
+// Components only read: `core.control.enabled`, `live.telemetry?.speedKmh`, `ui.route`.
 import type * as K from './contract';
 import * as api from './api';
 import { followLanguage } from './language-sync';
 
-/** Wszystkie wycinki + dane stałe. Pola są wypełnione, gdy `ui.gotowy` (po app_snapshot). */
-export type StanRdzenia = K.SliceMap & { statics: K.StaticData };
-export const stan: StanRdzenia = $state({} as StanRdzenia);
+/** All slices plus the static data. Fields are filled once `ui.ready` (after app_snapshot). */
+export type CoreState = K.SliceMap & { statics: K.StaticData };
+export const core: CoreState = $state({} as CoreState);
 
-/** Trasa ekranu: trasy kontraktu + wzornik komponentów (tylko atrapa). */
-export type Trasa = K.Route | 'wzornik';
+/** Screen route: the contract routes plus the component gallery (mock core only). */
+export type ScreenRoute = K.Route | 'gallery';
 
-/** Dodatkowe dane wejścia na ekran (np. która sesja, tryb formularza konta). */
-export interface Parametry {
+/** Extra input for a screen (e.g. which session, the account form mode). */
+export interface ScreenParams {
   sessionId?: string;
   profileId?: string;
   personId?: string;
   accountMode?: K.AccountFormMode;
   wizardMode?: K.WizardMode;
-  /** Ustawienia: kategoria do rozwinięcia przy wejściu (np. „Zarządzaj profilami gier”). */
-  kategoria?: 'osoby' | 'sterowanie';
+  /** Settings: category to expand on entry (e.g. "Manage game profiles"). */
+  category?: 'people' | 'control';
 }
 
 /** `personId` of the account screen: the account goes to a new person, not the selected one. */
 export const NEW_PERSON_ID = 'nowa';
 
-/** Props każdego ekranu w src/screens/ (ekran montowany raz, potem tylko chowany). */
-export interface PropsEkranu {
-  /** Parametry ostatniego wejścia na ekran. */
-  parametry: Parametry;
-  /** Ekran jest teraz widoczny (np. odśwież dane przy wejściu: $effect na `aktywny`). */
-  aktywny: boolean;
+/** Props of every screen in src/screens/ (mounted once, later only hidden). */
+export interface ScreenProps {
+  /** Params of the last entry to the screen. */
+  params: ScreenParams;
+  /** The screen is visible now (e.g. refresh data on entry with an $effect on `active`). */
+  active: boolean;
 }
 
-export interface WpisStosu {
-  trasa: Trasa;
-  parametry: Parametry;
+export interface StackEntry {
+  route: ScreenRoute;
+  params: ScreenParams;
 }
 
-class Zywo {
-  /** Ostatnia telemetria (null przed pierwszą klatką). Podmieniana w całości, bez głębokiego proxy. */
-  telemetria = $state.raw<K.Telemetry | null>(null);
+class Live {
+  /** Last telemetry (null before the first frame). Replaced whole, without a deep proxy. */
+  telemetry = $state.raw<K.Telemetry | null>(null);
 }
-export const zywo = new Zywo();
+export const live = new Live();
 
 class Ui {
-  gotowy = $state(false);
-  stos = $state<WpisStosu[]>([{ trasa: 'main', parametry: {} }]);
-  /** 1 - w głąb (wejście z prawej), -1 - wstecz. */
-  kierunek = $state<1 | -1>(1);
+  ready = $state(false);
+  stack = $state<StackEntry[]>([{ route: 'main', params: {} }]);
+  /** 1 - deeper (enters from the right), -1 - back. */
+  direction = $state<1 | -1>(1);
   toast = $state<(K.Toast & { id: number }) | null>(null);
-  /** Dziennik zdarzeń: ostatnie 500 linii. */
-  dziennik = $state.raw<string[]>([]);
-  /** Motyw systemu (dla ustawienia „jak Windows”). */
-  ciemnySystem = $state(true);
+  /** Event log: the last 500 lines. */
+  log = $state.raw<string[]>([]);
+  /** System theme (for the "like Windows" setting). */
+  systemDark = $state(true);
 
-  get wpis(): WpisStosu {
-    return this.stos[this.stos.length - 1];
+  get entry(): StackEntry {
+    return this.stack[this.stack.length - 1];
   }
-  get trasa(): Trasa {
-    return this.wpis.trasa;
+  get route(): ScreenRoute {
+    return this.entry.route;
   }
 }
 export const ui = new Ui();
 
 // ============================================================================
-// Nawigacja
+// Navigation
 // ============================================================================
 
-/** Przejście na ekran. Ekran już na stosie - powrót do niego (stos nie rośnie w kółko). */
-export function idz(trasa: Trasa, parametry: Parametry = {}) {
-  if (trasa === 'main') {
-    ui.kierunek = -1;
-    ui.stos = [{ trasa: 'main', parametry: {} }];
+/** Goes to a screen. A screen already on the stack is a return to it (the stack does not grow in circles). */
+export function go(route: ScreenRoute, params: ScreenParams = {}) {
+  if (route === 'main') {
+    ui.direction = -1;
+    ui.stack = [{ route: 'main', params: {} }];
     return;
   }
-  const i = ui.stos.findIndex((w) => w.trasa === trasa);
+  const i = ui.stack.findIndex((e) => e.route === route);
   if (i >= 0) {
-    ui.kierunek = i < ui.stos.length - 1 ? -1 : 1;
-    ui.stos = [...ui.stos.slice(0, i), { trasa, parametry }];
+    ui.direction = i < ui.stack.length - 1 ? -1 : 1;
+    ui.stack = [...ui.stack.slice(0, i), { route, params }];
   } else {
-    ui.kierunek = 1;
-    ui.stos = [...ui.stos, { trasa, parametry }];
+    ui.direction = 1;
+    ui.stack = [...ui.stack, { route, params }];
   }
 }
 
-export function wroc() {
-  if (ui.stos.length < 2) return;
-  ui.kierunek = -1;
-  ui.stos = ui.stos.slice(0, -1);
+export function back() {
+  if (ui.stack.length < 2) return;
+  ui.direction = -1;
+  ui.stack = ui.stack.slice(0, -1);
 }
 
 // ============================================================================
-// Komunikaty (toast)
+// Messages (toast)
 // ============================================================================
 
-let numerToastu = 0;
-let zegarToastu: ReturnType<typeof setTimeout> | undefined;
+let toastNumber = 0;
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** Toast na dole okna: 4 s, klik chowa, nowy zastępuje stary (design.md 8.12). */
-export function komunikat(text: string, kind: K.Toast['kind'] = 'info') {
-  const id = ++numerToastu;
+/** Toast at the bottom of the window: 4 s, a click hides it, a new one replaces the old (design.md 8.12). */
+export function showToast(text: string, kind: K.Toast['kind'] = 'info') {
+  const id = ++toastNumber;
   ui.toast = { text, kind, id };
-  clearTimeout(zegarToastu);
-  zegarToastu = setTimeout(() => schowajKomunikat(id), 4000);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => hideToast(id), 4000);
 }
 
-export function schowajKomunikat(id = ui.toast?.id) {
+export function hideToast(id = ui.toast?.id) {
   if (ui.toast && ui.toast.id === id) ui.toast = null;
 }
 
 /**
- * Wykonuje komendę i pokazuje jej błąd jako toast (CmdError.message po polsku). Pomija
- * `loggedOut` (rdzeń sam wysłał komunikat) i `cancelled` (zamknięte okno wyboru pliku).
- * Zwraca wynik albo undefined przy błędzie. Błędy pól (`invalid` z `fields`) obsługuj w ekranie.
+ * Runs a command and shows its error as a toast (CmdError.message, ready to show). Skips
+ * `loggedOut` (the core already sent a message) and `cancelled` (file dialog closed).
+ * Returns the result, or undefined on error. Field errors (`invalid` with `fields`) are the screen's job.
  */
-export async function wykonaj<T>(obietnica: Promise<T>): Promise<T | undefined> {
+export async function attempt<T>(promise: Promise<T>): Promise<T | undefined> {
   try {
-    return await obietnica;
+    return await promise;
   } catch (e) {
-    if (api.jestBledemKomendy(e)) {
-      if (e.code !== 'loggedOut' && e.code !== 'cancelled') komunikat(e.message, 'error');
+    if (api.isCmdError(e)) {
+      if (e.code !== 'loggedOut' && e.code !== 'cancelled') showToast(e.message, 'error');
     } else {
       console.error(e);
     }
@@ -129,84 +129,83 @@ export async function wykonaj<T>(obietnica: Promise<T>): Promise<T | undefined> 
   }
 }
 
-/** Like `wykonaj`, but tells whether the command succeeded (switches go back on `false`). */
+/** Like `attempt`, but tells whether the command succeeded (switches go back on `false`). */
 export async function succeeded(command: Promise<unknown>): Promise<boolean> {
-  return (await wykonaj(command.then(() => true))) === true;
+  return (await attempt(command.then(() => true))) === true;
 }
 
 // ============================================================================
-// Wycinki: pełny stan na starcie, potem przyrosty z rev (kontrakt 3.2)
+// Slices: full state at start, then increments with rev (contract 3.2)
 // ============================================================================
 
-const jestObiektem = (v: unknown): v is Record<string, unknown> =>
+const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /**
- * Wpisuje nową wartość w miejsce starej, zmieniając tylko pola, które się różnią - dzięki temu
- * Svelte aktualizuje wyłącznie miejsca zależne od zmienionych pól, a listy z kluczem zachowują
- * swoje elementy.
+ * Puts the new value in place of the old one, changing only the fields that differ, so Svelte
+ * updates only what depends on the changed fields and keyed lists keep their elements.
  */
-function scal(cel: Record<string, unknown> | unknown[], klucz: string | number, nowa: unknown) {
-  const c = cel as Record<string | number, unknown>;
-  const stara = c[klucz];
-  if (jestObiektem(stara) && jestObiektem(nowa)) {
-    for (const k of Object.keys(stara)) if (!(k in nowa)) delete stara[k];
-    for (const [k, v] of Object.entries(nowa)) scal(stara, k, v);
-  } else if (Array.isArray(stara) && Array.isArray(nowa) && stara.length === nowa.length) {
-    nowa.forEach((v, i) => scal(stara, i, v));
-  } else if (!Object.is(stara, nowa)) {
-    c[klucz] = nowa;
+function merge(target: Record<string, unknown> | unknown[], key: string | number, next: unknown) {
+  const c = target as Record<string | number, unknown>;
+  const prev = c[key];
+  if (isObject(prev) && isObject(next)) {
+    for (const k of Object.keys(prev)) if (!(k in next)) delete prev[k];
+    for (const [k, v] of Object.entries(next)) merge(prev, k, v);
+  } else if (Array.isArray(prev) && Array.isArray(next) && prev.length === next.length) {
+    next.forEach((v, i) => merge(prev, i, v));
+  } else if (!Object.is(prev, next)) {
+    c[key] = next;
   }
 }
 
-const ostatniRev = new Map<K.SliceName, number>();
-let revStartu = 0;
+const lastRev = new Map<K.SliceName, number>();
+let startRev = 0;
 
-function zastosuj(ev: K.SliceEvent) {
-  if (ev.rev <= (ostatniRev.get(ev.slice) ?? revStartu)) return;
-  ostatniRev.set(ev.slice, ev.rev);
-  scal(stan as unknown as Record<string, unknown>, ev.slice, ev.value);
-  // inny język na ekranie: nowe pakiety i dane stałe (nazwy trybów, osiągnięć) z rdzenia
+function apply(ev: K.SliceEvent) {
+  if (ev.rev <= (lastRev.get(ev.slice) ?? startRev)) return;
+  lastRev.set(ev.slice, ev.rev);
+  merge(core as unknown as Record<string, unknown>, ev.slice, ev.value);
+  // another language on screen: new packs and static data (mode and achievement names) from the core
   if (ev.slice === 'language') {
     followLanguage((ev.value as K.LanguageView).shown, async () => {
-      stan.statics = (await api.appSnapshot()).statics;
+      core.statics = (await api.appSnapshot()).statics;
     });
   }
 }
 
-function obsluzNawigacje(n: K.NavRequest) {
-  // Rdzeń tylko prosi - nie przerywamy konfiguratora niczym poza pierwszym uruchomieniem.
-  if (ui.trasa === 'wizard' && n.reason !== 'firstRun') return;
-  idz(n.to, n.accountMode ? { accountMode: n.accountMode } : n.to === 'wizard' ? { wizardMode: 'first' } : {});
+function handleNavigation(n: K.NavRequest) {
+  // The core only asks: nothing but the first run interrupts the wizard.
+  if (ui.route === 'wizard' && n.reason !== 'firstRun') return;
+  go(n.to, n.accountMode ? { accountMode: n.accountMode } : n.to === 'wizard' ? { wizardMode: 'first' } : {});
 }
 
-const TRASY: readonly Trasa[] = [
+const ROUTES: readonly ScreenRoute[] = [
   'main', 'devices', 'settings', 'log', 'report', 'profile', 'profileNew', 'person', 'wizard', 'history',
-  'session', 'export', 'import', 'models', 'account', 'online', 'onlinePerson', 'achievements', 'trail', 'wzornik',
+  'session', 'export', 'import', 'models', 'account', 'online', 'onlinePerson', 'achievements', 'trail', 'gallery',
 ];
-export const jestTrasa = (v: unknown): v is Trasa => TRASY.includes(v as Trasa);
+export const isRoute = (v: unknown): v is ScreenRoute => ROUTES.includes(v as ScreenRoute);
 
-/** Start okna głównego: nasłuch, potem snapshot, potem zaległe zdarzenia, na końcu ui_ready. */
-export async function uruchom() {
-  const zalegle: K.SliceEvent[] = [];
-  let gotowe = false;
-  await api.sluchaj('wl:state', (ev) => (gotowe ? zastosuj(ev) : zalegle.push(ev)));
-  await api.sluchaj('wl:telemetry', (tel) => (zywo.telemetria = tel));
-  await api.sluchaj('wl:toast', (tst) => komunikat(tst.text, tst.kind));
-  await api.sluchaj('wl:log', (linia) => (ui.dziennik = [...ui.dziennik.slice(-499), linia]));
-  await api.sluchaj('wl:navigation', obsluzNawigacje);
+/** Start of the main window: listeners, then the snapshot, then pending events, finally ui_ready. */
+export async function start() {
+  const pending: K.SliceEvent[] = [];
+  let started = false;
+  await api.subscribe('wl:state', (ev) => (started ? apply(ev) : pending.push(ev)));
+  await api.subscribe('wl:telemetry', (tel) => (live.telemetry = tel));
+  await api.subscribe('wl:toast', (tst) => showToast(tst.text, tst.kind));
+  await api.subscribe('wl:log', (line) => (ui.log = [...ui.log.slice(-499), line]));
+  await api.subscribe('wl:navigation', handleNavigation);
 
-  const { rev, logTail, ...wycinki } = await api.appSnapshot();
-  Object.assign(stan, wycinki);
-  revStartu = rev;
-  ui.dziennik = logTail.slice(-500);
-  for (const ev of zalegle) zastosuj(ev);
-  gotowe = true;
+  const { rev, logTail, ...slices } = await api.appSnapshot();
+  Object.assign(core, slices);
+  startRev = rev;
+  ui.log = logTail.slice(-500);
+  for (const ev of pending) apply(ev);
+  started = true;
 
-  // Ekran startowy z adresu (?ekran=history) - podgląd w przeglądarce i test zrzutów.
-  const ekran = new URLSearchParams(location.search).get('ekran');
-  if (jestTrasa(ekran) && ekran !== 'main') ui.stos = [{ trasa: 'main', parametry: {} }, { trasa: ekran, parametry: {} }];
+  // Start screen from the address (?screen=history): browser preview and the screenshot test.
+  const screen = new URLSearchParams(location.search).get('screen');
+  if (isRoute(screen) && screen !== 'main') ui.stack = [{ route: 'main', params: {} }, { route: screen, params: {} }];
 
-  ui.gotowy = true;
+  ui.ready = true;
   await api.uiReady('main');
 }
