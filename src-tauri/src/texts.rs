@@ -1,25 +1,26 @@
-//! Teksty zależne od stanu, które układa rdzeń (docs/contract.md rozdz. 9). Brzmienie ze
-//! słownika docs/texts.md (walklevel_core::texts::t), liczby z przecinkiem dziesiętnym.
+//! State-dependent texts put together by the core (docs/contract.md chapter 9). Wording from
+//! the docs/texts.md dictionary (walklevel_core::texts::t), numbers with a decimal comma.
 
 pub use walklevel_core::texts::{kmh, t};
 
-/// Liczba całkowita z odstępami tysięcy (12 345) w bieżącym języku.
+/// Integer with thousands spacing (12 345) in the current language.
 pub fn int(value: f64) -> String {
     walklevel_core::texts::number(value.round(), 0)
 }
 
-/// Nazwa albo opis z definicji poziomów: tłumaczenie z pakietu `levels`, inaczej tekst z pliku
-/// definicji (docs/i18n.md).
+/// Name or description from the level definitions: the translation from the `levels` pack,
+/// otherwise the text from the definitions file (docs/i18n.md).
 pub fn level_text(key: &str, own: &str) -> String {
     walklevel_core::texts::translated(key).unwrap_or_else(|| own.to_string())
 }
 
-/// Kilometry w powiadomieniach: od 100 km całe z odstępami, niżej jedno miejsce bez „,0”.
+/// Kilometers in notifications: from 100 km whole numbers with spacing, below that one decimal
+/// place without a trailing zero.
 pub fn km(value: f64) -> String {
     if value >= 100.0 {
         int(value)
     } else {
-        // bez końcowego zera po separatorze dziesiętnym („12,0” -> „12”)
+        // no trailing zero after the decimal separator ("12,0" -> "12")
         let tenths = (value * 10.0).round();
         if tenths % 10.0 == 0.0 {
             walklevel_core::texts::number(tenths / 10.0, 0)
@@ -29,9 +30,9 @@ pub fn km(value: f64) -> String {
     }
 }
 
-/// Karta stanu bieżni (docs/texts.md 3): tytuł, podtytuł i napis przycisku stanu
-/// `main.status.<state>.*`. Brakujący podtytuł albo napis (waiting, retrying) - jak w stanie
-/// connected.
+/// Treadmill status card (docs/texts.md 3): title, subtitle and status button label from
+/// `main.status.<state>.*`. A missing subtitle or label (waiting, retrying) comes from the
+/// connected state.
 pub fn status_texts(state: &str, vars: &[(&str, &str)]) -> (String, String, String) {
     let part = |name: &str| {
         let key = format!("main.status.{state}.{name}");
@@ -45,7 +46,7 @@ pub fn status_texts(state: &str, vars: &[(&str, &str)]) -> (String, String, Stri
     (part("title"), part("subtitle"), part("action"))
 }
 
-/// Podpowiedź pod kafelkami trybów (docs/texts.md 8.2, main.hint.*).
+/// Hint under the mode tiles (docs/texts.md 8.2, main.hint.*).
 pub fn output_hint(
     direction: &str,
     output: &str,
@@ -72,7 +73,7 @@ pub fn output_hint(
     t(key, &keys)
 }
 
-/// Podtytuł karty sterowania (docs/texts.md 8, main.control.about.*).
+/// Subtitle of the control card (docs/texts.md 8, main.control.about.*).
 pub fn control_subtitle(
     direction: &str,
     belt_control: bool,
@@ -112,7 +113,7 @@ pub fn control_subtitle(
     )
 }
 
-/// Opis stanu pada (settings.pad.none / settings.pad.state).
+/// Pad state description (settings.pad.none / settings.pad.state).
 pub fn pad_status(name: Option<&str>, deflection: f64, step: usize) -> String {
     match name {
         None => t("settings.pad.none", &[]),
@@ -127,7 +128,7 @@ pub fn pad_status(name: Option<&str>, deflection: f64, step: usize) -> String {
     }
 }
 
-/// Nazwa rzadkości do powiadomienia (rarity.*).
+/// Rarity name for a notification (rarity.*).
 pub fn rarity_name(rarity: &str) -> String {
     let key = match rarity {
         "rzadkie" => "rarity.rare",
@@ -139,7 +140,7 @@ pub fn rarity_name(rarity: &str) -> String {
     t(key, &[])
 }
 
-/// Kolor rzadkości (odznaki.RARITY_COLORS).
+/// Rarity color (odznaki.RARITY_COLORS).
 pub fn rarity_color(rarity: &str) -> &'static str {
     match rarity {
         "rzadkie" => "#4aa3ff",
@@ -150,7 +151,7 @@ pub fn rarity_color(rarity: &str) -> &'static str {
     }
 }
 
-/// Rzadkość odznaki poziomu (odznaki.rank_rarity).
+/// Rarity of a level badge (odznaki.rank_rarity).
 pub fn rank_rarity(level: u32) -> &'static str {
     match level {
         0..10 => "pospolite",

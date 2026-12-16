@@ -1,5 +1,5 @@
-//! Osoby i profile gier (bieznia/gui/ekrany/osoba.py, profil.py): konfigurator, zmiana osoby
-//! i profilu, profil z gry (ikona z exe), usuwanie.
+//! People and game profiles (bieznia/gui/ekrany/osoba.py, profil.py): the wizard, switching
+//! the person and the profile, a profile from a game (icon from the exe), removal.
 
 use std::path::Path;
 
@@ -9,7 +9,7 @@ use walklevel_core::history::now_unix;
 use walklevel_core::store::{self, NewProfile, ProfileChanges, Store, names, palette};
 use walklevel_core::{icons, store::names::NameRng};
 
-use crate::state::{App, Wybor};
+use crate::state::{App, PickedGame};
 use crate::views::*;
 
 impl App {
@@ -54,7 +54,7 @@ impl App {
         names::random_name(&self.taken_names(), &mut NameRng::new())
     }
 
-    /// Gra z folderu albo pliku: ikona 128 px do `dane/ikony/nowa-*.png` i kolor z ikony.
+    /// Game from a folder or file: a 128 px icon in `dane/ikony/nowa-*.png` and its color.
     pub fn game_from(&mut self, path: &Path) -> CmdResult<GamePick> {
         let Some(found) = icons::resolve(path) else {
             return Err(CmdError::new(
@@ -80,13 +80,13 @@ impl App {
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default()
         );
-        let wybor = Wybor {
+        let picked = PickedGame {
             exe: exe.clone(),
             icon_file: icon_file.clone(),
             icon_color: color.clone(),
             name: found.name.clone(),
         };
-        self.picks.insert(pick_id.clone(), wybor);
+        self.picks.insert(pick_id.clone(), picked);
         let url = icon_file
             .as_ref()
             .map(|f| format!("http://ikona.localhost/{f}?v=0"));
@@ -122,7 +122,7 @@ impl App {
         }
     }
 
-    /// Tymczasowa ikona wyboru -> `<id profilu>.png` i zapis w profilu.
+    /// Temporary pick icon -> `<profile id>.png`, saved in the profile.
     fn attach_pick(&mut self, profile_id: &str, pick_id: &str) -> CmdResult<()> {
         let Some(w) = self.picks.remove(pick_id) else {
             return Err(CmdError::invalid(crate::texts::t(
@@ -155,7 +155,7 @@ impl App {
             if let Err(e) = store::backup_legacy(&old) {
                 log::warn!("Kopia ustawień 0.2: {e}");
             }
-            let flat = self.settings.clone(); // z ustawieniami 0.2 i zmianami z tej sesji
+            let flat = self.settings.clone(); // 0.2 settings plus this session's changes
             let path = Store::default_path(&self.paths.data_files());
             self.store = Some(Store::create(&path, &r.name, &r.color, Some(&flat))?);
             self.legacy = None;
@@ -174,7 +174,7 @@ impl App {
             log::info!("Nowa osoba: {id}");
         }
         if let Some(game) = r.game {
-            let store = self.store.as_mut().expect("osoba utworzona wyżej");
+            let store = self.store.as_mut().expect("person created above");
             let base = store.profile().id.clone();
             let icon_color = self.picks.get(&game.pick_id).map(|w| w.icon_color.clone());
             let name = if game.name.trim().is_empty() {
@@ -246,14 +246,14 @@ impl App {
         {
             log::warn!("Historia: {e}");
         }
-        self.konta.remove(person_id);
+        self.accounts.remove(person_id);
         self.apply_profile();
         Ok(true)
     }
 
-    /// Zmiana profilu gry; `source` - skąd (dopisek w dzienniku, jak przy sterowaniu).
-    /// Sterowania nie wyłącza i taśmy nie zatrzymuje sama z siebie - nowy tryb dostaje stan
-    /// sterowania bez zmian (Pad z puszczoną gałką przy „taśma staje” zatrzyma ją sam).
+    /// Switches the game profile; `source` tells where from (a log note, as for control).
+    /// It does not turn control off or stop the belt by itself: the new mode gets the control state
+    /// unchanged (Pad with the stick released and "belt stops" stops the belt on its own).
     pub fn profile_switch(&mut self, profile_id: &str, source: &str) -> CmdResult<()> {
         let Some(store) = self.store.as_mut() else {
             return Ok(());
@@ -320,7 +320,7 @@ impl App {
             && p.online != online_before
             && let Some(h) = self.history.as_ref()
         {
-            // sesje tej gry pójdą jeszcze raz (nowsze) - z nowym `gra_publiczna`
+            // the sessions of this game are sent again (as newer) with the new `gra_publiczna`
             let _ = h.mark_for_resend(&store.person().id, Some(profile_id), now_unix());
         }
         if store.profile().id == profile_id {
@@ -338,8 +338,8 @@ impl App {
         Ok(())
     }
 
-    /// Gry z innego komputera (synchronizacja konta): profile osoby `person` z id i nazwą
-    /// z serwera, domyślne ustawienia (docs/sync.md).
+    /// Games from another computer (account sync): profiles of `person` with the id and name
+    /// from the server and default settings (docs/sync.md).
     pub fn synced_profiles(&mut self, person: &str, games: &[NewGame]) {
         let Some(store) = self.store.as_mut() else {
             return;
@@ -394,7 +394,7 @@ impl App {
         Ok(())
     }
 
-    /// Usuwa porzucone tymczasowe ikony (`nowa-*.png` starsze niż doba).
+    /// Removes abandoned temporary icons (`nowa-*.png` older than a day).
     pub fn clean_temp_icons(&self) {
         let Ok(entries) = std::fs::read_dir(self.icons_dir()) else {
             return;
@@ -414,7 +414,7 @@ impl App {
     }
 }
 
-/// Losowa liczba bez dodatkowego crate'a (RandomState ma losowe ziarno procesu).
+/// Random number without an extra crate (RandomState has a random per-process seed).
 pub fn rand_u64() -> u64 {
     use std::hash::{BuildHasher, Hasher};
     let mut h = std::collections::hash_map::RandomState::new().build_hasher();

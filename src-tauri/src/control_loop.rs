@@ -1,6 +1,7 @@
-//! Pętla sterowania co 50 ms (TICK_MS z 0.5.x) w osobnym wątku: zdarzenia bieżni, skróty
-//! (włączanie, szybciej, wolniej - domyślnie F8 / F7 / F6), pad, most (mapowanie -> klawisze w grze), tryby sterujące taśmą, sesja
-//! w historii, poziomy, popupy, konto, telemetria do okien.
+//! Control loop every 50 ms (TICK_MS from 0.5.x) on its own thread: treadmill events, hotkeys
+//! (toggle, faster, slower; F8 / F7 / F6 by default), the pad, the bridge (mapping -> keys in the
+//! game), the modes that steer the belt, the history session, levels, popups, the account and
+//! telemetry to the windows.
 
 use std::io::Write;
 use std::path::Path;
@@ -19,19 +20,19 @@ use crate::texts;
 use crate::views::{GaugeMode, PadTelemetry, SliceName, Telemetry};
 
 pub const TICK: Duration = Duration::from_millis(50);
-/// Czekanie na przycisk pada przy przypisywaniu (s).
+/// How long to wait for a pad button when assigning one (s).
 pub const PAD_CAPTURE_S: f64 = 10.0;
 
-/// Klawiatura (SendInput) jako wyjście mostu.
-pub struct Klawiatura(KeyboardOutput);
+/// Keyboard (SendInput) as the bridge output.
+pub struct KeysOutput(KeyboardOutput);
 
-impl Klawiatura {
+impl KeysOutput {
     pub fn new(walk: Key, run: Key) -> Self {
         Self(KeyboardOutput::new(walk, run))
     }
 }
 
-impl mapping::Output for Klawiatura {
+impl mapping::Output for KeysOutput {
     fn apply(&mut self, control: &Control) {
         self.0.set_keys(control.walk, control.run);
     }
@@ -40,14 +41,14 @@ impl mapping::Output for Klawiatura {
     }
 }
 
-/// Nagrywanie odczytów do `nagrania/YYYYmmdd-HHMMSS.jsonl` (ustawienie „Nagrywaj”).
-pub struct Nagrywanie {
+/// Records readings to `nagrania/YYYYmmdd-HHMMSS.jsonl` (the Record setting).
+pub struct Recorder {
     file: std::fs::File,
     start: f64,
     pub path: std::path::PathBuf,
 }
 
-impl Nagrywanie {
+impl Recorder {
     pub fn open(folder: &Path, now: f64) -> std::io::Result<Self> {
         std::fs::create_dir_all(folder)?;
         let path = folder.join(format!(
@@ -76,7 +77,7 @@ fn held_mode(h: Held) -> GaugeMode {
     }
 }
 
-/// Tryb Chodzenie: kolor wskaźnika, strefa i klucz podpisu (main.gauge.walking.*).
+/// Walking mode: gauge color, zone and caption key (main.gauge.walking.*).
 fn treadmill_caption(run: bool, walk: bool, dry: bool) -> (GaugeMode, i32, &'static str) {
     match (run, walk, dry) {
         (true, _, true) => (GaugeMode::Run, 2, "main.gauge.walking.trial-run"),
@@ -87,7 +88,8 @@ fn treadmill_caption(run: bool, walk: bool, dry: bool) -> (GaugeMode, i32, &'sta
     }
 }
 
-/// Przycisk na ekranie: tyle sekund stanu „jedzie”/„stoi”, zanim zmieni się okno (Stop pod kółkiem).
+/// On-screen button: how many seconds the belt has to stay moving (or stopped) before the window
+/// changes (Stop under the circle).
 pub const BUBBLE_MOVING_HOLD_S: f64 = 1.0;
 
 impl App {
@@ -116,7 +118,7 @@ impl App {
     }
 
     pub fn belt(&self, command: BeltCommand) {
-        let w = self.bieznia.worker();
+        let w = self.treadmill.worker();
         match command {
             BeltCommand::Start => w.belt(treadmill::BeltCommand::Start),
             BeltCommand::Stop => w.belt(treadmill::BeltCommand::Stop),
@@ -148,8 +150,8 @@ impl App {
         };
     }
 
-    /// Jedno miejsce dla przełącznika, skrótu, pada i przycisku (sterowanie.py set_control).
-    /// `source` trafia do dziennika przy każdej zmianie (zgłoszenia „samo się wyłącza”).
+    /// One place for the switch, the hotkey, the pad and the button (sterowanie.py set_control).
+    /// `source` goes to the log on every change (for "it turns itself off" reports).
     pub fn set_control(&mut self, on: bool, source: &ControlSource) {
         let was = self.bridge.state().enabled;
         self.bridge.set_enabled(on, source);
@@ -212,8 +214,8 @@ impl App {
         }
     }
 
-    /// Stop z przycisku na ekranie (poza Treningiem): taśma staje zawsze - włączone sterowanie
-    /// najpierw się wyłącza (inaczej klawisz albo gałka zaraz by ją znów uruchomiły).
+    /// Stop from the on-screen button (outside Training): the belt always stops. Control that is
+    /// on is turned off first (otherwise a key or the stick would start the belt again).
     pub fn belt_stop(&mut self) {
         if self.bridge.state().enabled {
             self.set_control(false, &ControlSource::BubbleStop);
@@ -222,8 +224,8 @@ impl App {
         self.belt(BeltCommand::Stop);
     }
 
-    /// Przycisk na ekranie: taśma jedzie (dane na żywo, > 0,05 km/h). Zmiana stanu dopiero, gdy
-    /// trzyma się [`BUBBLE_MOVING_HOLD_S`] - okno nie zmienia rozmiaru przy chwilowym odczycie.
+    /// On-screen button: the belt is moving (live data, > 0.05 km/h). The state changes only once
+    /// it holds for [`BUBBLE_MOVING_HOLD_S`], so a momentary reading does not resize the window.
     fn track_bubble_moving(&mut self, now: f64, live: bool, kmh: f64) {
         let moving = live && kmh > 0.05;
         if moving == self.bubble_moving {
@@ -241,7 +243,7 @@ impl App {
     pub fn apply_recording(&mut self) {
         self.recorder = None;
         if self.b("record") {
-            match Nagrywanie::open(&self.paths.recordings(), crate::control_loop::now_s()) {
+            match Recorder::open(&self.paths.recordings(), crate::control_loop::now_s()) {
                 Ok(r) => {
                     log::info!("Nagrywam do {}", r.path.display());
                     self.recorder = Some(r);
@@ -251,9 +253,10 @@ impl App {
         }
     }
 
-    /// Połączenie wg ustawień: symulator, zapamiętana bieżnia albo skan (pierwszy start).
+    /// Connects as the settings say: the simulator, the remembered treadmill or a scan (first
+    /// start).
     pub fn connect_source(&mut self, first: bool) {
-        let w = self.bieznia.worker();
+        let w = self.treadmill.worker();
         if self.b("simulator") {
             w.connect_simulator();
         } else if !self.s("device_address").is_empty() {
@@ -270,7 +273,7 @@ impl App {
         self.scanning = true;
         self.scan_cancelled = false;
         self.scan_text = texts::t("treadmill.list.searching", &[]);
-        self.bieznia.worker().scan();
+        self.treadmill.worker().scan();
         self.mark(&[SliceName::Device]);
     }
 
@@ -320,8 +323,8 @@ impl App {
                     let d = &treadmills[0];
                     self.connect_device(d.address.clone(), d.name.clone());
                 } else {
-                    // lista bieżni otwiera się tylko z przycisku Szukaj bieżni (status_action),
-                    // nigdy sama po skanie w tle (pierwszy start, zapomniana bieżnia)
+                    // the treadmill list opens only from the Find treadmill button (status_action),
+                    // never by itself after a background scan (first start, forgotten treadmill)
                     self.auto_connect = false;
                 }
                 self.mark(&[SliceName::Device]);
@@ -337,7 +340,7 @@ impl App {
                 info, caps, spec, ..
             } => {
                 if info.simulated() != self.b("simulator") {
-                    return; // spóźnione zdarzenie po przełączeniu symulatora
+                    return; // a late event after the simulator was switched
                 }
                 let extra = if caps.start_delay_s >= 1.0 {
                     format!(", rozruch ok. {:.0} s", caps.start_delay_s)
@@ -407,7 +410,7 @@ impl App {
         self.caps = treadmill::known_capabilities(&self.registry, &name, false);
         self.set_tracker_source();
         self.save();
-        self.bieznia.worker().connect(address, name.clone());
+        self.treadmill.worker().connect(address, name.clone());
         log::info!("Wybrano bieżnię {name}");
         self.mark(&[SliceName::Device, SliceName::Settings, SliceName::Control]);
     }
@@ -464,9 +467,9 @@ impl App {
         self.mark(&[SliceName::Control]);
     }
 
-    /// Jedna klatka. Zwraca telemetrię do wysłania.
+    /// One frame. Returns the telemetry to send.
     pub fn tick(&mut self, now: f64) -> Telemetry {
-        // inny układ klawiatury: nazwy skrótów i ostrzeżenie o pisaniu znaku od nowa
+        // another keyboard layout: refresh the hotkey names and the typing warning
         let layout = walklevel_core::input::layout::layout_id();
         if layout != self.keyboard_layout {
             self.keyboard_layout = layout;
@@ -477,7 +480,7 @@ impl App {
                 SliceName::Bubble,
             ]);
         }
-        for ev in self.bieznia.events() {
+        for ev in self.treadmill.events() {
             self.handle_worker_event(ev);
         }
         let capturing = self.key_capturing.is_some();
@@ -489,7 +492,7 @@ impl App {
                 if direction == "training" {
                     self.change_training_level(step);
                 } else if self.b("simulator") {
-                    self.bieznia.worker().sim_remote(step as i32);
+                    self.treadmill.worker().sim_remote(step as i32);
                 }
             }
         }
@@ -536,7 +539,7 @@ impl App {
             self.belt(cmd);
         }
 
-        // podpis i kolor wskaźnika (app.py tick)
+        // gauge caption and color (app.py tick)
         let off = texts::t(
             "main.gauge.disabled",
             &[(
@@ -625,7 +628,7 @@ impl App {
                     log::warn!("Historia kroków: {e}");
                 }
             }
-            // karta statusu: świeżość danych zmienia kolor i podpis - tylko przy zmianie
+            // status card: data freshness changes its color and caption; sent only on a change
             let status = serde_json::to_string(&self.link_status()).unwrap_or_default();
             if status != self.status_key {
                 self.status_key = status;
@@ -650,12 +653,12 @@ impl App {
         if changed {
             let view = self.popups.view();
             if added {
-                self.window(crate::window::Okno::PopupShow);
+                self.window(crate::window::WindowRequest::PopupShow);
             }
             if view.items.is_empty() {
-                self.window(crate::window::Okno::PopupHide);
+                self.window(crate::window::WindowRequest::PopupHide);
             }
-            self.out.push(crate::state::Wyjscie::Popups(view));
+            self.out.push(crate::state::Outgoing::Popups(view));
         }
 
         let live = self.tracker.live(now);
@@ -687,15 +690,15 @@ impl App {
     }
 }
 
-/// Zegar ścienny w sekundach od startu (czasy popupów).
+/// Clock in seconds since the start (popup times).
 pub fn now_s() -> f64 {
     walklevel_core::input::system::monotonic_s()
 }
 
-/// Wątek pętli: działa zawsze, także przy zminimalizowanym oknie.
+/// The loop thread: it always runs, also while the window is minimized.
 pub fn spawn(core: Core) {
     let _ = std::thread::Builder::new()
-        .name("petla".into())
+        .name("control-loop".into())
         .spawn(move || {
             let mut frame: u64 = 0;
             let mut next = Instant::now();
@@ -713,7 +716,7 @@ pub fn spawn(core: Core) {
                 if visible || frame.is_multiple_of(5) {
                     core.0.sink.telemetry(&telemetry);
                 }
-                // linie Dziennika
+                // Log lines
                 let lines = std::mem::take(&mut *lock(&core.0.log_new));
                 if !lines.is_empty() {
                     let mut tail = lock(&core.0.log_tail);

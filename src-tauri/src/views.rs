@@ -1,16 +1,16 @@
-//! Typy kontraktu rdzeń -> interfejs (docs/contract.md rozdz. 4-5): wycinki stanu, zdarzenia,
-//! argumenty i wyniki komend. Nazwy pól w JSON-ie - camelCase, 1:1 z `src/lib/contract.ts`.
+//! Contract types core -> interface (docs/contract.md chapters 4-5): state slices, events,
+//! command arguments and results. JSON field names are camelCase, 1:1 with `src/lib/contract.ts`.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-// --- błędy komend --------------------------------------------------------------------------
+// --- command errors ------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-#[allow(dead_code)] // pełna lista kodów z kontraktu (część używa dopiero BLE i dialogi)
+#[allow(dead_code)] // the full list of contract codes (some are used only by BLE and dialogs)
 pub enum ErrorCode {
     Invalid,
     NotFound,
@@ -26,7 +26,7 @@ pub enum ErrorCode {
     Unavailable,
 }
 
-/// Błąd komendy: komunikat po polsku gotowy do pokazania (odrzucona obietnica `invoke`).
+/// Command error: a message ready to show to the user (the rejected `invoke` promise).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CmdError {
@@ -53,8 +53,8 @@ impl CmdError {
             crate::texts::t("common.save-error", &[("szczegoly", &e.to_string())]),
         )
     }
-    /// Polecenie, którego interfejs nie powinien wysłać (nieznana wartość) - szczegół do logu,
-    /// użytkownik dostaje ogólny komunikat (common.unknown-error).
+    /// A command the interface should never send (an unknown value): the detail goes to the log,
+    /// the user gets a general message (common.unknown-error).
     pub fn unexpected(detail: &str) -> Self {
         log::warn!("Nieoczekiwane polecenie: {detail}");
         Self::invalid(crate::texts::t("common.unknown-error", &[]))
@@ -103,7 +103,7 @@ impl From<std::io::Error> for CmdError {
 
 pub type CmdResult<T> = Result<T, CmdError>;
 
-// --- zdarzenia -----------------------------------------------------------------------------
+// --- events --------------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -208,7 +208,7 @@ pub struct Telemetry {
     pub pad: Option<PadTelemetry>,
 }
 
-// --- wspólne kawałki ----------------------------------------------------------------------
+// --- shared pieces ------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -219,10 +219,10 @@ pub struct KeyBinding {
     pub vk: i64,
     pub mods: Vec<String>,
     pub label: String,
-    /// Klawisz włączania, szybciej albo wolniej, który pisze znak: ostrzeżenie pod przyciskiem.
+    /// Toggle, faster or slower key that types a character: a warning under the button.
     pub typing_warning: String,
-    /// Klawisz włączania, szybciej albo wolniej na klawiszu innego skrótu albo na klawiszu chodu
-    /// lub biegu któregoś profilu gry: ostrzeżenie pod przyciskiem.
+    /// Toggle, faster or slower key on the key of another hotkey or on the walk or run key of some
+    /// game profile: a warning under the button.
     pub collision_warning: String,
 }
 
@@ -235,7 +235,7 @@ pub struct KeyCapture {
     pub alt: bool,
     pub shift: bool,
     pub meta: bool,
-    #[allow(dead_code)] // rozróżnienie lewy/prawy daje już `code`
+    #[allow(dead_code)] // `code` already tells left from right
     pub location: u8,
 }
 
@@ -267,7 +267,7 @@ impl From<&walklevel_core::model::Totals> for Totals {
     }
 }
 
-// --- wycinki -------------------------------------------------------------------------------
+// --- slices --------------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -307,13 +307,13 @@ pub struct Settings {
     pub show_profile_switch: bool,
     pub achievement_popups: bool,
     pub achievement_sound: bool,
-    /// panel znajomych z boku okna (0.6.2)
+    /// friends panel at the side of the window (0.6.2)
     pub friends_panel: bool,
     /// "right" / "left"
     pub friends_panel_side: String,
-    /// zwinięty do paska 64 px
+    /// collapsed to a 64 px bar
     pub friends_panel_collapsed: bool,
-    /// komunikat w oknie, gdy znajomy zacznie chodzić
+    /// a message in the window when a friend starts walking
     pub friends_notify: bool,
     pub direction: String,
     pub output: String,
@@ -639,9 +639,9 @@ pub struct AccountView {
     pub upload: bool,
     pub visibility: String,
     pub live: bool,
-    /// status dla znajomych: wszystko / chodze / niewidoczny
+    /// status for friends: `wszystko` / `chodze` / `niewidoczny`
     pub live_status: String,
-    /// opis dla znajomych
+    /// description for friends
     pub description: String,
     pub profile_visibility: String,
     pub games_visibility: String,
@@ -657,7 +657,7 @@ pub struct AccountView {
     pub pending_uploads: u32,
 }
 
-// dane online z serwera - typy i ich odczyt w rdzeniu
+// online data from the server: the types and their parsing live in the core
 pub use walklevel_core::account::online::{
     AchievementStats, Friend, Invitations, OnlinePerson, OnlineStats, PeoplePage, Ranking,
     RegistrationCode,
@@ -692,7 +692,8 @@ pub struct OnlineView {
     pub people_query: PeopleQuery,
     pub person: Option<OnlinePerson>,
     pub reg_code: Option<RegistrationCode>,
-    /// ile procent kont ma każde osiągnięcie (ekran Osiągnięcia; pobierane najwyżej raz na dobę)
+    /// share of accounts that have each achievement (Achievements screen; fetched at most once
+    /// a day)
     pub achievement_stats: Option<AchievementStats>,
 }
 
@@ -744,14 +745,14 @@ pub struct BubbleView {
     pub enabled: bool,
     pub theme: String,
     pub accent: String,
-    /// tryb Trening: przy kółku +, − i Stop (okno większe, window::BUBBLE_TRAINING_*)
+    /// Training mode: +, − and Stop next to the circle (bigger window, window::BUBBLE_TRAINING_*)
     pub training: bool,
-    /// poza Treningiem: taśma jedzie (histereza 1 s) i przyjmuje stop - pod kółkiem Stop
-    /// (okno 56 × 84, window::BUBBLE_STOP_H)
+    /// outside Training: the belt is moving (1 s hysteresis) and accepts stop, so Stop under the
+    /// circle (window 56 × 84, window::BUBBLE_STOP_H)
     pub stop: bool,
-    /// poziom Treningu 0-3
+    /// Training level 0-3
     pub training_level: u32,
-    /// nazwy klawiszy szybciej/wolniej (podpowiedzi + i −)
+    /// names of the faster/slower keys (hints for + and −)
     pub faster_label: String,
     pub slower_label: String,
 }
@@ -776,7 +777,7 @@ pub struct PopupsView {
     pub items: Vec<PopupItem>,
 }
 
-// --- argumenty komend ----------------------------------------------------------------------
+// --- command arguments ---------------------------------------------------------------------
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]

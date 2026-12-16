@@ -1,6 +1,6 @@
-//! Aplikacja WalkLevel: okno Tauri + rdzeń (crate `walklevel_core`). Tu tylko klej: komendy
-//! dla UI, zdarzenia ze stanem, okna (główne, popup nad grą, pływający przycisk), pętla
-//! sterowania na osobnym wątku.
+//! The WalkLevel app: Tauri windows around the core (crate `walklevel_core`). Only glue lives
+//! here: commands for the UI, state events, the windows (main, popup over the game, floating
+//! button) and the control loop on its own thread.
 
 mod account;
 mod actions;
@@ -35,7 +35,7 @@ use walklevel_core::treadmill::{self, ProfileRegistry};
 
 use crate::state::{App, Core, lock};
 
-/// Domyślny config.toml wbudowany w program (gdy obok exe nie ma pliku).
+/// Default config.toml built into the program (used when there is no file next to the exe).
 const EMBEDDED_CONFIG: &str = include_str!("../../config.toml");
 
 fn load_config(paths: &AppPaths) -> Config {
@@ -93,17 +93,17 @@ fn build_app(
         resumed,
     );
     let registry = ProfileRegistry::load(paths.data_files().join("profile"));
-    let bieznia = treadmill_source::Bieznia::spawn(registry.clone(), clock);
+    let treadmill = treadmill_source::TreadmillSource::spawn(registry.clone(), clock);
     let accounts_enabled = config
         .account_url()
         .is_some_and(|u| walklevel_core::account::check_base_url(u).is_ok());
-    let defs = Definitions::builtin().expect("wbudowane definicje poziomów");
+    let defs = Definitions::builtin().expect("built-in level definitions");
     let mut toggle = Key::from_value(
         settings.get("toggle_key").unwrap_or(&Value::Null),
         &Key::toggle_default(),
     );
     if toggle.vk == 0 {
-        toggle = Key::toggle_default(); // zapis sprzed kodów wirtualnych
+        toggle = Key::toggle_default(); // saved before virtual key codes
     }
     let (faster, slower) = state::speed_keys(&settings, &config);
     let now = walklevel_core::input::system::monotonic_s();
@@ -152,7 +152,7 @@ fn build_app(
         belt_target: None,
         hint_override: None,
         pending_reading: None,
-        bieznia,
+        treadmill,
         registry,
         link: treadmill::Link::Idle,
         link_text: String::new(),
@@ -170,7 +170,7 @@ fn build_app(
         levels_quiet: false,
         popups: Default::default(),
         accounts_enabled,
-        konta: Default::default(),
+        accounts: Default::default(),
         account_busy: Default::default(),
         account_message: String::new(),
         account_timers: walklevel_core::account::AccountTimers::new(now),
@@ -362,9 +362,9 @@ pub fn run() {
 
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            // druga instancja: przywraca okno pierwszej
+            // a second instance brings back the window of the first one
             if let Some(core) = app.try_state::<Core>() {
-                core.with(|a| a.window(window::Okno::ShowMain));
+                core.with(|a| a.window(window::WindowRequest::ShowMain));
             }
         }))
         .plugin(tauri_plugin_dialog::init())
@@ -388,9 +388,9 @@ pub fn run() {
             let mut app = build_app(paths.clone(), config, clock.clone(), store);
             let download_language = app.start_language();
             walklevel_core::logs::set_detailed(app.b("detailed_logs"));
-            let konto_ctx = account::KontoCtx::open(&account_url, &data);
+            let account_ctx = account::AccountCtx::open(&account_url, &data);
             let sink = Box::new(window::TauriSink(handle.clone()));
-            let core = Core::new(app, konto_ctx, sink, handle.clone(), clock);
+            let core = Core::new(app, account_ctx, sink, handle.clone(), clock);
             {
                 let c = core.clone();
                 walklevel_core::logs::set_listener(Some(Box::new(move |line: &str| {
@@ -409,7 +409,7 @@ pub fn run() {
             }
             let c = core.clone();
             std::thread::spawn(move || {
-                let _ = actions::update_check(&c, false); // tylko informacja, bez instalowania
+                let _ = actions::update_check(&c, false); // only reports, never installs
             });
             log::info!("Okno gotowe po {:.1} s", uptime_s());
             Ok(())
@@ -434,7 +434,7 @@ pub fn run() {
                         a.mark(&[views::SliceName::App]);
                     });
                     if focused {
-                        // powrót z przeglądarki po kliknięciu linku z maila
+                        // back from the browser after the link in the e-mail was clicked
                         std::thread::spawn(move || {
                             let _ = account::check_verified(&core, false);
                         });

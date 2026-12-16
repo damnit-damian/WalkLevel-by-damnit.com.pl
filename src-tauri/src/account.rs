@@ -1,9 +1,9 @@
-//! Konto online (bieznia/gui/ekrany/konto.py): zadania sieciowe poza pętlą i poza blokadą
-//! stanu aplikacji, zegary wysyłki / synchronizacji (docs/sync.md, co 5 min) / odświeżenia /
-//! stanu na żywo, sprawdzanie potwierdzenia adresu e-mail, dane online do wycinka `online`.
+//! Online account (bieznia/gui/ekrany/konto.py): network jobs outside the loop and outside the
+//! app state lock, timers for upload / sync (docs/sync.md, every 5 min) / refresh / live status,
+//! checking that the e-mail address is confirmed, online data for the `online` slice.
 //!
-//! Kolejność blokad: najpierw `konto`, potem `app` - nigdy odwrotnie. Pętla blokuje tylko
-//! `app`, więc zadanie czekające na serwer (do 15 s) jej nie zatrzymuje.
+//! Lock order: `account` first, then `app`, never the other way round. The loop locks only
+//! `app`, so a job waiting for the server (up to 15 s) does not stop it.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -15,17 +15,17 @@ use walklevel_core::account::{
 };
 use walklevel_core::history::{History, now_unix};
 
-use crate::state::{App, Core, KontoWidok, lock};
+use crate::state::{App, CachedAccount, Core, lock};
 use crate::views::*;
 
-/// Konta wszystkich osób i osobne połączenie z historią (wysyłka i pobieranie sesji nie
-/// czekają na pętlę i odwrotnie - SQLite w trybie WAL).
-pub struct KontoCtx {
+/// Accounts of all people and a separate history connection (uploading and downloading
+/// sessions do not wait for the loop and the other way round; SQLite in WAL mode).
+pub struct AccountCtx {
     pub accounts: Accounts,
     pub history: Option<History>,
 }
 
-impl KontoCtx {
+impl AccountCtx {
     pub fn open(base_url: &str, data: &Path) -> Self {
         let history = History::open(&History::default_path(data))
             .map_err(|e| log::warn!("Konto: historia niedostępna: {e}"))
@@ -36,8 +36,8 @@ impl KontoCtx {
         }
     }
 
-    /// Stan kont do pamięci aplikacji (bez sieci).
-    pub fn snapshot(&mut self, people: &[String]) -> HashMap<String, KontoWidok> {
+    /// Account state for the app memory (no network).
+    pub fn snapshot(&mut self, people: &[String]) -> HashMap<String, CachedAccount> {
         let now = now_unix();
         let mut out = HashMap::new();
         for person in people {
@@ -48,7 +48,7 @@ impl KontoCtx {
             };
             out.insert(
                 person.clone(),
-                KontoWidok {
+                CachedAccount {
                     state: acc.state.clone(),
                     pending,
                 },
@@ -65,7 +65,7 @@ fn people_ids(app: &App) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// Akcje z `AccountAction` (kontrakt) - inne (np. synchronizacja) nie trafiają do `busy`.
+/// Actions from `AccountAction` (contract); others (e.g. sync) do not go to `busy`.
 const VISIBLE_ACTIONS: &[&str] = &[
     "login",
     "register",
@@ -104,23 +104,23 @@ impl App {
     }
 }
 
-/// Odświeża kopię stanu kont w aplikacji (po każdym zadaniu i przy starcie).
-pub fn refresh_cache(core: &Core, ctx: &mut KontoCtx) {
+/// Refreshes the copy of the account state in the app (after every job and at start).
+pub fn refresh_cache(core: &Core, ctx: &mut AccountCtx) {
     let people = people_ids(&lock(&core.0.app));
     let snap = ctx.snapshot(&people);
     let mut app = lock(&core.0.app);
-    app.konta = snap;
+    app.accounts = snap;
     app.mark(&[SliceName::Account, SliceName::People]);
 }
 
-/// Zadanie konta osoby `person`. Ta sama akcja tej samej osoby w trakcie -> `busy`.
-/// Działa w bieżącym wątku (wołać ze `spawn_blocking` albo z wątku roboczego).
+/// Account job for `person`. The same action for the same person already running -> `busy`.
+/// Runs on the current thread (call it from `spawn_blocking` or a worker thread).
 pub fn job<T>(
     core: &Core,
     person: &str,
     action: &str,
     quiet: bool,
-    work: impl FnOnce(&mut KontoCtx) -> account::Result<T>,
+    work: impl FnOnce(&mut AccountCtx) -> account::Result<T>,
 ) -> CmdResult<T> {
     let key = App::busy_key(person, action);
     {
@@ -135,7 +135,7 @@ pub fn job<T>(
     }
     core.flush();
     let result = {
-        let mut ctx = lock(&core.0.konto);
+        let mut ctx = lock(&core.0.account);
         let r = work(&mut ctx);
         refresh_cache(core, &mut ctx);
         r
@@ -173,16 +173,16 @@ pub fn job<T>(
     result.map_err(CmdError::from)
 }
 
-/// Zadanie w tle bez wyniku (zegary, ciche odświeżenia).
+/// Background job without a result (timers, quiet refreshes).
 pub fn background(
     core: &Core,
     person: String,
     action: &'static str,
-    work: impl FnOnce(&mut KontoCtx) -> account::Result<()> + Send + 'static,
+    work: impl FnOnce(&mut AccountCtx) -> account::Result<()> + Send + 'static,
 ) {
     let core = core.clone();
     let _ = std::thread::Builder::new()
-        .name(format!("konto-{action}"))
+        .name(format!("account-{action}"))
         .spawn(move || {
             let _ = job(&core, &person, action, true, work);
         });
@@ -214,7 +214,7 @@ fn history_missing() -> KontoError {
     )
 }
 
-// --- zegary (z pętli co 5 klatek) ------------------------------------------------------------
+// --- timers (from the loop every 5 frames) ---------------------------------------------------
 
 pub fn tick(core: &Core) {
     let now = core.now();
@@ -224,7 +224,7 @@ pub fn tick(core: &Core) {
             return;
         }
         let logged: Vec<String> = app
-            .konta
+            .accounts
             .iter()
             .filter(|(_, k)| k.state.logged_in())
             .map(|(p, _)| p.clone())
@@ -243,7 +243,7 @@ pub fn tick(core: &Core) {
         let person = app.person_id();
         let mut live = None;
         let mine_live = app
-            .konta
+            .accounts
             .get(&person)
             .is_some_and(|k| k.state.logged_in() && k.state.shares_live());
         if mine_live && app.account_timers.live.due(now) {
@@ -288,8 +288,9 @@ pub fn tick(core: &Core) {
     }
 }
 
-/// Migawka stanu na żywo bieżącej sesji (None bez sesji): tempo, kroki, dystans, tryb i gra
-/// aktywnego profilu (konto samo odfiltruje pola bez zgody i przy statusie „tylko że chodzę”).
+/// Snapshot of the live state of the current session (None without a session): pace, steps,
+/// distance, mode and the game of the active profile (the account itself drops the fields
+/// without consent and with the "only that I am walking" status).
 fn live_walk(app: &crate::state::App, now: f64) -> Option<LiveWalk> {
     let session = app.tracker.current()?.id.clone();
     let stats = app.tracker.live(now);
@@ -315,7 +316,7 @@ fn live_walk(app: &crate::state::App, now: f64) -> Option<LiveWalk> {
     })
 }
 
-/// Profile gier osoby, których nazwy wolno pokazać online.
+/// Game profiles of the person whose names may be shown online.
 fn shared_games(
     core: &Core,
     person: &str,
@@ -342,7 +343,7 @@ fn shared_games(
 }
 
 fn upload_with(
-    ctx: &mut KontoCtx,
+    ctx: &mut AccountCtx,
     person: &str,
     online: &HashMap<String, bool>,
 ) -> account::Result<u32> {
@@ -359,7 +360,7 @@ pub fn upload_person(core: &Core, person: String) {
     let (_, _, online) = shared_games(core, &person);
     let core = core.clone();
     let _ = std::thread::Builder::new()
-        .name("konto-upload".into())
+        .name("account-upload".into())
         .spawn(move || {
             let sent = job(&core, &person, "upload", true, |ctx| {
                 upload_with(ctx, &person, &online)
@@ -391,19 +392,19 @@ pub fn sync_person(core: &Core, person: String) {
                 report.deleted
             );
             let mut app = lock(&c.0.app);
-            app.levels_quiet = true; // bez popupów za historię z innego komputera
+            app.levels_quiet = true; // no popups for history from another computer
             app.mark(&[SliceName::History, SliceName::People]);
         }
         Ok(())
     });
 }
 
-// --- logowanie ---------------------------------------------------------------------------------
+// --- sign-in -----------------------------------------------------------------------------------
 
-/// Po zalogowaniu: konto przypięte do osoby (nowej albo tej, dla której logowano).
+/// After sign-in: the account is attached to a person (a new one or the one it signed in for).
 fn signed_in(
     core: &Core,
-    ctx: &mut KontoCtx,
+    ctx: &mut AccountCtx,
     mut acc: Option<Account>,
     person: &str,
     user_id: &str,
@@ -420,7 +421,7 @@ fn signed_in(
     }
     let mut person = person.to_string();
     if let Some(acc) = acc.take() {
-        // nowa osoba z konta online: pseudonim i kolejny kolor palety
+        // a new person from the online account: the pseudonym and the next palette color
         let new_id = {
             let mut app = lock(&core.0.app);
             let Some(store) = app.store.as_mut() else {
@@ -499,7 +500,7 @@ pub fn register(
             signed_in(&c, ctx, None, &person, &user.id)
         }
     })?;
-    // od razu link potwierdzający - bez niego nie ma resetu hasła
+    // the confirmation link right away: without it there is no password reset
     let c = core.clone();
     std::thread::spawn(move || {
         let _ = send_verification(&c);
@@ -571,7 +572,7 @@ pub fn send_verification(core: &Core) -> CmdResult<String> {
         app.account_message = crate::texts::t("account.email.already", &[]);
     } else {
         let email = app
-            .konta
+            .accounts
             .get(&person)
             .map(|k| k.state.email.clone())
             .unwrap_or_default();
@@ -586,14 +587,15 @@ pub fn send_verification(core: &Core) -> CmdResult<String> {
     Ok(answer)
 }
 
-/// Czy adres już potwierdzony (ręcznie, co 15 s po wysłaniu linku, po powrocie okna).
+/// Whether the address is confirmed yet (on request, every 15 s after the link was sent, and
+/// when the window gets the focus back).
 pub fn check_verified(core: &Core, force: bool) -> CmdResult<bool> {
     let person = current_person(core);
     let now = core.now();
     {
         let mut app = lock(&core.0.app);
         let state = app
-            .konta
+            .accounts
             .get(&person)
             .map(|k| k.state.clone())
             .unwrap_or_default();
@@ -623,7 +625,7 @@ pub fn check_verified(core: &Core, force: bool) -> CmdResult<bool> {
     Ok(verified)
 }
 
-/// Prosta zmiana ustawienia konta wybranej osoby.
+/// A simple account setting change for the selected person.
 pub fn simple(
     core: &Core,
     action: &str,
@@ -699,11 +701,11 @@ pub fn delete_session_online(core: &Core, person: String, session_id: String) {
     });
 }
 
-// --- dane online ---------------------------------------------------------------------------
+// --- online data ---------------------------------------------------------------------------
 
-/// Id użytkownika konta wybranej osoby ("" - niezalogowana).
+/// User id of the selected person's account ("" when signed out).
 fn my_user_id(app: &App) -> String {
-    app.konta
+    app.accounts
         .get(&app.person_id())
         .map(|k| k.state.user_id.clone())
         .unwrap_or_default()
@@ -718,7 +720,7 @@ fn set_loading(core: &Core, key: &str, on: bool) {
     app.mark(&[SliceName::Online]);
 }
 
-/// Jedno pobranie danych online wybranej osoby do wycinka `online`.
+/// One load of the selected person's online data into the `online` slice.
 fn load(
     core: &Core,
     key: &'static str,
@@ -728,8 +730,8 @@ fn load(
     apply: impl FnOnce(&mut App, &Value),
 ) -> CmdResult<()> {
     let person = current_person(core);
-    // to samo wczytanie już trwa (odświeżanie znajomych w tle i wejście na zakładkę) - jego
-    // wynik przyjdzie, więc bez błędu i bez gaszenia „ładuję” tamtego wczytania
+    // the same load is already running (a background friends refresh and opening the tab): its
+    // result will come, so no error, and the "loading" mark of that load stays on
     if lock(&core.0.app)
         .account_busy
         .contains(&App::busy_key(&person, action))
@@ -750,7 +752,7 @@ fn load(
     });
     set_loading(core, key, false);
     let value = match result {
-        Err(e) if e.code == ErrorCode::Busy => return Ok(()), // wyścig ze sprawdzeniem wyżej
+        Err(e) if e.code == ErrorCode::Busy => return Ok(()), // a race with the check above
         r => r?,
     };
     let mut app = lock(&core.0.app);
@@ -780,7 +782,7 @@ fn load_current<K: Clone + PartialEq>(
     }
 }
 
-/// Statystyki osiągnięć zmieniają się wolno - pobranie najwyżej raz na tyle sekund.
+/// Achievement stats change slowly: fetched at most once per this many seconds.
 const ACHIEVEMENT_STATS_EVERY_S: f64 = 24.0 * 3600.0;
 
 pub fn online_load(core: &Core, tab: &str, force: bool) -> CmdResult<()> {
@@ -853,7 +855,7 @@ pub fn online_load(core: &Core, tab: &str, force: bool) -> CmdResult<()> {
             },
         ),
         "achievements" => {
-            // ekran Osiągnięcia: procent graczy z osiągnięciem - najwyżej raz na dobę
+            // Achievements screen: the share of players with each achievement, at most once a day
             let now = now_unix();
             let fresh = {
                 let app = lock(&core.0.app);
@@ -988,26 +990,27 @@ pub fn registration_code(core: &Core) -> CmdResult<RegistrationCode> {
     Ok(code)
 }
 
-/// Przy starcie: kopia stanu kont i ciche odświeżenie zalogowanych (zegary w pętli).
+/// At start: a copy of the account state and a quiet refresh of the signed-in accounts (the
+/// timers run in the loop).
 pub fn start(core: &Core) {
     let c = core.clone();
     std::thread::spawn(move || {
-        let mut ctx = lock(&c.0.konto);
+        let mut ctx = lock(&c.0.account);
         refresh_cache(&c, &mut ctx);
         drop(ctx);
         c.flush();
     });
 }
 
-/// Osoba usunięta z aplikacji - konto zostaje na serwerze, tu wylogowane.
+/// Person removed from the app: the account stays on the server and is signed out here.
 pub fn forget_person(core: &Core, person: &str) {
-    let mut ctx = lock(&core.0.konto);
+    let mut ctx = lock(&core.0.account);
     if let Err(e) = ctx.accounts.forget_person(person) {
         log::warn!("Konto: {e}");
     }
 }
 
-/// Ustawienie konta zmieniające widoczność sesji (`forget_sent` w historii).
+/// Account setting that changes session visibility (`forget_sent` in the history).
 pub fn set_visibility(core: &Core, value: String) -> CmdResult<()> {
     simple(core, "profile", None, move |acc, h| match h {
         Some(h) => acc.set_visibility(h, &value, now_unix()),

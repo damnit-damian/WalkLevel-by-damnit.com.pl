@@ -1,7 +1,7 @@
-//! Okna i zdarzenia do interfejsu (docs/contract.md rozdz. 3 i 7): okno główne, popup
-//! osiągnięć nad grą (bez fokusu, klik przechodzi), pływający przycisk; emisja zdarzeń
-//! `wl:*` przez [`UiSink`]; drobne wywołania Windows (styl okien, otwieranie folderów,
-//! dźwięki).
+//! Windows and events to the interface (docs/contract.md chapters 3 and 7): the main window,
+//! the achievement popup over the game (no focus, clicks pass through) and the floating button;
+//! `wl:*` events through [`UiSink`]; small Windows calls (window styles, opening folders,
+//! sounds).
 
 use std::path::{Path, PathBuf};
 
@@ -21,14 +21,14 @@ pub const BUBBLE: &str = "bubble";
 pub const DEFAULT_W: f64 = 740.0;
 pub const DEFAULT_H: f64 = 890.0;
 pub const MIN_W: f64 = 420.0;
-/// Panel znajomych (0.6.2, docs/design.md 8.16): pełny 288 px, zwinięty pasek 64 px.
+/// Friends panel (0.6.2, docs/design.md 8.16): 288 px when full, a 64 px bar when collapsed.
 pub const PANEL_FULL_W: f64 = 288.0;
 pub const PANEL_BAR_W: f64 = 64.0;
-/// Minimalna szerokość okna z pełnym panelem i z paskiem (bez panelu - [`MIN_W`]).
+/// Minimum window width with the full panel and with the bar (without the panel: [`MIN_W`]).
 pub const MIN_W_PANEL_FULL: f64 = 720.0;
 pub const MIN_W_PANEL_BAR: f64 = 484.0;
 
-/// Tło motywu (`--bg` z src/styles/tokens.css): ciemny #151514, jasny #fbfaf7.
+/// Theme background (`--bg` from src/styles/tokens.css): dark #151514, light #fbfaf7.
 pub fn theme_color(dark: bool) -> Color {
     if dark {
         Color(0x15, 0x15, 0x14, 0xff)
@@ -37,17 +37,17 @@ pub fn theme_color(dark: bool) -> Color {
     }
 }
 
-/// Układ panelu znajomych (ustawienia `friends_panel*`).
+/// Friends panel layout (the `friends_panel*` settings).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PanelLayout {
     pub on: bool,
     pub collapsed: bool,
-    /// panel z lewej strony okna
+    /// panel on the left side of the window
     pub left: bool,
 }
 
 impl PanelLayout {
-    /// "pełny z prawej", "pasek z lewej", "wyłączony" - for the log.
+    /// Short description for the log: full panel or bar and its side, or off.
     fn describe(self) -> String {
         let side = if self.left { "z lewej" } else { "z prawej" };
         match (self.on, self.collapsed) {
@@ -57,7 +57,7 @@ impl PanelLayout {
         }
     }
 
-    /// Szerokość panelu w oknie (px logiczne).
+    /// Panel width in the window (logical px).
     pub fn width(self) -> f64 {
         match (self.on, self.collapsed) {
             (false, _) => 0.0,
@@ -66,7 +66,7 @@ impl PanelLayout {
         }
     }
 
-    /// Najmniejsza szerokość okna z tym układem.
+    /// Smallest window width with this layout.
     pub fn min_window(self) -> f64 {
         match (self.on, self.collapsed) {
             (false, _) => MIN_W,
@@ -75,12 +75,12 @@ impl PanelLayout {
         }
     }
 
-    /// Panel zwinięty do paska: WebView jest o tyle szerszy od okna i wysunięty poza nie od
-    /// strony panelu (tam jest dalsza część pełnego panelu, a pasek nałożony na jego brzeg od
-    /// strony kolumny). Dzięki temu przy zwijaniu i rozwijaniu WebView nie zmienia rozmiaru ani
-    /// miejsca na ekranie - zmienia się tylko okno. 0.6.2 z lewej: WebView2 przez klatkę pokazywał
-    /// starą klatkę strony przy nowej lewej krawędzi; 0.6.3 (pomiar ekranu): przy zmianie rozmiaru
-    /// WebView2 potrafi pokazać klatkę samego tła (całe okno ciemne) albo pustego panelu.
+    /// Panel collapsed to a bar: the WebView is wider than the window by this much and sticks out
+    /// of it on the panel side (the rest of the full panel is there, and the bar is laid over its
+    /// edge on the column side). So collapsing and expanding does not change the WebView size
+    /// or its place on screen, only the window. 0.6.2 on the left: for one frame WebView2 showed
+    /// an old page frame at the new left edge; 0.6.3 (screen measurement): on a resize WebView2
+    /// can show a frame of just the background (the whole window dark) or of an empty panel.
     pub fn hidden(self) -> f64 {
         if self.on && self.collapsed {
             PANEL_FULL_W - PANEL_BAR_W
@@ -89,10 +89,10 @@ impl PanelLayout {
         }
     }
 
-    /// Zmiana szerokości okna i przesunięcie w poziomie przy przejściu `self` -> `after`, żeby
-    /// główna kolumna stała w miejscu: zwinięcie zwęża okno o 224 px, rozwinięcie poszerza;
-    /// panel z lewej - okno przesuwa się o tyle samo w drugą stronę. Zmiana strony panelu nie
-    /// zmienia rozmiaru.
+    /// Window width change and horizontal shift for the `self` -> `after` transition that keep
+    /// the main column in place: collapsing narrows the window by 224 px, expanding widens it; with
+    /// the panel on the left the window moves by the same amount the other way. Changing the panel
+    /// side does not change the size.
     pub fn resize_to(self, after: PanelLayout) -> (f64, f64) {
         if self.left != after.left {
             return (0.0, 0.0);
@@ -103,45 +103,45 @@ impl PanelLayout {
 }
 pub const MIN_H: f64 = 560.0;
 pub const BUBBLE_SIZE: f64 = 56.0;
-/// Tryb Trening: kółko + kolumna 28 px (+, poziom, −) obok i rząd Stop 24 px pod spodem
-/// (odstępy 4 px; układ w src/windows/bubble-window.svelte).
+/// Training mode: the circle with a 28 px column (+, level, −) next to it and a 24 px Stop row
+/// below (4 px gaps; layout in src/windows/bubble-window.svelte).
 pub const BUBBLE_TRAINING_W: f64 = BUBBLE_SIZE + 4.0 + 28.0;
 pub const BUBBLE_TRAINING_H: f64 = BUBBLE_SIZE + 4.0 + 24.0;
-/// Poza Treningiem, gdy taśma jedzie: kółko i pod nim Stop 24 px (56 × 84).
+/// Outside Training while the belt is moving: the circle with a 24 px Stop below (56 × 84).
 pub const BUBBLE_STOP_H: f64 = BUBBLE_TRAINING_H;
 
-/// Układ okna przycisku: samo kółko, kółko ze Stopem, Trening (+, poziom, −, Stop).
+/// Button window layout: just the circle, the circle with Stop, Training (+, level, −, Stop).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BubbleLayout {
     Plain,
     Stop,
     Training,
 }
-/// 3 popupy po 96 px z odstępami 10 px
+/// 3 popups of 96 px with 10 px gaps
 pub const POPUP_W: f64 = 380.0;
 pub const POPUP_H: f64 = 3.0 * 96.0 + 2.0 * 10.0;
 pub const POPUP_MARGIN: f64 = 16.0;
 
-/// Prośby rdzenia o zmianę okien (kontrakt 5.1 `WindowRequest`).
+/// Core requests to change the windows (contract 5.1 `WindowRequest`).
 #[derive(Debug, Clone)]
-pub enum Okno {
-    /// pokazanie okna głównego w zapamiętanym miejscu (`ui_ready`) - geometria logiczna
+pub enum WindowRequest {
+    /// shows the main window at the remembered place (`ui_ready`); logical geometry
     ShowMainAt(Option<[i64; 4]>),
     ShowMain,
     MainAlwaysOnTop(bool),
-    /// panel znajomych: układ przed i po (minimalna szerokość, rozmiar, przesunięcie okna)
+    /// friends panel: layout before and after (minimum width, size, window shift)
     MainPanel(PanelLayout, PanelLayout),
-    /// tło okna głównego i WebView2 w kolorze motywu (true - ciemny)
+    /// main window and WebView2 background in the theme color (true: dark)
     MainBackground(bool),
     BubbleVisible(bool, Option<[f64; 2]>),
-    /// rozmiar okna przycisku za układem
+    /// button window size for the layout
     BubbleSize(BubbleLayout),
     PopupShow,
     PopupHide,
     Quit,
 }
 
-/// Granica rdzeń -> okna (kontrakt 5.1). Implementacja dla Tauri: [`TauriSink`].
+/// Boundary core -> windows (contract 5.1). The Tauri implementation is [`TauriSink`].
 pub trait UiSink: Send + Sync + 'static {
     fn slice(&self, ev: &SliceEvent);
     fn telemetry(&self, t: &Telemetry);
@@ -149,7 +149,7 @@ pub trait UiSink: Send + Sync + 'static {
     fn log_line(&self, line: &str);
     fn navigate(&self, n: &NavRequest);
     fn popups(&self, p: &PopupsView);
-    fn window(&self, r: &Okno);
+    fn window(&self, r: &WindowRequest);
 }
 
 pub struct TauriSink(pub AppHandle);
@@ -159,7 +159,7 @@ impl UiSink for TauriSink {
         let _ = self.0.emit("wl:state", ev);
     }
     fn telemetry(&self, t: &Telemetry) {
-        // jedno zdarzenie dla obu okien (nasłuch „dowolny cel” dostałby dwa przy emit_to)
+        // one event for both windows (an "any target" listener would get two with emit_to)
         let _ = self
             .0
             .emit_filter("wl:telemetry", t, |target| match target {
@@ -181,92 +181,92 @@ impl UiSink for TauriSink {
     fn popups(&self, p: &PopupsView) {
         let _ = self.0.emit_to(POPUP, "wl:popups", p);
     }
-    fn window(&self, r: &Okno) {
+    fn window(&self, r: &WindowRequest) {
         let app = self.0.clone();
         let r = r.clone();
-        // operacje na oknach zawsze w wątku okien (bez czekania na niego z pętli)
+        // window operations always run on the window thread (the loop does not wait for it)
         let _ = self.0.run_on_main_thread(move || apply(&app, r));
     }
 }
 
-fn apply(app: &AppHandle, r: Okno) {
+fn apply(app: &AppHandle, r: WindowRequest) {
     match r {
-        Okno::ShowMainAt(geometry) => {
+        WindowRequest::ShowMainAt(geometry) => {
             if let Some(w) = app.get_webview_window(MAIN) {
                 place_main(&w, geometry);
                 let _ = w.show();
                 let _ = w.set_focus();
             }
         }
-        Okno::ShowMain => {
+        WindowRequest::ShowMain => {
             if let Some(w) = app.get_webview_window(MAIN) {
                 let _ = w.unminimize();
                 let _ = w.show();
                 let _ = w.set_focus();
             }
         }
-        Okno::MainAlwaysOnTop(on) => {
+        WindowRequest::MainAlwaysOnTop(on) => {
             if let Some(w) = app.get_webview_window(MAIN) {
                 let _ = w.set_always_on_top(on);
             }
         }
-        Okno::MainBackground(dark) => {
+        WindowRequest::MainBackground(dark) => {
             if let Some(w) = app.get_webview_window(MAIN) {
                 let _ = w.set_background_color(Some(theme_color(dark)));
             }
         }
-        Okno::MainPanel(before, after) => {
+        WindowRequest::MainPanel(before, after) => {
             if let Some(w) = app.get_webview_window(MAIN) {
                 resize_for_panel(&w, before, after);
-                // po zmianie okna: strona zdejmuje pasek nałożony na pełny panel (rozwijanie
-                // z lewej) dopiero teraz, gdy okno już się poszerzyło
+                // after the window change: only now, with the window already wider, the page
+                // removes the bar laid over the full panel (expanding on the left)
                 let _ = app.emit_to(MAIN, "wl:panel-window", after.hidden() > 0.0);
             }
         }
-        Okno::BubbleVisible(true, pos) => {
+        WindowRequest::BubbleVisible(true, pos) => {
             if let Some(w) = window(app, BUBBLE, build_bubble) {
                 place_bubble(app, &w, pos);
                 show_no_activate(&w);
             }
         }
-        // wyłączony przycisk nie trzyma osobnego procesu WebView2 (pozycja zapisana po
-        // przeciągnięciu; ponowne włączenie tworzy okno od nowa)
-        Okno::BubbleVisible(false, _) => {
+        // a button that is off keeps no separate WebView2 process (its position is saved after
+        // dragging; turning it on again creates the window from scratch)
+        WindowRequest::BubbleVisible(false, _) => {
             if let Some(w) = app.get_webview_window(BUBBLE) {
                 let _ = w.hide();
                 let _ = w.destroy();
             }
         }
-        Okno::BubbleSize(layout) => {
+        WindowRequest::BubbleSize(layout) => {
             if let Some(w) = app.get_webview_window(BUBBLE) {
                 resize_bubble(app, &w, layout);
             }
         }
-        Okno::PopupShow => {
+        WindowRequest::PopupShow => {
             if let Some(w) = window(app, POPUP, build_popup) {
                 place_popup(app, &w);
                 show_no_activate(&w);
             }
         }
-        Okno::PopupHide => {
+        WindowRequest::PopupHide => {
             if let Some(w) = app.get_webview_window(POPUP) {
                 let _ = w.hide();
             }
         }
-        Okno::Quit => app.exit(0),
+        WindowRequest::Quit => app.exit(0),
     }
 }
 
-// --- tworzenie okien ------------------------------------------------------------------------
+// --- creating windows -----------------------------------------------------------------------
 
-/// Folder danych WebView2 wszystkich okien (`<folder danych>\webview` - nie miesza się
-/// z `dane/` i nie trafia do kopii).
+/// WebView2 data folder of all windows (`<data folder>\webview`, apart from `dane/` and left
+/// out of backups).
 struct WebviewDir(PathBuf);
 
-/// Okno główne (ukryte do `ui_ready`). Popup i przycisk powstają dopiero, gdy są potrzebne
-/// (pierwsze powiadomienie, włączenie przycisku) - każde okno to osobny proces WebView2.
-/// Strona nowego okna sama pobiera stan przy starcie (`popup_ready` / `app_snapshot`),
-/// więc zdarzenia wysłane przed jej załadowaniem nie giną.
+/// The main window (hidden until `ui_ready`). The popup and the button are created only when
+/// needed (the first notification, turning the button on), since every window is a separate
+/// WebView2 process. A new window's page fetches the state itself at start (`popup_ready` /
+/// `app_snapshot`), so events sent before it loaded are not lost.
 pub fn create_windows(app: &AppHandle, webview_dir: &Path) -> tauri::Result<()> {
     app.manage(WebviewDir(webview_dir.to_path_buf()));
     let title = format!("WalkLevel {} by damnit.com.pl", env!("CARGO_PKG_VERSION"));
@@ -274,7 +274,8 @@ pub fn create_windows(app: &AppHandle, webview_dir: &Path) -> tauri::Result<()> 
         .title(title)
         .inner_size(DEFAULT_W, DEFAULT_H)
         .min_inner_size(MIN_W, MIN_H)
-        // ciemne tło od startu (okno i tak jest ukryte do `ui_ready`, potem tło idzie za motywem)
+        // dark background from the start (the window stays hidden until `ui_ready` anyway, then
+        // the background follows the theme)
         .background_color(theme_color(true))
         .resizable(true)
         .visible(false)
@@ -285,7 +286,7 @@ pub fn create_windows(app: &AppHandle, webview_dir: &Path) -> tauri::Result<()> 
     Ok(())
 }
 
-/// Istniejące okno `label` albo nowe z `build` (w wątku okien).
+/// The existing `label` window or a new one from `build` (on the window thread).
 fn window(
     app: &AppHandle,
     label: &str,
@@ -300,7 +301,7 @@ fn window(
         .ok()
 }
 
-/// Okno pomocnicze nad grą: przezroczyste, bez ramki, bez fokusu i paska zadań.
+/// Helper window over the game: transparent, no frame, no focus and no taskbar entry.
 fn overlay<'a>(
     app: &'a AppHandle,
     label: &str,
@@ -346,7 +347,7 @@ fn build_bubble(app: &AppHandle, dir: PathBuf) -> tauri::Result<WebviewWindow> {
     Ok(bubble)
 }
 
-/// Wersja wydana: bez klawiszy przeglądarki (F5, Ctrl+R, F12...) i bez menu kontekstowego.
+/// Release build: no browser keys (F5, Ctrl+R, F12...) and no context menu.
 fn harden_webview(w: &WebviewWindow) {
     if cfg!(debug_assertions) {
         return;
@@ -355,7 +356,7 @@ fn harden_webview(w: &WebviewWindow) {
     let _ = w.with_webview(|wv| {
         use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
         use windows::core::Interface;
-        // SAFETY: wywołania COM na kontrolerze WebView2 w wątku okna (with_webview).
+        // SAFETY: COM calls on the WebView2 controller on the window thread (with_webview).
         unsafe {
             let Ok(core) = wv.controller().CoreWebView2() else {
                 return;
@@ -374,7 +375,7 @@ fn harden_webview(w: &WebviewWindow) {
     let _ = w;
 }
 
-/// Okno nad grą: bez aktywacji i paska zadań; `click_through` - klik przechodzi dalej.
+/// Window over the game: no activation and no taskbar entry; `click_through` lets clicks pass.
 fn overlay_style(w: &WebviewWindow, click_through: bool) {
     #[cfg(windows)]
     {
@@ -388,7 +389,7 @@ fn overlay_style(w: &WebviewWindow, click_through: bool) {
         if click_through {
             extra |= (WS_EX_TRANSPARENT | WS_EX_LAYERED).0;
         }
-        // SAFETY: uchwyt okna z Tauri, zmiana stylu rozszerzonego i kolejności okien.
+        // SAFETY: window handle from Tauri; changes the extended style and the window order.
         unsafe {
             let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | extra as isize);
@@ -407,13 +408,13 @@ fn overlay_style(w: &WebviewWindow, click_through: bool) {
     let _ = (w, click_through);
 }
 
-/// Pokazanie bez zabierania fokusu grze (SW_SHOWNOACTIVATE zamiast `show()`).
+/// Shows without taking the focus from the game (SW_SHOWNOACTIVATE instead of `show()`).
 fn show_no_activate(w: &WebviewWindow) {
     #[cfg(windows)]
     {
         use windows::Win32::UI::WindowsAndMessaging::{SW_SHOWNOACTIVATE, ShowWindow};
         if let Ok(hwnd) = w.hwnd() {
-            // SAFETY: uchwyt okna z Tauri.
+            // SAFETY: window handle from Tauri.
             unsafe {
                 let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
             }
@@ -423,9 +424,9 @@ fn show_no_activate(w: &WebviewWindow) {
     let _ = w.show();
 }
 
-// --- miejsce okien ------------------------------------------------------------------------
+// --- window placement ---------------------------------------------------------------------
 
-/// Monitor (pozycja, rozmiar, skala) zawierający punkt w pikselach fizycznych.
+/// Monitor (position, size, scale) that contains the point in physical pixels.
 fn monitor_at(app: &AppHandle, x: f64, y: f64) -> Option<tauri::Monitor> {
     app.available_monitors().ok()?.into_iter().find(|m| {
         let p = m.position();
@@ -437,7 +438,7 @@ fn monitor_at(app: &AppHandle, x: f64, y: f64) -> Option<tauri::Monitor> {
     })
 }
 
-/// Monitor z punktem w pikselach logicznych (tak zapisywało Qt: współrzędne logiczne).
+/// Monitor that contains the point in logical pixels (Qt saved logical coordinates).
 fn monitor_at_logical(app: &AppHandle, x: f64, y: f64) -> Option<tauri::Monitor> {
     app.available_monitors().ok()?.into_iter().find(|m| {
         let k = m.scale_factor();
@@ -481,10 +482,10 @@ fn place_main(w: &WebviewWindow, geometry: Option<[i64; 4]>) {
     let _ = w.set_size(LogicalSize::new(width, height));
 }
 
-/// Okno pod panel znajomych: minimalna szerokość z układu `after`; zmiana szerokości (i przy
-/// panelu z lewej położenia) tylko dla zwykłego okna - zmaksymalizowane albo przyciągnięte do
-/// krawędzi ekranu zostaje, jak jest (panel tylko się zwija). Zwężenie: najpierw minimum, potem
-/// rozmiar; poszerzenie odwrotnie.
+/// Fits the window to the friends panel: the minimum width from the `after` layout; the width
+/// (and with the panel on the left the position) changes only for a normal window; a maximized
+/// one or one snapped to a screen edge stays as it is (the panel only collapses). Narrowing sets
+/// the minimum first, then the size; widening the other way round.
 fn resize_for_panel(w: &WebviewWindow, before: PanelLayout, after: PanelLayout) {
     let min = LogicalSize::new(after.min_window(), MIN_H);
     let fixed = w.is_maximized().unwrap_or(false) || is_snapped(w);
@@ -524,12 +525,12 @@ fn resize_for_panel(w: &WebviewWindow, before: PanelLayout, after: PanelLayout) 
         let _ = w.set_min_size(Some(min));
     }
     let moves = (new_width - width).abs() >= 0.5 || shift.abs() >= 0.5;
-    // wysunięcie WebView od strony zwiniętego panelu: przy zmianie okna nakłada je obsługa
-    // WM_WINDOWPOSCHANGED w tym samym SetWindowPos; bez zmiany okna - od razu
+    // the WebView offset on the collapsed panel side: with a window change the
+    // WM_WINDOWPOSCHANGED handler applies it within the same SetWindowPos; without one, right away
     set_hidden((after.hidden() * k).round() as i32, after.left, !moves);
     if moves {
-        // rozmiar i położenie jednym SetWindowPos (panel z lewej: bez klatki z przesuniętą
-        // główną kolumną między zmianą rozmiaru a przesunięciem)
+        // size and position with one SetWindowPos (panel on the left: no frame with a shifted
+        // main column between the resize and the move)
         let dw = ((new_width - width) * k).round() as i32;
         let dx = (shift * k).round() as i32;
         if !move_and_resize(w, dx, dw) {
@@ -543,24 +544,24 @@ fn resize_for_panel(w: &WebviewWindow, before: PanelLayout, after: PanelLayout) 
     }
 }
 
-// --- WebView wysunięty poza okno (panel zwinięty) -------------------------------------------
+// --- WebView sticking out of the window (collapsed panel) -----------------------------------
 
 #[cfg(windows)]
 thread_local! {
-    /// Kontroler WebView2 okna głównego (wątek okien).
+    /// WebView2 controller of the main window (window thread).
     static MAIN_WEBVIEW: std::cell::RefCell<
         Option<webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Controller>,
     > = const { std::cell::RefCell::new(None) };
-    /// Wysunięcie WebView poza okno (px fizyczne) i z której strony (true - z lewej).
+    /// How far the WebView sticks out of the window (physical px) and where (true: on the left).
     static HIDDEN: std::cell::Cell<(i32, bool)> = const { std::cell::Cell::new((0, false)) };
-    /// Trwa nasz SetWindowPos pod panel (zwijanie/rozwijanie).
+    /// Our SetWindowPos for the panel is running (collapsing/expanding).
     static PANEL_MOVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    /// Uchwyt okna głównego (do nałożenia wysunięcia bez zmiany okna).
+    /// Main window handle (to apply the offset without a window change).
     static MAIN_HWND: std::cell::Cell<isize> = const { std::cell::Cell::new(0) };
 }
 
-/// Zapamiętuje kontroler WebView2 okna głównego i podpina obsługę WM_SIZE (po obsłudze wry,
-/// która ustawia WebView na cały obszar klienta, nakłada wysunięcie).
+/// Remembers the WebView2 controller of the main window and hooks into WM_SIZE (after the wry
+/// handler, which sets the WebView to the whole client area, it applies the offset).
 fn remember_webview(w: &WebviewWindow) {
     #[cfg(windows)]
     {
@@ -572,7 +573,7 @@ fn remember_webview(w: &WebviewWindow) {
             let controller = wv.controller();
             MAIN_WEBVIEW.with(|c| *c.borrow_mut() = Some(controller));
             MAIN_HWND.set(hwnd_raw);
-            // SAFETY: uchwyt okna głównego z Tauri; podklasa żyje tyle co okno (bez danych).
+            // SAFETY: main window handle from Tauri; the subclass (no data) lives with the window.
             unsafe {
                 let _ = SetWindowSubclass(
                     HWND(hwnd_raw as *mut _),
@@ -602,27 +603,28 @@ unsafe extern "system" fn webview_subclass(
     use windows::Win32::Foundation::LRESULT;
     use windows::Win32::UI::Shell::DefSubclassProc;
     use windows::Win32::UI::WindowsAndMessaging::{SIZE_MINIMIZED, WM_SIZE, WM_WINDOWPOSCHANGED};
-    // Nasza zmiana okna pod panel: bez WM_SIZE dla wry - ten ustawiłby WebView na nowy rozmiar
-    // i WebView2 narysowałby klatkę w złym miejscu albo samo tło. WebView zostaje w tym samym
-    // miejscu ekranu i rozmiarze (pojemnik z wysunięciem ustawiamy sami, od razu).
+    // Our window change for the panel: no WM_SIZE for wry, which would set the WebView to the
+    // new size, and WebView2 would draw a frame in the wrong place or just the background. The
+    // WebView keeps its place on screen and its size (we set the offset container ourselves).
     if msg == WM_WINDOWPOSCHANGED && PANEL_MOVE.get() {
         apply_hidden(hwnd);
         return LRESULT(0);
     }
-    // SAFETY: wywołanie dalszej obsługi (wry, tao) z niezmienionymi argumentami.
+    // SAFETY: passes the message on to the next handlers (wry, tao) unchanged.
     let result = unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) };
-    // wry ustawił pojemnik i WebView na obszar klienta - z wysunięciem poprawiamy po nim
+    // wry has set the container and the WebView to the client area; fix that for the offset
     if msg == WM_SIZE && wparam.0 != SIZE_MINIMIZED as usize && HIDDEN.get().0 != 0 {
         apply_hidden(hwnd);
     }
     result
 }
 
-/// Pojemnik WebView (okno-rodzic kontrolera, nasze okno potomne) szerszy od obszaru klienta
-/// o wysunięcie; przy wysunięciu z lewej zaczyna się od `-wysunięcie`. WebView wypełnia pojemnik.
-/// Przesunięcie idzie przez pojemnik, nie przez granice WebView: SetWindowPos pojemnika działa
-/// od razu w tym samym wątku co zmiana okna, a SetBounds trafia do procesu przeglądarki
-/// i bywa nakładane klatkę później (stara treść w nowym miejscu okna).
+/// Makes the WebView container (the controller's parent window, our child window) wider than
+/// the client area by the offset; with the offset on the left it starts at `-offset`. The WebView
+/// fills the container. The shift goes through the container, not the WebView bounds: the
+/// container's SetWindowPos takes effect at once on the same thread as the window change, while
+/// SetBounds goes to the browser process and can land a frame later (old content at the
+/// window's new place).
 #[cfg(windows)]
 fn apply_hidden(hwnd: windows::Win32::Foundation::HWND) {
     use windows::Win32::Foundation::RECT;
@@ -630,7 +632,7 @@ fn apply_hidden(hwnd: windows::Win32::Foundation::HWND) {
         GetClientRect, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
     };
     let mut client = RECT::default();
-    // SAFETY: odczyt obszaru klienta okna głównego.
+    // SAFETY: reads the client area of the main window.
     if unsafe { GetClientRect(hwnd, &mut client) }.is_err() {
         return;
     }
@@ -641,9 +643,9 @@ fn apply_hidden(hwnd: windows::Win32::Foundation::HWND) {
             return;
         };
         let mut container = windows::Win32::Foundation::HWND::default();
-        // SAFETY: okno-rodzic kontrolera WebView2 (pojemnik wry) w wątku okien.
+        // SAFETY: parent window of the WebView2 controller (the wry container), window thread.
         if unsafe { controller.ParentWindow(&mut container) }.is_ok() && container != hwnd {
-            // SAFETY: położenie i rozmiar pojemnika WebView (okno potomne okna głównego).
+            // SAFETY: position and size of the WebView container (a child of the main window).
             let _ = unsafe {
                 SetWindowPos(
                     container,
@@ -663,7 +665,7 @@ fn apply_hidden(hwnd: windows::Win32::Foundation::HWND) {
             bottom: client.bottom,
         };
         let mut now = RECT::default();
-        // SAFETY: kontroler WebView2 okna głównego, wywołania w wątku okien.
+        // SAFETY: WebView2 controller of the main window, called on the window thread.
         unsafe {
             if controller.Bounds(&mut now).is_err() || now != bounds {
                 let _ = controller.SetBounds(bounds);
@@ -673,9 +675,9 @@ fn apply_hidden(hwnd: windows::Win32::Foundation::HWND) {
     });
 }
 
-/// Nowe wysunięcie WebView poza okno (piksele fizyczne, `left` - z lewej). `now` - nałożyć od
-/// razu (okno się nie zmienia); inaczej nałoży je obsługa WM_WINDOWPOSCHANGED w najbliższym
-/// SetWindowPos.
+/// New WebView offset out of the window (physical pixels, `left`: on the left). `now` applies
+/// it right away (the window does not change); otherwise the WM_WINDOWPOSCHANGED handler applies
+/// it in the next SetWindowPos.
 fn set_hidden(px: i32, left: bool, now: bool) {
     #[cfg(windows)]
     {
@@ -689,8 +691,8 @@ fn set_hidden(px: i32, left: bool, now: bool) {
     let _ = (px, left, now);
 }
 
-/// Przesunięcie o `dx` i zmiana szerokości o `dw` (piksele fizyczne) jednym `SetWindowPos`.
-/// `false` - nie udało się (wtedy osobno rozmiar i położenie przez Tauri).
+/// Moves by `dx` and changes the width by `dw` (physical pixels) with one `SetWindowPos`.
+/// `false` when that failed (then the size and position go separately through Tauri).
 fn move_and_resize(w: &WebviewWindow, dx: i32, dw: i32) -> bool {
     #[cfg(windows)]
     {
@@ -699,7 +701,7 @@ fn move_and_resize(w: &WebviewWindow, dx: i32, dw: i32) -> bool {
             GetWindowRect, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
         };
         let Ok(hwnd) = w.hwnd() else { return false };
-        // SAFETY: uchwyt okna z Tauri; tylko odczyt prostokąta i zmiana położenia/rozmiaru.
+        // SAFETY: window handle from Tauri; only reads the rectangle and changes position/size.
         unsafe {
             let mut r = RECT::default();
             if GetWindowRect(hwnd, &mut r).is_err() {
@@ -727,9 +729,9 @@ fn move_and_resize(w: &WebviewWindow, dx: i32, dw: i32) -> bool {
     }
 }
 
-/// Okno przyciągnięte do krawędzi (Aero Snap): Windows trzyma wtedy w `rcNormalPosition`
-/// prostokąt sprzed przyciągnięcia - inny ROZMIAR niż bieżący. Porównujemy tylko rozmiar
-/// (położenie jest we współrzędnych obszaru roboczego, zależnych od paska zadań i monitorów).
+/// Window snapped to an edge (Aero Snap): Windows then keeps the rectangle from before the
+/// snap in `rcNormalPosition`, with a different SIZE from the current one. Only the size is
+/// compared (the position is in work area coordinates, which depend on the taskbar and monitors).
 fn is_snapped(w: &WebviewWindow) -> bool {
     #[cfg(windows)]
     {
@@ -738,7 +740,7 @@ fn is_snapped(w: &WebviewWindow) -> bool {
             GetWindowPlacement, GetWindowRect, IsIconic, IsZoomed, WINDOWPLACEMENT,
         };
         let Ok(hwnd) = w.hwnd() else { return false };
-        // SAFETY: tylko odczyt położenia okna z Tauri.
+        // SAFETY: only reads the placement of a window from Tauri.
         unsafe {
             if IsZoomed(hwnd).as_bool() || IsIconic(hwnd).as_bool() {
                 return false;
@@ -766,8 +768,8 @@ fn is_snapped(w: &WebviewWindow) -> bool {
     }
 }
 
-/// Geometria okna głównego do zapamiętania: [x, y, szer., wys.] w pikselach logicznych.
-/// `None`, gdy okno zminimalizowane, zmaksymalizowane albo poza ekranami.
+/// Main window geometry to remember: [x, y, width, height] in logical pixels.
+/// `None` when the window is minimized, maximized or off all screens.
 pub fn main_geometry(app: &AppHandle) -> Option<[i64; 4]> {
     let w = app.get_webview_window(MAIN)?;
     if w.is_minimized().unwrap_or(true) || w.is_maximized().unwrap_or(true) {
@@ -806,9 +808,9 @@ fn place_bubble(app: &AppHandle, w: &WebviewWindow, pos: Option<[f64; 2]>) {
     }
 }
 
-/// Rozmiar okna przycisku. Kółko zostaje w lewym górnym rogu okna (tam, gdzie było), większe
-/// okno rośnie w prawo i w dół; gdy wyszłoby poza obszar roboczy monitora - przesuwa się do
-/// środka (bez zapisu pozycji).
+/// Button window size. The circle stays in the top left corner of the window (where it was), a
+/// bigger window grows right and down; when it would go past the monitor work area it moves
+/// inwards (the position is not saved).
 fn resize_bubble(app: &AppHandle, w: &WebviewWindow, layout: BubbleLayout) {
     let (width, height) = match layout {
         BubbleLayout::Training => (BUBBLE_TRAINING_W, BUBBLE_TRAINING_H),
@@ -834,7 +836,7 @@ fn resize_bubble(app: &AppHandle, w: &WebviewWindow, layout: BubbleLayout) {
     }
 }
 
-/// Pozycja przycisku w pikselach logicznych (po przeciągnięciu).
+/// Button position in logical pixels (after dragging).
 pub fn bubble_position(app: &AppHandle) -> Option<[f64; 2]> {
     let w = app.get_webview_window(BUBBLE)?;
     let k = w.scale_factor().ok()?;
@@ -842,8 +844,8 @@ pub fn bubble_position(app: &AppHandle) -> Option<[f64; 2]> {
     Some([(p.x as f64 / k).round(), (p.y as f64 / k).round()])
 }
 
-/// Prawy dolny róg obszaru roboczego monitora z oknem na pierwszym planie (gra), w pikselach
-/// fizycznych; liczone przy każdym nowym popupie.
+/// Bottom right corner of the work area of the monitor with the foreground window (the game),
+/// in physical pixels; computed for every new popup.
 fn place_popup(app: &AppHandle, w: &WebviewWindow) {
     let area = foreground_work_area().or_else(|| {
         let m = app.primary_monitor().ok().flatten()?;
@@ -882,7 +884,7 @@ fn foreground_work_area() -> Option<(i32, i32, i32, i32)> {
             GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
         };
         use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
-        // SAFETY: tylko odczyt okna na pierwszym planie i jego monitora.
+        // SAFETY: only reads the foreground window and its monitor.
         unsafe {
             let hwnd = GetForegroundWindow();
             if hwnd.is_invalid() {
@@ -906,7 +908,7 @@ fn foreground_work_area() -> Option<(i32, i32, i32, i32)> {
 
 // --- system ------------------------------------------------------------------------------
 
-/// Otwiera folder w Eksploratorze albo adres w przeglądarce (ShellExecuteW „open”).
+/// Opens a folder in Explorer or an address in the browser (ShellExecuteW "open").
 pub fn shell_open(target: &str) {
     #[cfg(windows)]
     {
@@ -914,7 +916,7 @@ pub fn shell_open(target: &str) {
         use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
         use windows::core::{HSTRING, w};
         let target = HSTRING::from(target);
-        // SAFETY: napisy żyją do końca wywołania.
+        // SAFETY: the strings live until the call ends.
         unsafe {
             ShellExecuteW(None, w!("open"), &target, None, None, SW_SHOWNORMAL);
         }
@@ -931,14 +933,14 @@ pub fn open_folder(path: &Path) {
 static ACHIEVEMENT_WAV: &[u8] = include_bytes!("../sounds/achievement.wav");
 static LEVEL_WAV: &[u8] = include_bytes!("../sounds/level-up.wav");
 
-/// Krótki dźwięk popupu (w tle, bez systemowego „ding”, gdy coś nie tak).
+/// Short popup sound (in the background, without the system "ding" when something fails).
 pub fn play_sound(level: bool) {
     #[cfg(windows)]
     {
         use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
         use windows::core::PCWSTR;
         let data = if level { LEVEL_WAV } else { ACHIEVEMENT_WAV };
-        // SAFETY: SND_MEMORY - wskaźnik na statyczne bajty pliku WAV (żyją do końca programu).
+        // SAFETY: SND_MEMORY with a pointer to static WAV bytes (they live as long as the program).
         unsafe {
             let _ = PlaySoundW(
                 PCWSTR(data.as_ptr().cast()),
@@ -951,7 +953,7 @@ pub fn play_sound(level: bool) {
     let _ = (level, ACHIEVEMENT_WAV, LEVEL_WAV);
 }
 
-/// Wersja Windows do zgłoszeń (np. „Windows 10.0.26100”).
+/// Windows version for reports (e.g. "Windows 10.0.26100").
 pub fn windows_version() -> String {
     #[cfg(windows)]
     {
@@ -959,7 +961,7 @@ pub fn windows_version() -> String {
         use windows::core::w;
         let mut buf = [0u16; 128];
         let mut len = (buf.len() * 2) as u32;
-        // SAFETY: odczyt napisu z rejestru do bufora o podanej długości.
+        // SAFETY: reads a registry string into a buffer of the given length.
         let ok = unsafe {
             RegGetValueW(
                 HKEY_LOCAL_MACHINE,
@@ -982,7 +984,7 @@ pub fn windows_version() -> String {
     std::env::consts::OS.into()
 }
 
-/// Folder danych WebView2.
+/// WebView2 data folder.
 pub fn webview_dir(data: &Path) -> PathBuf {
     data.join("webview")
 }
@@ -1008,16 +1010,16 @@ mod tests {
             (FULL.min_window(), bar.min_window(), off.min_window()),
             (720.0, 484.0, 420.0)
         );
-        assert_eq!(FULL.resize_to(bar), (-224.0, 0.0)); // z prawej: okno węższe, x bez zmian
+        assert_eq!(FULL.resize_to(bar), (-224.0, 0.0)); // on the right: narrower, same x
         assert_eq!(bar.resize_to(FULL), (224.0, 0.0));
         let left = PanelLayout { left: true, ..FULL };
         let left_bar = PanelLayout { left: true, ..bar };
-        assert_eq!(left.resize_to(left_bar), (-224.0, 224.0)); // główna kolumna stoi
+        assert_eq!(left.resize_to(left_bar), (-224.0, 224.0)); // the main column stays put
         assert_eq!(left_bar.resize_to(left), (224.0, -224.0));
         assert_eq!(FULL.resize_to(off), (-288.0, 0.0));
-        assert_eq!(FULL.resize_to(left), (0.0, 0.0)); // zmiana strony - bez zmiany rozmiaru
+        assert_eq!(FULL.resize_to(left), (0.0, 0.0)); // a side change does not resize
         assert_eq!(FULL.resize_to(FULL), (0.0, 0.0));
-        // WebView wysunięty poza okno o 224 px przy zwiniętym panelu (z lewej i z prawej)
+        // with the panel collapsed the WebView sticks out of the window by 224 px (left and right)
         assert_eq!((left_bar.hidden(), bar.hidden()), (224.0, 224.0));
         assert_eq!(
             (left.hidden(), FULL.hidden(), off.hidden()),

@@ -1,9 +1,10 @@
-//! Stan aplikacji: moduły rdzenia złożone w jeden obiekt za `Mutex` (odpowiednik klasy `App`
-//! z 0.5.x bez okna), wycinki z kontraktu (rozdz. 4) i ich emisja zdarzeniem `wl:state`.
+//! App state: the core modules put together in one object behind a `Mutex` (the counterpart of
+//! the 0.5.x `App` class, without the window), the contract slices (chapter 4) and their emission
+//! with the `wl:state` event.
 //!
-//! Zasada: każda zmiana oznacza wycinek jako brudny; [`Core::flush`] buduje każdy brudny
-//! wycinek raz i wysyła go poza blokadą stanu (rosnący `rev`). Komendy i pętla wołają
-//! `flush` po swojej zmianie.
+//! Rule: every change marks a slice dirty; [`Core::flush`] builds each dirty slice once and sends
+//! it outside the state lock (with a growing `rev`). Commands and the loop call `flush` after
+//! their change.
 
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -24,59 +25,59 @@ use walklevel_core::treadmill::{
     Capabilities, Clock, DeviceInfo, FoundDevice, Link, ProfileRegistry,
 };
 
-use crate::popups::Popupy;
+use crate::popups::PopupQueue;
 use crate::texts;
-use crate::treadmill_source::Bieznia;
+use crate::treadmill_source::TreadmillSource;
 use crate::views::*;
-use crate::window::{Okno, UiSink};
+use crate::window::{UiSink, WindowRequest};
 
 pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|p| p.into_inner())
 }
 
-/// Co wysłać do okien po zmianie (poza blokadą stanu).
-pub enum Wyjscie {
+/// What to send to the windows after a change (outside the state lock).
+pub enum Outgoing {
     Toast(Toast),
     Nav(NavRequest),
     Popups(PopupsView),
-    Okno(Okno),
+    Window(WindowRequest),
 }
 
-/// Ostatnie linie Dziennika (wl:log) - wspólne z odbiorcą logu.
+/// Last lines of the Log (wl:log), shared with the log listener.
 pub const LOG_TAIL: usize = 500;
 
-/// Uchwyt rdzenia dla komend (`tauri::State<Core>`) i pętli.
+/// Core handle for the commands (`tauri::State<Core>`) and the loop.
 #[derive(Clone)]
 pub struct Core(pub Arc<Shared>);
 
 pub struct Shared {
     pub app: Mutex<App>,
-    pub konto: Mutex<crate::account::KontoCtx>,
+    pub account: Mutex<crate::account::AccountCtx>,
     pub sink: Box<dyn UiSink>,
     pub handle: tauri::AppHandle,
     pub clock: Clock,
     rev: AtomicU64,
     flush_lock: Mutex<()>,
-    /// nowe linie logu od odbiorcy (wysyłane z pętli)
+    /// new log lines from the listener (sent from the loop)
     pub log_new: Mutex<Vec<String>>,
     pub log_tail: Mutex<VecDeque<String>>,
     pub main_visible: AtomicBool,
     pub quitting: AtomicBool,
-    /// wątek pętli zdarzeń okien (Core powstaje w `setup`)
+    /// thread of the window event loop (Core is created in `setup`)
     main_thread: std::thread::ThreadId,
 }
 
 impl Core {
     pub fn new(
         app: App,
-        konto: crate::account::KontoCtx,
+        account: crate::account::AccountCtx,
         sink: Box<dyn UiSink>,
         handle: tauri::AppHandle,
         clock: Clock,
     ) -> Self {
         Self(Arc::new(Shared {
             app: Mutex::new(app),
-            konto: Mutex::new(konto),
+            account: Mutex::new(account),
             sink,
             handle,
             clock,
@@ -94,17 +95,17 @@ impl Core {
         (self.0.clock)()
     }
 
-    /// Zmiana stanu i od razu emisja skutków.
+    /// Changes the state and emits the effects right away.
     pub fn with<R>(&self, f: impl FnOnce(&mut App) -> R) -> R {
         let r = f(&mut lock(&self.0.app));
         self.flush();
         r
     }
 
-    /// Brudne wycinki i wyjścia do okien - poza blokadą stanu. Z wątku okien (zdarzenia okna,
-    /// `setup`) nic nie wysyłamy: WebView2 gubił tak wysłane zdarzenia (np. pierwsze poziomy przy
-    /// pokazaniu okna - karta poziomu nie pojawiała się do restartu). Zostają brudne i wysyła je
-    /// pętla w ciągu jednego taktu (50 ms).
+    /// Dirty slices and window output, sent outside the state lock. Nothing is sent from the
+    /// window thread (window events, `setup`): WebView2 lost events sent that way (e.g. the first
+    /// levels when the window was shown, so the level card did not appear until a restart). They
+    /// stay dirty and the loop sends them within one tick (50 ms).
     pub fn flush(&self) {
         if std::thread::current().id() == self.0.main_thread {
             return;
@@ -124,19 +125,19 @@ impl Core {
         }
         for o in out {
             match o {
-                Wyjscie::Toast(t) => self.0.sink.toast(&t),
-                Wyjscie::Nav(n) => self.0.sink.navigate(&n),
-                Wyjscie::Popups(p) => self.0.sink.popups(&p),
-                Wyjscie::Okno(w) => self.0.sink.window(&w),
+                Outgoing::Toast(t) => self.0.sink.toast(&t),
+                Outgoing::Nav(n) => self.0.sink.navigate(&n),
+                Outgoing::Popups(p) => self.0.sink.popups(&p),
+                Outgoing::Window(w) => self.0.sink.window(&w),
             }
         }
     }
 
-    /// Pełny stan (`app_snapshot`): `rev` obecny - zdarzenia z większym numerem są nowsze.
+    /// Full state (`app_snapshot`) with the current `rev`: events with a higher number are newer.
     pub fn snapshot(&self) -> Value {
         let _order = lock(&self.0.flush_lock);
-        // Brudnych wycinków nie czyścimy: snapshot woła też okno przycisku, a okno główne dostaje
-        // zmiany tylko zdarzeniami. Zdarzenie wysłane po snapshocie ma większy `rev`.
+        // Dirty slices are not cleared: the button window calls snapshot too, and the main window
+        // gets changes only through events. An event sent after the snapshot has a higher `rev`.
         let mut app = lock(&self.0.app);
         let mut map = Map::new();
         for s in SliceName::ALL {
@@ -155,16 +156,16 @@ impl Core {
     }
 }
 
-/// Wiersz konta osoby w pamięci aplikacji (kopia stanu z `KontoCtx`, czytana bez sieci).
+/// Account row of a person in app memory (a copy of the `AccountCtx` state, read offline).
 #[derive(Debug, Clone, Default)]
-pub struct KontoWidok {
+pub struct CachedAccount {
     pub state: AccountState,
     pub pending: u32,
 }
 
-/// Gra wybrana w oknie wyboru, czekająca na zapis profilu.
+/// Game picked in the pick dialog, waiting for the profile to be saved.
 #[derive(Debug, Clone)]
-pub struct Wybor {
+pub struct PickedGame {
     pub exe: String,
     pub icon_file: Option<String>,
     pub icon_color: String,
@@ -175,7 +176,7 @@ pub struct App {
     pub paths: AppPaths,
     pub config: Config,
     pub defaults: Map<String, Value>,
-    /// płaskie ustawienia aktywnej osoby i profilu (Store.flat + normalize)
+    /// flat settings of the active person and profile (Store.flat + normalize)
     pub settings: Map<String, Value>,
     pub store: Option<Store>,
     pub legacy: Option<Map<String, Value>>,
@@ -186,7 +187,7 @@ pub struct App {
     pub bridge: Bridge,
     pub steering: BeltSteering,
     pub toggle_key: Key,
-    /// szybciej/wolniej: symulator i poziom Treningu (domyślnie F7/F6)
+    /// faster/slower: the simulator and the Training level (F7/F6 by default)
     pub faster_key: Key,
     pub slower_key: Key,
     pub walk_key: Key,
@@ -197,14 +198,14 @@ pub struct App {
     pub pad_buttons: BTreeSet<String>,
     pub pad_capture_until: f64,
     pub key_capturing: Option<&'static str>,
-    /// układ klawiatury okna na pierwszym planie przy ostatniej klatce (nazwy skrótów)
+    /// keyboard layout of the foreground window at the last frame (hotkey names)
     pub keyboard_layout: usize,
     pub belt_target: Option<f64>,
     pub hint_override: Option<String>,
-    /// najnowszy odczyt z ramek od poprzedniej klatki
+    /// newest reading from the frames since the previous frame
     pub pending_reading: Option<walklevel_core::mapping::Reading>,
 
-    pub bieznia: Bieznia,
+    pub treadmill: TreadmillSource,
     pub registry: ProfileRegistry,
     pub link: Link,
     pub link_text: String,
@@ -214,19 +215,19 @@ pub struct App {
     pub scanning: bool,
     pub scan_text: String,
     pub auto_connect: bool,
-    /// skan anulowany z karty stanu - jego wynik nie otwiera listy urządzeń
+    /// scan cancelled from the status card: its result does not open the device list
     pub scan_cancelled: bool,
     pub diagnostics: Diagnostics,
-    pub recorder: Option<crate::control_loop::Nagrywanie>,
+    pub recorder: Option<crate::control_loop::Recorder>,
 
     pub levels: Option<Status>,
     pub levels_key: Option<String>,
     pub levels_quiet: bool,
-    pub popups: Popupy,
+    pub popups: PopupQueue,
 
     pub accounts_enabled: bool,
-    pub konta: HashMap<String, KontoWidok>,
-    /// trwające zadania konta: "osoba:akcja"
+    pub accounts: HashMap<String, CachedAccount>,
+    /// running account jobs: "person:action"
     pub account_busy: HashSet<String>,
     pub account_message: String,
     pub account_timers: AccountTimers,
@@ -235,26 +236,27 @@ pub struct App {
     pub verify_checked_at: f64,
     pub live_on: bool,
     pub online: OnlineView,
-    /// kiedy pobrano `online.achievement_stats` (czas uniksowy; cache na dobę)
+    /// when `online.achievement_stats` was fetched (Unix time; cached for a day)
     pub achievement_stats_at: f64,
     pub ranking_scope: String,
 
     pub update: UpdateView,
     pub report: ReportView,
     pub models: ModelsView,
-    pub picks: HashMap<String, Wybor>,
+    pub picks: HashMap<String, PickedGame>,
     pub import_preview: Option<walklevel_core::backup::Preview>,
 
     pub first_run: bool,
     pub updated_from: Option<String>,
     pub window_focused: bool,
     pub bubble_dragging: bool,
-    /// układ okna przycisku ostatnio wysłany do okien (None - nieznany)
+    /// button window layout last sent to the windows (None: unknown)
     pub bubble_layout: Option<crate::window::BubbleLayout>,
-    /// taśma jedzie (z histerezą 1 s, `track_bubble_moving`) - poza Treningiem Stop pod kółkiem
+    /// the belt is moving (with a 1 s hysteresis, `track_bubble_moving`); outside Training this
+    /// puts Stop under the circle
     pub bubble_moving: bool,
     pub bubble_moving_since: Option<f64>,
-    /// ostatnio wysłana karta statusu bieżni (żeby nie wysyłać jej 4 razy na sekundę)
+    /// treadmill status card sent last (so it is not sent 4 times a second)
     pub status_key: String,
     pub frame: u64,
     pub people_rev: u64,
@@ -262,18 +264,18 @@ pub struct App {
     /// row counts do not show (hidden online, sent) still make the screens ask again.
     pub history_rev: u64,
     pub dirty: BTreeSet<SliceName>,
-    pub out: Vec<Wyjscie>,
+    pub out: Vec<Outgoing>,
     pub language: crate::language::LanguageState,
 }
 
-// --- ustawienia domyślne i normalizacja (app.py defaults_from / normalize) -----------------
+// --- default settings and normalization (app.py defaults_from / normalize) -----------------
 
 fn section(config: &Config, name: &str) -> Map<String, Value> {
     config.section(name).cloned().unwrap_or_default()
 }
 
-/// Klawisze szybciej i wolniej: zapis w ustawieniach wspólnych, bez niego nazwa z config.toml
-/// `[hotkeys] sim_faster/sim_slower`, a bez niej F7 i F6 (jak w 0.5.x).
+/// Faster and slower keys: saved in the shared settings; without that, the name from config.toml
+/// `[hotkeys] sim_faster/sim_slower`; without that, F7 and F6 (as in 0.5.x).
 pub fn speed_keys(settings: &Map<String, Value>, config: &Config) -> (Key, Key) {
     let hk = section(config, "hotkeys");
     let read = |key: &str, config_key: &str, default: Key| {
@@ -368,7 +370,7 @@ fn truthy(v: Option<&Value>) -> bool {
     }
 }
 
-/// Wartości spoza zakresu (stary albo ręcznie zmieniony plik) -> bezpieczne domyślne.
+/// Values out of range (an old or hand-edited file) -> safe defaults.
 pub fn normalize(mut s: Map<String, Value>) -> Map<String, Value> {
     use walklevel_core::mapping::{parse_pad_steps, parse_training_level, parse_training_levels};
     let steps = parse_pad_steps(s.get("pad_steps").unwrap_or(&Value::Null));
@@ -482,7 +484,7 @@ impl App {
     pub fn toast(&mut self, text: impl Into<String>) {
         let text = text.into();
         log::info!("Komunikat: {}", walklevel_core::logs::redact(&text));
-        self.out.push(Wyjscie::Toast(Toast {
+        self.out.push(Outgoing::Toast(Toast {
             text,
             kind: ToastKind::Info,
         }));
@@ -492,7 +494,7 @@ impl App {
     /// the log gets only the text key.
     pub fn toast_text(&mut self, key: &str, vars: &[(&str, &str)]) {
         log::info!("Komunikat: {key}");
-        self.out.push(Wyjscie::Toast(Toast {
+        self.out.push(Outgoing::Toast(Toast {
             text: crate::texts::t(key, vars),
             kind: ToastKind::Info,
         }));
@@ -501,7 +503,7 @@ impl App {
     pub fn toast_error(&mut self, text: impl Into<String>) {
         let text = text.into();
         log::info!("Komunikat: {}", walklevel_core::logs::redact(&text));
-        self.out.push(Wyjscie::Toast(Toast {
+        self.out.push(Outgoing::Toast(Toast {
             text,
             kind: ToastKind::Error,
         }));
@@ -513,21 +515,21 @@ impl App {
         reason: &'static str,
         account_mode: Option<&'static str>,
     ) {
-        self.out.push(Wyjscie::Nav(NavRequest {
+        self.out.push(Outgoing::Nav(NavRequest {
             to,
             reason,
             account_mode,
         }));
     }
 
-    pub fn window(&mut self, w: Okno) {
-        if matches!(w, Okno::BubbleVisible(..)) {
-            self.bubble_layout = None; // nowe okno ma rozmiar podstawowy
+    pub fn window(&mut self, w: WindowRequest) {
+        if matches!(w, WindowRequest::BubbleVisible(..)) {
+            self.bubble_layout = None; // a new window has the basic size
         }
-        self.out.push(Wyjscie::Okno(w));
+        self.out.push(Outgoing::Window(w));
     }
 
-    /// Ustawienia na dysk (przed konfiguratorem tylko w pamięci, plik 0.2 nietknięty).
+    /// Settings to disk (before the wizard only in memory, the 0.2 file is left untouched).
     pub fn save(&mut self) {
         if let Some(store) = self.store.as_mut()
             && let Err(e) = store.update_flat(&self.settings)
@@ -574,7 +576,7 @@ impl App {
         )
     }
 
-    /// Progi mapowania z ustawień (zły zestaw - zostaje poprzedni, jak w 0.5.x).
+    /// Mapping thresholds from the settings (a bad set keeps the previous one, as in 0.5.x).
     pub fn apply_mapping(&mut self) {
         let mut m = section(&self.config, "mapping");
         for key in ["stand_below", "run_on", "run_off", "quick_stop"] {
@@ -656,7 +658,7 @@ impl App {
         }
     }
 
-    /// Po zmianie osoby albo profilu: ustawienia, klawisze, tryb, wygląd, historia.
+    /// After a person or profile change: settings, keys, mode, appearance, history.
     pub fn apply_profile(&mut self) {
         let Some(store) = self.store.as_ref() else {
             return;
@@ -671,11 +673,11 @@ impl App {
         self.apply_keys_output();
         self.apply_mapping();
         if self.b("always_on_top") != before_top {
-            self.window(Okno::MainAlwaysOnTop(self.b("always_on_top")));
+            self.window(WindowRequest::MainAlwaysOnTop(self.b("always_on_top")));
         }
         if self.b("floating_button") != before_bubble {
             let pos = self.floating_pos();
-            self.window(Okno::BubbleVisible(self.b("floating_button"), pos));
+            self.window(WindowRequest::BubbleVisible(self.b("floating_button"), pos));
         }
         self.apply_direction();
         self.set_tracker_owner();
@@ -684,15 +686,15 @@ impl App {
         };
         let (person, profile) = (store.person().id.clone(), store.profile().id.clone());
         log::info!("Osoba {person}, profil {profile} ({})", self.s("direction"));
-        self.levels_key = None; // inna osoba - poziomy od nowa
+        self.levels_key = None; // another person: levels from scratch
         self.people_rev += 1;
         self.mark(&SliceName::ALL);
     }
 
-    /// Układ panelu znajomych z ustawień (szerokość i minimalna szerokość okna).
+    /// Friends panel layout from the settings (its width and the minimum window width).
     pub fn panel_layout(&self) -> crate::window::PanelLayout {
         crate::window::PanelLayout {
-            // bez adresu serwera kont panelu nie ma (interfejs go nie pokazuje)
+            // no panel without an account server address (the interface does not show it)
             on: self.b("friends_panel") && self.accounts_enabled,
             collapsed: self.b("friends_panel_collapsed"),
             left: self.s("friends_panel_side") == "left",
@@ -704,11 +706,11 @@ impl App {
         Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?])
     }
 
-    /// Wyjście mostu: klawiatura albo podgląd (z bieżącymi klawiszami chodu i biegu).
+    /// Bridge output: the keyboard or a preview (with the current walk and run keys).
     pub fn apply_keys_output(&mut self) {
         let kind = self.output_kind();
         let out: Box<dyn walklevel_core::mapping::Output + Send> = match kind {
-            OutputKind::Keys => Box::new(crate::control_loop::Klawiatura::new(
+            OutputKind::Keys => Box::new(crate::control_loop::KeysOutput::new(
                 self.walk_key.clone(),
                 self.run_key.clone(),
             )),
@@ -721,7 +723,7 @@ impl App {
         }
     }
 
-    /// Klawisze/pad/trening -> bieżnia: aplikacja niczego nie naciska.
+    /// Keyboard, pad and Training steer the treadmill, so there the app presses no keys.
     pub fn output_kind(&self) -> OutputKind {
         let dir = walklevel_core::mapping::Direction::from_setting(&self.s("direction"));
         dir.bridge_output(OutputKind::from_setting(&self.s("output")))
@@ -742,7 +744,7 @@ impl App {
         self.b("belt_control") && self.caps.control
     }
 
-    // --- wycinki --------------------------------------------------------------------------
+    // --- slices ---------------------------------------------------------------------------
 
     pub fn slice_value(&mut self, s: SliceName) -> Value {
         let v = match s {
@@ -786,8 +788,8 @@ impl App {
         }
     }
 
-    /// Klawisz do wycinka. Skróty (`role`) mają nazwę z bieżącego układu klawiatury i
-    /// ostrzeżenie, gdy piszą znak.
+    /// Key for a slice. Hotkeys (`role`) get the name from the current keyboard layout and a
+    /// warning when they type a character.
     pub fn key_binding(key: &Key, role: Option<HotkeyRole>) -> KeyBinding {
         KeyBinding {
             scan: key.scan,
@@ -1011,7 +1013,7 @@ impl App {
                     .as_ref()
                     .and_then(|h| h.totals(since, Some(&p.id)).ok())
                     .map_or(0, |t| t.steps);
-                let konto = self.konta.get(&p.id).filter(|k| k.state.logged_in());
+                let account = self.accounts.get(&p.id).filter(|k| k.state.logged_in());
                 PersonView {
                     id: p.id.clone(),
                     name: p.name.clone(),
@@ -1032,8 +1034,8 @@ impl App {
                         })
                         .collect(),
                     today_steps: today,
-                    has_account: konto.is_some(),
-                    account_name: konto.map(|k| k.state.name.clone()),
+                    has_account: account.is_some(),
+                    account_name: account.map(|k| k.state.name.clone()),
                 }
             })
             .collect();
@@ -1091,7 +1093,7 @@ impl App {
                 st("run", true, "waiting", "disconnect", false)
             }
             Link::Streaming => st("accent", false, "connected", "disconnect", false),
-            // trwa raport diagnostyczny albo inny komunikat pracownika - tytuł z jego tekstu
+            // a diagnostic report or another worker message is running: the title is its text
             Link::Searching
                 if self.link_text == walklevel_core::treadmill::worker::report_busy() =>
             {
@@ -1103,7 +1105,7 @@ impl App {
             Link::Searching if remembered => st("accent", true, "searching", "cancel", false),
             Link::Searching => st("accent", true, "scanning", "cancel", false),
             Link::Connecting | Link::Connected => st("accent", true, "connecting", "cancel", false),
-            // podtytuł: powód z pracownika (ble.reason.*)
+            // subtitle: the reason from the worker (ble.reason.*)
             Link::Retrying => LinkStatus {
                 sub: self.link_text.clone(),
                 ..st("run", true, "retrying", "disconnect", false)
@@ -1132,7 +1134,8 @@ impl App {
             None => walklevel_core::treadmill::model_name(&self.registry, &name),
         };
         let model = if model.is_empty() { name } else { model };
-        // druga linia: „Taśma 1,0–6,0 km/h · start ok. 3 s · oprogramowanie 1.2”, części tylko gdy są
+        // second line, e.g. "Belt 1.0–6.0 km/h · start approx. 3 s · firmware 1.2", each part only
+        // when it is known
         let full = texts::t("settings.treadmill.about", &[]);
         let second = full.split_once('\n').map_or("", |(_, b)| b);
         let firmware = self
@@ -1306,10 +1309,10 @@ impl App {
     pub fn account_view(&self) -> AccountView {
         let person = self.person_id();
         let k = self
-            .konta
+            .accounts
             .get(&person)
             .cloned()
-            .unwrap_or_else(|| KontoWidok {
+            .unwrap_or_else(|| CachedAccount {
                 state: AccountState::for_person(&person),
                 pending: 0,
             });
@@ -1372,14 +1375,15 @@ impl App {
         }
     }
 
-    /// Poza Treningiem Stop pod kółkiem, gdy taśma jedzie, a bieżnia przyjmuje stop.
+    /// Outside Training, Stop under the circle while the belt is moving and the treadmill
+    /// accepts stop.
     fn bubble_stop(&self) -> bool {
         self.s("direction") != "training" && self.bubble_moving && self.caps.control
     }
 
-    /// Rozmiar okna przycisku za trybem: w Treningu miejsce na +, − i Stop, poza nim na Stop,
-    /// gdy taśma jedzie. Prośba idzie tylko przy zmianie (i po każdym utworzeniu okna -
-    /// `window` zeruje `bubble_layout`).
+    /// Button window size for the mode: in Training room for +, − and Stop, outside it for Stop
+    /// while the belt is moving. The request goes out only on a change (and after every window
+    /// creation, since `window` clears `bubble_layout`).
     pub fn sync_bubble_size(&mut self) {
         use crate::window::BubbleLayout;
         if !self.b("floating_button") {
@@ -1394,7 +1398,7 @@ impl App {
         };
         if self.bubble_layout != Some(layout) {
             self.bubble_layout = Some(layout);
-            self.window(Okno::BubbleSize(layout));
+            self.window(WindowRequest::BubbleSize(layout));
         }
     }
 

@@ -1,6 +1,6 @@
-//! Komendy Tauri (UI -> rdzeń), 1:1 z `src/lib/api.ts` i docs/contract.md rozdz. 6.
-//! Wszystkie `async` (komendy synchroniczne Tauri szłyby w wątku okien); sieć, dialogi i dysk
-//! w `spawn_blocking`, bez blokady stanu przez `.await`.
+//! Tauri commands (UI -> core), 1:1 with `src/lib/api.ts` and docs/contract.md chapter 6.
+//! All of them are `async` (synchronous Tauri commands would run on the window thread); network,
+//! dialogs and disk go to `spawn_blocking`, and no state lock is held across `.await`.
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -15,7 +15,7 @@ use crate::account;
 use crate::actions;
 use crate::state::{Core, lock};
 use crate::views::*;
-use crate::window::Okno;
+use crate::window::WindowRequest;
 
 async fn blocking<T: Send + 'static>(
     core: &Core,
@@ -31,17 +31,17 @@ fn into_path(p: Option<tauri_plugin_dialog::FilePath>) -> Option<PathBuf> {
     p.and_then(|p| p.into_path().ok())
 }
 
-// --- 6.1 start, okna, ogólne ----------------------------------------------------------------
+// --- 6.1 start, windows, general ------------------------------------------------------------
 
 #[tauri::command]
 pub async fn app_snapshot(core: State<'_, Core>) -> CmdResult<Value> {
     Ok(core.snapshot())
 }
 
-/// Tło okna głównego w kolorze motywu (UI zna motyw „jak Windows”).
+/// Main window background in the theme color (only the UI knows what the "system" theme is).
 #[tauri::command]
 pub async fn window_theme(core: State<'_, Core>, dark: bool) -> CmdResult<()> {
-    core.with(|a| a.window(Okno::MainBackground(dark)));
+    core.with(|a| a.window(WindowRequest::MainBackground(dark)));
     Ok(())
 }
 
@@ -60,16 +60,16 @@ pub async fn ui_ready(core: State<'_, Core>, window: String) -> CmdResult<()> {
                 let v: Vec<i64> = a.iter().filter_map(Value::as_i64).collect();
                 (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])
             });
-        app.window(Okno::ShowMainAt(geometry));
-        // minimalna szerokość okna z panelem znajomych (zapamiętane okno mogło być węższe)
+        app.window(WindowRequest::ShowMainAt(geometry));
+        // minimum window width with the friends panel (the remembered window may be narrower)
         let panel = app.panel_layout();
-        app.window(Okno::MainPanel(panel, panel));
+        app.window(WindowRequest::MainPanel(panel, panel));
         if app.b("always_on_top") {
-            app.window(Okno::MainAlwaysOnTop(true));
+            app.window(WindowRequest::MainAlwaysOnTop(true));
         }
         if app.b("floating_button") {
             let pos = app.floating_pos();
-            app.window(Okno::BubbleVisible(true, pos));
+            app.window(WindowRequest::BubbleVisible(true, pos));
         }
         if app.store.is_none() {
             app.nav("wizard", "firstRun", None);
@@ -93,7 +93,7 @@ pub async fn app_quit(core: State<'_, Core>) -> CmdResult<()> {
 
 #[tauri::command]
 pub async fn window_show_main(core: State<'_, Core>) -> CmdResult<()> {
-    core.with(|a| a.window(Okno::ShowMain));
+    core.with(|a| a.window(WindowRequest::ShowMain));
     Ok(())
 }
 
@@ -156,13 +156,13 @@ pub async fn diagnostics_run(core: State<'_, Core>) -> CmdResult<String> {
         let path = walklevel_core::reports::diagnostics::report_path(&app.paths.logs());
         app.diagnostics.running = true;
         app.diagnostics.text = walklevel_core::treadmill::worker::report_busy();
-        app.bieznia.worker().diagnose(path.clone());
+        app.treadmill.worker().diagnose(path.clone());
         app.mark(&[SliceName::Device]);
         Ok(path.to_string_lossy().into_owned())
     })
 }
 
-// --- 6.2 ustawienia ---------------------------------------------------------------------------
+// --- 6.2 settings -----------------------------------------------------------------------------
 
 #[tauri::command]
 pub async fn settings_set(core: State<'_, Core>, key: String, value: Value) -> CmdResult<()> {
@@ -225,7 +225,7 @@ pub async fn pad_capture_cancel(core: State<'_, Core>) -> CmdResult<()> {
     Ok(())
 }
 
-// --- 6.3 sterowanie ---------------------------------------------------------------------------
+// --- 6.3 control ------------------------------------------------------------------------------
 
 #[tauri::command]
 pub async fn control_set(core: State<'_, Core>, on: bool, keyboard: Option<bool>) -> CmdResult<()> {
@@ -263,9 +263,10 @@ pub async fn training_stop(core: State<'_, Core>) -> CmdResult<()> {
     Ok(())
 }
 
-// --- 6.4 bieżnia ------------------------------------------------------------------------------
+// --- 6.4 treadmill ----------------------------------------------------------------------------
 
-/// Stop z przycisku na ekranie poza Treningiem: wyłącza sterowanie (gdy włączone) i zatrzymuje taśmę.
+/// Stop from the on-screen button outside Training: turns control off (when on) and stops the
+/// belt.
 #[tauri::command]
 pub async fn device_belt_stop(core: State<'_, Core>) -> CmdResult<()> {
     core.with(|a| a.belt_stop());
@@ -286,7 +287,7 @@ pub async fn device_connect(core: State<'_, Core>, address: String, name: String
 
 #[tauri::command]
 pub async fn device_disconnect(core: State<'_, Core>) -> CmdResult<()> {
-    core.with(|a| a.bieznia.worker().disconnect());
+    core.with(|a| a.treadmill.worker().disconnect());
     Ok(())
 }
 
@@ -384,7 +385,7 @@ pub async fn models_remove(core: State<'_, Core>, id: String) -> CmdResult<()> {
     Ok(())
 }
 
-// --- 6.5 osoby i profile ----------------------------------------------------------------------
+// --- 6.5 people and profiles ------------------------------------------------------------------
 
 #[tauri::command]
 pub async fn wizard_seed(core: State<'_, Core>, mode: String) -> CmdResult<WizardSeed> {
@@ -432,8 +433,9 @@ pub async fn person_remove(core: State<'_, Core>, person_id: String) -> CmdResul
     Ok(())
 }
 
-/// Dopisek w dzienniku przy zmianie profilu: z której listy i czy z klawiatury (zgłoszenie:
-/// profil „sam” przeskakiwał - klawisze od programu do pada trafiały w okno WalkLevel).
+/// Log note on a profile switch: which list and whether from the keyboard (from a report: the
+/// profile switched "by itself" when keys from a pad-to-keys program went to the WalkLevel
+/// window).
 fn profile_switch_source(from: Option<&str>, keyboard: bool) -> String {
     let place = match from {
         Some("main") => "okno: lista profili na ekranie głównym",
@@ -522,7 +524,7 @@ pub async fn profile_remove(core: State<'_, Core>, profile_id: String) -> CmdRes
     core.with(|a| a.profile_remove(&profile_id))
 }
 
-// --- 6.6 historia -----------------------------------------------------------------------------
+// --- 6.6 history ------------------------------------------------------------------------------
 
 #[tauri::command]
 pub async fn history_query(core: State<'_, Core>, query: HistoryQuery) -> CmdResult<HistoryView> {
@@ -557,7 +559,7 @@ pub async fn history_session_hide_online(
     Ok(())
 }
 
-// --- 6.7 poziomy ------------------------------------------------------------------------------
+// --- 6.7 levels -------------------------------------------------------------------------------
 
 #[tauri::command]
 pub async fn levels_refresh(core: State<'_, Core>) -> CmdResult<()> {
@@ -576,7 +578,7 @@ pub async fn levels_sample_popup(core: State<'_, Core>) -> CmdResult<()> {
     Ok(())
 }
 
-// --- 6.8 konto ----------------------------------------------------------------------------------
+// --- 6.8 account --------------------------------------------------------------------------------
 
 #[tauri::command]
 pub async fn account_login(
@@ -664,7 +666,7 @@ pub async fn account_set_visibility(core: State<'_, Core>, value: String) -> Cmd
     blocking(&core, move |c| account::set_visibility(&c, value)).await
 }
 
-/// Status dla znajomych (0.6.2): `wszystko` / `chodze` / `niewidoczny` (czyści stan na żywo).
+/// Status for friends (0.6.2): `wszystko` / `chodze` / `niewidoczny` (clears the live state).
 #[tauri::command]
 pub async fn account_set_live_status(core: State<'_, Core>, value: String) -> CmdResult<()> {
     blocking(&core, move |c| {
@@ -673,7 +675,8 @@ pub async fn account_set_live_status(core: State<'_, Core>, value: String) -> Cm
     .await
 }
 
-/// Opis dla znajomych (do 40 znaków, "" czyści); błąd 400 z serwera wraca przy polu.
+/// Description for friends (up to 40 characters, "" clears it); a 400 error from the server
+/// comes back at the field.
 #[tauri::command]
 pub async fn account_set_description(core: State<'_, Core>, text: String) -> CmdResult<()> {
     blocking(&core, move |c| {
@@ -727,7 +730,7 @@ pub async fn account_export_my_data(core: State<'_, Core>) -> CmdResult<String> 
     blocking(&core, |c| account::export_my_data(&c)).await
 }
 
-// --- 6.9 dane online --------------------------------------------------------------------------
+// --- 6.9 online data --------------------------------------------------------------------------
 
 #[tauri::command]
 pub async fn online_load(core: State<'_, Core>, tab: String, force: bool) -> CmdResult<()> {
@@ -815,7 +818,7 @@ pub async fn online_registration_code(core: State<'_, Core>) -> CmdResult<Regist
     blocking(&core, |c| account::registration_code(&c)).await
 }
 
-// --- 6.10 kopia danych ------------------------------------------------------------------------
+// --- 6.10 data backup -------------------------------------------------------------------------
 
 #[tauri::command]
 pub async fn backup_export_summary(
@@ -964,7 +967,7 @@ pub async fn backup_restore_latest(core: State<'_, Core>) -> CmdResult<()> {
     blocking(&core, |c| c.with(|app| app.restore_latest_backup())).await
 }
 
-// --- 6.11 zgłoszenia, 6.12 aktualizacje -------------------------------------------------------
+// --- 6.11 reports, 6.12 updates ---------------------------------------------------------------
 
 #[tauri::command]
 pub async fn report_send(
@@ -997,7 +1000,7 @@ pub async fn update_check(core: State<'_, Core>, install: bool) -> CmdResult<()>
     blocking(&core, move |c| actions::update_check(&c, install)).await
 }
 
-// --- 6.13 okna pomocnicze ---------------------------------------------------------------------
+// --- 6.13 helper windows ----------------------------------------------------------------------
 
 #[tauri::command]
 pub async fn bubble_click(core: State<'_, Core>) -> CmdResult<()> {
@@ -1010,7 +1013,7 @@ pub async fn bubble_click(core: State<'_, Core>) -> CmdResult<()> {
 
 #[tauri::command]
 pub async fn bubble_open(core: State<'_, Core>) -> CmdResult<()> {
-    core.with(|a| a.window(Okno::ShowMain));
+    core.with(|a| a.window(WindowRequest::ShowMain));
     Ok(())
 }
 
