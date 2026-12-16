@@ -1819,3 +1819,23 @@ w czacie. Rdzeń skleja dwa zdania: najpierw co klawisz pisze (`klawisz.types-ch
 | `klawisz.types-space` | (nowy) | Ten klawisz pisze odstęp między wyrazami. | Spacja. |
 | `klawisz.types-toggle` | (nowy) | Przy każdym wpisaniu tego znaku, także w czacie gry, sterowanie się włączy albo wyłączy. Wybierz klawisz F1–F11 albo kombinację z Ctrl lub Alt. | Pod klawiszem włączania. F12 jest zajęty przez Windows. |
 | `klawisz.types-speed` | (nowy) | Przy każdym wpisaniu tego znaku, także w czacie gry, zmieni się poziom Treningu albo prędkość symulatora. Wybierz klawisz F1–F11 albo kombinację z Ctrl lub Alt. | Pod klawiszami szybciej i wolniej. |
+
+## Dodatki: skrót na klawiszu, który ma już inną rolę (0.6.7)
+
+Ostrzeżenie pod przyciskiem klawisza włączania oraz klawiszy szybciej i wolniej (Ustawienia > Gry
+i sterowanie), dopóki ten sam fizyczny klawisz jest innym skrótem albo klawiszem chodu lub biegu
+w którymś profilu gry (także innej osoby). Przy chodzeniu w takim profilu jedno naciśnięcie robi
+dwie rzeczy, a klawisz chodu naciska też sama aplikacja. Rdzeń skleja zdania: najpierw z czym
+klawisz się pokrywa (`klawisz.collides-hotkey`, `klawisz.collides-walk`, `klawisz.collides-run`),
+na końcu skutek i rada (`klawisz.collides-effect`). `{profile}` to nazwy profili
+(`klawisz.collides-profile` albo `klawisz.collides-profile-person`) rozdzielone przecinkami,
+`{liczba}` to ich liczba. Gdy klawisz do tego pisze znak, oba ostrzeżenia stoją w jednym bloku.
+
+| Klucz | Obecny tekst | Nowy tekst | Uwaga |
+|---|---|---|---|
+| `klawisz.collides-hotkey` | (nowy) | To także klawisz {rola, select, toggle {włączania} faster {szybciej} other {wolniej}}. | Dwa skróty na tym samym klawiszu (np. z zapisu sprzed sprawdzania). |
+| `klawisz.collides-walk` | (nowy) | {liczba, plural, one {W profilu gry {profile}} few {W profilach gier {profile}} many {W profilach gier {profile}} other {W profilach gier {profile}}} to także klawisz chodu. | |
+| `klawisz.collides-run` | (nowy) | {liczba, plural, one {W profilu gry {profile}} few {W profilach gier {profile}} many {W profilach gier {profile}} other {W profilach gier {profile}}} to także klawisz biegu. | |
+| `klawisz.collides-profile` | (nowy) | „{profil}” | Nazwa profilu w ostrzeżeniu. |
+| `klawisz.collides-profile-person` | (nowy) | „{profil}” ({osoba}) | Profil innej osoby. |
+| `klawisz.collides-effect` | (nowy) | Jedno naciśnięcie zrobi wtedy dwie rzeczy naraz. Wybierz inny klawisz. | Na końcu ostrzeżenia. |

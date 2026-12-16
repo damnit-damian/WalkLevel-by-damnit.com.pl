@@ -834,7 +834,11 @@ klikalny (zmiana klawisza). **Przycisk z klawiszem** (KeyButton): przycisk zwyk�
 bieżącego układu klawiatury („Ś”, a nie zapisane „]”). Gdy taki klawisz pisze znak (bez
 modyfikatorów albo z samym Shift), pod przyciskiem stoi ostrzeżenie (0.6.6, `typingWarning`):
 ikona `E7BA` 16 px w `--danger` i tekst 13 `--text`, przy szybciej i wolniej z rolą na początku
-(„Wolniej: …”). Wybór nie jest blokowany.
+(„Wolniej: …”). Wybór nie jest blokowany. Drugie ostrzeżenie (0.6.7, `collisionWarning`)
+pojawia się, gdy ten sam fizyczny klawisz jest innym skrótem albo klawiszem chodu lub biegu
+któregoś profilu gry, także innej osoby (nazwa profilu, przy innej osobie z jej imieniem w
+nawiasie). Gdy oba dotyczą jednego klawisza, stoją w jednym bloku z jedną ikoną: tekst o pisaniu
+pierwszy, pod nim (odstęp 4 px) tekst o wspólnym klawiszu; rola tylko przed pierwszym.
 
 **Wiersz wyboru (osoba, profil)**: wysokość 62, `grid: 20px 38px minmax(0,1fr) 44px`:
 pierścień wyboru 20 px (ramka 2 px `--control`; wybrany: ramka 6 px `--ink`), obrazek 38,

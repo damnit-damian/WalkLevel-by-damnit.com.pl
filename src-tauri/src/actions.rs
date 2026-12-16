@@ -329,12 +329,13 @@ impl App {
             SliceName::Device,
             SliceName::Bubble,
         ]);
-        let hotkey = match role {
-            "toggle" => Some(input::layout::HotkeyRole::Toggle),
-            "faster" | "slower" => Some(input::layout::HotkeyRole::Speed),
-            _ => None,
-        };
-        Ok(Self::key_binding(&key, hotkey))
+        use input::collisions::Hotkey;
+        Ok(match role {
+            "toggle" => self.hotkey_binding(Hotkey::Toggle),
+            "faster" => self.hotkey_binding(Hotkey::Faster),
+            "slower" => self.hotkey_binding(Hotkey::Slower),
+            _ => Self::key_binding(&key, None),
+        })
     }
 
     pub fn pad_capture_start(&mut self, now: f64) {

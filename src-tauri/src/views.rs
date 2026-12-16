@@ -221,6 +221,9 @@ pub struct KeyBinding {
     pub label: String,
     /// Klawisz włączania, szybciej albo wolniej, który pisze znak: ostrzeżenie pod przyciskiem.
     pub typing_warning: String,
+    /// Klawisz włączania, szybciej albo wolniej na klawiszu innego skrótu albo na klawiszu chodu
+    /// lub biegu któregoś profilu gry: ostrzeżenie pod przyciskiem.
+    pub collision_warning: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]

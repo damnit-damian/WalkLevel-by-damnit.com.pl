@@ -4,10 +4,12 @@
 // threshold fields, "add a person with an online account", the report description length,
 // hiding a session online, the achievement date format, text from other users shown literally,
 // the focus ring only from Tab navigation, "My profile" in the friends panel footer menu, the
-// Settings > Language title, list and collapse, and the warning under a hotkey that types a character.
+// Settings > Language title, list and collapse, the warning under a hotkey that types a character
+// and the warning under a hotkey on the key of another hotkey or of a game profile.
 import type { Browser, Page } from 'playwright-core';
 import fs from 'node:fs';
 import { napis, znak } from '../src/lib/ui/badge-glyphs.ts';
+import { formatMessage, parseMessage } from '../src/lib/message-format.ts';
 
 export interface Result {
   nazwa: string;
@@ -23,6 +25,12 @@ const polish = (key: string): string => {
 };
 const text = (key: string, vars: Record<string, string> = {}) =>
   polish(key).replace(/\{([a-z_0-9]+)\}/g, (all, name: string) => vars[name] ?? all);
+/** Polish text with ICU plural and select (only 1 is "one", enough for these tests). */
+const icu = (key: string, vars: Record<string, string> = {}) =>
+  formatMessage(parseMessage(polish(key)), vars, {
+    plural: (value) => ({ category: Number(value) === 1 ? 'one' : 'other', value: Number(value) }),
+    number: String,
+  });
 const spaces = (s: string | null) => (s ?? '').replace(/\s+/g, ' ').trim();
 
 async function open(page: Page, address: string, query: string) {
@@ -557,6 +565,54 @@ async function typingHotkey(browser: Browser, address: string): Promise<Result> 
   return { nazwa: 'interakcje-klawisz-pisze-znak', problemy: problems };
 }
 
+/**
+ * Settings > Games and controls: a toggle, faster or slower key on the walk or run key of a game
+ * profile (also of another person) shows a warning that names the profile, in one block with the
+ * typing warning when both apply.
+ */
+async function sharedHotkey(browser: Browser, address: string): Promise<Result> {
+  const problems: string[] = [];
+  const page = await browser.newPage({ viewport: { width: 740, height: 900 } });
+  const blocks = () => page.locator('[data-ekran="settings"] .ostrzezenie').count();
+  const lines = () => page.locator('[data-ekran="settings"] .ostrzezenie .tekst').allTextContents().then((all) => all.map(spaces));
+  const role = text('ustawienia.wlaczanie.rola');
+  const toggle = (key: string) => page.getByRole('button', { name: text('klawisz.dostepnosc', { rola: role, klawisz: key }) });
+  const effect = text('klawisz.collides-effect');
+  const skyrimRun = `${icu('klawisz.collides-run', { liczba: '1', profile: text('klawisz.collides-profile', { profil: 'Skyrim' }) })} ${effect}`;
+  try {
+    // toggle "E": run key in "Skyrim" and it types "e"; slower on the walk key of Ola's "Minecraft"
+    await open(page, address, 'ekran=settings&stan=ustawienia-klawisz-koliduje');
+    const minecraftWalk = icu('klawisz.collides-walk', {
+      liczba: '1',
+      profile: text('klawisz.collides-profile-person', { profil: 'Minecraft', osoba: 'Ola' }),
+    });
+    const slower = text('klawisz.przycisk', { rola: text('ustawienia.tempo.wolniej'), klawisz: `${minecraftWalk} ${effect}` });
+    const typing = `${text('klawisz.types-char', { znak: 'e' })} ${text('klawisz.types-toggle')}`;
+    const saved = await lines();
+    if (JSON.stringify(saved) !== JSON.stringify([typing, skyrimRun, slower])) {
+      problems.push(`ostrzeżenia przy „E” i „Strzałka w górę”: ${JSON.stringify(saved)}`);
+    }
+    if ((await blocks()) !== 2) problems.push(`${await blocks()} bloków ostrzeżeń zamiast 2 (jeden na klawisz)`);
+
+    // F8: nothing; choosing "E" names "Skyrim", choosing F9 clears it
+    await open(page, address, 'ekran=settings&stan=ustawienia');
+    await toggle('F8').click();
+    await page.keyboard.press('KeyE');
+    await page.waitForTimeout(300);
+    const chosen = await lines();
+    if (!chosen.includes(skyrimRun)) problems.push(`po wyborze „E” brak ostrzeżenia o „Skyrim”: ${JSON.stringify(chosen)}`);
+    await toggle('E').click();
+    await page.keyboard.press('F9');
+    await page.waitForTimeout(300);
+    if ((await lines()).length) problems.push(`ostrzeżenie zostaje po wyborze F9: ${JSON.stringify(await lines())}`);
+  } catch (e) {
+    problems.push(String(e));
+  } finally {
+    await page.close();
+  }
+  return { nazwa: 'interakcje-skrot-na-klawiszu-profilu', problemy: problems };
+}
+
 export async function checkInteractions(browser: Browser, address: string): Promise<Result[]> {
   return [
     ...(await panelHeader(browser, address)),
@@ -573,5 +629,6 @@ export async function checkInteractions(browser: Browser, address: string): Prom
     await footerMyProfile(browser, address),
     await languageCategory(browser, address),
     await typingHotkey(browser, address),
+    await sharedHotkey(browser, address),
   ];
 }

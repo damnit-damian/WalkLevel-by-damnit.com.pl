@@ -16,6 +16,7 @@
 //! - skróty: [`Hotkeys`] + [`HotkeyWatcher::spawn`],
 //! - pad: [`PadReader::system`] co klatkę, [`PadState::deflection`] + [`StepPicker`].
 
+pub mod collisions;
 pub mod hotkeys;
 pub mod keys;
 pub mod layout;

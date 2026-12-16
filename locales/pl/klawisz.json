@@ -154,5 +154,55 @@
   "klawisz.types-speed": "Przy każdym wpisaniu tego znaku, także w czacie gry, zmieni się poziom Treningu albo prędkość symulatora. Wybierz klawisz F1–F11 albo kombinację z Ctrl lub Alt.",
   "@klawisz.types-speed": {
     "description": "Pod klawiszami szybciej i wolniej."
+  },
+  "klawisz.collides-hotkey": "To także klawisz {rola, select, toggle {włączania} faster {szybciej} other {wolniej}}.",
+  "@klawisz.collides-hotkey": {
+    "description": "Dwa skróty na tym samym klawiszu (np. z zapisu sprzed sprawdzania).",
+    "placeholders": {
+      "rola": {}
+    }
+  },
+  "klawisz.collides-walk": "{liczba, plural, one {W profilu gry {profile}} few {W profilach gier {profile}} many {W profilach gier {profile}} other {W profilach gier {profile}}} to także klawisz chodu.",
+  "@klawisz.collides-walk": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "profile": {}
+    }
+  },
+  "klawisz.collides-run": "{liczba, plural, one {W profilu gry {profile}} few {W profilach gier {profile}} many {W profilach gier {profile}} other {W profilach gier {profile}}} to także klawisz biegu.",
+  "@klawisz.collides-run": {
+    "placeholders": {
+      "liczba": {
+        "description": "liczby ogólne"
+      },
+      "profile": {}
+    }
+  },
+  "klawisz.collides-profile": "„{profil}”",
+  "@klawisz.collides-profile": {
+    "description": "Nazwa profilu w ostrzeżeniu.",
+    "placeholders": {
+      "profil": {
+        "description": "nazwa profilu gry"
+      }
+    }
+  },
+  "klawisz.collides-profile-person": "„{profil}” ({osoba})",
+  "@klawisz.collides-profile-person": {
+    "description": "Profil innej osoby.",
+    "placeholders": {
+      "profil": {
+        "description": "nazwa profilu gry"
+      },
+      "osoba": {
+        "description": "nazwa osoby na tym komputerze"
+      }
+    }
+  },
+  "klawisz.collides-effect": "Jedno naciśnięcie zrobi wtedy dwie rzeczy naraz. Wybierz inny klawisz.",
+  "@klawisz.collides-effect": {
+    "description": "Na końcu ostrzeżenia."
   }
 }

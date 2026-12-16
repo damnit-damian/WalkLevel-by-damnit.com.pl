@@ -174,3 +174,51 @@ fn language_slice_lists_what_is_on_this_computer() {
     assert!(v["download"].is_null() && v["error"].is_null());
     assert!(SliceName::ALL.contains(&SliceName::Language));
 }
+
+#[test]
+fn hotkey_on_the_walk_key_of_another_profile_is_warned_about() {
+    use walklevel_core::input::Key;
+    use walklevel_core::store::{NewProfile, ProfileChanges, Store};
+    let mut t = test_app("hotkey-collision");
+    let path = Store::default_path(&t.app.paths.data);
+    let mut store = Store::create(&path, "Ala", "Mięta", None).expect("store");
+    let id = store
+        .add_profile("Skyrim", NewProfile::default())
+        .expect("profile")
+        .id
+        .clone();
+    let mut settings = serde_json::Map::new();
+    settings.insert("walk_key".into(), Key::toggle_default().to_value());
+    let changes = ProfileChanges {
+        settings: Some(settings),
+        ..ProfileChanges::default()
+    };
+    store.update_profile(&id, changes).expect("keys");
+    t.app.store = Some(store);
+    t.app.apply_profile();
+    let view = t.app.settings_view();
+    assert!(
+        view.toggle_key.collision_warning.contains("Skyrim"),
+        "{:?}",
+        view.toggle_key
+    );
+    assert!(view.faster_key.collision_warning.is_empty());
+    assert!(view.slower_key.collision_warning.is_empty());
+    // another toggle key: the warning goes away
+    let f9 = crate::views::KeyCapture {
+        code: "F9".into(),
+        key: "F9".into(),
+        ctrl: false,
+        alt: false,
+        shift: false,
+        meta: false,
+        location: 0,
+    };
+    let binding = t.app.key_set("toggle", &f9).expect("F9");
+    assert!(binding.collision_warning.is_empty(), "{binding:?}");
+    assert!(t.app.settings_view().toggle_key.collision_warning.is_empty());
+    // renaming a profile refreshes the settings slice too
+    t.app.dirty.clear();
+    t.app.mark(&[SliceName::People]);
+    assert!(t.app.dirty.contains(&SliceName::Settings));
+}
