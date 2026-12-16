@@ -114,7 +114,7 @@
       <p class="description">{t('log.about')}</p>
       <div class="actions">
         <Button text={t('log.copy')} disabled={!entries.length} onclick={copy} />
-        <Button text={t('log.folder')} onclick={() => attempt(api.openFolder('logi'))} />
+        <Button text={t('log.folder')} onclick={() => attempt(api.openFolder('logs'))} />
       </div>
     </div>
 

@@ -191,7 +191,7 @@
               onchange={() => clear('terms')()}
             />
             {#if errors.terms}<p class="error" role="alert">{errors.terms}</p>{/if}
-            <Button variant="link" text={t('account.terms-read')} title={account.termsUrl || undefined} onclick={() => attempt(api.openLink('regulamin'))} />
+            <Button variant="link" text={t('account.terms-read')} title={account.termsUrl || undefined} onclick={() => attempt(api.openLink('terms'))} />
           </div>
         {/if}
 

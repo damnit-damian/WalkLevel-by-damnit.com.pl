@@ -368,7 +368,7 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
-        .register_uri_scheme_protocol("ikona", move |_ctx, request| {
+        .register_uri_scheme_protocol("icon", move |_ctx, request| {
             icon_response(&data_files, request.uri().path())
         })
         .setup(move |tauri_app| {

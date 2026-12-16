@@ -10,7 +10,7 @@ use std::path::Path;
 
 use serde_json::Value;
 use walklevel_core::account::{
-    self, Account, Accounts, KontoError, KontoErrorKind, LiveGame, LiveUpdate, LiveWalk,
+    self, Account, Accounts, AccountError, AccountErrorKind, LiveGame, LiveUpdate, LiveWalk,
     SyncTarget, online,
 };
 use walklevel_core::history::{History, now_unix};
@@ -146,7 +146,7 @@ pub fn job<T>(
         app.mark(&[SliceName::Account]);
         if let Err(e) = &result {
             let mine = app.person_id() == person;
-            if e.kind == KontoErrorKind::LoggedOut {
+            if e.kind == AccountErrorKind::LoggedOut {
                 if mine {
                     app.online = OnlineView::default();
                 }
@@ -156,7 +156,7 @@ pub fn job<T>(
                 app.account_message = e.message.clone();
             } else if quiet {
                 // the request itself is already in the log with its HTTP status
-                let level = if e.status != 0 || e.kind == KontoErrorKind::Offline {
+                let level = if e.status != 0 || e.kind == AccountErrorKind::Offline {
                     log::Level::Debug
                 } else {
                     log::Level::Info
@@ -202,13 +202,13 @@ fn account_view(core: &Core) -> AccountView {
     lock(&core.0.app).account_view()
 }
 
-fn not_logged_in() -> KontoError {
-    KontoError::invalid(&crate::texts::t("account.error.signed-out", &[]))
+fn not_logged_in() -> AccountError {
+    AccountError::invalid(&crate::texts::t("account.error.signed-out", &[]))
 }
 
-fn history_missing() -> KontoError {
-    KontoError::new(
-        KontoErrorKind::Io,
+fn history_missing() -> AccountError {
+    AccountError::new(
+        AccountErrorKind::Io,
         &crate::texts::t("history.unavailable", &[]),
         0,
     )
@@ -414,7 +414,7 @@ fn signed_in(
             ctx.accounts.get(person).logout();
         }
         let name = lock(&core.0.app).person_name(&taken);
-        return Err(KontoError::invalid(&crate::texts::t(
+        return Err(AccountError::invalid(&crate::texts::t(
             "account.linked",
             &[("osoba", &name)],
         )));
@@ -430,7 +430,7 @@ fn signed_in(
             let color = walklevel_core::store::palette::next_for(store.people().len()).name;
             let id = store
                 .add_person(&acc.state.name, color, None)
-                .map_err(|e| KontoError::new(KontoErrorKind::Io, &e.to_string(), 0))?
+                .map_err(|e| AccountError::new(AccountErrorKind::Io, &e.to_string(), 0))?
                 .id
                 .clone();
             log::info!("Nowa osoba z konta online: {id}");

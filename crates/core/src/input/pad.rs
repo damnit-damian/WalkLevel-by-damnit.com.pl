@@ -457,7 +457,7 @@ impl PadReader {
             let (find, found, scanning) =
                 (self.find.clone(), self.found.clone(), self.scanning.clone());
             let spawned = std::thread::Builder::new()
-                .name("pad-szukanie".into())
+                .name("pad-discovery".into())
                 .spawn(move || {
                     // As in Python: a failed discovery gives an empty list, and `scanning` always
                     // goes back to false (otherwise one failure would stop the search for good).

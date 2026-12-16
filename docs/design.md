@@ -263,20 +263,20 @@ z bursztynem biegu – bieg dostaje wtedy Malinę.
 
 Malina jako bieg: `--run-d: #f0426e`, `--run-l: #e21246`.
 
-Paleta żyje w jednym pliku danych (`src/lib/styl/paleta.ts`, ta sama lista co w Rust, jeśli
-rdzeń jej potrzebuje do koloru z ikony). Zastosowanie koloru profilu:
+Paleta żyje w rdzeniu (`crates/core/src/store/palette.rs`), interfejs dostaje ją w
+`statics.palette`. Zastosowanie koloru profilu (`src/lib/theme.ts`):
 
 ```ts
-export function ustawAkcent(nazwa: string) {
-  const k = kolor(nazwa);               // nieznana nazwa -> Mięta
+export function applyAccent(name: ColorName, palette: PaletteColor[]) {
+  const c = palette.find((x) => x.name === name) ?? palette.find((x) => x.name === "Mięta");
   const s = document.documentElement.style;
-  if (k.name === "Mięta") {
+  if (!c || c.name === "Mięta") {
     for (const v of ["--accent-d", "--accent-l", "--run-d", "--run-l"]) s.removeProperty(v);
     return;
   }
-  s.setProperty("--accent-d", k.dark);
-  s.setProperty("--accent-l", k.light);
-  if (k.hue >= 10 && k.hue <= 70) {     // żółcie i pomarańcze: bieg w Malinie
+  s.setProperty("--accent-d", c.dark);
+  s.setProperty("--accent-l", c.light);
+  if (c.hue >= 10 && c.hue <= 70) {     // żółcie i pomarańcze: bieg w Malinie
     s.setProperty("--run-d", "#f0426e");
     s.setProperty("--run-l", "#e21246");
   } else {
@@ -415,7 +415,7 @@ U+202F (`12 345`), jednostka po niełamliwej spacji U+00A0 (`2,5 km/h`) – licz
 | Najechanie, zmiana koloru | `--t-color` 90 | liniowa | `background-color`, `color`, `border-color` (tylko kolor – nie układ) |
 | Wciśnięcie | `--t-press` 60 | liniowa | kolor tła |
 | Gałka przełącznika | `--t-switch` 110 | `--ease-enter` | `transform: translateX` |
-| Zmiana motywu | 0 | – | natychmiast, cały ekran naraz (na klatkę `bez-przejsc`); przenikanie zrzutów szło przez szarą klatkę i zamrażało obraz |
+| Zmiana motywu | 0 | – | natychmiast, cały ekran naraz (na klatkę `no-transitions`); przenikanie zrzutów szło przez szarą klatkę i zamrażało obraz |
 | Wejście ekranu | 100 | `--ease-enter` | tylko `opacity` 0,5→1, bez przesuwu (0.6.2: przesuw o 4 px wyglądał jak drgnięcie okna) |
 | Wyjście ekranu | 0 | – | poprzedni ekran znika od razu (przenikanie dwóch ekranów wyglądało jak lag) |
 | Podświetlenie segmentowanego | `--t-slide` 140 | `--ease-smooth` | `transform: translate` wskaźnika |
@@ -575,7 +575,7 @@ Każdy komponent: anatomia, wymiary, stany, tokeny, zachowanie w wąskim kontene
   podpowiedź 13 `--text-2` (może się zawijać; wiersz rośnie, przełącznik wyrównany do góry
   pierwszej linii).
 
-### 8.3 Segmentowany (`Segmenty.svelte`)
+### 8.3 Segmentowany (`segmented-control.svelte`)
 
 - Tor: wysokość 44, tło `--bg`, ramka 1 px `--control`, promień 10, `padding: 3px`;
   `display: grid; grid-template-columns: repeat(n, minmax(0, 1fr)); gap: 2px;` – segmenty
@@ -604,7 +604,7 @@ Każdy komponent: anatomia, wymiary, stany, tokeny, zachowanie w wąskim kontene
   najechanie tło `--surface-2` i ramka `--control`; strzałka `E76C` 12 px `--text-2` z prawej.
 - Bez gradientów i bez kolorowych teł (`Panel` z 0.5.x znika – patrz 10).
 
-### 8.5 Nagłówek akordeonu – kategoria Ustawień (`Kategoria.svelte`, uwagi c, e)
+### 8.5 Nagłówek akordeonu – kategoria Ustawień (`accordion-header.svelte`, uwagi c, e)
 
 Anatomia (`display: grid; grid-template-columns: 40px minmax(0, 1fr) auto 16px; gap: 14px;
 align-items: center;`, `padding: 0 14px`, **stała wysokość 64**):
@@ -659,7 +659,7 @@ Zachowanie (uwaga e – kliknięty nagłówek nie ucieka spod kursora):
   strzałki ±0,1, PageUp/PageDown ±0,5, Esc przywraca, przytrzymanie −/+ przyspiesza
   (po 6 powtórzeniach krok 0,5 – logika z `Stepper`).
 
-### 8.7 Kafelek statystyki (`Kafelek.svelte`)
+### 8.7 Kafelek statystyki (`stat-tile.svelte`)
 
 - Karta (tło `--surface`, ramka `--line`, promień 10), `padding: 10px 12px`, **stała wysokość
   64**, `container-type: inline-size`.
@@ -669,7 +669,7 @@ Zachowanie (uwaga e – kliknięty nagłówek nie ucieka spod kursora):
   kafelek. Brak danych: „–” (półpauza).
 - Siatka 4 / 2 × 2 (7.3). `aria-label` = tytuł, wartość czytana jako treść.
 
-### 8.8 Odznaka rzadkości – heksagon (`Odznaka.svelte`)
+### 8.8 Odznaka rzadkości – heksagon (`rarity-badge.svelte`)
 
 - SVG `viewBox="-1 -1 2 2"`, rozmiary: 34 (ranking, pasek rzadkości, znajomi), 40, 44 (szlak),
   58 (wiersz osiągnięcia), 62 (karta poziomu), 64 (popup), 70 (profil osoby).
@@ -697,7 +697,7 @@ Zachowanie (uwaga e – kliknięty nagłówek nie ucieka spod kursora):
 - `role="img"`, `aria-label` np. „Epickie, zdobyte” / „Rzadkie, 40% postępu” /
   „Poziom 12, ranga …”.
 
-### 8.9 Pasek XP / postępu (`PasekXp.svelte`)
+### 8.9 Pasek XP / postępu (`xp-bar.svelte`)
 
 - Wysokość 12 (karta poziomu, profil) albo 8 (wiersz osiągnięcia, popup); tor `--bg`, ramka
   1 px `--control`, promień 3.
@@ -737,7 +737,7 @@ Zachowanie (uwaga e – kliknięty nagłówek nie ucieka spod kursora):
 - Po otwarciu „Tu jesteś” w 1/3 wysokości widoku (`scrollTop` ustawiony przed pierwszym
   malowaniem – bez przewijania na oczach).
 
-### 8.11 Wiersz rankingu (`WierszRankingu.svelte`)
+### 8.11 Wiersz rankingu (`online/user-row.svelte`)
 
 - `display: grid; grid-template-columns: 32px 34px minmax(0, 1fr) auto; gap: 10px;
   align-items: center;` min. wysokość 52, między wierszami linia 1 px `--line`.
@@ -1138,30 +1138,30 @@ na serwerze Vite z atrapą rdzenia – bez uruchamiania bieżni) i dostępna w k
 
 ```ts
 /** Elementy wychodzące poza kolumnę treści albo z poziomym przepełnieniem. */
-export function wystaje(kolumna: HTMLElement): string[] {
-  const granica = kolumna.getBoundingClientRect().right + 0.5;
-  const wyniki: string[] = [];
-  for (const el of kolumna.querySelectorAll<HTMLElement>("*")) {
+export function overflowing(column: HTMLElement): string[] {
+  const limit = column.getBoundingClientRect().right + 0.5;
+  const problems: string[] = [];
+  for (const el of column.querySelectorAll<HTMLElement>("*")) {
     const r = el.getBoundingClientRect();
     if (r.width === 0 || getComputedStyle(el).visibility === "hidden") continue;
-    if (r.right > granica) wyniki.push(`poza kolumną: ${opis(el)} (${Math.round(r.right - granica)} px)`);
+    if (r.right > limit) problems.push(`outside the column: ${describe(el)} (${Math.round(r.right - limit)} px)`);
     const s = getComputedStyle(el);
-    const ucina = s.overflowX !== "visible" && s.textOverflow !== "ellipsis";
-    if (ucina && el.scrollWidth > el.clientWidth + 1) wyniki.push(`przepełnienie: ${opis(el)}`);
+    const clips = s.overflowX !== "visible" && s.textOverflow !== "ellipsis";
+    if (clips && el.scrollWidth > el.clientWidth + 1) problems.push(`clipped: ${describe(el)}`);
   }
-  return wyniki;
+  return problems;
 }
-const opis = (el: HTMLElement) =>
+const describe = (el: HTMLElement) =>
   `${el.tagName.toLowerCase()}${el.className ? "." + String(el.className).split(" ")[0] : ""}` +
-  ` „${(el.textContent ?? "").trim().slice(0, 30)}”`;
+  ` "${(el.textContent ?? "").trim().slice(0, 30)}"`;
 ```
 
 Test e2e: dla każdego ekranu × szerokości {420, 480, 740} × tekst {1, 1.15} × motyw –
-`expect(wystaje(kolumna)).toEqual([])`, plus `document.documentElement.scrollWidth <=
+`expect(overflowing(column)).toEqual([])`, plus `document.documentElement.scrollWidth <=
 innerWidth`. Dodatkowo test stałej wysokości: zapisz `getBoundingClientRect().top` kafelków
 statystyk, przełącz kolejno 4 tryby, porównaj (różnica 0). Test akordeonu: zapisz położenie
 klikniętego nagłówka, kliknij, porównaj (różnica 0). W trybie deweloperskim nakładka
-obrysowuje na czerwono elementy zwrócone przez `wystaje()`.
+obrysowuje na czerwono elementy zwrócone przez `overflowing()`.
 
 ---
 
@@ -1170,7 +1170,7 @@ obrysowuje na czerwono elementy zwrócone przez `wystaje()`.
 | 0.5.x (PySide6) | 0.6.0 |
 |---|---|
 | `theme.Theme`, `DARK`, `LIGHT` | `tokens.css` – `[data-theme="dark"/"light"]` |
-| `theme.with_color`, `paleta.KOLORY`, `clashes_with_run` | `paleta.ts` + `ustawAkcent()` (`--accent-d/-l`, `--run-d/-l`) |
+| `theme.with_color`, `paleta.KOLORY`, `clashes_with_run` | `theme.ts` + `applyAccent()` (`--accent-d/-l`, `--run-d/-l`) |
 | `theme.qss(scale)`, `large_text` | `--text-scale: 1 / 1.15` |
 | `RADIUS 10, CONTROL_H 44, GAP 12, PAD 16, FOCUS_W/OFFSET 2` | `--r-md`, `--control-h`, `--sp-3`, `--sp-4`, `--focus-*` |
 | `T_COLOR, T_PRESS, T_PANEL_IN/OUT, T_MORPH, T_SLIDE, T_THEME`, `EASE_*` | `--t-*`, `--ease-enter/-exit/-smooth` |
@@ -1178,18 +1178,18 @@ obrysowuje na czerwono elementy zwrócone przez `wystaje()`.
 | `system_reduces_motion`, `Motion.enabled` | `prefers-reduced-motion` |
 | `FocusRing` | `[data-keyboard-nav] :focus-visible` z `--focus` (8.1) |
 | `Switch` | `switch.svelte` (8.2) |
-| `Segmented` | `Segmenty.svelte` (8.3) |
+| `Segmented` | `segmented-control.svelte` (8.3) |
 | `HoldButton` | `Przycisk` wariant potwierdz (8.1) |
 | `StatusDot` | kropka w karcie stanu (8.14) |
-| `StatTile`, `TileGrid` | `Kafelek.svelte` + siatka (8.7, 7.3) |
+| `StatTile`, `TileGrid` | `stat-tile.svelte` + siatka (8.7, 7.3) |
 | `ElidedLabel` | `text-overflow: ellipsis` + `title` |
 | `ResponsiveRow`, `FlowLayout` | `flex-wrap` (7.2) |
 | `fix_width`, `KeyButton.sizeHint` | siatka z nałożonymi napisami (7.2 pkt 6) |
 | `FloatingToggle` | okno bańki (9.7) |
 | `ZoneGauge`, `ZoneChips`, `TrainingBar`, `ModeTiles` | 8.14 |
 | `StepLadder`, `Stepper`, `PalettePicker`, `IconGrid`, `ChoiceRow`, `AddRow`, `CheckRow`, `Popup` (lista), `SaveNote` | 8.6, 8.14 (`SaveNote`: „Zapisano” w `--text-2` z `E73E`) |
-| `odznaki.Hex`, `glyph`, `RARITY_COLORS`, `rank_rarity` | `Odznaka.svelte` + ścieżki SVG (8.8) |
-| `odznaki.XPBar` | `PasekXp.svelte` (8.9) |
+| `odznaki.Hex`, `glyph`, `RARITY_COLORS`, `rank_rarity` | `rarity-badge.svelte` + ścieżki SVG (8.8) |
+| `odznaki.XPBar` | `xp-bar.svelte` (8.9) |
 | `odznaki.Panel` | karta neutralna (8.4) – bez gradientu i paska |
 | `caps`, `big_num`, `num_font`, `NUM` | klasy `.hud` i `.liczba` z Bahnschrift (4) |
 | `popupy.Popup`, `PopupStack` | jedno okno stosu popupów (8.13) |
@@ -1197,7 +1197,7 @@ obrysowuje na czerwono elementy zwrócone przez `wystaje()`.
 | `CalmScrollBar` | `scrollbar-gutter: stable` + cienki pasek 8 px (`::-webkit-scrollbar`, kciuk `--control`, promień 4) |
 | `historia.DayBars`, `ShareBar` | `steps-chart.svelte` (8.15), pasek udziału (8.14) |
 | `poziomy.Rail`, `trail_row` | `trail-row.svelte` (8.10) |
-| `konto.online_ranking` (wiersze) | `WierszRankingu.svelte` (8.11) |
+| `konto.online_ranking` (wiersze) | `online/user-row.svelte` (8.11) |
 | `App.toast` | `toast.svelte` (8.12) |
 | `okno.header`, `sticky_page`, `framed_page` | pasek tytułu strony z podpisem (9.1) |
 | `Window.setMinimumSize(420, 640)`, `DEFAULT_W/H 740×890` | `minWidth/minHeight` Tauri, `--content-max: 680px` |

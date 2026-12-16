@@ -27,7 +27,7 @@
     icon="folder-open"
     text={t('settings.data.folder')}
     title={t('settings.data.folder-hint')}
-    onclick={() => attempt(api.openFolder('dane'))}
+    onclick={() => attempt(api.openFolder('data'))}
   />
 </Card>
 

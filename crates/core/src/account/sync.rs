@@ -23,7 +23,7 @@ use std::collections::{HashMap, HashSet};
 use serde::Serialize;
 
 use super::upload::{game_name, valid_game_id};
-use super::{Account, KontoErrorKind, RemoteSession, Result, VISIBILITY, local_session_id};
+use super::{Account, AccountErrorKind, RemoteSession, Result, VISIBILITY, local_session_id};
 use crate::history::{History, Session};
 
 /// How often to download changes, in seconds (and right after login and at start).
@@ -197,14 +197,14 @@ impl Account {
             let result = self.client.changes(&cursor, SYNC_LIMIT);
             let page = match self.handle(result) {
                 Ok(page) => page,
-                Err(e) if e.kind == KontoErrorKind::Server && e.status == 404 => {
+                Err(e) if e.kind == AccountErrorKind::Server && e.status == 404 => {
                     log::info!("Konto: serwer bez synchronizacji sesji - tylko wysyłka");
                     self.sync_missing_until = now + MISSING_SYNC_RETRY_S;
                     report.unsupported = true;
                     return Ok(report);
                 }
                 Err(e)
-                    if e.kind == KontoErrorKind::Server
+                    if e.kind == AccountErrorKind::Server
                         && matches!(e.status, 400 | 410)
                         && !cursor.is_empty()
                         && !restarted =>

@@ -701,14 +701,14 @@ export function createMockCore(): Backend {
   const report: K.ReportView = { busy: false, status: '', lastFile: null, sentNumber: null };
   const modelItem = (id: string, name: string, driver: K.DriverId, match: string[], extra: Partial<K.ModelItem> = {}): K.ModelItem => ({
     id, name, driver, driverName: driver === 'ftms' ? t('models.kind.ftms') : t('models.kind.kingsmith'), match, caps: clone(caps),
-    generic: false, mine: false, source: 'wbudowany', removable: false, ...extra,
+    generic: false, mine: false, source: 'builtin', removable: false, ...extra,
   });
   const models: K.ModelsView = {
     items: [
       modelItem('kingsmith-x21', 'KingSmith X21', 'kingsmith', ['KS-NACH-MXG', 'KS-ST-X21C'], { mine: true }),
       modelItem('walkingpad', 'WalkingPad', 'kingsmith', ['KS-'], { generic: true }),
       modelItem('urevo-5l', 'Urevo SpaceWalk 5L', 'ftms', ['URTM051']),
-      modelItem('moja', 'Moja bieżnia z pliku', 'ftms', ['MOJA-'], { source: 'dodatkowy', removable: true }),
+      modelItem('moja', 'Moja bieżnia z pliku', 'ftms', ['MOJA-'], { source: 'extra', removable: true }),
     ],
     busy: false, status: '',
   };

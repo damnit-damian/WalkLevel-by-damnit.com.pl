@@ -122,7 +122,7 @@ fn every_command_called_by_the_interface_is_registered() {
     let api = read("../src/lib/api.ts");
     let handler = handler_commands();
     let called: BTreeSet<String> = api
-        .split("wywolaj")
+        .split("call<")
         .skip(1)
         .filter_map(|rest| {
             let start = rest.find('(')? + 1;

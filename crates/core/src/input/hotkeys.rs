@@ -185,7 +185,7 @@ impl HotkeyWatcher {
         let stop = Arc::new(AtomicBool::new(false));
         let flag = stop.clone();
         let thread = std::thread::Builder::new()
-            .name("skroty".into())
+            .name("hotkeys".into())
             .spawn(move || {
                 while !flag.load(Ordering::SeqCst) {
                     for action in hotkeys.poll() {

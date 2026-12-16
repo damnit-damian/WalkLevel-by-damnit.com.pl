@@ -89,7 +89,7 @@ impl App {
         self.picks.insert(pick_id.clone(), picked);
         let url = icon_file
             .as_ref()
-            .map(|f| format!("http://ikona.localhost/{f}?v=0"));
+            .map(|f| format!("http://icon.localhost/{f}?v=0"));
         Ok(GamePick {
             pick_id,
             name: found.name,

@@ -119,7 +119,7 @@
       <Card title={t('account.terms.change-title')}>
         <p class="description">{t('account.terms.change-about')}</p>
         <div class="buttons">
-          <Button text={t('account.terms.read')} title={account.termsUrl || undefined} onclick={() => attempt(api.openLink('regulamin'))} />
+          <Button text={t('account.terms.read')} title={account.termsUrl || undefined} onclick={() => attempt(api.openLink('terms'))} />
           <Button
             variant="primary"
             text={t('account.terms.accept')}

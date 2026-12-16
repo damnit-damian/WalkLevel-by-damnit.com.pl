@@ -54,7 +54,7 @@ Spis treści:
    (tytuły sekcji, nazwy przycisków) są w UI.
 9. **Bez ścieżek z UI.** Okna wyboru plików (folder gry, plik kopii, profil bieżni) otwiera
    rdzeń (`tauri-plugin-dialog` po stronie Rusta). UI nie dostaje dowolnego dostępu do dysku
-   ani do otwierania adresów - tylko komendy z wyliczonymi celami (`open_folder("logi")`).
+   ani do otwierania adresów - tylko komendy z wyliczonymi celami (`open_folder("logs")`).
 10. **Rdzeń nie zależy od Tauri.** `walklevel_core` emituje przez cechę `UiSink` (5.1);
     `src-tauri` ją implementuje (`AppHandle::emit`). Dzięki temu rdzeń ma testy bez okna.
 
@@ -150,7 +150,7 @@ await invoke('ui_ready', { window: 'main' }); // rdzeń pokazuje okno (bez biał
 
 ## 4. Typy TypeScript (komplet)
 
-Plik: `src/lib/kontrakt.ts`. Typy liczbowe: `number`; czasy uniksowe UTC w **sekundach**
+Plik: `src/lib/contract.ts`. Typy liczbowe: `number`; czasy uniksowe UTC w **sekundach**
 (`number`, ułamkowe), chyba że pole kończy się na `Ms`.
 
 ```ts
@@ -188,8 +188,8 @@ export type AchievementKind =
   | 'gry_km' | 'gra_km' | 'start_miedzy' | 'znajomi' | 'polecenia';
 export type GaugeMode = 'idle' | 'walk' | 'run' | 'offline';
 export type Tone = 'accent' | 'run' | 'danger' | 'muted'; // kolor kropki statusu (t.accent / t.run / t.danger / t.text_2)
-export type FolderKind = 'dane' | 'logi' | 'zgloszenia' | 'nagrania';
-export type LinkKind = 'strona' | 'prywatnosc' | 'kod' | 'regulamin';
+export type FolderKind = 'data' | 'logs' | 'reports' | 'recordings';
+export type LinkKind = 'website' | 'privacy' | 'source' | 'terms';
 export type HistoryScope = 'me' | 'all';
 export type HistoryRange = 'day' | 'week' | 'month' | 'all';
 export type ExportRange = 'all' | 'year' | 'month';
@@ -225,7 +225,7 @@ export type PadStep = [at: number, kmh: number];
 export interface IconRef {
   color: ColorName;
   glyph: string | null;   // pojedynczy znak, np. ''; rysować fontem 'Segoe Fluent Icons', 'Segoe MDL2 Assets'
-  url: string | null;     // http://ikona.localhost/<plik>?v=<mtime> (protokół rdzenia, rozdz. 7.4)
+  url: string | null;     // http://icon.localhost/<plik>?v=<mtime> (protokół rdzenia, rozdz. 7.4)
 }
 
 export interface Totals {
@@ -806,8 +806,8 @@ export interface ModelItem {
   caps: Capabilities;
   generic: boolean;            // profil marki (krótkie początki nazw)
   mine: boolean;               // pasuje do zapamiętanej bieżni
-  source: 'wbudowany' | 'dodatkowy';
-  removable: boolean;          // source !== 'wbudowany'
+  source: 'builtin' | 'extra';
+  removable: boolean;          // source !== 'builtin'
 }
 export interface ModelsView { items: ModelItem[]; busy: boolean; status: string }
 export interface BubbleView {   // okno "bubble"
@@ -965,7 +965,7 @@ pub struct CmdError {
 #[serde(rename_all = "camelCase")]
 pub enum ErrorCode { Invalid, NotFound, Busy, Offline, LoggedOut, UpdateRequired, Server, Io, Device, Key, Cancelled, Unavailable }
 pub type CmdResult<T> = Result<T, CmdError>;
-// impl From<account::KontoError>, From<std::io::Error>, From<rusqlite::Error> for CmdError
+// impl From<account::AccountError>, From<std::io::Error>, From<rusqlite::Error> for CmdError
 
 #[derive(Debug, Clone, Serialize)] #[serde(rename_all = "camelCase")]
 pub struct Toast { pub text: String, pub kind: ToastKind }
@@ -1302,12 +1302,12 @@ Rozjazd nazw pól wychodzi przy kompilacji, a nie w aplikacji.
 Zasady:
 
 - Każda komenda: `#[tauri::command] pub async fn nazwa(core: State<'_, Core>, …) -> CmdResult<T>`
-  w `src-tauri/src/komendy/<obszar>.rs`; ciało to jedno wywołanie metody `Core` (logika
+  w `src-tauri/src/commands.rs`; ciało to jedno wywołanie metody `Core` (logika
   tylko w rdzeniu). Rejestracja w `tauri::generate_handler![…]`.
 - Argumenty w Ruście w snake_case, z JS przekazywane w **camelCase** (domyślne zachowanie
   Tauri 2): `fn person_switch(person_id: String)` ← `invoke('person_switch', { personId })`.
 - Opakowania w `src/lib/api.ts` (jedyne miejsce z `invoke`/`listen`, zasada z docs/architecture.pl.md;
-  typy z `src/lib/kontrakt.ts`): `export const personSwitch = (personId: string) =>
+  typy z `src/lib/contract.ts`): `export const personSwitch = (personId: string) =>
   invoke<void>('person_switch', { personId });` - ekrany nie wołają `invoke` bezpośrednio.
 - Komendy, które zmieniają stan, **nie muszą** zwracać nowego stanu - przyjdzie `wl:state`.
   Zwracają wynik tylko tam, gdzie UI potrzebuje odpowiedzi w miejscu wywołania.
@@ -1326,7 +1326,7 @@ Poniżej `T` to typ wyniku; `()` = `void`.
 | `app_quit` | - | `()` | zamykanie jak `App.quit()`: chowa okno, puszcza klawisze, **zatrzymuje taśmę** (`stop_belt_now`, do 8 s; gdy stop nie wyszedł, a taśma mogła jechać: okno systemowe `ble.stop-not-sent`, czeka na OK), zapisuje geometrię, zamyka historię, `WindowRequest::Quit` |
 | `window_show_main` | - | `()` | z przycisku (prawy klik) albo z popupu - `showNormal` + raise + focus |
 | `window_theme` | `dark: bool` | `()` | 0.6.2: tło okna głównego i WebView2 = `--bg` motywu (`WindowRequest::MainBackground`); UI woła przy starcie i każdej zmianie motywu |
-| `open_folder` | `kind: FolderKind` | `()` | `dane` / `logi` / `zgloszenia` / `nagrania` w folderze danych (tworzy, jeśli brak) |
+| `open_folder` | `kind: FolderKind` | `()` | `data` / `logs` / `reports` / `recordings` (foldery `dane`, `logs`, `dane/zgloszenia`, `nagrania`) w folderze danych (tworzy, jeśli brak) |
 | `open_link` | `kind: LinkKind` | `()` | strona autora / polityka prywatności / kod / regulamin konta (adresy z rdzenia) |
 | `log_tail` | - | `Vec<String>` | ostatnie 500 linii Dziennika (po ponownym otwarciu okna) |
 | `diagnostics_run` | - | `String` (ścieżka raportu) | raport Bluetooth `logs/diagnostyka-YYYYmmdd-HHMMSS.txt` (~30 s); w trakcie `device.diagnostics.running` |
@@ -1679,7 +1679,7 @@ Odpowiednik `FloatingToggle`.
   je tworzy (stan startowy z `app_snapshot`), wyłączenie zamyka. Pokazywany w miejscu
   `floating_pos` (jeśli punkt + 28 px jest na którymś ekranie), inaczej przy prawej krawędzi
   ekranu głównego, w połowie wysokości, 24 px od brzegu.
-- Rysowanie (SVG w `przycisk.svelte`): koło; włączone - wypełnienie akcentem (bieg: kolor biegu),
+- Rysowanie (SVG w `src/windows/bubble-window.svelte`): koło; włączone - wypełnienie akcentem (bieg: kolor biegu),
   ikona postaci; gdy taśma jedzie (`live && speedKmh > 0,05`, także przy wyłączonym
   sterowaniu, 0.6.1) - pod ikoną prędkość („2,5”); wyłączone - tło
   powierzchni, ramka kontrolki. Dane: `wl:telemetry` (`enabled`, `mode`, `speedKmh`, `live`)
@@ -1697,11 +1697,11 @@ Odpowiednik `FloatingToggle`.
   i `bubble_drag_start/end`. Podpowiedź (title): „Sterowanie: włączone/wyłączone · Kliknij -
   wyłącz/włącz · Prawy przycisk - okno · Przeciągnij - przesuń”.
 
-### 7.4 Ikony profili (protokół `ikona`)
+### 7.4 Ikony profili (protokół `icon`)
 
-`src-tauri` rejestruje `register_uri_scheme_protocol("ikona", …)`, który serwuje **tylko**
+`src-tauri` rejestruje `register_uri_scheme_protocol("icon", …)`, który serwuje **tylko**
 pliki `*.png` z `dane/ikony` (nazwa bez `/`, `\`, `..`). Na Windows adres ma postać
-`http://ikona.localhost/<plik>`; rdzeń dokleja `?v=<mtime>`, żeby po zmianie ikony nie było
+`http://icon.localhost/<plik>`; rdzeń dokleja `?v=<mtime>`, żeby po zmianie ikony nie było
 starego obrazka z pamięci WebView2. `IconRef.url` zawsze przychodzi gotowy z rdzenia.
 
 ### 7.5 Uprawnienia (capabilities)
@@ -1971,7 +1971,7 @@ Token nigdy nie trafia do plików, kopii danych ani logów; w żądaniach tylko 
 ## 9. Teksty liczone przez rdzeń
 
 Brzmienie: wyłącznie `docs/texts.md` (kolumna „Nowy tekst”). Rdzeń bierze teksty po kluczu z
-tych samych pakietów co interfejs (`walklevel_core::texts::t(klucz, zmienne)`: pakiety języka
+tych samych pakietów co interfejs (`walklevel_core::texts::t(key, vars)`: pakiety języka
 na ekranie, potem `src/lib/texts-built-in.json`, oba z `npm run texts`, docs/i18n.pl.md); test
 `texts::tests::every_used_key_exists` pilnuje, że każdy użyty w Rust klucz istnieje. Tu jest
 tylko logika: który klucz kiedy. Liczby według języka (`texts::number`): `{kmh}` z jednym

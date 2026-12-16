@@ -11,9 +11,9 @@
   import type { LinkKind } from '../../lib/contract';
 
   const LINKS: [LinkKind, 'app.link.website' | 'app.link.privacy' | 'app.link.code'][] = [
-    ['strona', 'app.link.website'],
-    ['prywatnosc', 'app.link.privacy'],
-    ['kod', 'app.link.code'],
+    ['website', 'app.link.website'],
+    ['privacy', 'app.link.privacy'],
+    ['source', 'app.link.code'],
   ];
   const updateStatus = $derived(
     core.update.status ||
@@ -37,7 +37,7 @@
   />
   <WrapRow>
     <Button text={t('settings.help.log')} onclick={() => go('log')} />
-    <Button text={t('settings.help.logs-folder')} onclick={() => attempt(api.openFolder('logi'))} />
+    <Button text={t('settings.help.logs-folder')} onclick={() => attempt(api.openFolder('logs'))} />
   </WrapRow>
 </Card>
 

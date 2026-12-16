@@ -224,7 +224,7 @@
     />
     <div class="terms">
       {#if account.terms}<p class="description">{t('my-account.account.terms-version', { data: termsVersion(account.terms) })}</p>{/if}
-      <Button variant="link" text={t('account.terms-read')} title={account.termsUrl || undefined} onclick={() => attempt(api.openLink('regulamin'))} />
+      <Button variant="link" text={t('account.terms-read')} title={account.termsUrl || undefined} onclick={() => attempt(api.openLink('terms'))} />
     </div>
     <div class="buttons">
       <Button text={t('my-account.account.download')} disabled={busy('export')} onclick={downloadData} />

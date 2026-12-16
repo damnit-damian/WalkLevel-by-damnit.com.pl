@@ -91,7 +91,7 @@ static EMAIL: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(EMAIL_RE).ok
 /// Kind of account error (for `CmdError.code` in the app).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub enum KontoErrorKind {
+pub enum AccountErrorKind {
     /// bad data in the form (checked before sending)
     Invalid,
     /// no connection to the server
@@ -111,16 +111,16 @@ pub enum KontoErrorKind {
 #[derive(Debug, Clone, PartialEq, Serialize, thiserror::Error)]
 #[serde(rename_all = "camelCase")]
 #[error("{message}")]
-pub struct KontoError {
-    pub kind: KontoErrorKind,
+pub struct AccountError {
+    pub kind: AccountErrorKind,
     pub message: String,
     pub status: u16,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub fields: BTreeMap<String, String>,
 }
 
-impl KontoError {
-    pub fn new(kind: KontoErrorKind, message: &str, status: u16) -> Self {
+impl AccountError {
+    pub fn new(kind: AccountErrorKind, message: &str, status: u16) -> Self {
         Self {
             kind,
             message: message.to_string(),
@@ -130,7 +130,7 @@ impl KontoError {
     }
 
     pub fn invalid(message: &str) -> Self {
-        Self::new(KontoErrorKind::Invalid, message, 0)
+        Self::new(AccountErrorKind::Invalid, message, 0)
     }
 
     /// An error next to a form field (`code`, `email`, `password`, `name`).
@@ -141,33 +141,33 @@ impl KontoError {
     }
 
     pub fn server(message: &str, status: u16) -> Self {
-        Self::new(KontoErrorKind::Server, message, status)
+        Self::new(AccountErrorKind::Server, message, status)
     }
 
     pub fn is_logged_out(&self) -> bool {
-        self.kind == KontoErrorKind::LoggedOut
+        self.kind == AccountErrorKind::LoggedOut
     }
 
     pub fn is_update_required(&self) -> bool {
-        self.kind == KontoErrorKind::UpdateRequired
+        self.kind == AccountErrorKind::UpdateRequired
     }
 }
 
-impl From<HistoryError> for KontoError {
+impl From<HistoryError> for AccountError {
     fn from(e: HistoryError) -> Self {
         log::warn!("Konto: błąd historii: {e}");
-        Self::new(KontoErrorKind::Io, &t("history.unavailable", &[]), 0)
+        Self::new(AccountErrorKind::Io, &t("history.unavailable", &[]), 0)
     }
 }
 
-impl From<std::io::Error> for KontoError {
+impl From<std::io::Error> for AccountError {
     fn from(e: std::io::Error) -> Self {
         log::warn!("Konto: błąd zapisu: {e}");
-        Self::new(KontoErrorKind::Io, &t("account.error.save", &[]), 0)
+        Self::new(AccountErrorKind::Io, &t("account.error.save", &[]), 0)
     }
 }
 
-pub type Result<T> = std::result::Result<T, KontoError>;
+pub type Result<T> = std::result::Result<T, AccountError>;
 
 // --- field checks ----------------------------------------------------------------------------------
 
@@ -257,7 +257,7 @@ enum Saver {
 }
 
 /// Account: login, uploading and downloading sessions, online data. Network methods: from a worker
-/// thread. A [`KontoErrorKind::LoggedOut`] error means the account has already logged out locally.
+/// thread. A [`AccountErrorKind::LoggedOut`] error means the account has already logged out locally.
 pub struct Account {
     pub state: AccountState,
     client: Client,
@@ -354,7 +354,7 @@ impl Account {
         &self.store
     }
 
-    /// Result of a network call: on [`KontoErrorKind::LoggedOut`] the account logs out
+    /// Result of a network call: on [`AccountErrorKind::LoggedOut`] the account logs out
     /// (no retry loop) and the error is passed on.
     pub fn handle<T>(&mut self, result: Result<T>) -> Result<T> {
         if let Err(e) = &result
@@ -420,7 +420,7 @@ impl Account {
     }
 
     /// An account from an invitation code, logged in right away (public registration is closed).
-    /// Bad fields give a [`KontoErrorKind::Invalid`] error with `fields`, without asking the server.
+    /// Bad fields give a [`AccountErrorKind::Invalid`] error with `fields`, without asking the server.
     pub fn register(
         &mut self,
         code: &str,
@@ -436,7 +436,7 @@ impl Account {
             ("name", check_name(name)),
         ];
         if let Some((field, problem)) = checks.iter().find(|(_, p)| !p.is_empty()) {
-            return Err(KontoError::invalid_field(field, problem));
+            return Err(AccountError::invalid_field(field, problem));
         }
         let terms = self.client.terms().unwrap_or_default(); // the terms currently in force on the server
         let mut version = terms.version;
@@ -481,7 +481,7 @@ impl Account {
     /// Deleting needs the password, so a token alone (e.g. a stolen one) cannot delete the account.
     pub fn delete_account(&mut self, password: &str) -> Result<()> {
         if password.is_empty() {
-            return Err(KontoError::invalid_field(
+            return Err(AccountError::invalid_field(
                 "password",
                 "Wpisz hasło, żeby usunąć konto.",
             ));
@@ -496,7 +496,7 @@ impl Account {
     pub fn change_password(&mut self, old: &str, new: &str) -> Result<()> {
         let problem = check_password(new);
         if !problem.is_empty() {
-            return Err(KontoError::invalid_field("password", &problem));
+            return Err(AccountError::invalid_field("password", &problem));
         }
         let result = self.client.change_password(old, new);
         let auth = self.handle(result)?;
@@ -560,7 +560,7 @@ impl Account {
     pub fn set_description(&mut self, text: &str) -> Result<()> {
         let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
         if text.chars().count() > DESCRIPTION_MAX {
-            return Err(KontoError::invalid_field(
+            return Err(AccountError::invalid_field(
                 "description",
                 &t(
                     "account.error.about-length",
@@ -653,7 +653,7 @@ impl Account {
 
     pub fn set_games_visibility(&mut self, value: &str) -> Result<()> {
         if !GAMES_VISIBILITY.contains(&value) {
-            return Err(KontoError::invalid(&t("common.unknown-error", &[])));
+            return Err(AccountError::invalid(&t("common.unknown-error", &[])));
         }
         let patch = ProfilePatch {
             games_visibility: Some(value.to_string()),
@@ -667,7 +667,7 @@ impl Account {
 
     pub fn set_profile_visibility(&mut self, value: &str) -> Result<()> {
         if !PROFILE_VISIBILITY.contains(&value) {
-            return Err(KontoError::invalid(&t("common.unknown-error", &[])));
+            return Err(AccountError::invalid(&t("common.unknown-error", &[])));
         }
         let patch = ProfilePatch {
             visibility: Some(value.to_string()),
@@ -683,7 +683,7 @@ impl Account {
     pub fn rename(&mut self, name: &str) -> Result<()> {
         let problem = check_name(name);
         if !problem.is_empty() {
-            return Err(KontoError::invalid_field("name", &problem));
+            return Err(AccountError::invalid_field("name", &problem));
         }
         let patch = ProfilePatch {
             name: Some(name.to_string()),
@@ -703,7 +703,7 @@ impl Account {
     /// visibility and a newer `zmieniono_utc_s` = `now` (the server only overwrites with a newer version).
     pub fn set_visibility(&mut self, history: &History, visibility: &str, now: f64) -> Result<()> {
         if !VISIBILITY.contains(&visibility) {
-            return Err(KontoError::invalid(&t("common.unknown-error", &[])));
+            return Err(AccountError::invalid(&t("common.unknown-error", &[])));
         }
         self.state.visibility = visibility.to_string();
         self.save()?;
@@ -722,7 +722,7 @@ impl Account {
     /// Status for friends ([`LIVE_STATUS`]); "niewidoczny" clears the state on the server.
     pub fn set_live_status(&mut self, value: &str) -> Result<()> {
         if !LIVE_STATUS.contains(&value) {
-            return Err(KontoError::invalid(&t("common.unknown-error", &[])));
+            return Err(AccountError::invalid(&t("common.unknown-error", &[])));
         }
         self.state.set_live_status(value);
         self.save()?;
@@ -769,7 +769,7 @@ impl Account {
         let formatter = serde_json::ser::PrettyFormatter::with_indent(b" ");
         let mut ser = serde_json::Serializer::with_formatter(&mut out, formatter);
         data.serialize(&mut ser)
-            .map_err(|_| KontoError::server(&t("account.error.format", &[]), 0))?;
+            .map_err(|_| AccountError::server(&t("account.error.format", &[]), 0))?;
         std::fs::write(&target, out)?;
         Ok(target)
     }

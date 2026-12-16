@@ -101,10 +101,10 @@ pub async fn window_show_main(core: State<'_, Core>) -> CmdResult<()> {
 pub async fn open_folder(core: State<'_, Core>, kind: String) -> CmdResult<()> {
     let data = lock(&core.0.app).paths.data.clone();
     let path = match kind.as_str() {
-        "dane" => data.join("dane"),
-        "logi" => data.join("logs"),
-        "zgloszenia" => data.join("dane").join("zgloszenia"),
-        "nagrania" => data.join("nagrania"),
+        "data" => data.join("dane"),
+        "logs" => data.join("logs"),
+        "reports" => data.join("dane").join("zgloszenia"),
+        "recordings" => data.join("nagrania"),
         _ => return Err(CmdError::unexpected("Nieznany folder.")),
     };
     crate::window::open_folder(&path);
@@ -119,13 +119,13 @@ pub async fn open_link(core: State<'_, Core>, kind: String) -> CmdResult<()> {
         .unwrap_or(walklevel_core::config::DEFAULT_TERMS_URL)
         .to_string();
     let url = match kind.as_str() {
-        "strona" => "https://damnit.com.pl".to_string(),
-        "prywatnosc" => {
+        "website" => "https://damnit.com.pl".to_string(),
+        "privacy" => {
             "https://github.com/damnit-damian/WalkLevel-by-damnit.com.pl/blob/main/PRIVACY.pl.md"
                 .to_string()
         }
-        "kod" => "https://github.com/damnit-damian/WalkLevel-by-damnit.com.pl".to_string(),
-        "regulamin" => terms,
+        "source" => "https://github.com/damnit-damian/WalkLevel-by-damnit.com.pl".to_string(),
+        "terms" => terms,
         _ => return Err(CmdError::unexpected("Nieznany adres.")),
     };
     crate::window::shell_open(&url);

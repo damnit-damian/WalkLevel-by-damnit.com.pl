@@ -5,8 +5,8 @@
 //!   a test server on this computer); a redirect to another host aborts the request,
 //! - the token only in the Authorization header, never in the address; the password is never stored,
 //! - request and response bodies never reach the logs (only method, path, code and time),
-//! - 401 = the session expired -> [`KontoErrorKind::LoggedOut`] (token cleared, no retry),
-//! - 426 = the server needs a newer app -> [`KontoErrorKind::UpdateRequired`],
+//! - 401 = the session expired -> [`AccountErrorKind::LoggedOut`] (token cleared, no retry),
+//! - 426 = the server needs a newer app -> [`AccountErrorKind::UpdateRequired`],
 //! - the X-Bieznia-Wersja header in every request.
 //!
 //! The network is BLOCKING (`reqwest::blocking`, like updates and problem reports): client
@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use super::{KontoError, KontoErrorKind};
+use super::{AccountError, AccountErrorKind};
 use crate::compat::{quote, truthy};
 use crate::texts::t;
 
@@ -154,9 +154,9 @@ impl Transport for ReqwestTransport {
 
 /// Server address: https (http only to 127.0.0.1/localhost). Returns the address without spaces
 /// and trailing slashes.
-pub fn check_base_url(url: &str) -> Result<String, KontoError> {
+pub fn check_base_url(url: &str) -> Result<String, AccountError> {
     let url = url.trim().trim_end_matches('/');
-    let https_only = || KontoError::invalid(&t("account.error.address-https", &[]));
+    let https_only = || AccountError::invalid(&t("account.error.address-https", &[]));
     let parsed = reqwest::Url::parse(url).map_err(|_| https_only())?;
     let host = parsed.host_str().unwrap_or("");
     let local = matches!(host, "127.0.0.1" | "localhost");
@@ -169,7 +169,7 @@ pub fn check_base_url(url: &str) -> Result<String, KontoError> {
         || parsed.query().is_some()
         || parsed.fragment().is_some()
     {
-        return Err(KontoError::invalid(&t("account.error.address", &[])));
+        return Err(AccountError::invalid(&t("account.error.address", &[])));
     }
     Ok(url.to_string())
 }
@@ -680,7 +680,7 @@ impl Client {
         base_url: &str,
         token: &str,
         transport: Arc<dyn Transport>,
-    ) -> Result<Self, KontoError> {
+    ) -> Result<Self, AccountError> {
         let base = check_base_url(base_url)?;
         let host = host_of(&base).unwrap_or_default();
         Ok(Self {
@@ -722,9 +722,9 @@ impl Client {
         body: Option<&Value>,
         query: &[(&str, &str)],
         auth: bool,
-    ) -> Result<Value, KontoError> {
+    ) -> Result<Value, AccountError> {
         let mut url = reqwest::Url::parse(&format!("{}{path}", self.base))
-            .map_err(|_| KontoError::invalid(&t("account.error.address", &[])))?;
+            .map_err(|_| AccountError::invalid(&t("account.error.address", &[])))?;
         if !query.is_empty() {
             url.query_pairs_mut().extend_pairs(query.iter().copied());
         }
@@ -739,14 +739,14 @@ impl Client {
         let data = match body {
             Some(b) => {
                 headers.push(("Content-Type".into(), "application/json".into()));
-                Some(serde_json::to_vec(b).map_err(|_| KontoError::server(&bad_format(), 0))?)
+                Some(serde_json::to_vec(b).map_err(|_| AccountError::server(&bad_format(), 0))?)
             }
             None => None,
         };
         if auth {
             if self.token.is_empty() {
-                return Err(KontoError::new(
-                    KontoErrorKind::LoggedOut,
+                return Err(AccountError::new(
+                    AccountErrorKind::LoggedOut,
                     &t("account.error.signed-out", &[]),
                     401,
                 ));
@@ -771,7 +771,7 @@ impl Client {
                     &outcome,
                     began.elapsed(),
                 ));
-                return Err(KontoError::new(KontoErrorKind::Offline, &offline(), 0));
+                return Err(AccountError::new(AccountErrorKind::Offline, &offline(), 0));
             }
         };
         let status = reply.status;
@@ -783,7 +783,7 @@ impl Client {
                 &format!("{status} (przekierowanie)"),
                 began.elapsed(),
             ));
-            return Err(KontoError::server(&redirected(), status));
+            return Err(AccountError::server(&redirected(), status));
         }
         if !(200..300).contains(&status) {
             let raw = &reply.body[..reply.body.len().min(64 * 1024)];
@@ -803,26 +803,26 @@ impl Client {
             let message = friendly(status, &payload, path);
             if status == 401 {
                 self.token.clear();
-                return Err(KontoError::new(
-                    KontoErrorKind::LoggedOut,
+                return Err(AccountError::new(
+                    AccountErrorKind::LoggedOut,
                     &t("account.error.session-expired", &[]),
                     401,
                 ));
             }
             if status == 426 {
-                return Err(KontoError::new(
-                    KontoErrorKind::UpdateRequired,
+                return Err(AccountError::new(
+                    AccountErrorKind::UpdateRequired,
                     &message,
                     426,
                 ));
             }
-            let mut error = KontoError::server(&message, status);
+            let mut error = AccountError::server(&message, status);
             error.fields = fields;
             return Err(error);
         }
         write_lines(http_log().succeeded(Instant::now(), method, path, status, began.elapsed()));
         if reply.body.len() > MAX_RESPONSE {
-            return Err(KontoError::server(
+            return Err(AccountError::server(
                 &t("account.error.response-too-large", &[]),
                 status,
             ));
@@ -830,24 +830,24 @@ impl Client {
         if reply.body.is_empty() {
             return Ok(Value::Null);
         }
-        serde_json::from_slice(&reply.body).map_err(|_| KontoError::server(&bad_format(), status))
+        serde_json::from_slice(&reply.body).map_err(|_| AccountError::server(&bad_format(), status))
     }
 
-    fn get(&mut self, path: &str, query: &[(&str, &str)]) -> Result<Value, KontoError> {
+    fn get(&mut self, path: &str, query: &[(&str, &str)]) -> Result<Value, AccountError> {
         self.call("GET", path, None, query, true)
     }
 
-    fn post(&mut self, path: &str, body: Option<&Value>) -> Result<Value, KontoError> {
+    fn post(&mut self, path: &str, body: Option<&Value>) -> Result<Value, AccountError> {
         self.call("POST", path, body, &[], true)
     }
 
-    fn take_auth(&mut self, payload: &Value) -> Result<Auth, KontoError> {
+    fn take_auth(&mut self, payload: &Value) -> Result<Auth, AccountError> {
         let token = match payload.get("token") {
             Some(t) if truthy(t) => match t {
                 Value::String(s) => s.clone(),
                 other => other.to_string(),
             },
-            _ => return Err(KontoError::server(&bad_format(), 0)),
+            _ => return Err(AccountError::server(&bad_format(), 0)),
         };
         self.token.clone_from(&token);
         let record = payload.get("record").cloned().unwrap_or(Value::Null);
@@ -868,7 +868,7 @@ impl Client {
         password: &str,
         name: &str,
         terms: &str,
-    ) -> Result<Auth, KontoError> {
+    ) -> Result<Auth, AccountError> {
         let body = json!({
             "kod": code.trim(),
             "email": email,
@@ -881,7 +881,7 @@ impl Client {
         self.take_auth(&payload)
     }
 
-    pub fn login(&mut self, email: &str, password: &str) -> Result<Auth, KontoError> {
+    pub fn login(&mut self, email: &str, password: &str) -> Result<Auth, AccountError> {
         let body = json!({"identity": email, "password": password});
         let payload = self.call(
             "POST",
@@ -893,27 +893,27 @@ impl Client {
         self.take_auth(&payload)
     }
 
-    pub fn refresh(&mut self) -> Result<Auth, KontoError> {
+    pub fn refresh(&mut self) -> Result<Auth, AccountError> {
         let payload = self.post("/api/collections/users/auth-refresh", None)?;
         self.take_auth(&payload)
     }
 
     /// A new password invalidates all of the account's tokens, so the new one from the response is kept.
-    pub fn change_password(&mut self, old: &str, new: &str) -> Result<Auth, KontoError> {
+    pub fn change_password(&mut self, old: &str, new: &str) -> Result<Auth, AccountError> {
         let body = json!({"oldPassword": old, "password": new, "passwordConfirm": new});
         let payload = self.post("/api/bieznia/haslo", Some(&body))?;
         self.take_auth(&payload)
     }
 
     /// The server checks the password, so a token alone (e.g. a stolen one) cannot delete the account.
-    pub fn delete_account(&mut self, password: &str) -> Result<(), KontoError> {
+    pub fn delete_account(&mut self, password: &str) -> Result<(), AccountError> {
         let body = json!({"password": password});
         self.call("DELETE", "/api/bieznia/konto", Some(&body), &[], true)?;
         self.token.clear();
         Ok(())
     }
 
-    pub fn my_profile(&mut self) -> Result<Value, KontoError> {
+    pub fn my_profile(&mut self) -> Result<Value, AccountError> {
         Ok(object_or_empty(self.get("/api/bieznia/profil", &[])?))
     }
 
@@ -938,7 +938,7 @@ impl Client {
     }
 
     /// Confirmation link to the account address -> "wyslano" or "potwierdzony" (it already was).
-    pub fn send_verification(&mut self) -> Result<String, KontoError> {
+    pub fn send_verification(&mut self) -> Result<String, AccountError> {
         let result = self.post("/api/bieznia/wyslij-potwierdzenie", None)?;
         Ok(match result.get("stan") {
             Some(Value::String(s)) => s.clone(),
@@ -949,7 +949,7 @@ impl Client {
 
     /// Link for a new password. The server always answers the same way, so it does not reveal whether
     /// an account with this address exists.
-    pub fn remind_password(&mut self, email: &str) -> Result<(), KontoError> {
+    pub fn remind_password(&mut self, email: &str) -> Result<(), AccountError> {
         let body = json!({"email": email.trim()});
         self.call(
             "POST",
@@ -969,7 +969,7 @@ impl Client {
     pub fn upload_sessions<T: Serialize>(
         &mut self,
         sessions: &[T],
-    ) -> Result<UploadReply, KontoError> {
+    ) -> Result<UploadReply, AccountError> {
         let mut reply = UploadReply::default();
         for chunk in sessions.chunks(BATCH) {
             let body = json!({ "sesje": chunk });
@@ -989,12 +989,12 @@ impl Client {
     }
 
     /// Achievement statistics: the percentage of accounts that have each one (`GET osiagniecia/statystyki`).
-    pub fn achievement_stats(&mut self) -> Result<Value, KontoError> {
+    pub fn achievement_stats(&mut self) -> Result<Value, AccountError> {
         self.get("/api/bieznia/osiagniecia/statystyki", &[])
     }
 
     /// Session removed from the account (404 = the server did not have it, which is fine too).
-    pub fn delete_session(&mut self, uuid: &str) -> Result<(), KontoError> {
+    pub fn delete_session(&mut self, uuid: &str) -> Result<(), AccountError> {
         let path = format!("/api/bieznia/sesje/{}", quote(uuid));
         match self.call("DELETE", &path, None, &[], true) {
             Err(e) if e.status == 404 => Ok(()),
@@ -1004,7 +1004,7 @@ impl Client {
 
     /// A page of changes from the cursor (an empty cursor = from the start), docs/sync.md. A 400/404/410 error
     /// comes back with the code in `status`; the sync decides.
-    pub fn changes(&mut self, cursor: &str, limit: u32) -> Result<ChangesPage, KontoError> {
+    pub fn changes(&mut self, cursor: &str, limit: u32) -> Result<ChangesPage, AccountError> {
         let limit = limit.clamp(1, 500).to_string();
         let mut query = vec![("limit", limit.as_str())];
         if !cursor.is_empty() {
@@ -1012,7 +1012,7 @@ impl Client {
         }
         let result = self.get("/api/bieznia/sesje", &query)?;
         if !result.is_object() {
-            return Err(KontoError::server(&bad_format(), 200));
+            return Err(AccountError::server(&bad_format(), 200));
         }
         let list = |key: &str| -> Vec<Value> {
             result
@@ -1039,12 +1039,12 @@ impl Client {
     }
 
     /// Live state for friends (the body from [`live_body`]).
-    pub fn put_live(&mut self, body: &Value) -> Result<(), KontoError> {
+    pub fn put_live(&mut self, body: &Value) -> Result<(), AccountError> {
         self.call("PUT", "/api/bieznia/stan", Some(body), &[], true)?;
         Ok(())
     }
 
-    pub fn clear_live(&mut self) -> Result<(), KontoError> {
+    pub fn clear_live(&mut self) -> Result<(), AccountError> {
         self.call("DELETE", "/api/bieznia/stan", None, &[], true)?;
         Ok(())
     }
@@ -1052,14 +1052,14 @@ impl Client {
     // --- friends, ranking, people ---------------------------------------------------------------
 
     /// Friend invitation by pseudonym -> {stan: oczekuje|przyjeta, osoba}.
-    pub fn invite_by_name(&mut self, name: &str) -> Result<Value, KontoError> {
+    pub fn invite_by_name(&mut self, name: &str) -> Result<Value, AccountError> {
         let body = json!({"name": name.trim()});
         Ok(object_or_empty(
             self.post("/api/bieznia/zaproszenie", Some(&body))?,
         ))
     }
 
-    pub fn invite_user(&mut self, user_id: &str) -> Result<Value, KontoError> {
+    pub fn invite_user(&mut self, user_id: &str) -> Result<Value, AccountError> {
         let body = json!({"do": user_id});
         Ok(object_or_empty(
             self.post("/api/bieznia/zaproszenie", Some(&body))?,
@@ -1071,36 +1071,36 @@ impl Client {
         &mut self,
         invitation_id: &str,
         accept: bool,
-    ) -> Result<(), KontoError> {
+    ) -> Result<(), AccountError> {
         let action = if accept { "przyjmij" } else { "odrzuc" };
         let path = format!("/api/bieznia/zaproszenie/{}/{action}", quote(invitation_id));
         self.post(&path, None)?;
         Ok(())
     }
 
-    pub fn withdraw_invitation(&mut self, invitation_id: &str) -> Result<(), KontoError> {
+    pub fn withdraw_invitation(&mut self, invitation_id: &str) -> Result<(), AccountError> {
         let path = format!("/api/bieznia/zaproszenie/{}/wycofaj", quote(invitation_id));
         self.post(&path, None)?;
         Ok(())
     }
 
     /// {"przychodzace": [{id, osoba: {id, name}, utworzono_utc_s}], "wyslane": [...]}.
-    pub fn invitations(&mut self) -> Result<Value, KontoError> {
+    pub fn invitations(&mut self) -> Result<Value, AccountError> {
         Ok(object_or_empty(self.get("/api/bieznia/zaproszenia", &[])?))
     }
 
-    pub fn friends(&mut self) -> Result<Value, KontoError> {
+    pub fn friends(&mut self) -> Result<Value, AccountError> {
         Ok(list_or_empty(self.get("/api/bieznia/znajomi", &[])?))
     }
 
-    pub fn remove_friend(&mut self, friend_id: &str) -> Result<(), KontoError> {
+    pub fn remove_friend(&mut self, friend_id: &str) -> Result<(), AccountError> {
         let path = format!("/api/bieznia/znajomi/{}", quote(friend_id));
         self.call("DELETE", &path, None, &[], true)?;
         Ok(())
     }
 
     /// Ranking places (a list) in a range from [`RANKING_SCOPES`].
-    pub fn ranking(&mut self, scope: &str) -> Result<Value, KontoError> {
+    pub fn ranking(&mut self, scope: &str) -> Result<Value, AccountError> {
         check_scope(scope)?;
         let result = self.get("/api/bieznia/ranking", &[("zakres", scope)])?;
         if result.is_array() {
@@ -1112,7 +1112,7 @@ impl Client {
     }
 
     /// Account statistics in a range (steps, distance, time, games).
-    pub fn stats(&mut self, scope: &str) -> Result<Value, KontoError> {
+    pub fn stats(&mut self, scope: &str) -> Result<Value, AccountError> {
         check_scope(scope)?;
         Ok(object_or_empty(
             self.get("/api/bieznia/statystyki", &[("zakres", scope)])?,
@@ -1120,7 +1120,7 @@ impl Client {
     }
 
     /// People with an account (public profiles only): {"strona", "nastepna", "osoby"}.
-    pub fn people(&mut self, search: &str, page: u32) -> Result<Value, KontoError> {
+    pub fn people(&mut self, search: &str, page: u32) -> Result<Value, AccountError> {
         let page_text = page.max(1).to_string();
         let search: String = search.trim().chars().take(24).collect();
         let mut query = vec![("strona", page_text.as_str())];
@@ -1136,12 +1136,12 @@ impl Client {
     }
 
     /// Another person's profile (or your own, as others see it).
-    pub fn profile(&mut self, user_id: &str) -> Result<Value, KontoError> {
+    pub fn profile(&mut self, user_id: &str) -> Result<Value, AccountError> {
         let path = format!("/api/bieznia/profil/{}", quote(user_id));
         Ok(object_or_empty(self.get(&path, &[])?))
     }
 
-    pub fn update_profile(&mut self, patch: &ProfilePatch) -> Result<User, KontoError> {
+    pub fn update_profile(&mut self, patch: &ProfilePatch) -> Result<User, AccountError> {
         let mut body = Map::new();
         let mut put = |key: &str, value: &Option<String>| {
             if let Some(v) = value {
@@ -1164,23 +1164,23 @@ impl Client {
     }
 
     /// Code for a new person ("Zaproś do WalkLevel"): single use, 14 days.
-    pub fn registration_code(&mut self) -> Result<Value, KontoError> {
+    pub fn registration_code(&mut self) -> Result<Value, AccountError> {
         Ok(object_or_empty(
             self.post("/api/bieznia/kod-rejestracji", None)?,
         ))
     }
 
     /// All account data from the server ("Pobierz moje dane" export).
-    pub fn my_data(&mut self) -> Result<Value, KontoError> {
+    pub fn my_data(&mut self) -> Result<Value, AccountError> {
         self.get("/api/bieznia/moje-dane", &[])
     }
 }
 
-fn check_scope(scope: &str) -> Result<(), KontoError> {
+fn check_scope(scope: &str) -> Result<(), AccountError> {
     if RANKING_SCOPES.contains(&scope) {
         Ok(())
     } else {
-        Err(KontoError::invalid(&t("common.unknown-error", &[])))
+        Err(AccountError::invalid(&t("common.unknown-error", &[])))
     }
 }
 

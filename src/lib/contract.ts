@@ -37,8 +37,8 @@ export type AchievementKind =
   | 'gry_km' | 'gra_km' | 'start_miedzy' | 'znajomi' | 'polecenia';
 export type GaugeMode = 'idle' | 'walk' | 'run' | 'offline';
 export type Tone = 'accent' | 'run' | 'danger' | 'muted'; // status dot color (t.accent / t.run / t.danger / t.text_2)
-export type FolderKind = 'dane' | 'logi' | 'zgloszenia' | 'nagrania';
-export type LinkKind = 'strona' | 'prywatnosc' | 'kod' | 'regulamin';
+export type FolderKind = 'data' | 'logs' | 'reports' | 'recordings';
+export type LinkKind = 'website' | 'privacy' | 'source' | 'terms';
 export type HistoryScope = 'me' | 'all';
 export type HistoryRange = 'day' | 'week' | 'month' | 'all';
 export type ExportRange = 'all' | 'year' | 'month';
@@ -74,7 +74,7 @@ export type PadStep = [at: number, kmh: number];
 export interface IconRef {
   color: ColorName;
   glyph: string | null;   // a single character, e.g. ''; draw it with 'Segoe Fluent Icons', 'Segoe MDL2 Assets'
-  url: string | null;     // http://ikona.localhost/<file>?v=<mtime> (core protocol, chapter 7.4)
+  url: string | null;     // http://icon.localhost/<file>?v=<mtime> (core protocol, chapter 7.4)
 }
 
 export interface Totals {
@@ -699,8 +699,8 @@ export interface ModelItem {
   caps: Capabilities;
   generic: boolean;            // brand profile (short name prefixes)
   mine: boolean;               // matches the remembered treadmill
-  source: 'wbudowany' | 'dodatkowy';
-  removable: boolean;          // source !== 'wbudowany'
+  source: 'builtin' | 'extra';
+  removable: boolean;          // source !== 'builtin'
 }
 export interface ModelsView { items: ModelItem[]; busy: boolean; status: string }
 export interface BubbleView {   // the "bubble" window

@@ -946,7 +946,7 @@ impl App {
                     .ok()
                     .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                     .map_or(0, |d| d.as_secs());
-                format!("http://ikona.localhost/{file}?v={mtime}")
+                format!("http://icon.localhost/{file}?v={mtime}")
             });
         IconRef {
             color: profile.color.clone(),

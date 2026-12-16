@@ -61,9 +61,9 @@ impl CmdError {
     }
 }
 
-impl From<walklevel_core::account::KontoError> for CmdError {
-    fn from(e: walklevel_core::account::KontoError) -> Self {
-        use walklevel_core::account::KontoErrorKind as K;
+impl From<walklevel_core::account::AccountError> for CmdError {
+    fn from(e: walklevel_core::account::AccountError) -> Self {
+        use walklevel_core::account::AccountErrorKind as K;
         let code = match e.kind {
             K::Invalid => ErrorCode::Invalid,
             K::Offline => ErrorCode::Offline,

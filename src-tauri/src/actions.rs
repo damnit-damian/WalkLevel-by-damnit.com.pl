@@ -424,9 +424,9 @@ impl App {
                 generic: p.match_prefixes.iter().all(|m| m.chars().count() <= 4),
                 mine: !name.is_empty() && mine.as_deref() == Some(p.id.as_str()),
                 source: if p.source == treadmill::profiles::SOURCE_BUILTIN {
-                    "wbudowany".into()
+                    "builtin".into()
                 } else {
-                    "dodatkowy".into()
+                    "extra".into()
                 },
                 removable: p.source != treadmill::profiles::SOURCE_BUILTIN,
             })

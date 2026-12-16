@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard, Once};
 
 use serde_json::{Value, json};
 use walklevel_core::account::{
-    self, Account, Accounts, DELETED_ELSEWHERE, HttpReply, HttpRequest, KontoErrorKind,
+    self, Account, Accounts, DELETED_ELSEWHERE, HttpReply, HttpRequest, AccountErrorKind,
     MemoryStore, SyncTarget, TokenStore, Transport, TransportError,
 };
 use walklevel_core::history::{self, History, Session};
@@ -656,7 +656,7 @@ fn bad_input_never_reaches_the_server() {
     let e = account
         .register("KOD-START", "ola@example.pl", PASSWORD, "x", "p1")
         .expect_err("bad pseudonym");
-    assert!(e.message.contains("Pseudonim") && e.kind == KontoErrorKind::Invalid);
+    assert!(e.message.contains("Pseudonim") && e.kind == AccountErrorKind::Invalid);
     assert!(e.fields.contains_key("name"));
     let e = account
         .register("", "ola@example.pl", PASSWORD, "Ola_77", "p1")
@@ -768,7 +768,7 @@ fn no_connection_gives_friendly_message() {
     let e = client
         .login("a@b.pl", &"x".repeat(12))
         .expect_err("offline");
-    assert!(e.message.contains("internet") && e.kind == KontoErrorKind::Offline);
+    assert!(e.message.contains("internet") && e.kind == AccountErrorKind::Offline);
 }
 
 struct Capture(Mutex<Vec<String>>);
@@ -1242,7 +1242,7 @@ fn walking_offline_uploads_everything_when_internet_returns() {
     save(&h, session("a", "p1"));
     let b = save(&h, session("b", "p1"));
     let e = account.upload(&h, None, now()).expect_err("offline");
-    assert_eq!(e.kind, KontoErrorKind::Offline);
+    assert_eq!(e.kind, AccountErrorKind::Offline);
     assert!(account.state.logged_in()); // no network does not log out
     assert_eq!(h.unsent("p1", now()).expect("queue").len(), 2);
     let mut walking = b.clone(); // the session went on, still without network
@@ -2078,7 +2078,7 @@ fn interrupted_recovery_after_expired_cursor_is_finished_next_time() {
         .get(&person)
         .sync(&b.history, &target, later)
         .expect_err("no network");
-    assert_eq!(e.kind, KontoErrorKind::Offline);
+    assert_eq!(e.kind, AccountErrorKind::Offline);
     // nothing removed, the old cursor stayed: the next sync gets 410 again
     assert_eq!(b.steps_of("r3"), Some(103));
     assert_eq!(b.account().state.sync_cursor, stale);
