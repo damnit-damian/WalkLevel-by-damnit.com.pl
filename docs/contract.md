@@ -37,11 +37,11 @@ Spis treści:
    profilu zmienia jeden napis, nie ekran Ustawień.
 3. **Pełny stan na starcie, potem przyrosty.** UI najpierw zapisuje się na zdarzenia, potem
    wywołuje `app_snapshot`, a zdarzenia z `rev` ≤ `snapshot.rev` odrzuca (patrz 3.2).
-4. **Telemetria osobno.** Prędkość, kroki, podpis wskaźnika itd. idą zdarzeniem `wl:telemetria`
+4. **Telemetria osobno.** Prędkość, kroki, podpis wskaźnika itd. idą zdarzeniem `wl:telemetry`
    10-20 razy na sekundę i nigdy nie przechodzą przez wycinki stanu (żeby wycinki zmieniały
    się rzadko i nie powodowały pracy w całym UI).
 5. **Nawigacja w jednym oknie, bez przeładowań.** Jedna strona (SPA), ekrany przełączane przez
-   `stan.ui.route` (lokalnie w UI). Rdzeń może tylko *poprosić* o przejście (`wl:nawigacja`),
+   `stan.ui.route` (lokalnie w UI). Rdzeń może tylko *poprosić* o przejście (`wl:navigation`),
    np. po wynikach skanowania - UI decyduje (np. nie przerywa konfiguratora).
 6. **Komenda = jedna akcja użytkownika.** Komendy nie zwracają „nowego ekranu”, tylko wynik
    akcji (albo nic). Skutki widać przez zdarzenia stanu. Wynik zwracany jest dla wygody
@@ -77,7 +77,7 @@ Spis treści:
 │                                                                              │
 │  src-tauri: komendy (#[tauri::command]) → metody Core; UiSink → emit         │
 │                                                                              │
-│  okna WebView2:  "main" (index.html)  "popup" (popup.html)  "przycisk" (bubble.html)
+│  okna WebView2:  "main" (index.html)  "popup" (popup.html)  "bubble" (bubble.html)
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -97,16 +97,16 @@ Spis treści:
 
 | Zdarzenie | Do okien | Treść | Kiedy |
 |---|---|---|---|
-| `wl:stan` | wszystkie | `SliceEvent` (`{rev, slice, value}`) | zmiana wycinka, najwyżej raz na klatkę na wycinek |
-| `wl:telemetria` | `main`, `przycisk` | `Telemetry` | co klatkę (20 Hz), gdy okno główne widoczne; 4 Hz, gdy ukryte/zminimalizowane (przycisk i tak pokazuje prędkość) |
-| `wl:komunikat` | `main` | `Toast` | toast na dole okna (4 s, klik chowa) - odpowiednik `App.toast()` |
+| `wl:state` | wszystkie | `SliceEvent` (`{rev, slice, value}`) | zmiana wycinka, najwyżej raz na klatkę na wycinek |
+| `wl:telemetry` | `main`, `bubble` | `Telemetry` | co klatkę (20 Hz), gdy okno główne widoczne; 4 Hz, gdy ukryte/zminimalizowane (przycisk i tak pokazuje prędkość) |
+| `wl:toast` | `main` | `Toast` | toast na dole okna (4 s, klik chowa) - odpowiednik `App.toast()` |
 | `wl:log` | `main` | `string` (linia `HH:MM:SS  treść`) | każda linia logu INFO+ (Dziennik), UI trzyma ostatnie 500 |
-| `wl:nawigacja` | `main` | `NavRequest` | rdzeń prosi o ekran (lista bieżni po skanowaniu, konfigurator przy pierwszym starcie, konto online po zalogowaniu) |
-| `wl:popupy` | `popup` | `PopupsView` | lista widocznych popupów osiągnięć/awansów |
+| `wl:navigation` | `main` | `NavRequest` | rdzeń prosi o ekran (lista bieżni po skanowaniu, konfigurator przy pierwszym starcie, konto online po zalogowaniu) |
+| `wl:popups` | `popup` | `PopupsView` | lista widocznych popupów osiągnięć/awansów |
 
-Okna `popup` i `przycisk` subskrybują tylko to, czego potrzebują (`wl:popupy`; `wl:telemetria`
-+ `wl:stan` z wycinkiem `bubble`). Rdzeń wysyła `wl:popupy` przez `emit_to("popup", …)`,
-a `wl:telemetria` przez `emit_to` do `main` i `przycisk`.
+Okna `popup` i `bubble` subskrybują tylko to, czego potrzebują (`wl:popups`; `wl:telemetry`
++ `wl:state` z wycinkiem `bubble`). Rdzeń wysyła `wl:popups` przez `emit_to("popup", …)`,
+a `wl:telemetry` przez `emit_to` do `main` i `bubble`.
 
 ### 3.2 Pełny stan i kolejność
 
@@ -116,7 +116,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 const pending: SliceEvent[] = [];
 let ready = false;
-await listen<SliceEvent>('wl:stan', (e) => (ready ? apply(e.payload) : pending.push(e.payload)));
+await listen<SliceEvent>('wl:state', (e) => (ready ? apply(e.payload) : pending.push(e.payload)));
 const snap = await invoke<AppSnapshot>('app_snapshot');
 Object.assign(stan, snap);            // wszystkie wycinki naraz
 lastRev = snap.rev;
@@ -137,7 +137,7 @@ await invoke('ui_ready', { window: 'main' }); // rdzeń pokazuje okno (bez biał
 | Co | 0.5.2 | 0.6.0 |
 |---|---|---|
 | pętla | 50 ms | 50 ms |
-| wskaźnik prędkości, przycisk | co klatkę | `wl:telemetria` co klatkę |
+| wskaźnik prędkości, przycisk | co klatkę | `wl:telemetry` co klatkę |
 | kafelki kroki/kadencja/dystans/czas | co 5. klatkę | te same pola w telemetrii; UI może je pokazywać rzadziej |
 | zapis sesji | co 60 s (`SAVE_EVERY_S`) | bez zmian |
 | poziomy i osiągnięcia | co 40 klatek (~2 s), gdy zmieni się `history.version()` | bez zmian |
@@ -272,7 +272,7 @@ export interface SliceMap {
   update: UpdateView;
   report: ReportView;
   models: ModelsView;
-  bubble: BubbleView;          // dla okna "przycisk"
+  bubble: BubbleView;          // dla okna "bubble"
 }
 export type SliceName = keyof SliceMap;
 export interface SliceEvent<K extends SliceName = SliceName> {
@@ -302,7 +302,7 @@ export interface NavRequest {
   accountMode?: AccountFormMode;
 }
 
-/** Telemetria (wl:telemetria) - wszystko, co zmienia się co klatkę. */
+/** Telemetria (wl:telemetry) - wszystko, co zmienia się co klatkę. */
 export interface Telemetry {
   tMs: number;                 // monotoniczny czas rdzenia w ms
   speedKmh: number;            // wygładzona prędkość taśmy (Control.speed)
@@ -810,7 +810,7 @@ export interface ModelItem {
   removable: boolean;          // source !== 'wbudowany'
 }
 export interface ModelsView { items: ModelItem[]; busy: boolean; status: string }
-export interface BubbleView {   // okno "przycisk"
+export interface BubbleView {   // okno "bubble"
   visible: boolean;
   enabled: boolean;
   theme: ThemeChoice;
@@ -924,12 +924,12 @@ use serde_json::Value;
 
 /// Implementuje src-tauri (AppHandle). Testy rdzenia - wersja zbierająca zdarzenia do Vec.
 pub trait UiSink: Send + Sync + 'static {
-    fn slice(&self, ev: &SliceEvent);                 // "wl:stan" do wszystkich okien
-    fn telemetry(&self, t: &Telemetry);               // "wl:telemetria" do main + przycisk
-    fn toast(&self, t: &Toast);                       // "wl:komunikat"
+    fn slice(&self, ev: &SliceEvent);                 // "wl:state" do wszystkich okien
+    fn telemetry(&self, t: &Telemetry);               // "wl:telemetry" do main + przycisk
+    fn toast(&self, t: &Toast);                       // "wl:toast"
     fn log_line(&self, line: &str);                   // "wl:log"
-    fn navigate(&self, n: &NavRequest);               // "wl:nawigacja"
-    fn popups(&self, p: &PopupsView);                 // "wl:popupy" do okna popup
+    fn navigate(&self, n: &NavRequest);               // "wl:navigation"
+    fn popups(&self, p: &PopupsView);                 // "wl:popups" do okna popup
     fn window(&self, r: &WindowRequest);              // sterowanie oknami (rozdz. 7)
     fn dialog(&self, d: &DialogRequest) -> Option<std::path::PathBuf>; // blokujące okno wyboru pliku (z wątku zadania)
 }
@@ -1309,7 +1309,7 @@ Zasady:
 - Opakowania w `src/lib/api.ts` (jedyne miejsce z `invoke`/`listen`, zasada z docs/architecture.pl.md;
   typy z `src/lib/kontrakt.ts`): `export const personSwitch = (personId: string) =>
   invoke<void>('person_switch', { personId });` - ekrany nie wołają `invoke` bezpośrednio.
-- Komendy, które zmieniają stan, **nie muszą** zwracać nowego stanu - przyjdzie `wl:stan`.
+- Komendy, które zmieniają stan, **nie muszą** zwracać nowego stanu - przyjdzie `wl:state`.
   Zwracają wynik tylko tam, gdzie UI potrzebuje odpowiedzi w miejscu wywołania.
 - Komendy sieciowe są niezależne od pętli: trwają do odpowiedzi serwera (timeout 15 s), a w
   `account.busy` jest ich nazwa. Druga taka sama komenda tej samej osoby w trakcie → `busy`.
@@ -1322,7 +1322,7 @@ Poniżej `T` to typ wyniku; `()` = `void`.
 | Komenda (Rust) | Argumenty | Wynik | Skutek / uwagi |
 |---|---|---|---|
 | `app_snapshot` | - | `AppSnapshot` | pełny stan + `statics` + `logTail` |
-| `ui_ready` | `window: String` (`"main"`/`"popup"`/`"przycisk"`) | `()` | `main`: pokazuje okno główne w zapamiętanym miejscu (`window_geometry`), potem rusza połączenie z bieżnią/skan; przy `firstRun` wysyła `wl:nawigacja {to:'wizard', reason:'firstRun'}` |
+| `ui_ready` | `window: String` (`"main"`/`"popup"`/`"bubble"`) | `()` | `main`: pokazuje okno główne w zapamiętanym miejscu (`window_geometry`), potem rusza połączenie z bieżnią/skan; przy `firstRun` wysyła `wl:navigation {to:'wizard', reason:'firstRun'}` |
 | `app_quit` | - | `()` | zamykanie jak `App.quit()`: chowa okno, puszcza klawisze, **zatrzymuje taśmę** (`stop_belt_now`, do 8 s; gdy stop nie wyszedł, a taśma mogła jechać: okno systemowe `ble.stop_nie_zdazyl`, czeka na OK), zapisuje geometrię, zamyka historię, `WindowRequest::Quit` |
 | `window_show_main` | - | `()` | z przycisku (prawy klik) albo z popupu - `showNormal` + raise + focus |
 | `window_theme` | `dark: bool` | `()` | 0.6.2: tło okna głównego i WebView2 = `--bg` motywu (`WindowRequest::MainBackground`); UI woła przy starcie i każdej zmianie motywu |
@@ -1363,7 +1363,7 @@ Zmiana koloru profilu to `profile_update(id, { color })`; wygląd przelicza UI (
 
 | Komenda | Argumenty | Wynik | Skutek |
 |---|---|---|---|
-| `device_scan` | - | `()` | czyści listę, `device.scanning = true`, skan 6 s; wynik w `device.devices`; jedna bieżnia przy pierwszym starcie bez zapamiętanej → łączy sama; wynik skanu NIGDY sam nie otwiera listy - `wl:nawigacja {to:'devices', reason:'scan'}` wysyła tylko `device_status_action` (przycisk Szukaj bieżni) |
+| `device_scan` | - | `()` | czyści listę, `device.scanning = true`, skan 6 s; wynik w `device.devices`; jedna bieżnia przy pierwszym starcie bez zapamiętanej → łączy sama; wynik skanu NIGDY sam nie otwiera listy - `wl:navigation {to:'devices', reason:'scan'}` wysyła tylko `device_status_action` (przycisk Szukaj bieżni) |
 | `device_connect` | `address: String`, `name: String` | `()` | zapamiętuje bieżnię (wyłącza symulator), łączy, możliwości z profilu modelu od razu |
 | `device_disconnect` | - | `()` | rozłącza (nie zapomina) |
 | `device_forget` | - | `()` | rozłącza i czyści `deviceAddress`/`deviceName` |
@@ -1421,7 +1421,7 @@ rdzeń już wylogował osobę i wysłał toast „Logowanie konta osoby X wygas�
 
 | Komenda | Argumenty | Wynik | Skutek |
 |---|---|---|---|
-| `account_login` | `email: String`, `password: String`, `new_person: bool` | `AccountView` | `new_person`: konto tymczasowe, po sukcesie nowa osoba z pseudonimem i kolejnym kolorem palety. Konto już przypięte do innej osoby → `invalid` „To konto jest już przypięte do osoby X - wybierz ją.” Sukces: toast „Zalogowano jako …”, wysyłka od razu, `wl:nawigacja {to:'online', reason:'signedIn'}` |
+| `account_login` | `email: String`, `password: String`, `new_person: bool` | `AccountView` | `new_person`: konto tymczasowe, po sukcesie nowa osoba z pseudonimem i kolejnym kolorem palety. Konto już przypięte do innej osoby → `invalid` „To konto jest już przypięte do osoby X - wybierz ją.” Sukces: toast „Zalogowano jako …”, wysyłka od razu, `wl:navigation {to:'online', reason:'signedIn'}` |
 | `account_register` | `code`, `email`, `password`, `name: String`, `new_person: bool` | `AccountView` | walidacja (`check_code`, `check_email`, `check_password`, `check_name`) → `invalid` z `fields`; wersja regulaminu z serwera; po sukcesie od razu wysyła link potwierdzający; UI pokazuje tryb `registered` |
 | `account_remind_password` | `email: String` | `()` | zawsze ten sam komunikat w `account.message` („Jeśli konto z tym adresem istnieje…”) |
 | `account_logout` | - | `()` | czyści stan na żywo na serwerze, token z sejfu; toast „Wylogowano.”, nawigacja do Ustawień |
@@ -1448,7 +1448,7 @@ rdzeń już wylogował osobę i wysłał toast „Logowanie konta osoby X wygas�
 | `online_load` | `tab: String` (`friends`/`ranking`/`people`/`me`/`achievements`), `force: bool` | `()` | `friends`: statystyki tygodnia + znajomi + zaproszenia; `ranking`: ranking z bieżącym zakresem; `people`: lista z `peopleQuery`; `achievements`: `GET osiagniecia/statystyki` do `online.achievementStats` (po cichu, najwyżej raz na dobę - ekran Osiągnięcia: „Ma to X% graczy”). Bez `force` dane już w pamięci odświeżane po cichu (bez „Ładuję…”). Wyniki w `online`. UI na otwartej zakładce Znajomi (ekran aktywny, okno widoczne) woła `friends` bez `force` co 10 s - najwyżej jedno zapytanie naraz, błąd cichego odświeżenia zostawia ostatnią listę |
 | `online_ranking_scope` | `scope: String` (`tydzien`/`miesiac`/`razem`/`poziom`) | `()` | zmienia zakres i ładuje |
 | `online_people_search` | `search: String` (≤ 24 zn.), `page: u32` | `()` | `peopleQuery` + ładowanie |
-| `online_person_open` | `user_id: String` | `OnlinePerson` | `online.person` + `wl:nawigacja {to:'onlinePerson', reason:'personOpened'}` |
+| `online_person_open` | `user_id: String` | `OnlinePerson` | `online.person` + `wl:navigation {to:'onlinePerson', reason:'personOpened'}` |
 | `online_invite_name` | `name: String` | `String` (stan: `oczekuje`/`przyjeta`) | toast „X jest teraz Twoim znajomym.” / „Wysłano zaproszenie do X.”; odświeża znajomych |
 | `online_invite_user` | `user_id: String` | `String` | jw. |
 | `online_invitation_answer` | `invitation_id: String`, `accept: bool` | `()` | toast „Gotowe.” |
@@ -1615,7 +1615,7 @@ Argumenty `account_change_password` w JS: `{ oldPassword, newPassword }`.
 ## 7. Okna
 
 Trzy wejścia Vite (`build.rollupOptions.input`): `index.html` (okno główne), `popup.html`,
-`bubble.html`. Okna `popup` i `przycisk` mają własne małe komponenty i nie ładują ekranów.
+`bubble.html`. Okna `popup` i `bubble` mają własne małe komponenty i nie ładują ekranów.
 
 ### 7.1 Okno główne (`main`)
 
@@ -1666,7 +1666,7 @@ Odpowiednik `bieznia/gui/popupy.py`. Jedno okno na stos do 3 popupów.
   z `SND_ASYNC | SND_FILENAME`), nie okno - działa też, gdy okno popupu jest jeszcze ukryte.
 - Popupy włączone/wyłączone: `settings.achievementPopups`; dźwięk: `achievementSound`.
 
-### 7.3 Pływający przycisk (`przycisk`)
+### 7.3 Pływający przycisk (`bubble`)
 
 Odpowiednik `FloatingToggle`.
 
@@ -1682,7 +1682,7 @@ Odpowiednik `FloatingToggle`.
 - Rysowanie (SVG w `przycisk.svelte`): koło; włączone - wypełnienie akcentem (bieg: kolor biegu),
   ikona postaci; gdy taśma jedzie (`live && speedKmh > 0,05`, także przy wyłączonym
   sterowaniu, 0.6.1) - pod ikoną prędkość („2,5”); wyłączone - tło
-  powierzchni, ramka kontrolki. Dane: `wl:telemetria` (`enabled`, `mode`, `speedKmh`, `live`)
+  powierzchni, ramka kontrolki. Dane: `wl:telemetry` (`enabled`, `mode`, `speedKmh`, `live`)
   + wycinek `bubble` (motyw, akcent, widoczność, tryb Trening i poziom).
 - Tryb Trening: obok kółka kolumna 28 px (+ / numer poziomu / −, jedna ramka `--control`), pod
   spodem Stop 24 px (wariant „stop”: ramka i tekst `--danger`). + → `training_level_step(1)`,
@@ -1708,7 +1708,7 @@ starego obrazka z pamięci WebView2. `IconRef.url` zawsze przychodzi gotowy z rd
 
 - `capabilities/main.json` (okno `main`): `core:default`, `core:window:allow-start-dragging`
   nie jest potrzebne; komendy aplikacji - wszystkie.
-- `capabilities/bubble.json` (okno `przycisk`): `core:event:default`,
+- `capabilities/bubble.json` (okno `bubble`): `core:event:default`,
   `core:window:allow-start-dragging`; komendy `bubble_*`, `log_ui_error`.
 - `capabilities/popup.json` (okno `popup`): `core:event:default`; komendy `popup_ready`, `log_ui_error`.
 - Ograniczenie komend do okien: `tauri_build::Attributes::app_manifest(AppManifest::new().commands(&[…]))`

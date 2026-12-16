@@ -756,11 +756,11 @@ export function utworzAtrape(): Silnik {
   function wyslij(...nazwy: K.SliceName[]) {
     for (const slice of nazwy) {
       rev++;
-      emituj('wl:stan', { rev, slice, value: wycinki()[slice] });
+      emituj('wl:state', { rev, slice, value: wycinki()[slice] });
     }
   }
   const toast = (text: string, kind: K.Toast['kind'] = 'info') => {
-    emituj('wl:komunikat', { text, kind });
+    emituj('wl:toast', { text, kind });
     loguj(text);
   };
   const pozniej = (ms: number, f: () => void) => setTimeout(f, ms);
@@ -848,7 +848,7 @@ export function utworzAtrape(): Silnik {
         ? { name: 'DualSense (Bluetooth)', deflection: s.padSteps[Math.max(0, active)][0] / 100, step: Math.max(0, active), statusText: `DualSense: wychylenie ${s.padSteps[Math.max(0, active)][0]}%, stopień ${Math.max(0, active)}.` }
         : null,
     };
-    emituj('wl:telemetria', tel);
+    emituj('wl:telemetry', tel);
     // przycisk na ekranie: Stop pod kółkiem, gdy taśma jedzie (rdzeń: z histerezą 1 s)
     const stop = !bubble.training && live && predkosc > 0.05 && caps.control;
     if (stop !== bubble.stop) {
@@ -869,7 +869,7 @@ export function utworzAtrape(): Silnik {
   const popupy: K.PopupItem[] = [];
   const czekajace: TrescPopupu[] = [];
   let numerPopupu = 0;
-  const wyslijPopupy = () => emituj('wl:popupy', { items: popupy } satisfies K.PopupsView);
+  const wyslijPopupy = () => emituj('wl:popups', { items: popupy } satisfies K.PopupsView);
   function pompujPopupy() {
     while (czekajace.length && popupy.length < 3) {
       const it: K.PopupItem = { ...czekajace.shift()!, id: ++numerPopupu, leaving: false };
@@ -941,7 +941,7 @@ export function utworzAtrape(): Silnik {
   const komendy: Record<string, (a: A) => unknown> = {
     app_snapshot: () => ({ rev, statics: statics(), logTail: logi, ...wycinki() }) satisfies K.AppSnapshot,
     ui_ready: (a) => {
-      if (a.window === 'main' && sc.pierwsze) pozniej(50, () => emituj('wl:nawigacja', { to: 'wizard', reason: 'firstRun' }));
+      if (a.window === 'main' && sc.pierwsze) pozniej(50, () => emituj('wl:navigation', { to: 'wizard', reason: 'firstRun' }));
     },
     app_quit: () => loguj('Zamykanie (atrapa: okno zostaje otwarte)'),
     window_theme: () => {},
@@ -1159,7 +1159,7 @@ export function utworzAtrape(): Silnik {
       const akcja = device.status.action;
       if (akcja === 'scan') {
         // jak rdzeń: listę otwiera tylko przycisk Szukaj bieżni, nie sam wynik skanu
-        emituj('wl:nawigacja', { to: 'devices', reason: 'scan' });
+        emituj('wl:navigation', { to: 'devices', reason: 'scan' });
         return komendy.device_scan({});
       }
       if (akcja === 'disconnect' || akcja === 'cancel') return komendy.device_disconnect({});
@@ -1298,7 +1298,7 @@ export function utworzAtrape(): Silnik {
     },
 
     levels_refresh: () => wyslij('levels'),
-    levels_sample_popup: () => emituj('wl:popupy', { items: [] }),
+    levels_sample_popup: () => emituj('wl:popups', { items: [] }),
 
     account_login: (a) => new Promise((ok, nie) => {
       if (!String(a.email).includes('@')) return nie(blad('invalid', t('konto.blad.email'), { email: t('konto.blad.email') }));
@@ -1312,7 +1312,7 @@ export function utworzAtrape(): Silnik {
         Object.assign(account, { busy: [], loggedIn: true, name: 'Damianejro', email: String(a.email), userId: 'u-damianejro' });
         wyslij('account', 'people');
         toast(t('konto.zalogowano', { pseudonim: account.name }));
-        emituj('wl:nawigacja', { to: 'online', reason: 'signedIn' });
+        emituj('wl:navigation', { to: 'online', reason: 'signedIn' });
         ok(account);
       });
     }),
@@ -1338,7 +1338,7 @@ export function utworzAtrape(): Silnik {
       Object.assign(online, pustyOnline());
       wyslij('account', 'online', 'people');
       toast(t('konto.wylogowano'));
-      emituj('wl:nawigacja', { to: 'settings', reason: 'settings' });
+      emituj('wl:navigation', { to: 'settings', reason: 'settings' });
     },
     account_delete: (a) => {
       if (!a.password) throw blad('invalid', t('konto.blad.logowanie'));
@@ -1471,7 +1471,7 @@ export function utworzAtrape(): Silnik {
       };
       online.person = person;
       wyslij('online');
-      emituj('wl:nawigacja', { to: 'onlinePerson', reason: 'personOpened' });
+      emituj('wl:navigation', { to: 'onlinePerson', reason: 'personOpened' });
       return person;
     },
     online_invite_name: (a) => {

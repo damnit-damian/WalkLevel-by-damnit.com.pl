@@ -1,9 +1,9 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
-  "identifier": "przycisk",
+  "identifier": "bubble",
   "description": "Pływający przycisk: telemetria, wycinek bubble, przeciąganie okna, komendy bubble_* i w trybie Trening poziom +/− i Stop, poza nim Stop taśmy.",
   "windows": [
-    "przycisk"
+    "bubble"
   ],
   "permissions": [
     "core:event:allow-listen",

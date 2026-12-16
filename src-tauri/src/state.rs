@@ -1,5 +1,5 @@
 //! Stan aplikacji: moduły rdzenia złożone w jeden obiekt za `Mutex` (odpowiednik klasy `App`
-//! z 0.5.x bez okna), wycinki z kontraktu (rozdz. 4) i ich emisja zdarzeniem `wl:stan`.
+//! z 0.5.x bez okna), wycinki z kontraktu (rozdz. 4) i ich emisja zdarzeniem `wl:state`.
 //!
 //! Zasada: każda zmiana oznacza wycinek jako brudny; [`Core::flush`] buduje każdy brudny
 //! wycinek raz i wysyła go poza blokadą stanu (rosnący `rev`). Komendy i pętla wołają

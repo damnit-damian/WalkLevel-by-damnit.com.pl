@@ -121,7 +121,7 @@ export interface SliceMap {
   update: UpdateView;
   report: ReportView;
   models: ModelsView;
-  bubble: BubbleView;          // dla okna "przycisk"
+  bubble: BubbleView;          // dla okna "bubble"
   language: LanguageView;      // 0.6.4: język (docs/i18n.md)
 }
 export type SliceName = keyof SliceMap;
@@ -184,7 +184,7 @@ export interface NavRequest {
   accountMode?: AccountFormMode;
 }
 
-/** Telemetria (wl:telemetria) - wszystko, co zmienia się co klatkę. */
+/** Telemetria (wl:telemetry) - wszystko, co zmienia się co klatkę. */
 export interface Telemetry {
   tMs: number;                 // monotoniczny czas rdzenia w ms
   speedKmh: number;            // wygładzona prędkość taśmy (Control.speed)
@@ -703,7 +703,7 @@ export interface ModelItem {
   removable: boolean;          // source !== 'wbudowany'
 }
 export interface ModelsView { items: ModelItem[]; busy: boolean; status: string }
-export interface BubbleView {   // okno "przycisk"
+export interface BubbleView {   // okno "bubble"
   visible: boolean;
   enabled: boolean;
   theme: ThemeChoice;
@@ -804,7 +804,7 @@ export interface ImportReport {
 // (w kontrakcie opisane w tabelach jako String z listą wartości)
 // ============================================================================
 
-export type WindowLabel = 'main' | 'popup' | 'przycisk';
+export type WindowLabel = 'main' | 'popup' | 'bubble';
 export type ThresholdWhich = 'walk' | 'run';
 export type WizardMode = WizardResult['mode'];
 export type GamePickKind = 'folder' | 'file';
@@ -815,11 +815,11 @@ export type NavReason = NavRequest['reason'];
 
 /** Zdarzenia rdzenia (rozdz. 3.1): nazwa -> treść. */
 export interface Zdarzenia {
-  'wl:stan': SliceEvent;
-  'wl:telemetria': Telemetry;
-  'wl:komunikat': Toast;
+  'wl:state': SliceEvent;
+  'wl:telemetry': Telemetry;
+  'wl:toast': Toast;
   'wl:log': string;
-  'wl:nawigacja': NavRequest;
-  'wl:panel-okno': boolean;    // 0.6.3: po zmianie okna pod panel - WebView wysunięty w lewo (panel z lewej zwinięty)
-  'wl:popupy': PopupsView;
+  'wl:navigation': NavRequest;
+  'wl:panel-window': boolean;    // 0.6.3: po zmianie okna pod panel - WebView wysunięty w lewo (panel z lewej zwinięty)
+  'wl:popups': PopupsView;
 }

@@ -21,7 +21,7 @@
     let koniec: (() => void) | undefined;
     let poZdarzeniu = false;
     (async () => {
-      const stop = await api.sluchaj('wl:popupy', (v) => {
+      const stop = await api.sluchaj('wl:popups', (v) => {
         poZdarzeniu = true;
         items = v.items;
       });

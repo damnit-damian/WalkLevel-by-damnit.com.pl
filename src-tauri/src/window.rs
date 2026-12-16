@@ -16,7 +16,7 @@ use crate::views::{NavRequest, PopupsView, SliceEvent, Telemetry, Toast};
 
 pub const MAIN: &str = "main";
 pub const POPUP: &str = "popup";
-pub const BUBBLE: &str = "przycisk";
+pub const BUBBLE: &str = "bubble";
 
 pub const DEFAULT_W: f64 = 740.0;
 pub const DEFAULT_H: f64 = 890.0;
@@ -156,13 +156,13 @@ pub struct TauriSink(pub AppHandle);
 
 impl UiSink for TauriSink {
     fn slice(&self, ev: &SliceEvent) {
-        let _ = self.0.emit("wl:stan", ev);
+        let _ = self.0.emit("wl:state", ev);
     }
     fn telemetry(&self, t: &Telemetry) {
         // jedno zdarzenie dla obu okien (nasłuch „dowolny cel” dostałby dwa przy emit_to)
         let _ = self
             .0
-            .emit_filter("wl:telemetria", t, |target| match target {
+            .emit_filter("wl:telemetry", t, |target| match target {
                 EventTarget::WebviewWindow { label }
                 | EventTarget::Webview { label }
                 | EventTarget::Window { label } => label == MAIN || label == BUBBLE,
@@ -170,16 +170,16 @@ impl UiSink for TauriSink {
             });
     }
     fn toast(&self, t: &Toast) {
-        let _ = self.0.emit_to(MAIN, "wl:komunikat", t);
+        let _ = self.0.emit_to(MAIN, "wl:toast", t);
     }
     fn log_line(&self, line: &str) {
         let _ = self.0.emit_to(MAIN, "wl:log", line);
     }
     fn navigate(&self, n: &NavRequest) {
-        let _ = self.0.emit_to(MAIN, "wl:nawigacja", n);
+        let _ = self.0.emit_to(MAIN, "wl:navigation", n);
     }
     fn popups(&self, p: &PopupsView) {
-        let _ = self.0.emit_to(POPUP, "wl:popupy", p);
+        let _ = self.0.emit_to(POPUP, "wl:popups", p);
     }
     fn window(&self, r: &Okno) {
         let app = self.0.clone();
@@ -220,7 +220,7 @@ fn apply(app: &AppHandle, r: Okno) {
                 resize_for_panel(&w, before, after);
                 // po zmianie okna: strona zdejmuje pasek nałożony na pełny panel (rozwijanie
                 // z lewej) dopiero teraz, gdy okno już się poszerzyło
-                let _ = app.emit_to(MAIN, "wl:panel-okno", after.hidden() > 0.0);
+                let _ = app.emit_to(MAIN, "wl:panel-window", after.hidden() > 0.0);
             }
         }
         Okno::BubbleVisible(true, pos) => {

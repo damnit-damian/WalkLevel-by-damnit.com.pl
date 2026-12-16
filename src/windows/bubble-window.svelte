@@ -7,7 +7,7 @@
   // rozmiar ustawia rdzeń - window.rs BUBBLE_TRAINING_*); małe przyciski neutralne, Stop jak 8.1 „stop”.
   // Poza Treningiem, gdy taśma jedzie (bubble.stop, histereza w rdzeniu): pod kółkiem ten sam
   // Stop (okno 56 × 84, window.rs BUBBLE_STOP_H) - device_belt_stop.
-  // Dane: wl:telemetria (enabled, mode, speedKmh, live) i wycinek „bubble” (motyw, kolor profilu,
+  // Dane: wl:telemetry (enabled, mode, speedKmh, live) i wycinek „bubble” (motyw, kolor profilu,
   // tryb Trening i poziom).
   import { onMount } from 'svelte';
   import type { BubbleView, GaugeMode, PaletteColor } from '../lib/contract';
@@ -61,13 +61,13 @@
     let revWygladu = -1;
     (async () => {
       konce.push(
-        await api.sluchaj('wl:telemetria', (tel) => {
+        await api.sluchaj('wl:telemetry', (tel) => {
           wlaczone = tel.enabled;
           tryb = tel.mode;
           predkosc = tel.speedKmh;
           naZywo = tel.live;
         }),
-        await api.sluchaj('wl:stan', (ev) => {
+        await api.sluchaj('wl:state', (ev) => {
           if (ev.slice !== 'bubble' || ev.rev <= revWygladu) return;
           revWygladu = ev.rev;
           ustawWyglad(ev.value as BubbleView);
@@ -81,7 +81,7 @@
         revWygladu = migawka.rev;
         ustawWyglad(migawka.bubble);
       }
-      await api.uiReady('przycisk');
+      await api.uiReady('bubble');
     })()
       .catch((e) => console.error('Start przycisku na ekranie nie powiódł się', e))
       .finally(() => (uruchomione = true));

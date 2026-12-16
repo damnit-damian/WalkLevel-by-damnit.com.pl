@@ -48,10 +48,10 @@ Do not mix these with older APIs; many examples online are written for earlier v
   functions that match `docs/contract.md`. Components never call `invoke` directly. In a plain
   browser (`npm run dev`) the same functions are served by a mock core, `src/dev/mock.ts`.
 - State: at start the UI asks for the full state (`app_snapshot`), then the core sends changes as
-  `wl:stan` events with state slices. The UI keeps them in a store (`src/lib/state.svelte.ts`) and
-  only renders them. Treadmill telemetry is a separate event, `wl:telemetria` (10-20 Hz; the
-  control loop runs every 50 ms). Other events: `wl:komunikat` (toasts), `wl:log`,
-  `wl:nawigacja`, `wl:popupy`, `wl:panel-okno`.
+  `wl:state` events with state slices. The UI keeps them in a store (`src/lib/state.svelte.ts`) and
+  only renders them. Treadmill telemetry is a separate event, `wl:telemetry` (10-20 Hz; the
+  control loop runs every 50 ms). Other events: `wl:toast` (toasts), `wl:log`,
+  `wl:navigation`, `wl:popups`, `wl:panel-window`.
 - Command errors: the error type implements `Serialize` and carries a message in the current language for the
   user.
 - Async commands: no `MutexGuard` held across `.await`; arguments are owned (`String`), not

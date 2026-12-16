@@ -20,7 +20,7 @@ export function followLanguage(shown: string, after?: () => Promise<void>): void
 
 /** For windows without the state store (popup, floating button). */
 export async function watchLanguage(): Promise<void> {
-  await api.sluchaj('wl:stan', (ev) => {
+  await api.sluchaj('wl:state', (ev) => {
     if (ev.slice === 'language') followLanguage((ev.value as { shown: string }).shown);
   });
 }

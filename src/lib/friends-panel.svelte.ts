@@ -12,7 +12,7 @@
 // zmienia rozmiaru ani miejsca, szerokość strony i miejsce głównej kolumny zostają (WebView2 przy
 // zmianie rozmiaru pokazywał klatkę samego tła albo pustego panelu). Kolejność: zwijanie -
 // najpierw pasek nałożony, po klatce okno; rozwijanie - najpierw okno, pasek znika po zdarzeniu
-// `wl:panel-okno`. W klatce „pomiędzy” widać pełny panel z paskiem na brzegu, nigdy pustki.
+// `wl:panel-window`. W klatce „pomiędzy” widać pełny panel z paskiem na brzegu, nigdy pustki.
 // Podgląd w przeglądarce (bez Tauri) - układ z przejściem z zamrożoną kolumną jak wyżej.
 import * as api from './api';
 import { stan, ui, wykonaj } from './state.svelte';
@@ -75,7 +75,7 @@ function koniec() {
 
 /** Nasłuch zdarzenia rdzenia po zmianie okna pod panel (App, raz). */
 export function sluchajOknaPanelu(): Promise<() => void> {
-  return api.sluchaj('wl:panel-okno', (wysuniete) => {
+  return api.sluchaj('wl:panel-window', (wysuniete) => {
     panel.oknoWysuniete = wysuniete;
     panel.przedZwinieciem = false;
   });
@@ -96,7 +96,7 @@ const klatka = () => new Promise<void>((ok) => requestAnimationFrame(() => reque
 export async function zmienPanel<S extends SettingKey>(klucz: S, wartosc: Settings[S]): Promise<void> {
   if (panel.staly && klucz === 'friendsPanelCollapsed') {
     // zwijanie - najpierw pasek na pełnym panelu, po klatce okno (rozwijanie: okno, potem pasek
-    // znika po `wl:panel-okno`); strona nie zmienia szerokości
+    // znika po `wl:panel-window`); strona nie zmienia szerokości
     if (wartosc) {
       panel.przedZwinieciem = true;
       await klatka();

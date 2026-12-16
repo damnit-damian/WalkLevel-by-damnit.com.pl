@@ -953,7 +953,7 @@ podgląd profilu – dane), tło `--surface-2`.
   WM_SIZE dla wry w tym jednym SetWindowPos). Wysunięcie robi pojemnik WebView (nasze okno
   potomne, przesuwane w tym samym wywołaniu co okno), nie granice WebView2 - te idą do procesu
   przeglądarki i bywały nakładane klatkę później (stara treść przy nowej krawędzi). Kolejność: zwijanie - najpierw pasek nałożony, po
-  klatce okno; rozwijanie - najpierw okno, pasek znika po zdarzeniu `wl:panel-okno`. W klatce
+  klatce okno; rozwijanie - najpierw okno, pasek znika po zdarzeniu `wl:panel-window`. W klatce
   „pomiędzy” widać pełny panel z paskiem na brzegu - nigdy pustego miejsca panelu ani samego tła
   okna (0.6.2: przez 1-2 klatki puste tło panelu albo wycinek pełnego panelu, a przy zmianie
   rozmiaru WebView2 czasem klatka samego tła całego okna). Tło okna i WebView2 = `--bg`

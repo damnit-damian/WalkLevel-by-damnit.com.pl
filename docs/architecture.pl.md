@@ -49,10 +49,10 @@ Nie mieszać ze starszymi API; wiele przykładów w sieci dotyczy wcześniejszyc
   funkcje zgodne z `docs/contract.md`. Komponenty nie wołają `invoke` bezpośrednio. W zwykłej
   przeglądarce (`npm run dev`) te same funkcje obsługuje atrapa rdzenia, `src/dev/mock.ts`.
 - Stan: przy starcie interfejs pobiera pełny stan (`app_snapshot`), potem rdzeń wysyła zmiany
-  zdarzeniami `wl:stan` z wycinkami stanu. Interfejs trzyma je w store
+  zdarzeniami `wl:state` z wycinkami stanu. Interfejs trzyma je w store
   (`src/lib/state.svelte.ts`) i tylko renderuje. Telemetria bieżni idzie osobnym zdarzeniem,
-  `wl:telemetria` (10-20 Hz; pętla sterowania działa co 50 ms). Pozostałe zdarzenia:
-  `wl:komunikat` (komunikaty), `wl:log`, `wl:nawigacja`, `wl:popupy`, `wl:panel-okno`.
+  `wl:telemetry` (10-20 Hz; pętla sterowania działa co 50 ms). Pozostałe zdarzenia:
+  `wl:toast` (komunikaty), `wl:log`, `wl:navigation`, `wl:popups`, `wl:panel-window`.
 - Błędy komend: typ błędu implementuje `Serialize` i niesie komunikat w bieżącym języku dla
   użytkownika.
 - Komendy async: bez `MutexGuard` trzymanego przez `.await`; argumenty posiadane (`String`),

@@ -190,11 +190,11 @@ export const jestTrasa = (v: unknown): v is Trasa => TRASY.includes(v as Trasa);
 export async function uruchom() {
   const zalegle: K.SliceEvent[] = [];
   let gotowe = false;
-  await api.sluchaj('wl:stan', (ev) => (gotowe ? zastosuj(ev) : zalegle.push(ev)));
-  await api.sluchaj('wl:telemetria', (tel) => (zywo.telemetria = tel));
-  await api.sluchaj('wl:komunikat', (tst) => komunikat(tst.text, tst.kind));
+  await api.sluchaj('wl:state', (ev) => (gotowe ? zastosuj(ev) : zalegle.push(ev)));
+  await api.sluchaj('wl:telemetry', (tel) => (zywo.telemetria = tel));
+  await api.sluchaj('wl:toast', (tst) => komunikat(tst.text, tst.kind));
   await api.sluchaj('wl:log', (linia) => (ui.dziennik = [...ui.dziennik.slice(-499), linia]));
-  await api.sluchaj('wl:nawigacja', obsluzNawigacje);
+  await api.sluchaj('wl:navigation', obsluzNawigacje);
 
   const { rev, logTail, ...wycinki } = await api.appSnapshot();
   Object.assign(stan, wycinki);
