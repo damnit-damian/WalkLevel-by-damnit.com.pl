@@ -1,4 +1,4 @@
-//! Prędkość taśmy -> chód (W), bieg (Shift+W) i wychylenie gałki - port bieznia/mapping.py.
+//! Belt speed -> walk (W), run (Shift+W) and stick deflection. Port of bieznia/mapping.py.
 
 use std::collections::VecDeque;
 
@@ -6,10 +6,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::compat::fsum;
 
-/// Poniżej tej prędkości taśma stoi - postać nigdy nie rusza (nawet przy progu chodu 0).
+/// Below this speed the belt is stopped and the character never moves, even with a walk
+/// threshold of 0.
 pub const STOPPED_KMH: f64 = 0.05;
 
-/// Błędne ustawienia sterowania.
+/// Invalid control settings.
 #[derive(Debug, thiserror::Error)]
 pub enum MappingError {
     #[error(
@@ -28,30 +29,31 @@ pub enum MappingError {
     Format(#[from] serde_json::Error),
 }
 
-/// Progi i zachowanie mapowania. Nazwy pól jak w config.toml i ustawieniach 0.5.x;
-/// brakujące pola dostają wartości domyślne, nieznane są pomijane.
+/// Mapping thresholds and behaviour. Field names match config.toml and the 0.5.x settings;
+/// missing fields get defaults and unknown ones are ignored.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct MappingConfig {
-    /// poniżej - postać stoi (km/h)
+    /// below this the character stands (km/h)
     pub stand_below: f64,
-    /// od tej prędkości bieg się włącza...
+    /// running starts at this speed...
     pub run_on: f64,
-    /// ...a wyłącza dopiero poniżej tej (histereza, żeby Shift nie migał)
+    /// ...and stops only below this one (hysteresis, so Shift does not flicker)
     pub run_off: f64,
-    /// prędkość pełnego wychylenia gałki
+    /// speed at full stick deflection
     pub max_speed: f64,
-    /// ile ostatnich odczytów uśredniać (1 = bez wygładzania)
+    /// how many recent readings to average (1 = no smoothing)
     pub smoothing_samples: usize,
-    /// po tylu sekundach bez odczytu postać staje
+    /// the character stops after this many seconds without a reading
     pub stale_after_s: f64,
-    /// szybkie zatrzymanie: duży spadek prędkości = hamowanie, postać staje od razu
+    /// quick stop: a large speed drop means braking and the character stops at once
     pub quick_stop: bool,
-    /// spadek na odczyt uznawany za hamowanie (pilot zmienia do 0,5 km/h, stop to 0,7-1,0)
+    /// drop per reading treated as braking (the remote changes up to 0.5 km/h, a stop drops
+    /// 0.7-1.0)
     pub brake_drop: f64,
-    /// blisko progu chodu (stand_below + brake_near) każdy spadek to zatrzymywanie
+    /// close to the walk threshold (stand_below + brake_near) any drop counts as stopping
     pub brake_near: f64,
-    /// ile sekund bez dalszego spadku, zanim uznamy, że to było tylko zwolnienie
+    /// seconds without a further drop before we decide it was only slowing down
     pub brake_hold_s: f64,
 }
 
@@ -73,7 +75,7 @@ impl Default for MappingConfig {
 }
 
 impl MappingConfig {
-    /// Sprawdza progi jak `MappingConfig.__post_init__` w Pythonie.
+    /// Checks the thresholds like `MappingConfig.__post_init__` in Python.
     pub fn validate(&self) -> Result<(), MappingError> {
         let ok = 0.0 <= self.stand_below
             && self.stand_below < self.run_off
@@ -93,7 +95,7 @@ impl MappingConfig {
         Ok(())
     }
 
-    /// `MappingConfig.from_dict`: obiekt JSON (nieznane klucze pomijane) + sprawdzenie progów.
+    /// `MappingConfig.from_dict`: a JSON object (unknown keys ignored), then a threshold check.
     pub fn from_value(data: &serde_json::Value) -> Result<Self, MappingError> {
         let config: Self = serde_json::from_value(data.clone())?;
         config.validate()?;
@@ -101,21 +103,21 @@ impl MappingConfig {
     }
 }
 
-/// Stan wyjścia w jednej klatce.
+/// Output state in one frame.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct Control {
-    /// wygładzona prędkość, km/h
+    /// smoothed speed, km/h
     pub speed: f64,
-    /// 0.0-1.0, wychylenie lewej gałki do przodu
+    /// 0.0-1.0, forward deflection of the left stick
     pub stick: f64,
-    /// klawisz chodu (W)
+    /// walk key (W)
     pub walk: bool,
-    /// klawisz biegu (Shift, razem z chodem)
+    /// run key (Shift, held together with walk)
     pub run: bool,
 }
 
 impl Control {
-    /// Nic nie wciśnięte.
+    /// Nothing pressed.
     pub fn idle() -> Self {
         Self::default()
     }
@@ -128,8 +130,8 @@ impl Control {
     }
 }
 
-/// Zamiana kolejnych odczytów prędkości na [`Control`]. Pamięta stan biegu (histereza)
-/// i hamowania, więc jeden obiekt na jedno źródło odczytów.
+/// Turns successive speed readings into [`Control`]. It remembers the run state (hysteresis)
+/// and braking, so use one object per source of readings.
 #[derive(Debug, Clone)]
 pub struct SpeedMapper {
     config: MappingConfig,
@@ -141,8 +143,8 @@ pub struct SpeedMapper {
 }
 
 impl SpeedMapper {
-    /// Nowe mapowanie. Ustawienia sprawdza [`MappingConfig::validate`]; okno wygładzania
-    /// ma co najmniej 1 odczyt nawet przy błędnym `smoothing_samples`.
+    /// New mapper. [`MappingConfig::validate`] checks the settings; the smoothing window holds
+    /// at least 1 reading even when `smoothing_samples` is invalid.
     pub fn new(config: MappingConfig) -> Self {
         Self {
             config,
@@ -154,17 +156,17 @@ impl SpeedMapper {
         }
     }
 
-    /// Progi, z którymi mapowanie powstało.
+    /// Thresholds the mapper was created with.
     pub fn config(&self) -> &MappingConfig {
         &self.config
     }
 
-    /// Czy właśnie trwa szybkie zatrzymanie (postać stoi mimo ruchu taśmy).
+    /// Whether a quick stop is in progress (the character stands although the belt moves).
     pub fn braking(&self) -> bool {
         self.braking
     }
 
-    /// Od nowa: puste okno, bez biegu i hamowania.
+    /// Start over: empty window, no running, no braking.
     pub fn reset(&mut self) {
         self.window.clear();
         self.running = false;
@@ -185,20 +187,20 @@ impl SpeedMapper {
                 if last - raw >= cfg.brake_drop || raw <= cfg.stand_below + cfg.brake_near {
                     self.braking = true;
                 }
-                self.last_fall = now; // każdy dalszy spadek podtrzymuje hamowanie
+                self.last_fall = now; // every further drop keeps braking on
             }
-            Some(last) if raw > last + 1e-9 => self.braking = false, // taśma przyspiesza
+            Some(last) if raw > last + 1e-9 => self.braking = false, // belt speeds up
             _ => {}
         }
         if self.braking && now - self.last_fall > cfg.brake_hold_s {
-            self.braking = false; // przestało spadać - to było tylko zwolnienie
+            self.braking = false; // stopped dropping, so it was only slowing down
         }
     }
 
-    /// Nowy odczyt prędkości (km/h) z chwili `now` (sekundy, zegar monotoniczny).
+    /// New speed reading (km/h) taken at `now` (seconds, monotonic clock).
     pub fn update(&mut self, speed_kmh: f64, now: f64) -> Control {
         let cfg = self.config;
-        let raw = if speed_kmh > 0.0 { speed_kmh } else { 0.0 }; // max(0.0, x) z Pythona
+        let raw = if speed_kmh > 0.0 { speed_kmh } else { 0.0 }; // Python's max(0.0, x)
         self.track_braking(raw, now);
         if self.window.len() >= cfg.smoothing_samples.max(1) {
             self.window.pop_front();
@@ -210,7 +212,7 @@ impl SpeedMapper {
             self.running = false;
             return Control::standing(speed);
         }
-        // stojąca taśma nigdy nie rusza postaci, nawet przy progu chodu 0 km/h
+        // a stopped belt never moves the character, even with a walk threshold of 0 km/h
         if speed < cfg.stand_below || speed <= STOPPED_KMH {
             self.running = false;
             return Control::standing(speed);
@@ -270,11 +272,11 @@ mod tests {
     #[test]
     fn run_has_hysteresis() {
         let mut m = mapper();
-        assert!(!m.update(6.0, 0.0).run); // poniżej run_on
-        assert!(m.update(6.3, 1.0).run); // włącza się od run_on
-        assert!(m.update(5.8, 2.0).run); // nadal bieg nad run_off
-        assert!(!m.update(5.6, 3.0).run); // wyłącza się poniżej run_off
-        assert!(!m.update(6.0, 4.0).run); // i znów potrzeba run_on
+        assert!(!m.update(6.0, 0.0).run); // below run_on
+        assert!(m.update(6.3, 1.0).run); // starts at run_on
+        assert!(m.update(5.8, 2.0).run); // still running above run_off
+        assert!(!m.update(5.6, 3.0).run); // stops below run_off
+        assert!(!m.update(6.0, 4.0).run); // and needs run_on again
     }
 
     #[test]
@@ -330,7 +332,7 @@ mod tests {
     #[test]
     fn from_value_ignores_unknown_keys() {
         let c = MappingConfig::from_value(&serde_json::json!({"run_on": 7.0, "foo": 1}))
-            .expect("poprawne ustawienia");
+            .expect("valid settings");
         assert_eq!(c.run_on, 7.0);
         assert!(MappingConfig::from_value(&serde_json::json!({"stand_below": "x"})).is_err());
     }
@@ -342,17 +344,17 @@ mod tests {
             c.run_on = 12.0;
             c.run_off = 11.4;
         }));
-        assert!(!m.update(0.0, 0.0).walk); // stojąca taśma nie rusza postaci
+        assert!(!m.update(0.0, 0.0).walk); // a stopped belt does not move the character
         assert!(m.update(0.5, 1.0).walk);
         assert!(m.update(12.0, 2.0).run);
         assert_eq!(m.update(12.0, 3.0).stick, 1.0);
     }
 
-    // --- szybkie zatrzymanie: prawdziwe sekwencje z bieżni KS-NACH-X21C (log testera) ----
-    // Bieżnia podaje prędkość co ~2 s; między ramkami aplikacja co 0,75 s powtarza ostatnią
-    // prędkość (sygnał życia), więc symulujemy oba źródła odczytów.
+    // --- quick stop: real sequences from a KS-NACH-X21C treadmill (tester's log) ----
+    // The treadmill reports speed every ~2 s; between frames the app repeats the last speed
+    // every 0.75 s (heartbeat), so both sources of readings are simulated.
 
-    /// Czas, w którym postać przestała iść (albo `None`).
+    /// Time at which the character stopped walking (or `None`).
     fn replay(frames: &[(f64, f64)], quick: bool, walk_from: f64) -> Option<f64> {
         let mut m = SpeedMapper::new(cfg(|c| {
             c.stand_below = walk_from;
@@ -434,9 +436,9 @@ mod tests {
     fn quick_slowdown_resumes_walking_when_speed_holds() {
         let mut m = SpeedMapper::new(cfg(|c| c.stand_below = 1.0));
         assert!(m.update(5.0, 0.0).walk);
-        assert!(!m.update(3.5, 2.0).walk); // spadek 1,5 = hamowanie
-        assert!(!m.update(3.5, 4.0).walk); // nadal w oknie 3 s
-        assert!(m.update(3.5, 5.5).walk); // nie spada dalej - to było tylko zwolnienie
+        assert!(!m.update(3.5, 2.0).walk); // a drop of 1.5 means braking
+        assert!(!m.update(3.5, 4.0).walk); // still within the 3 s window
+        assert!(m.update(3.5, 5.5).walk); // no further drop, so it was only slowing down
         assert!(m.update(4.0, 6.0).walk);
     }
 
@@ -459,8 +461,8 @@ mod tests {
             (10.0, 0.0),
         ];
         assert!(approx(replay(&slow, false, 1.0), 8.0));
-        assert!(approx(replay(&slow, true, 1.0), 4.0)); // 1,7 -> 1,5 przy progu 1,0
-        assert!(approx(replay(&ramp, true, 1.0), 6.0)); // 1,9 -> 1,0 (0,9 km/h)
+        assert!(approx(replay(&slow, true, 1.0), 4.0)); // 1.7 -> 1.5 with a threshold of 1.0
+        assert!(approx(replay(&ramp, true, 1.0), 6.0)); // 1.9 -> 1.0 (0.9 km/h)
     }
 
     #[test]

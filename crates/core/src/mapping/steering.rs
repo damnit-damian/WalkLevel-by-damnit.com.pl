@@ -1,7 +1,7 @@
-//! Tryby, w których gracz ustawia prędkość taśmy: Klawisze (trzymany chód/bieg), Pad
-//! (skoki wychylenia gałki) i Trening (4 poziomy). W trybie Chodzenie jest odwrotnie - taśma
-//! steruje postacią przez [`super::Bridge`]. Port bieznia/gui/ekrany/sterowanie.py (bez
-//! okna) i skoków z bieznia/pad.py.
+//! Modes in which the player sets the belt speed: Keys (walk/run held), Pad (stick deflection
+//! steps) and Training (4 levels). Walking mode works the other way round: the belt drives the
+//! character through [`super::Bridge`]. Port of bieznia/gui/ekrany/sterowanie.py (without the
+//! window) and of the steps from bieznia/pad.py.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -9,39 +9,42 @@ use serde_json::Value;
 use super::engine::OutputKind;
 use crate::compat::{py_float, py_int, round_tenth};
 
-/// Gałka w drodze przez skoki - wysyłamy prędkość dopiero, gdy skok trzyma się tyle sekund.
+/// While the stick passes through steps, the speed is sent only once a step has held for this
+/// many seconds.
 pub const PAD_SETTLE_S: f64 = 0.15;
-/// Gałka przechodzi przez środek przy zmianie kierunku - stop dopiero po tylu sekundach.
+/// The stick passes through the centre when changing direction, so stop only after this many
+/// seconds.
 pub const PAD_STOP_SETTLE_S: f64 = 0.4;
-/// Przy cofaniu gałki mały zapas (ułamek wychylenia), żeby skok nie migał.
+/// Small margin (fraction of deflection) when the stick moves back, so the step does not
+/// flicker.
 pub const STEP_HYSTERESIS: f64 = 0.04;
-/// Klawisze: najdłuższe przytrzymanie przed przyspieszeniem (s); wybór: od razu, 1, 2, 3 s.
+/// Keys: the longest hold before speeding up (s); choices are immediate, 1, 2 or 3 s.
 pub const KEY_HOLD_MAX_S: f64 = 3.0;
-/// Domyślne poziomy treningu (km/h).
+/// Default training levels (km/h).
 pub const TRAINING_LEVELS: [f64; 4] = [1.5, 2.5, 3.5, 4.5];
 
 const STEPS_MIN: usize = 2;
 const STEPS_MAX: usize = 5;
-/// Skoki muszą różnić się co najmniej o tyle punktów procentowych.
+/// Steps must differ by at least this many percentage points.
 const MIN_GAP: u32 = 5;
 
-/// Kierunek sterowania (ustawienie "direction").
+/// Control direction (the "direction" setting).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Direction {
-    /// Klawisze: trzymany chód/bieg ustawia prędkość taśmy.
+    /// Keys: holding walk/run sets the belt speed.
     #[default]
     Keyboard,
-    /// Pad: skok wychylenia gałki ustawia prędkość taśmy.
+    /// Pad: the stick deflection step sets the belt speed.
     Gamepad,
-    /// Chodzenie: ruch taśmy = klawisze w grze.
+    /// Walking: belt movement becomes keys in the game.
     Treadmill,
-    /// Trening: 4 poziomy prędkości, bez gry.
+    /// Training: 4 speed levels, no game.
     Training,
 }
 
 impl Direction {
-    /// Wartość z ustawień; nieznana -> Klawisze (jak `normalize` w 0.5.x).
+    /// Value from the settings; an unknown one becomes Keys (like `normalize` in 0.5.x).
     pub fn from_setting(value: &str) -> Self {
         match value {
             "gamepad" => Self::Gamepad,
@@ -51,7 +54,7 @@ impl Direction {
         }
     }
 
-    /// Wartość do zapisu w ustawieniach.
+    /// Value to save in the settings.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Keyboard => "keyboard",
@@ -61,12 +64,12 @@ impl Direction {
         }
     }
 
-    /// Klawisze, pad albo trening ustawiają prędkość taśmy (a nie odwrotnie).
+    /// Keys, pad or training set the belt speed (rather than the other way round).
     pub fn sets_speed(self) -> bool {
         self != Self::Treadmill
     }
 
-    /// Wyjście mostu w tym trybie: gdy gracz ustawia prędkość, aplikacja niczego nie naciska.
+    /// Bridge output in this mode: when the player sets the speed, the app presses nothing.
     pub fn bridge_output(self, user_output: OutputKind) -> OutputKind {
         if self.sets_speed() {
             OutputKind::Dry
@@ -75,7 +78,7 @@ impl Direction {
         }
     }
 
-    /// Tryb sesji w historii: "trening" albo "gra".
+    /// Session mode in the history: "trening" or "gra".
     pub fn session_mode(self) -> &'static str {
         if self == Self::Training {
             "trening"
@@ -85,21 +88,21 @@ impl Direction {
     }
 }
 
-/// Co robi taśma przy puszczonej gałce (ustawienie "pad_idle").
+/// What the belt does when the stick is released (the "pad_idle" setting).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PadIdle {
-    /// taśma staje, ruch gałki ją budzi
+    /// the belt stops and stick movement wakes it
     #[default]
     Stop,
-    /// prędkość skoku 1
+    /// speed of step 1
     Slow,
-    /// 0 km/h bez zatrzymania (tryb testowy)
+    /// 0 km/h without stopping (test mode)
     Zero,
 }
 
 impl PadIdle {
-    /// Wartość z ustawień; nieznana -> stop.
+    /// Value from the settings; an unknown one becomes stop.
     pub fn from_setting(value: &str) -> Self {
         match value {
             "slow" => Self::Slow,
@@ -108,7 +111,7 @@ impl PadIdle {
         }
     }
 
-    /// Wartość do zapisu w ustawieniach.
+    /// Value to save in the settings.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Stop => "stop",
@@ -118,19 +121,19 @@ impl PadIdle {
     }
 }
 
-/// Klawisze: co robi taśma, gdy nie jest trzymany klawisz chodu (ustawienie "key_idle").
+/// Keys: what the belt does when the walk key is not held (the "key_idle" setting).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum KeyIdle {
-    /// jedzie wolno - tempem „bez klawisza” (`idle_speed`, jak do 0.6.0)
+    /// moves slowly at the "no key" pace (`idle_speed`, as up to 0.6.0)
     #[default]
     Slow,
-    /// staje; klawisz chodu ją budzi
+    /// stops; the walk key wakes it
     Stop,
 }
 
 impl KeyIdle {
-    /// Wartość z ustawień; nieznana -> wolno.
+    /// Value from the settings; an unknown one becomes slow.
     pub fn from_setting(value: &str) -> Self {
         match value {
             "stop" => Self::Stop,
@@ -138,7 +141,7 @@ impl KeyIdle {
         }
     }
 
-    /// Wartość do zapisu w ustawieniach.
+    /// Value to save in the settings.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Slow => "slow",
@@ -147,26 +150,26 @@ impl KeyIdle {
     }
 }
 
-/// Przytrzymanie klawisza przed przyspieszeniem z ustawień: 0-3 pełne sekundy; zła wartość - 0.
+/// Key hold before speeding up, from the settings: 0-3 whole seconds; an invalid value gives 0.
 pub fn parse_key_hold(data: &Value) -> f64 {
     let v = data.as_f64().filter(|v| v.is_finite()).unwrap_or(0.0);
     v.clamp(0.0, KEY_HOLD_MAX_S).round()
 }
 
-/// Strefa wskaźnika: bez ruchu, chód albo bieg.
+/// Indicator zone: idle, walk or run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Held {
-    /// bez ruchu (skok 1 pada, brak klawisza)
+    /// idle (pad step 1, no key)
     Idle,
-    /// chód
+    /// walk
     Walk,
-    /// bieg (ostatni skok pada, chód + bieg, poziomy 3-4)
+    /// run (last pad step, walk + run, levels 3-4)
     Run,
 }
 
 impl Held {
-    /// Nazwa strefy jak w 0.5.x ("idle", "walk", "run").
+    /// Zone name as in 0.5.x ("idle", "walk", "run").
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Idle => "idle",
@@ -176,10 +179,10 @@ impl Held {
     }
 }
 
-/// Skok gałki: (wychylenie od, w %; prędkość taśmy, km/h). W JSON: `[25, 1.5]`.
+/// Stick step: (deflection from, in %; belt speed, km/h). In JSON: `[25, 1.5]`.
 pub type PadStep = (u32, f64);
 
-/// Gotowe skoki dla 2-5 skoków (pierwszy zawsze od 0% = gałka puszczona).
+/// Preset steps for 2-5 steps (the first always starts at 0%, stick released).
 pub fn pad_preset(count: usize) -> Option<Vec<PadStep>> {
     let steps: &[PadStep] = match count {
         2 => &[(0, 1.0), (100, 2.5)],
@@ -195,7 +198,8 @@ fn default_steps() -> Vec<PadStep> {
     vec![(0, 1.0), (25, 1.5), (50, 2.5), (100, 4.0)]
 }
 
-/// Skoki z ustawień ("pad_steps"); błędne - gotowe 4 skoki (`pad.parse_steps`).
+/// Steps from the settings ("pad_steps"); invalid ones give the 4 preset steps
+/// (`pad.parse_steps`).
 pub fn parse_pad_steps(data: &Value) -> Vec<PadStep> {
     try_parse_steps(data).unwrap_or_else(default_steps)
 }
@@ -223,26 +227,26 @@ fn try_parse_steps(data: &Value) -> Option<Vec<PadStep>> {
     {
         return None;
     }
-    // po sprawdzeniu: 0 = pierwszy, kolejne rosną do najwyżej 100
+    // checked above: the first is 0 and the rest rise to at most 100
     parsed
         .into_iter()
         .map(|(at, speed)| Some((u32::try_from(at).ok()?, speed)))
         .collect()
 }
 
-/// Który skok gałki teraz obowiązuje (z zapasem przy cofaniu gałki).
+/// Which stick step applies now (with a margin when the stick moves back).
 #[derive(Debug, Clone, Default)]
 pub struct StepPicker {
     index: usize,
 }
 
 impl StepPicker {
-    /// Ostatnio wybrany skok (indeks od 0).
+    /// Last chosen step (index from 0).
     pub fn index(&self) -> usize {
         self.index
     }
 
-    /// Nowe wychylenie 0..1; zwraca indeks skoku. Puste `steps` -> 0.
+    /// New deflection 0..1; returns the step index. Empty `steps` gives 0.
     pub fn update(&mut self, steps: &[PadStep], deflection: f64) -> usize {
         let reached = |margin: f64| {
             steps
@@ -264,7 +268,8 @@ impl StepPicker {
     }
 }
 
-/// Cztery poziomy treningu w km/h z ustawień; błędny zapis -> [`TRAINING_LEVELS`].
+/// The four training levels in km/h from the settings; an invalid entry gives
+/// [`TRAINING_LEVELS`].
 pub fn parse_training_levels(data: &Value) -> [f64; 4] {
     let parsed: Option<Vec<f64>> = data
         .as_array()
@@ -277,7 +282,7 @@ pub fn parse_training_levels(data: &Value) -> [f64; 4] {
     }
 }
 
-/// Wybrany poziom treningu z ustawień (0-3); błędny -> 0.
+/// Chosen training level from the settings (0-3); an invalid one gives 0.
 pub fn parse_training_level(data: &Value) -> usize {
     let level = match data {
         Value::Bool(b) => Some(i64::from(*b)),
@@ -289,31 +294,31 @@ pub fn parse_training_level(data: &Value) -> usize {
     }
 }
 
-/// Klik w poziom: poziom przycięty do 0-3.
+/// Click on a level: the level clamped to 0-3.
 pub fn clamp_training_level(level: i64) -> usize {
     level.clamp(0, 3) as usize
 }
 
-/// Poziom w górę/w dół (skróty): nowy poziom albo `None`, gdy wyszedłby poza 1-4.
+/// Level up/down (hotkeys): the new level, or `None` if it would leave 1-4.
 pub fn step_training_level(level: usize, step: i64) -> Option<usize> {
     let next = i64::try_from(level).ok()? + step;
     (0..=3).contains(&next).then_some(next as usize)
 }
 
-/// Ustawienia trybów sterujących taśmą (pola jak w ustawieniach 0.5.x).
+/// Settings of the modes that drive the belt (fields as in the 0.5.x settings).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SteeringSettings {
     pub direction: Direction,
-    /// start i stop taśmy z aplikacji
+    /// the app starts and stops the belt
     pub belt_control: bool,
-    /// Klawisze: prędkość bez klawisza, z chodem i z chodem + biegiem
+    /// Keys: speed with no key, with walk, and with walk + run
     pub idle_speed: f64,
     pub walk_speed: f64,
     pub run_speed: f64,
-    /// Klawisze: tyle sekund nieprzerwanego trzymania, zanim klawisz zmieni prędkość taśmy
-    /// (puszczenie działa od razu); 0 - od razu. Klawisze w grze bez opóźnienia.
+    /// Keys: seconds of continuous hold before a key changes the belt speed (release acts at
+    /// once); 0 means immediately. Keys in the game are not delayed.
     pub key_hold_s: f64,
-    /// Klawisze: puszczony klawisz chodu - wolne tempo albo stop taśmy
+    /// Keys: with the walk key released, a slow pace or a stopped belt
     pub key_idle: KeyIdle,
     pub pad_steps: Vec<PadStep>,
     pub pad_idle: PadIdle,
@@ -340,7 +345,7 @@ impl Default for SteeringSettings {
 }
 
 impl SteeringSettings {
-    /// Prędkość „bez ruchu”: wyłączenie sterowania bez stopu taśmy zwalnia do niej.
+    /// The idle speed: turning control off without stopping the belt slows down to it.
     pub fn idle_target(&self) -> f64 {
         if self.direction == Direction::Gamepad {
             if self.pad_idle == PadIdle::Zero {
@@ -351,19 +356,19 @@ impl SteeringSettings {
         self.idle_speed
     }
 
-    /// Pad z puszczoną gałką = stop: taśmę uruchamia dopiero ruch gałki.
+    /// Pad with a released stick means stop: only stick movement starts the belt.
     pub fn pad_stops_belt(&self) -> bool {
         self.direction == Direction::Gamepad && self.pad_idle == PadIdle::Stop
     }
 
-    /// Bez ruchu taśma stoi (pad z „stop” albo Klawisze z „taśma stoi”): taśmę uruchamia
-    /// dopiero gałka albo klawisz chodu, nie włączenie sterowania.
+    /// When idle the belt stands (pad with "stop" or Keys with "belt stops"): the stick or the
+    /// walk key starts the belt, turning control on does not.
     pub fn stops_when_idle(&self) -> bool {
         self.pad_stops_belt()
             || (self.direction == Direction::Keyboard && self.key_idle == KeyIdle::Stop)
     }
 
-    /// Prędkość z trzymanych klawiszy: chód + bieg, sam chód albo nic (sam bieg to nie bieg).
+    /// Speed from the held keys: walk + run, walk alone, or nothing (run alone is not running).
     pub fn keyboard_target(&self, walk_down: bool, run_down: bool) -> (f64, Held) {
         match (walk_down, run_down) {
             (true, true) => (self.run_speed, Held::Run),
@@ -372,7 +377,7 @@ impl SteeringSettings {
         }
     }
 
-    /// Prędkość z wybranego poziomu (1-4). Kolor wskaźnika: 1-2 chód, 3-4 bieg.
+    /// Speed of the chosen level (1-4). Indicator colour: 1-2 walk, 3-4 run.
     pub fn training_target(&self) -> (f64, Held) {
         let level = self.training_level.min(3);
         (
@@ -382,85 +387,86 @@ impl SteeringSettings {
     }
 }
 
-/// Polecenie dla bieżni (wykonuje je moduł treadmill).
+/// Command for the treadmill (carried out by the treadmill module).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum BeltCommand {
-    /// uruchom taśmę (czy już jedzie, sprawdza sterownik)
+    /// start the belt (the driver checks whether it is already moving)
     Start,
-    /// zatrzymaj taśmę
+    /// stop the belt
     Stop,
-    /// Prędkość docelowa (nie zaokrąglona - sterownik zaokrągla do 0,1 km/h).
-    /// `start_if_stopped`: stojącą taśmę najpierw uruchom (ruch gałki budzi bieżnię).
+    /// Target speed (not rounded; the driver rounds to 0.1 km/h).
+    /// `start_if_stopped`: start a stopped belt first (stick movement wakes the treadmill).
     #[serde(rename_all = "camelCase")]
     SetSpeed { kmh: f64, start_if_stopped: bool },
 }
 
-/// Wejście jednej klatki.
+/// Input of one frame.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct FrameInput {
-    /// zegar monotoniczny, sekundy
+    /// monotonic clock, seconds
     pub now: f64,
-    /// sterowanie włączone ([`super::Snapshot::enabled`])
+    /// control is on ([`super::Snapshot::enabled`])
     pub enabled: bool,
-    /// właśnie wybierany jest klawisz - nic nie wysyłamy
+    /// a key is being chosen right now, so nothing is sent
     pub capturing: bool,
-    /// trzymane klawisze chodu i biegu (tryb Klawisze)
+    /// walk and run keys held (Keys mode)
     pub walk_down: bool,
     pub run_down: bool,
-    /// wychylenie gałki 0..1 (0, gdy nie ma pada)
+    /// stick deflection 0..1 (0 when there is no pad)
     pub deflection: f64,
-    /// prędkość taśmy z bieżni (świeży odczyt), None - brak danych
+    /// belt speed from the treadmill (fresh reading); None when there is no data
     pub belt_kmh: Option<f64>,
-    /// zakres prędkości bieżni (min, max); (0, 0) - nieznany
+    /// treadmill speed range (min, max); (0, 0) when unknown
     pub belt_range: (f64, f64),
 }
 
-/// Trening: po ilu sekundach niezgodności prędkości taśmy z poziomem wysłać ją jeszcze raz
-/// (bieżnia gubi polecenie wysłane w trakcie hamowania albo rozruchu).
+/// Training: after how many seconds of belt speed not matching the level the speed is sent
+/// again (the treadmill drops a command sent while braking or starting up).
 pub const RESEND_AFTER_S: f64 = 3.0;
-/// Różnica prędkości (km/h) uznawana za niezgodność (odczyt ma rozdzielczość 0,1).
+/// Speed difference (km/h) treated as a mismatch (readings have a resolution of 0.1).
 pub const RESEND_TOLERANCE_KMH: f64 = 0.15;
 
-/// Wynik klatki: cel taśmy, strefa wskaźnika i ewentualne polecenie.
+/// Frame result: belt target, indicator zone and a command, if any.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Frame {
-    /// prędkość docelowa (Chodzenie: 0)
+    /// target speed (Walking: 0)
     pub target: f64,
     pub held: Held,
-    /// bieżący skok gałki (indeks od 0)
+    /// current stick step (index from 0)
     pub pad_step: usize,
-    /// pad: skok trzyma się już chwilę (można wysłać); inne tryby zawsze true
+    /// pad: the step has held for a moment (it can be sent); always true in other modes
     pub settled: bool,
-    /// pad: gałka puszczona przy „stop”, Klawisze: bez klawisza przy „taśma stoi” - taśma
-    /// stoi (albo zaraz stanie)
+    /// the belt stands (or is about to stop): for pad, the stick is released with "stop"; for
+    /// Keys, no key is held with "belt stops"
     pub pad_stopped: bool,
     pub command: Option<BeltCommand>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum BeltTarget {
-    /// nic nie wysłane od zmiany (prędkość pójdzie od nowa)
+    /// nothing sent since the change (the speed will be sent afresh)
     Unknown,
-    /// taśma zatrzymana przez puszczoną gałkę
+    /// belt stopped by the released stick
     Stopped,
     Speed(f64),
 }
 
-/// Pilnuje, co ostatnio wysłano na taśmę, żeby nie powtarzać poleceń co klatkę.
+/// Tracks what was last sent to the belt, so commands are not repeated every frame.
 #[derive(Debug, Clone)]
 pub struct BeltSteering {
     belt_target: BeltTarget,
     picker: StepPicker,
     pad_step: usize,
     pad_step_since: f64,
-    /// od kiedy jadąca taśma ma inną prędkość niż wysłany poziom treningu
+    /// since when the moving belt has had a speed other than the training level sent
     mismatch_since: Option<f64>,
-    /// Klawisze: od kiedy nieprzerwanie trzymany jest chód i (osobno) bieg
+    /// Keys: since when walk and (separately) run have been held without a break
     walk_since: Option<f64>,
     run_since: Option<f64>,
-    /// Klawisze przy „taśma stoi”: od kiedy nie ma chodu (stop po [`PAD_STOP_SETTLE_S`])
+    /// Keys with "belt stops": since when walk has not been held (stop after
+    /// [`PAD_STOP_SETTLE_S`])
     key_idle_since: Option<f64>,
 }
 
@@ -471,7 +477,7 @@ impl Default for BeltSteering {
 }
 
 impl BeltSteering {
-    /// Nic jeszcze nie wysłane, gałka puszczona.
+    /// Nothing sent yet, stick released.
     pub fn new() -> Self {
         Self {
             belt_target: BeltTarget::Unknown,
@@ -485,12 +491,16 @@ impl BeltSteering {
         }
     }
 
-    /// Trening: jadąca taśma od [`RESEND_AFTER_S`] ma inną prędkość niż wysłany poziom -
-    /// zapominamy wysłaną prędkość, więc klatka wyśle ją jeszcze raz. Stojącej taśmy nie
-    /// ruszamy (mogła ją zatrzymać osoba pilotem).
+    /// Training: if the moving belt has had a speed other than the level sent for
+    /// [`RESEND_AFTER_S`], forget the sent speed so the frame sends it again. A stopped belt
+    /// is left alone (the person may have stopped it with the remote).
     fn resend_if_lost(&mut self, target: f64, input: &FrameInput) {
         let (min, max) = input.belt_range;
-        let want = if max > min { target.clamp(min, max) } else { target };
+        let want = if max > min {
+            target.clamp(min, max)
+        } else {
+            target
+        };
         let lost = match (input.belt_kmh, self.belt_target) {
             (Some(kmh), BeltTarget::Speed(sent)) if sent == target && kmh > 0.05 => {
                 (kmh - want).abs() > RESEND_TOLERANCE_KMH
@@ -508,13 +518,13 @@ impl BeltSteering {
         }
     }
 
-    /// Bieżący skok gałki (indeks od 0).
+    /// Current stick step (index from 0).
     pub fn pad_step(&self) -> usize {
         self.pad_step
     }
 
-    /// Zapomina wysłaną prędkość - następna klatka wyśle ją od nowa (zmiana trybu,
-    /// nowa prędkość poziomu treningu).
+    /// Forgets the sent speed, so the next frame sends it again (mode change, new speed for
+    /// a training level).
     pub fn forget_target(&mut self) {
         self.belt_target = BeltTarget::Unknown;
     }
@@ -523,9 +533,9 @@ impl BeltSteering {
         matches!(self.belt_target, BeltTarget::Speed(s) if s == target)
     }
 
-    /// Włączenie/wyłączenie sterowania (skrót, przełącznik, przycisk). `was_enabled` - stan
-    /// sprzed zmiany; `belt_allowed` - bieżnia przyjmuje start i stop (możliwości sterownika).
-    /// Wyłączenie: najpierw klawisze puszcza [`super::Bridge`], potem te polecenia.
+    /// Turning control on/off (hotkey, switch, button). `was_enabled`: the state before the
+    /// change; `belt_allowed`: the treadmill accepts start and stop (driver capabilities).
+    /// When turning off, [`super::Bridge`] releases the keys first, then these commands follow.
     pub fn set_control(
         &mut self,
         settings: &SteeringSettings,
@@ -534,10 +544,10 @@ impl BeltSteering {
         belt_allowed: bool,
     ) -> Vec<BeltCommand> {
         let changed = on != was_enabled;
-        self.belt_target = BeltTarget::Unknown; // po zmianie prędkość idzie od nowa
+        self.belt_target = BeltTarget::Unknown; // after a change the speed is sent afresh
         let commands_possible = settings.belt_control && belt_allowed;
-        let pad_stop = settings.stops_when_idle(); // taśmę uruchamia dopiero gałka / klawisz
-        let training = settings.direction == Direction::Training; // trening zawsze steruje
+        let pad_stop = settings.stops_when_idle(); // only the stick or a key starts the belt
+        let training = settings.direction == Direction::Training; // training always drives it
         let mut out = Vec::new();
         if changed && !on {
             if commands_possible || pad_stop || training {
@@ -550,7 +560,7 @@ impl BeltSteering {
             }
         }
         if changed && on && (commands_possible || training) && !pad_stop {
-            out.push(BeltCommand::Start); // czy taśma już jedzie, sprawdza sterownik
+            out.push(BeltCommand::Start); // the driver checks whether the belt already moves
         }
         out
     }
@@ -593,10 +603,10 @@ impl BeltSteering {
         )
     }
 
-    /// Klawisze: chód liczy się po `key_hold_s` nieprzerwanego trzymania, bieg - gdy do tego
-    /// klawisz biegu jest trzymany `key_hold_s` (od jego wciśnięcia). Puszczenie od razu.
-    /// Przy „taśma stoi” brak chodu = stop, ale dopiero po [`PAD_STOP_SETTLE_S`] (szybkie
-    /// klikanie nie zatrzymuje i nie uruchamia taśmy w kółko).
+    /// Keys: walk counts after `key_hold_s` of continuous hold, run when the run key has also
+    /// been held for `key_hold_s` (since it was pressed). Release acts at once. With "belt
+    /// stops", no walk means stop, but only after [`PAD_STOP_SETTLE_S`] (quick tapping does
+    /// not stop and restart the belt over and over).
     fn keyboard_target(
         &mut self,
         settings: &SteeringSettings,
@@ -624,7 +634,7 @@ impl BeltSteering {
         (target, zone, true, false)
     }
 
-    /// Stop raz (taśma już zatrzymana - nic).
+    /// Stop once (nothing if the belt is already stopped).
     fn send_stop(&mut self) -> Option<BeltCommand> {
         if self.belt_target == BeltTarget::Stopped {
             return None;
@@ -648,7 +658,7 @@ impl BeltSteering {
         })
     }
 
-    /// Jedna klatka: cel taśmy z trybu i polecenie, jeśli trzeba coś wysłać.
+    /// One frame: the belt target for the mode and a command, if something has to be sent.
     pub fn frame(&mut self, settings: &SteeringSettings, input: &FrameInput) -> Frame {
         let direction = settings.direction;
         let (target, held, settled, pad_stopped) = match direction {
@@ -668,12 +678,12 @@ impl BeltSteering {
         let command = if sends && direction == Direction::Gamepad {
             self.send_pad(settings, target)
         } else if sends && pad_stopped {
-            self.send_stop() // Klawisze przy „taśma stoi”
+            self.send_stop() // Keys with "belt stops"
         } else if sends && !self.sent(target) {
             self.belt_target = BeltTarget::Speed(target);
             Some(BeltCommand::SetSpeed {
                 kmh: target,
-                // klawisz chodu budzi taśmę zatrzymaną przez „taśma stoi”
+                // the walk key wakes a belt stopped by "belt stops"
                 start_if_stopped: settings.stops_when_idle(),
             })
         } else {
@@ -735,12 +745,12 @@ mod tests {
             json!([[10, 1.0], [50, 2.0]]),
             json!([[0, 1.0], [52, 2.0], [50, 3.0]]),
             json!([[0, 1.0], [50, 20.0]]),
-            json!("zepsute"),
+            json!("broken"),
         ] {
             assert_eq!(parse_pad_steps(&bad), default_steps(), "{bad}");
         }
         for n in 2..=5 {
-            let preset = pad_preset(n).expect("gotowe skoki");
+            let preset = pad_preset(n).expect("preset steps");
             let as_json = serde_json::to_value(&preset).expect("JSON");
             assert_eq!(parse_pad_steps(&as_json), preset);
         }
@@ -757,17 +767,17 @@ mod tests {
             (0.30, 1),
             (0.55, 2),
             (1.0, 3),
-            (0.98, 3), // tuż pod końcem - bez migania
+            (0.98, 3), // just below the end, no flicker
             (0.90, 2),
-            (0.48, 2), // w zapasie
+            (0.48, 2), // within the margin
             (0.40, 1),
             (0.0, 0),
         ] {
-            assert_eq!(p.update(&steps, d), want, "wychylenie {d}");
+            assert_eq!(p.update(&steps, d), want, "deflection {d}");
         }
         p.update(&steps, 1.0);
-        let two = pad_preset(2).expect("2 skoki");
-        assert_eq!(p.update(&two, 1.0), 1); // mniej skoków po zmianie w ustawieniach
+        let two = pad_preset(2).expect("2 steps");
+        assert_eq!(p.update(&two, 1.0), 1); // fewer steps after a settings change
         assert_eq!(p.update(&[], 1.0), 0);
     }
 
@@ -818,13 +828,13 @@ mod tests {
             enabled: false,
             ..at(0.0)
         };
-        assert_eq!(b.frame(&s, &off).command, None); // wyłączone - taśma w spokoju
+        assert_eq!(b.frame(&s, &off).command, None); // off, so the belt is left alone
         assert_eq!(
             b.set_control(&s, false, true, true),
             vec![BeltCommand::Start]
         );
-        assert_eq!(b.frame(&s, &at(0.0)).command, speed(1.0)); // bez klawisza: jałowy
-        assert_eq!(b.frame(&s, &at(0.05)).command, None); // wysłany raz
+        assert_eq!(b.frame(&s, &at(0.0)).command, speed(1.0)); // no key: idle speed
+        assert_eq!(b.frame(&s, &at(0.05)).command, None); // sent once
         let walk = FrameInput {
             walk_down: true,
             ..at(0.1)
@@ -838,7 +848,7 @@ mod tests {
         let shift = FrameInput {
             walk_down: false,
             ..run
-        }; // sam Shift to nie bieg
+        }; // Shift alone is not running
         assert_eq!(b.frame(&s, &shift).command, speed(1.0));
         s.walk_speed = 1.6;
         assert_eq!(b.frame(&s, &walk).command, speed(1.6));
@@ -861,21 +871,21 @@ mod tests {
             ..at(now)
         };
         assert_eq!(b.frame(&s, &keys(0.0, false, false)).command, speed(1.0));
-        // krótkie kliknięcie nic nie zmienia
+        // a short tap changes nothing
         assert_eq!(b.frame(&s, &keys(1.0, true, false)).command, None);
         assert_eq!(b.frame(&s, &keys(2.0, true, false)).held, Held::Idle);
         assert_eq!(b.frame(&s, &keys(2.5, false, false)).command, None);
-        // nieprzerwane trzymanie liczy się od nowa
+        // the continuous hold is counted afresh
         assert_eq!(b.frame(&s, &keys(3.0, true, false)).command, None);
         assert_eq!(b.frame(&s, &keys(5.9, true, false)).command, None);
         assert_eq!(b.frame(&s, &keys(6.0, true, false)).command, speed(1.5));
-        // bieg: Shift też trzymany 3 s, od swojego wciśnięcia
+        // run: Shift is also held for 3 s, counted from its own press
         assert_eq!(b.frame(&s, &keys(7.0, true, true)).command, None);
         assert_eq!(b.frame(&s, &keys(10.0, true, true)).command, speed(2.5));
-        // puszczenie Shift i W - od razu
+        // releasing Shift and W acts at once
         assert_eq!(b.frame(&s, &keys(10.1, true, false)).command, speed(1.5));
         assert_eq!(b.frame(&s, &keys(10.2, false, false)).command, speed(1.0));
-        // próg 0 = jak dziś
+        // a hold of 0 behaves as before
         let now = SteeringSettings::default();
         assert_eq!(b.frame(&now, &keys(11.0, true, false)).command, speed(1.5));
         assert_eq!(b.frame(&now, &keys(11.1, true, true)).command, speed(2.5));
@@ -889,7 +899,7 @@ mod tests {
             ..SteeringSettings::default()
         };
         let mut b = BeltSteering::new();
-        // włączenie nie uruchamia taśmy - zrobi to klawisz chodu
+        // turning control on does not start the belt; the walk key will
         assert_eq!(b.set_control(&s, false, true, true), vec![]);
         let keys = |now: f64, walk: bool| FrameInput {
             walk_down: walk,
@@ -898,13 +908,13 @@ mod tests {
         assert_eq!(b.frame(&s, &keys(0.0, false)).command, None);
         let f = b.frame(&s, &keys(0.5, false));
         assert_eq!((f.command, f.pad_stopped), (Some(BeltCommand::Stop), true));
-        assert_eq!(b.frame(&s, &keys(1.0, false)).command, None); // jeden Stop
+        assert_eq!(b.frame(&s, &keys(1.0, false)).command, None); // a single Stop
         let wake = Some(BeltCommand::SetSpeed {
             kmh: 1.5,
             start_if_stopped: true,
         });
         assert_eq!(b.frame(&s, &keys(1.1, true)).command, wake);
-        // szybkie klikanie: puszczenie krótsze niż chwila - bez Stop i bez ponownego startu
+        // quick tapping: a release shorter than the settle time gives no Stop and no restart
         for i in 0..5 {
             let t = 1.2 + f64::from(i) * 0.2;
             assert_eq!(b.frame(&s, &keys(t, false)).command, None);
@@ -919,7 +929,7 @@ mod tests {
             b.set_control(&s, true, false, true),
             vec![BeltCommand::Stop]
         );
-        // „wolno” = jak dziś: bez klawisza tempo jałowe, start przy włączeniu
+        // "slow" behaves as before: idle pace with no key, start when control is turned on
         let slow = SteeringSettings::default();
         let mut b = BeltSteering::new();
         assert_eq!(
@@ -933,7 +943,8 @@ mod tests {
 
     #[test]
     fn toggle_without_belt_control_stops_belt_when_keys_idle_stop() {
-        // F8 bez „start i stop z aplikacji”: przy „taśma stoi” stop, przy „wolno” jak dziś
+        // F8 without "app starts and stops the belt": stop with "belt stops", the old
+        // behaviour with "slow"
         let stop = SteeringSettings {
             belt_control: false,
             key_idle: KeyIdle::Stop,
@@ -1019,14 +1030,14 @@ mod tests {
             ..SteeringSettings::default()
         };
         let mut b = BeltSteering::new();
-        assert!(b.set_control(&s, false, true, true).is_empty()); // F8 nie rusza taśmy
+        assert!(b.set_control(&s, false, true, true).is_empty()); // F8 does not move the belt
         assert_eq!(b.frame(&s, &at(1.0)).command, Some(BeltCommand::Stop));
-        assert_eq!(b.frame(&s, &at(2.0)).command, None); // bez powtarzania co klatkę
+        assert_eq!(b.frame(&s, &at(2.0)).command, None); // not repeated every frame
         let stick = FrameInput {
             deflection: 0.37,
             ..at(3.0)
         };
-        assert_eq!(b.frame(&s, &stick).command, None); // w drodze - jeszcze nic
+        assert_eq!(b.frame(&s, &stick).command, None); // still moving, nothing yet
         let held = FrameInput { now: 3.2, ..stick };
         assert_eq!(
             b.frame(&s, &held).command,
@@ -1035,7 +1046,7 @@ mod tests {
                 start_if_stopped: true
             })
         );
-        assert_eq!(b.frame(&s, &at(3.3)).command, None); // krótko przez środek - nie stop
+        assert_eq!(b.frame(&s, &at(3.3)).command, None); // briefly through the centre, no stop
         assert_eq!(b.frame(&s, &at(3.8)).command, Some(BeltCommand::Stop));
     }
 
@@ -1053,7 +1064,7 @@ mod tests {
         );
         let f = b.frame(&s, &at(0.0));
         assert_eq!((f.command, f.held), (speed(2.5), Held::Walk));
-        s.training_level = step_training_level(s.training_level, 1).expect("poziom 3");
+        s.training_level = step_training_level(s.training_level, 1).expect("level 3");
         let f = b.frame(&s, &at(0.1));
         assert_eq!((f.command, f.held), (speed(3.5), Held::Run));
         assert_eq!(
@@ -1070,23 +1081,23 @@ mod tests {
             ..SteeringSettings::default()
         };
         let mut b = BeltSteering::new();
-        let biegnie = |now: f64, kmh: f64| FrameInput {
+        let moving = |now: f64, kmh: f64| FrameInput {
             belt_kmh: Some(kmh),
             belt_range: (0.5, 6.0),
             ..at(now)
         };
-        let poziom = b.frame(&s, &at(0.0)).command;
-        let Some(BeltCommand::SetSpeed { kmh: cel, .. }) = poziom else {
-            panic!("pierwsza klatka wysyła poziom");
+        let level = b.frame(&s, &at(0.0)).command;
+        let Some(BeltCommand::SetSpeed { kmh: target, .. }) = level else {
+            panic!("the first frame sends the level");
         };
-        // taśma zgubiła polecenie (np. w trakcie hamowania) i jedzie inną prędkością
-        let inna = cel + 1.0;
-        assert_eq!(b.frame(&s, &biegnie(1.0, inna)).command, None);
-        assert_eq!(b.frame(&s, &biegnie(3.9, inna)).command, None);
-        assert_eq!(b.frame(&s, &biegnie(4.0, inna)).command, speed(cel));
-        // zgodna prędkość, stojąca taśma albo brak danych - nic nie powtarzamy
-        assert_eq!(b.frame(&s, &biegnie(10.0, cel)).command, None);
-        assert_eq!(b.frame(&s, &biegnie(20.0, 0.0)).command, None);
+        // the belt dropped the command (e.g. while braking) and moves at another speed
+        let other = target + 1.0;
+        assert_eq!(b.frame(&s, &moving(1.0, other)).command, None);
+        assert_eq!(b.frame(&s, &moving(3.9, other)).command, None);
+        assert_eq!(b.frame(&s, &moving(4.0, other)).command, speed(target));
+        // matching speed, stopped belt or no data: nothing is repeated
+        assert_eq!(b.frame(&s, &moving(10.0, target)).command, None);
+        assert_eq!(b.frame(&s, &moving(20.0, 0.0)).command, None);
         assert_eq!(b.frame(&s, &at(30.0)).command, None);
     }
 
