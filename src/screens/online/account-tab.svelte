@@ -258,7 +258,9 @@
   .przyciski { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
   .przyciski > :global(button) { flex: 0 1 auto; }
   .rzad-pola { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-2); }
-  .pole { flex: 1 1 200px; min-width: 0; }
+  /* wide enough for the longest nickname (24 characters, side padding 12 px): when the button
+     beside it would leave less, the button goes under the field */
+  .pole { flex: 1 1 calc(24ch + 26px); min-width: 0; }
   .rzad-pola > :global(button) { flex: 0 0 auto; }
   .regulamin { display: flex; flex-direction: column; }
   .regulamin > :global(button) { align-self: flex-start; }

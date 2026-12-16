@@ -11,8 +11,11 @@ export const WYSOKOSC = 900;
 // Other languages (docs/i18n.md): English and the pseudo-language en-XA (longer, accented texts),
 // every screen at the narrowest width in the light theme.
 export const JEZYKI = ['en', 'en-XA'];
+// Large text (x1.15) at the narrowest width, with the longest texts.
+export const DUZY_TEKST = 'en-XA';
 
-// Each screen x scenario x width once (the test stops on a repeat).
+// Each screen x scenario x width once (the test stops on a repeat). A scenario may add address
+// parameters after "@": 'dlugie@zakladka=ranking' is the scenario dlugie on the Ranking tab.
 export const EKRANY: { ekran: string; scenariusze: string[]; szerokosci?: number[] }[] = [
   { ekran: 'main', scenariusze: ['domyslny', 'trening', 'brak-biezni', 'wylogowany', 'dlugie', 'klawisze', 'pad', 'chodzenie', 'proba', 'symulator', 'szukanie', 'ponawiam', 'bt-wylaczony', 'rozlaczona', 'dlugie-pad', 'klawisze-stop'] },
   {
@@ -22,7 +25,14 @@ export const EKRANY: { ekran: string; scenariusze: string[]; szerokosci?: number
   { ekran: 'history', scenariusze: ['domyslny', 'pusto', 'dlugie'] },
   { ekran: 'achievements', scenariusze: ['domyslny', 'dlugie', 'pusto'] },
   { ekran: 'trail', scenariusze: ['domyslny', 'dlugie', 'pusto'] },
-  { ekran: 'online', scenariusze: ['domyslny', 'dlugie', 'wylogowany'] },
+  {
+    ekran: 'online',
+    scenariusze: [
+      'domyslny', 'dlugie', 'wylogowany',
+      // the other tabs (src/screens/online-screen.svelte: ?zakladka=)
+      'domyslny@zakladka=ranking', 'dlugie@zakladka=ranking', 'dlugie@zakladka=people', 'domyslny@zakladka=me', 'dlugie@zakladka=me',
+    ],
+  },
   { ekran: 'onlinePerson', scenariusze: ['domyslny', 'dlugie', 'obcy'] },
   { ekran: 'report', scenariusze: ['domyslny', 'zgloszenie-wysylanie', 'zgloszenie-wyslano', 'zgloszenie-email'] },
   { ekran: 'log', scenariusze: ['domyslny', 'dlugie'] },
@@ -35,7 +45,8 @@ export const EKRANY: { ekran: string; scenariusze: string[]; szerokosci?: number
   { ekran: 'profileNew', scenariusze: ['domyslny', 'dlugie'] },
   { ekran: 'person', scenariusze: ['domyslny', 'wylogowany', 'dlugie'] },
   { ekran: 'session', scenariusze: ['domyslny', 'dlugie'] },
-  { ekran: 'account', scenariusze: ['wylogowany', 'domyslny'] },
+  // sign-in forms (src/screens/sign-in-screen.svelte: ?formularz=)
+  { ekran: 'account', scenariusze: ['wylogowany', 'domyslny', 'wylogowany@formularz=register', 'wylogowany@formularz=reset', 'wylogowany@formularz=registered'] },
   { ekran: 'wzornik', scenariusze: ['domyslny', 'dlugie'] },
   // panel znajomych (0.6.2): pełny / pasek / wyłączony, lewa / prawa, bez konta, duży tekst;
   // 0.6.3: pasek z kropką „idzie teraz”, licznikiem i inicjałem (obie strony), nikt nie idzie
