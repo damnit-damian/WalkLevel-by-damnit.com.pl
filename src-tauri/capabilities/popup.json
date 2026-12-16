@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "popup",
-  "description": "Popup osiągnięć: zdarzenie wl:popups i komenda popup_ready.",
+  "description": "Achievement popup: the wl:popups event and the popup_ready command.",
   "windows": [
     "popup"
   ],

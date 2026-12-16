@@ -1,5 +1,5 @@
-// Komendy aplikacji dozwolone tylko oknom, które mają je w capabilities/*.json
-// (docs/contract.md 7.5) - bez tego każde okno mogłoby wołać każdą komendę.
+// App commands are allowed only to the windows that list them in capabilities/*.json
+// (docs/contract.md 7.5); without this any window could call any command.
 const COMMANDS: &[&str] = &[
     "app_snapshot",
     "language_pack",

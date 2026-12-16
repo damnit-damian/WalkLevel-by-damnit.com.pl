@@ -1,5 +1,5 @@
-//! Poziomy, osiągnięcia i popupy (bieznia/gui/ekrany/poziomy.py): przeliczenie co ok. 2 s,
-//! gdy zmieniła się historia albo osoba; popup zbiorczy przy pierwszym liczeniu.
+//! Levels, achievements and popups (bieznia/gui/ekrany/poziomy.py): recounted about every 2 s
+//! when the history or the person changed; a summary popup on the first count.
 
 use walklevel_core::levels::{self, EvalOptions, Progress, Status};
 use walklevel_core::store::palette;
@@ -12,7 +12,8 @@ use crate::views::SliceName;
 impl App {
     fn levels_stamp(&self) -> Option<String> {
         let v = self.history.as_ref()?.version().ok()?;
-        // koniec sesji przelicza poziomy nawet bez zmiany historii („Tryb treningowy” po treningu)
+        // the end of a session recounts levels even without a history change (the `trening`
+        // achievement after a training)
         Some(format!(
             "{}:{}:{}:{}:{}",
             self.person_id(),
@@ -51,7 +52,7 @@ impl App {
         Some(levels::evaluate(self.defs, &walks, &opts))
     }
 
-    /// Przeliczenie; `popups` - pokazać nowe zdobycze (ekran Osiągnięcia: bez popupów).
+    /// Recounts; `popups`: show what was newly earned (the Achievements screen shows no popups).
     pub fn refresh_levels(&mut self, popups: bool) {
         let person = self.person_id();
         let status = self.compute_levels(&person);
@@ -215,7 +216,7 @@ impl App {
         });
     }
 
-    /// Przykładowy popup (km483) - awans dokłada wywołujący po 1,4 s.
+    /// Sample popup (km483); the caller adds the level-up one after 1.4 s.
     pub fn sample_popup(&mut self) {
         if let Some(a) = self.defs.by_id("km483").cloned() {
             let mut p = Progress::new(a);

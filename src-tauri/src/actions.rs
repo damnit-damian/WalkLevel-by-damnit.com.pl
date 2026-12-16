@@ -1,5 +1,5 @@
-//! Akcje komend na stanie aplikacji: ustawienia, klawisze, pad, historia, profile modeli
-//! bieżni, kopia danych, zgłoszenia, aktualizacje, zamykanie.
+//! Command actions on the app state: settings, keys, pad, history, treadmill model profiles,
+//! data backup, reports, updates, quitting.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
@@ -15,12 +15,12 @@ use walklevel_core::treadmill;
 
 use crate::state::{App, Core, lock};
 use crate::views::*;
-use crate::window::Okno;
+use crate::window::WindowRequest;
 
 const HYSTERESIS: f64 = 0.6;
 
 impl App {
-    /// `settings_set` - walidacja jak `normalize()` i skutki uboczne (kontrakt 6.2).
+    /// `settings_set`: validation like `normalize()` plus side effects (contract 6.2).
     pub fn settings_set(&mut self, key: &str, value: Value) -> CmdResult<()> {
         let bad = || CmdError::unexpected("Nieprawidłowa wartość ustawienia.");
         let file_key = match key {
@@ -108,16 +108,16 @@ impl App {
         let panel_before = self.panel_layout();
         self.change(file_key, value.clone());
         match file_key {
-            "always_on_top" => self.window(Okno::MainAlwaysOnTop(on)),
-            // zwinięcie / rozwinięcie / wyłączenie panelu zmienia szerokość okna (główna kolumna
-            // stoi), strona panelu - tylko jego miejsce
+            "always_on_top" => self.window(WindowRequest::MainAlwaysOnTop(on)),
+            // collapsing / expanding / turning off the panel changes the window width (the main
+            // column stays put); the panel side changes only where the panel sits
             "friends_panel" | "friends_panel_collapsed" | "friends_panel_side" => {
                 let after = self.panel_layout();
-                self.window(Okno::MainPanel(panel_before, after));
+                self.window(WindowRequest::MainPanel(panel_before, after));
             }
             "floating_button" => {
                 let pos = self.floating_pos();
-                self.window(Okno::BubbleVisible(on, pos));
+                self.window(WindowRequest::BubbleVisible(on, pos));
             }
             "record" => self.apply_recording(),
             "detailed_logs" => {
@@ -143,7 +143,7 @@ impl App {
         Ok(())
     }
 
-    /// Progi chodu i biegu: zmieniony wygrywa, drugi przesuwa się o odstęp (on_threshold).
+    /// Walk and run thresholds: the changed one wins, the other moves by the gap (on_threshold).
     pub fn thresholds_set(&mut self, which: &str, value: f64) -> CmdResult<()> {
         let top = self.max_speed();
         let gap = HYSTERESIS + 0.2;
@@ -240,7 +240,7 @@ impl App {
         levels[index] = round_tenth(kmh);
         self.change("training_levels", json!(levels));
         self.belt_target = None;
-        self.steering.forget_target(); // nowa prędkość poziomu od razu na taśmę
+        self.steering.forget_target(); // the new level speed goes to the belt right away
         Ok(())
     }
 
@@ -265,8 +265,8 @@ impl App {
                 crate::texts::t("key.error.unknown", &[]),
             ));
         };
-        // skróty globalne (włączanie, szybciej, wolniej) mogą być kombinacjami; odpytuje się je
-        // po kodzie wirtualnym, więc kod jest z bieżącego układu klawiatury (tabela ma kody US)
+        // global hotkeys (toggle, faster, slower) can be combinations; they are polled by virtual
+        // key code, so the code comes from the current keyboard layout (the table has US codes)
         if matches!(role, "toggle" | "faster" | "slower") {
             key.vk = input::layout::layout_vk(&key);
             key.mods = input::keys::mods_from_flags(cap.ctrl, cap.alt, cap.shift, cap.meta);
@@ -317,12 +317,12 @@ impl App {
             self.toggle_key = toggle;
             self.faster_key = faster;
             self.slower_key = slower;
-            self.make_hotkeys(); // trzymany właśnie klawisz się nie liczy
+            self.make_hotkeys(); // the key being held right now does not count
         }
         self.apply_keys_output();
         self.hint_override = None;
         self.save();
-        // karta symulatora (Device) i podpowiedzi pokazują nazwy klawiszy szybciej/wolniej
+        // the simulator card (Device) and the hints show the faster/slower key names
         self.mark(&[
             SliceName::Settings,
             SliceName::Control,
@@ -348,10 +348,10 @@ impl App {
         self.mark(&[SliceName::Control]);
     }
 
-    // --- bieżnia ---------------------------------------------------------------------------
+    // --- treadmill -------------------------------------------------------------------------
 
     pub fn device_forget(&mut self) {
-        self.bieznia.worker().disconnect();
+        self.treadmill.worker().disconnect();
         self.settings.insert("device_address".into(), json!(""));
         self.settings.insert("device_name".into(), json!(""));
         self.save();
@@ -371,16 +371,16 @@ impl App {
             L::Streaming | L::Connected | L::Connecting | L::Retrying
         ) || (self.link == L::Searching && remembered)
         {
-            self.bieznia.worker().disconnect();
+            self.treadmill.worker().disconnect();
         } else if self.link == L::Searching {
-            // „Anuluj” przy skanowaniu: wynik skanu nie otworzy listy ani nie połączy
+            // "Cancel" during a scan: the scan result neither opens the list nor connects
             self.scan_cancelled = true;
             self.auto_connect = false;
             self.scanning = false;
-            self.bieznia.worker().disconnect();
+            self.treadmill.worker().disconnect();
             self.mark(&[SliceName::Device]);
         } else if remembered && matches!(self.link, L::BluetoothOff | L::Idle) {
-            self.bieznia
+            self.treadmill
                 .worker()
                 .connect(self.s("device_address"), self.s("device_name"));
         } else {
@@ -434,7 +434,7 @@ impl App {
         self.mark(&[SliceName::Models]);
     }
 
-    // --- historia --------------------------------------------------------------------------
+    // --- history ---------------------------------------------------------------------------
 
     fn person_colors(&self, key: GroupKey) -> BTreeMap<String, String> {
         let mut out = BTreeMap::new();
@@ -485,7 +485,7 @@ impl App {
         rejected: &std::collections::HashMap<String, String>,
     ) -> SessionRow {
         let linked = self
-            .konta
+            .accounts
             .get(&s.person)
             .is_some_and(|k| k.state.logged_in());
         let online = (linked && s.source == "bieznia").then(|| OnlineMark {
@@ -603,8 +603,8 @@ impl App {
                     .get(name)
                     .cloned()
                     .unwrap_or_else(|| palette::default_color().swatch().into());
-                // profil albo osoba usunięte (albo przemianowane) - ikona zastępcza, żeby wiersz
-                // miał zawsze ikonę i nazwę (bez niej układ wiersza się rozsypywał)
+                // profile or person removed (or renamed): a fallback icon, so the row always has an
+                // icon and a name (without it the row layout fell apart)
                 let (icon, avatar) = match key {
                     GroupKey::Profile => (
                         Some(
@@ -636,7 +636,7 @@ impl App {
             })
             .collect();
         let recent_raw = h.sessions(since, person, None, Some(8))?;
-        let any_online = self.konta.values().any(|k| k.state.logged_in());
+        let any_online = self.accounts.values().any(|k| k.state.logged_in());
         let hidden = if any_online {
             h.hidden_online().unwrap_or_default()
         } else {
@@ -694,19 +694,19 @@ impl App {
             app_version: s.app_version.clone(),
             tz_offset_min: s.tz_offset_min,
             linked: self
-                .konta
+                .accounts
                 .get(&s.person)
                 .is_some_and(|k| k.state.logged_in()),
         }))
     }
 
-    /// Usunięcie sesji; zwraca osobę z kontem, gdy trzeba ją usunąć też z serwera.
+    /// Deletes a session. Returns the person with an account when it must go from the server too.
     pub fn history_session_delete(&mut self, id: &str) -> CmdResult<Option<String>> {
         let Some(h) = self.history.as_ref() else {
             return Ok(None);
         };
         if self.tracker.current().is_some_and(|s| s.id == id) {
-            let _ = self.tracker.finish(h); // trwająca sesja - kończymy (i usuwamy niżej)
+            let _ = self.tracker.finish(h); // finish a running session (deleted below)
         }
         let gone = h.session(id)?;
         h.delete(id)?;
@@ -716,7 +716,7 @@ impl App {
         self.mark(&[SliceName::History, SliceName::People]);
         Ok(gone
             .map(|s| s.person)
-            .filter(|p| self.konta.get(p).is_some_and(|k| k.state.logged_in())))
+            .filter(|p| self.accounts.get(p).is_some_and(|k| k.state.logged_in())))
     }
 
     /// Hides a session from the account server (or shows it again). Returns the session owner
@@ -732,10 +732,10 @@ impl App {
         h.set_hidden_online(id, hidden)?;
         let owner = h.session(id)?.map(|s| s.person);
         self.mark(&[SliceName::History]);
-        Ok(owner.filter(|p| self.konta.get(p).is_some_and(|k| k.state.logged_in())))
+        Ok(owner.filter(|p| self.accounts.get(p).is_some_and(|k| k.state.logged_in())))
     }
 
-    // --- kopia danych ----------------------------------------------------------------------
+    // --- data backup -----------------------------------------------------------------------
 
     pub fn export_choice(c: &ExportChoice) -> backup::ExportChoice {
         let people = c
@@ -858,9 +858,9 @@ pub fn preview_view(p: &backup::Preview, existing: &HashSet<String>) -> ImportPr
     }
 }
 
-// --- zgłoszenia ------------------------------------------------------------------------------
+// --- reports ---------------------------------------------------------------------------------
 
-/// Paczka zgłoszenia i (bez `save_only`) wysyłka albo e-mail. Blokujące - poza pętlą.
+/// Report package and (without `save_only`) upload or e-mail. Blocking, run outside the loop.
 pub fn report(
     core: &Core,
     description: String,
@@ -972,7 +972,7 @@ pub fn report(
     out
 }
 
-// --- aktualizacje ----------------------------------------------------------------------------
+// --- updates ---------------------------------------------------------------------------------
 
 fn set_update(core: &Core, f: impl FnOnce(&mut UpdateView)) {
     let mut app = lock(&core.0.app);
@@ -982,7 +982,7 @@ fn set_update(core: &Core, f: impl FnOnce(&mut UpdateView)) {
     core.flush();
 }
 
-/// Sprawdzenie (i na żądanie instalacja) aktualizacji. Blokujące - poza pętlą.
+/// Checks for updates (and installs one on request). Blocking, run outside the loop.
 pub fn update_check(core: &Core, install: bool) -> CmdResult<()> {
     use walklevel_core::updates;
     if !walklevel_core::paths::is_installed() {
@@ -1051,7 +1051,7 @@ pub fn update_check(core: &Core, install: bool) -> CmdResult<()> {
                 u.status = crate::texts::t("update.installing", &[("nowa_wersja", &version)]);
                 u.installing = true;
             });
-            quit_prepare(core); // zatrzymanie taśmy i zapis stanu przed instalatorem
+            quit_prepare(core); // stop the belt and save the state before the installer
             if let Err(e) = updates::run_installer(&installer) {
                 log::error!("Instalator: {e}");
                 set_update(core, |u| {
@@ -1063,7 +1063,7 @@ pub fn update_check(core: &Core, install: bool) -> CmdResult<()> {
             }
             std::thread::sleep(Duration::from_millis(400));
             crate::log_exit("instalacja aktualizacji");
-            lock(&core.0.app).window(Okno::Quit);
+            lock(&core.0.app).window(WindowRequest::Quit);
             core.flush();
             Ok(())
         }
@@ -1088,9 +1088,9 @@ pub fn update_check(core: &Core, install: bool) -> CmdResult<()> {
     }
 }
 
-// --- zamykanie -------------------------------------------------------------------------------
+// --- quitting --------------------------------------------------------------------------------
 
-/// Puszcza klawisze, zatrzymuje taśmę (do 8 s), zapisuje geometrię i stan, kończy sesję.
+/// Releases the keys, stops the belt (up to 8 s), saves geometry and state, ends the session.
 pub fn quit_prepare(core: &Core) {
     if core
         .0
@@ -1112,11 +1112,11 @@ pub fn quit_prepare(core: &Core) {
             let _ = app.tracker.finish(h);
         }
     }
-    // zamknięcie zawsze zatrzymuje jadącą taśmę (worker sprawdza, czy w ogóle jedzie)
+    // quitting always stops a moving belt (the worker checks whether it moves at all)
     let stop = {
         let app = lock(&core.0.app);
-        let stop = app.bieznia.stop_belt_now(Duration::from_secs(8));
-        app.bieznia.shutdown();
+        let stop = app.treadmill.stop_belt_now(Duration::from_secs(8));
+        app.treadmill.shutdown();
         stop
     };
     if stop == treadmill::StopNow::Sent {
@@ -1145,11 +1145,11 @@ pub fn quit_stop_warning(stop: treadmill::StopNow) -> Option<String> {
 pub fn quit(core: &Core, reason: &str) {
     quit_prepare(core);
     crate::log_exit(reason);
-    lock(&core.0.app).window(Okno::Quit);
+    lock(&core.0.app).window(WindowRequest::Quit);
     core.flush();
 }
 
-/// Paczka nie może zawierać ścieżki spoza `dane/ikony` (protokół ikon).
+/// Icon file for the icon protocol: the name must not reach outside `dane/ikony`.
 pub fn icon_file(data_files: &Path, name: &str) -> Option<std::path::PathBuf> {
     let ok = !name.is_empty()
         && !name.contains(['/', '\\'])
@@ -1158,7 +1158,8 @@ pub fn icon_file(data_files: &Path, name: &str) -> Option<std::path::PathBuf> {
     ok.then(|| data_files.join(walklevel_core::store::ICONS_DIR).join(name))
 }
 
-/// Ikona sesji i grupy profilu, którego już nie ma (pad na polu w kolorze domyślnym).
+/// Icon for the sessions and the group of a profile that no longer exists (a pad on the
+/// default color).
 fn removed_profile_icon() -> IconRef {
     IconRef {
         color: palette::DEFAULT.into(),

@@ -9,7 +9,7 @@ use walklevel_core::model::Session;
 use walklevel_core::paths::AppPaths;
 use walklevel_core::treadmill;
 
-use crate::state::{App, KontoWidok};
+use crate::state::{App, CachedAccount};
 use crate::views::{ErrorCode, SliceName};
 
 struct TestApp {
@@ -62,14 +62,14 @@ fn session(id: &str, person: &str) -> Session {
 fn signed_in(app: &mut App, person: &str) {
     let mut state = AccountState::for_person(person);
     state.user_id = format!("user-{person}");
-    app.konta
-        .insert(person.into(), KontoWidok { state, pending: 0 });
+    app.accounts
+        .insert(person.into(), CachedAccount { state, pending: 0 });
 }
 
 #[test]
 fn hiding_a_session_online_changes_the_history_stamp_each_time() {
     let mut t = test_app("hide-stamp");
-    let mut s = session("a1", "osoba-b");
+    let mut s = session("a1", "person-b");
     t.app.history.as_ref().unwrap().save(&mut s).unwrap();
     let before = t.app.history_stamp().stamp;
     t.app.history_session_hide_online("a1", true).unwrap();
@@ -87,16 +87,16 @@ fn hiding_a_session_online_changes_the_history_stamp_each_time() {
 #[test]
 fn hiding_a_session_online_is_sent_for_its_owner() {
     let mut t = test_app("hide-owner");
-    let mut s = session("b1", "osoba-b");
+    let mut s = session("b1", "person-b");
     t.app.history.as_ref().unwrap().save(&mut s).unwrap();
     assert_eq!(t.app.history_session_hide_online("b1", true).unwrap(), None);
-    signed_in(&mut t.app, "osoba-b");
+    signed_in(&mut t.app, "person-b");
     assert_eq!(
         t.app
             .history_session_hide_online("b1", false)
             .unwrap()
             .as_deref(),
-        Some("osoba-b")
+        Some("person-b")
     );
 }
 
@@ -216,7 +216,13 @@ fn hotkey_on_the_walk_key_of_another_profile_is_warned_about() {
     };
     let binding = t.app.key_set("toggle", &f9).expect("F9");
     assert!(binding.collision_warning.is_empty(), "{binding:?}");
-    assert!(t.app.settings_view().toggle_key.collision_warning.is_empty());
+    assert!(
+        t.app
+            .settings_view()
+            .toggle_key
+            .collision_warning
+            .is_empty()
+    );
     // renaming a profile refreshes the settings slice too
     t.app.dirty.clear();
     t.app.mark(&[SliceName::People]);

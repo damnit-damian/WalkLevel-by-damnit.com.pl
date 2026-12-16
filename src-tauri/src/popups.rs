@@ -1,5 +1,6 @@
-//! Kolejka popupów osiągnięć i awansów (odpowiednik PopupStack z bieznia/gui/popupy.py):
-//! najwyżej 3 widoczne, nowsze na dole, reszta czeka; każdy 6 s, potem 220 ms znikania.
+//! Queue of achievement and level-up popups (the counterpart of PopupStack in
+//! bieznia/gui/popupy.py): at most 3 visible, newer ones at the bottom, the rest wait; each one
+//! shows for 6 s, then fades out for 220 ms.
 
 use std::collections::VecDeque;
 
@@ -9,7 +10,7 @@ pub const MAX_VISIBLE: usize = 3;
 pub const SHOW_S: f64 = 6.0;
 pub const LEAVE_S: f64 = 0.22;
 
-/// Treść popupu bez numeru i czasu.
+/// Popup content without the id and the time.
 #[derive(Debug, Clone)]
 pub struct PopupData {
     pub kicker: String,
@@ -28,13 +29,13 @@ struct Visible {
 }
 
 #[derive(Default)]
-pub struct Popupy {
+pub struct PopupQueue {
     next_id: u64,
     waiting: VecDeque<PopupData>,
     visible: Vec<Visible>,
 }
 
-impl Popupy {
+impl PopupQueue {
     pub fn push(&mut self, data: PopupData) {
         self.waiting.push_back(data);
     }
@@ -50,7 +51,7 @@ impl Popupy {
         self.visible.is_empty() && self.waiting.is_empty()
     }
 
-    /// Jedna klatka: znikanie, wypadanie, nowe z kolejki. Zwraca (zmiana listy, nowy popup).
+    /// One frame: fading, dropping out, new ones from the queue. Returns (list changed, new popup).
     pub fn tick(&mut self, now: f64) -> (bool, bool) {
         let mut changed = false;
         for v in &mut self.visible {
@@ -108,7 +109,7 @@ mod tests {
 
     #[test]
     fn at_most_three_then_queue_moves() {
-        let mut p = Popupy::default();
+        let mut p = PopupQueue::default();
         for n in 0..5 {
             p.push(data(n));
         }
