@@ -75,9 +75,7 @@ Run these in PowerShell in the repository folder, after `npm ci`.
 4. Checks the new signature with the key built into the app (an ignored test in
    `updates.rs`, run only here). If the secret and the public key are not one pair, the release
    stops instead of shipping an update nobody can install.
-5. 0.6.4 only (`LEGACY_INSTALLER_COPY`): copies the installer, `.sha256` and `.sig` under the
-   old name `Bieznia-Setup-X.Y.Z.exe` for the Update button of 0.6.3.
-6. Adds the provenance attestation and creates the release draft with the installer, `.sha256`
+5. Adds the provenance attestation and creates the release draft with the installer, `.sha256`
    and `.sig`; publishing happens after the tests pass.
 
 ## How the app checks an update

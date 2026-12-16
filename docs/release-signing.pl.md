@@ -75,9 +75,7 @@ Komendy w PowerShellu w folderze repozytorium, po `npm ci`.
 4. Sprawdza nowy podpis kluczem wbudowanym w aplikację (pomijany test w `updates.rs`,
    uruchamiany tylko tutaj). Jeśli sekret i klucz publiczny nie są jedną parą, wydanie się
    zatrzymuje, zamiast wypuścić aktualizację, której nikt nie zainstaluje.
-5. Tylko w 0.6.4 (`LEGACY_INSTALLER_COPY`): kopiuje instalator, `.sha256` i `.sig` pod starą
-   nazwę `Bieznia-Setup-X.Y.Z.exe` dla przycisku Aktualizuj w 0.6.3.
-6. Dodaje poświadczenie pochodzenia i tworzy szkic wydania z instalatorem, `.sha256` i `.sig`;
+5. Dodaje poświadczenie pochodzenia i tworzy szkic wydania z instalatorem, `.sha256` i `.sig`;
    publikacja następuje po przejściu testów.
 
 ## Jak aplikacja sprawdza aktualizację

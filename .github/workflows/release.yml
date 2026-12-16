@@ -22,10 +22,6 @@ concurrency:
 env:
   TAG: ${{ github.ref_name }}
   CARGO_TERM_COLOR: never
-  # Needed for 0.6.4 only: WalkLevel 0.6.3 and older look only for Bieznia-Setup-X.Y.Z.exe, so
-  # the release also carries the same installer (with .sha256 and .sig) under that name.
-  # From 0.6.5 set this to "false"; later delete it with the step "Copy under the old name".
-  LEGACY_INSTALLER_COPY: "true"
 
 jobs:
   testy:
@@ -146,21 +142,10 @@ jobs:
         run: |
           cargo test -p walklevel-core --lib --locked updates::tests::release_installer_is_signed_with_built_in_key -- --ignored --exact
           if ($LASTEXITCODE) { throw "The signature does not match SIGNING_PUBLIC_KEY: the secret and the public key in updates.rs are not one pair (docs/release-signing.md)" }
-      - name: Copy under the old name for WalkLevel 0.6.3 (LEGACY_INSTALLER_COPY)
-        if: env.LEGACY_INSTALLER_COPY == 'true'
-        shell: pwsh
-        run: |
-          $dist = "dist-installer"
-          $new = "WalkLevel-Setup-$env:VERSION.exe"
-          $old = "Bieznia-Setup-$env:VERSION.exe"
-          Copy-Item "$dist/$new" "$dist/$old"
-          Copy-Item "$dist/$new.sig" "$dist/$old.sig"
-          $hash = (Get-FileHash "$dist/$old" -Algorithm SHA256).Hash.ToLower()
-          "$hash  $old" | Out-File -Encoding ascii "$dist/$old.sha256"
       - name: Build provenance of the installer
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: dist-installer/*-Setup-*.exe
+          subject-path: dist-installer/WalkLevel-Setup-*.exe
       - name: Release draft (not visible to the app yet)
         shell: pwsh
         env:
@@ -170,15 +155,9 @@ jobs:
           if (-not $notes) { $notes = "New version of WalkLevel.`n`nNowa wersja WalkLevel." }
           $notes += "`n`n**Installation:** download WalkLevel-Setup-$env:VERSION.exe and run it. Already have the app? Click Aktualizuj (Update) in it. The app checks the signature (.sig) before it installs an update."
           $notes += "`n`n**Instalacja:** pobierz WalkLevel-Setup-$env:VERSION.exe i uruchom. Masz już aplikację? Kliknij w niej Aktualizuj. Aplikacja sprawdza podpis (.sig), zanim zainstaluje aktualizację."
-          $names = @("WalkLevel-Setup-$env:VERSION.exe")
-          if ($env:LEGACY_INSTALLER_COPY -eq 'true') {
-            $names += "Bieznia-Setup-$env:VERSION.exe"
-            $notes += "`n`nBieznia-Setup-$env:VERSION.exe is the same installer under its old name, for the Update button of WalkLevel 0.6.3."
-            $notes += "`n`nBieznia-Setup-$env:VERSION.exe to ten sam instalator pod starą nazwą, dla przycisku Aktualizuj w WalkLevel 0.6.3."
-          }
           $notes | Out-File -Encoding utf8 notes.md
-          $dist = "dist-installer"
-          $files = foreach ($name in $names) { "$dist/$name"; "$dist/$name.sha256"; "$dist/$name.sig" }
+          $name = "dist-installer/WalkLevel-Setup-$env:VERSION.exe"
+          $files = @($name, "$name.sha256", "$name.sig")
           gh release create $env:TAG @files --draft --title "WalkLevel $env:VERSION" --notes-file notes.md --verify-tag
 
   publikacja:

@@ -96,8 +96,8 @@ Dopiero potem `npx tauri dev`.
 - Instalator Inno Setup ma ten sam AppId i folder `{localappdata}\Programs\Bieznia`. Od 0.6.4
   program to `WalkLevel.exe`, a instalator `WalkLevel-Setup-X.Y.Z.exe`; instalator usuwa stary
   `Bieznia.exe` i przepina skróty. Aktualizator szuka najpierw `WalkLevel-Setup-…`, potem
-  `Bieznia-Setup-…`, a wydanie 0.6.4 ma też kopię pod starą nazwą dla 0.6.3
-  (`LEGACY_INSTALLER_COPY` w `release.yml`).
+  `Bieznia-Setup-…`. Wydania od 0.6.4 do 0.6.6 miały też kopię pod starą nazwą dla przycisku
+  Aktualizuj w 0.6.3; od 0.6.7 publikowany jest tylko `WalkLevel-Setup-…`.
 - Od 0.6.4 instalator pyta o swój język i o języki aplikacji
   ([docs/i18n.pl.md](i18n.pl.md#instalator)). Nazwa języka Inno `polish` zostaje jak w 0.6.3, więc
   aktualizacja zachowuje polski jako język instalatora, a tym użytkownikom polski jest zaznaczony.

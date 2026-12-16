@@ -95,8 +95,9 @@ Only after these, `npx tauri dev`.
 - The Inno Setup installer keeps the same AppId and folder `{localappdata}\Programs\Bieznia`.
   Since 0.6.4 the program is `WalkLevel.exe` and the installer `WalkLevel-Setup-X.Y.Z.exe`; the
   installer removes the old `Bieznia.exe` and repoints the shortcuts. The updater looks for
-  `WalkLevel-Setup-…` first, then `Bieznia-Setup-…`, and the 0.6.4 release also carries a copy
-  under the old name for 0.6.3 (`LEGACY_INSTALLER_COPY` in `release.yml`).
+  `WalkLevel-Setup-…` first, then `Bieznia-Setup-…`. Releases 0.6.4 to 0.6.6 also carried a copy
+  under the old name for the Update button of 0.6.3; from 0.6.7 only `WalkLevel-Setup-…` is
+  published.
 - Since 0.6.4 the installer asks for its language and the app languages
   ([docs/i18n.md](i18n.md#installer)). The Inno language name `polish` stays as in 0.6.3, so an
   update keeps Polish as the installer language, and Polish is preselected for those users.
