@@ -39,9 +39,9 @@
   const withStop = $derived(!training && (view?.stop ?? false));
   const level = $derived(view?.trainingLevel ?? 0);
   const LEVELS = 4;
-  const higherText = $derived(t('bubble.training.higher', { klawisz_szybciej: view?.fasterLabel ?? '' }));
-  const lowerText = $derived(t('bubble.training.lower', { klawisz_wolniej: view?.slowerLabel ?? '' }));
-  const levelText = $derived(t('bubble.training.level', { poziom: String(level + 1), liczba: String(LEVELS) }));
+  const higherText = $derived(t('bubble.training.higher', { faster_key: view?.fasterLabel ?? '' }));
+  const lowerText = $derived(t('bubble.training.lower', { slower_key: view?.slowerLabel ?? '' }));
+  const levelText = $derived(t('bubble.training.level', { level: String(level + 1), count: String(LEVELS) }));
 
   /** A command error from the button has nowhere to show, so it only goes to the console (window log). */
   const send = (promise: Promise<unknown>) =>
@@ -179,7 +179,7 @@
   class:running={enabled && mode === 'run'}
   class:dragging
   aria-pressed={enabled}
-  aria-label={t('bubble.aria', { stan: stateWord })}
+  aria-label={t('bubble.aria', { state: stateWord })}
   title={t(enabled ? 'bubble.hint-on' : 'bubble.hint-off')}
   onpointerdown={onPointerDown}
   onpointermove={onPointerMove}

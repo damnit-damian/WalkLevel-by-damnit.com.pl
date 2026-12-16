@@ -74,7 +74,7 @@
   );
 
   const subtitle = $derived(
-    levels ? t('achievements.caption', { liczba: levels.earnedCount, razem: levels.total }) : '',
+    levels ? t('achievements.caption', { count: levels.earnedCount, total: levels.total }) : '',
   );
 </script>
 
@@ -103,10 +103,10 @@
       <ul class="rarities card" aria-label={t('achievements.rarity-list')}>
         {#each rarities as { r, earned, total } (r)}
           {@const name = rarityName(r)}
-          <li class="rarity" aria-label={t('achievements.rarity-aria', { rzadkosc: name, liczba: earned, razem: total })}>
+          <li class="rarity" aria-label={t('achievements.rarity-aria', { rarity: name, count: earned, total })}>
             <RarityBadge rarity={r} number={earned} size={34} locked={earned === 0} />
             <span class="rarity-name hud one-line" style:color="var(--rarity-{r}-text)" aria-hidden="true">{name}</span>
-            <span class="counter" aria-hidden="true">{t('leveling.group-count', { liczba: earned, razem: total })}</span>
+            <span class="counter" aria-hidden="true">{t('leveling.group-count', { count: earned, total })}</span>
           </li>
         {/each}
       </ul>

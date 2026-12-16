@@ -99,10 +99,10 @@
         <ul class="groups">
           {#each view.groups as g (g.name)}
             {@const [steps, rest] = tl('history.breakdown.row', {
-              kroki: g.totals.steps,
+              steps: g.totals.steps,
               km: num(g.totals.distanceKm, 1),
-              czas: duration(g.totals.activeS),
-              procent: Math.round(g.share * 100),
+              duration: duration(g.totals.activeS),
+              percent: Math.round(g.share * 100),
             })}
             <li class="group">
               <ProfileIcon icon={g.icon} person={groupPerson(g)} size={36} />

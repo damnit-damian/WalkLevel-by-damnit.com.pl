@@ -64,8 +64,8 @@
     const parts: string[] = [];
     if (m.generic) parts.push(t('models.brand-others'));
     parts.push(t('models.range', { min_kmh: kmh(m.caps.speedMin), max_kmh: kmh(m.caps.speedMax) }));
-    if (m.caps.startDelayS >= 1) parts.push(t('models.start-delay', { sekundy: Math.round(m.caps.startDelayS) }));
-    if (m.match.length) parts.push(t('models.names', { lista: m.match.slice(0, 3).map((n) => `${n}…`).join(', ') }));
+    if (m.caps.startDelayS >= 1) parts.push(t('models.start-delay', { seconds: Math.round(m.caps.startDelayS) }));
+    if (m.match.length) parts.push(t('models.names', { list: m.match.slice(0, 3).map((n) => `${n}…`).join(', ') }));
     parts.push(m.source === 'builtin' ? t('models.built-in') : t('models.extra'));
     return parts.join(' · ');
   }

@@ -246,7 +246,7 @@ pub fn friendly(status: u16, body: &Value, path: &str) -> String {
     }
     match standard_message(status) {
         Some(m) => m,
-        None => t("account.error.other-code", &[("kod", &status.to_string())]),
+        None => t("account.error.other-code", &[("code", &status.to_string())]),
     }
 }
 

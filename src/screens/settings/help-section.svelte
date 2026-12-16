@@ -17,7 +17,7 @@
   ];
   const updateStatus = $derived(
     core.update.status ||
-      (core.update.available ? t('update.available', { nowa_wersja: core.update.available }) : ''),
+      (core.update.available ? t('update.available', { new_version: core.update.available }) : ''),
   );
 </script>
 
@@ -50,7 +50,7 @@
     title={core.app.installed ? undefined : t('main.bar.update-unavailable')}
     onclick={() => attempt(api.updateCheck(false))}
   />
-  <p class="about-app">{t('app.about-app', { wersja: core.app.version, autor: core.statics.author })}</p>
+  <p class="about-app">{t('app.about-app', { version: core.app.version, author: core.statics.author })}</p>
   <p class="about-app">{t('settings.help.credits')}</p>
   <div class="links">
     {#each LINKS as [kind, key] (kind)}

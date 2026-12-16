@@ -1,14 +1,14 @@
 {
   "@@locale": "en",
   "common.confirm": "Sure? Click again",
-  "common.confirm-aria": "{tekst}, click twice to confirm",
+  "common.confirm-aria": "{text}, click twice to confirm",
   "common.checked": "checked / not checked / partly checked",
   "common.edit": "Edit",
-  "common.edit-what": "Edit: {nazwa}",
-  "common.selected": "{nazwa}, selected. {opis}",
+  "common.edit-what": "Edit: {name}",
+  "common.selected": "{name}, selected. {description}",
   "common.cancel": "Cancel",
   "common.remove": "Delete",
   "common.change": "Change",
   "common.unknown-error": "Something went wrong. Try again, and if it keeps happening, report a problem in Settings > Help and diagnostics.",
-  "common.save-error": "Could not save to disk. Check that there is free space and try again. ({szczegoly})"
+  "common.save-error": "Could not save to disk. Check that there is free space and try again. ({details})"
 }

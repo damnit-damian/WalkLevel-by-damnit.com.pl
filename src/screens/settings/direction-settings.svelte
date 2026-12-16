@@ -37,12 +37,12 @@
   ];
   const holdOptions = [0, 1, 2, 3].map((seconds) => ({
     value: seconds,
-    label: seconds === 0 ? t('settings.keys.hold.immediately') : t('settings.keys.hold.seconds', { sekundy: seconds }),
+    label: seconds === 0 ? t('settings.keys.hold.immediately') : t('settings.keys.hold.seconds', { seconds }),
   }));
   /** Description of the "No key" field with "Belt stops": mentions the start-up when the treadmill takes at least 2 s to start. */
   const stopsDescription = $derived(
     caps.startDelayS >= 2
-      ? t('settings.keys.none-stops-start-delay', { sekundy: Math.round(caps.startDelayS) })
+      ? t('settings.keys.none-stops-start-delay', { seconds: Math.round(caps.startDelayS) })
       : t('settings.keys.none-stops'),
   );
 
@@ -102,7 +102,7 @@
     max={core.statics.maxSpeed}
     onchange={(v) => succeeded(api.thresholdsSet('run', v))}
   />
-  <p class="description">{t('settings.walking.hysteresis', { kmh: kmh(core.statics.hysteresis), klawisz_biegu: s.runKey.name })}</p>
+  <p class="description">{t('settings.walking.hysteresis', { kmh: kmh(core.statics.hysteresis), run_key: s.runKey.name })}</p>
   <Switch
     title={t('settings.walking.quick-stop')}
     description={t('settings.walking.quick-stop-about')}
@@ -112,8 +112,8 @@
 {:else if mode === 'keyboard'}
   <p class="description">{t('settings.keys.about')}</p>
   {@const none = tl('settings.keys.none')}
-  {@const walk = tl('settings.keys.walk', { klawisz_chodu: s.walkKey.name })}
-  {@const run = tl('settings.keys.run', { klawisz_chodu: s.walkKey.name, klawisz_biegu: s.runKey.name })}
+  {@const walk = tl('settings.keys.walk', { walk_key: s.walkKey.name })}
+  {@const run = tl('settings.keys.run', { walk_key: s.walkKey.name, run_key: s.runKey.name })}
   {@const stops = s.keyIdle === 'stop'}
   <NumberField title={walk[0]} description={walk[1]} value={s.walkSpeed} min={caps.speedMin} max={caps.speedMax} onchange={(v) => save('walkSpeed', v)} />
   <NumberField title={run[0]} description={run[1]} value={s.runSpeed} min={caps.speedMin} max={caps.speedMax} onchange={(v) => save('runSpeed', v)} />
@@ -139,14 +139,14 @@
 {:else if mode === 'training'}
   <p class="description">
     {t('settings.training.about', {
-      klawisz_wlaczania: s.toggleKey.label,
-      klawisz_szybciej: core.settings.fasterKey.label,
-      klawisz_wolniej: core.settings.slowerKey.label,
+      toggle_key: s.toggleKey.label,
+      faster_key: core.settings.fasterKey.label,
+      slower_key: core.settings.slowerKey.label,
     })}
   </p>
   {#each s.trainingLevels as v, i (i)}
     <NumberField
-      title={t('settings.training.level', { poziom: i + 1 })}
+      title={t('settings.training.level', { level: i + 1 })}
       value={v}
       min={trainingMin}
       max={trainingMax}
@@ -162,7 +162,7 @@
     stick={pad?.name ? pad.deflection : null}
     minGap={core.statics.padMinGap}
     label={t('settings.pad.ladder-aria')}
-    stepLabel={(i, percent) => tl('settings.pad.gear', { stopien: i, procent: percent }).join(', ')}
+    stepLabel={(i, percent) => tl('settings.pad.gear', { gear: i, percent }).join(', ')}
     onthreshold={(i, at) => attempt(api.padStepSet(i, at, null))}
   />
   <div class="step-count">
@@ -180,11 +180,11 @@
     <span class="label">{t('settings.pad.released')}</span>
     <SegmentedControl options={stickOptions} value={s.padIdle} label={t('settings.pad.released')} onchange={(v) => save('padIdle', v)} />
     {#if caps.startDelayS >= 2 && s.padIdle === 'stop'}
-      <p class="description">{t('settings.pad.countdown', { sekundy: Math.round(caps.startDelayS) })}</p>
+      <p class="description">{t('settings.pad.countdown', { seconds: Math.round(caps.startDelayS) })}</p>
     {/if}
   </div>
   {#each s.padSteps as [at, v], i (i)}
-    {@const name = i === 0 ? [t('settings.pad.gear-released')] : tl('settings.pad.gear', { stopien: i, procent: at })}
+    {@const name = i === 0 ? [t('settings.pad.gear-released')] : tl('settings.pad.gear', { gear: i, percent: at })}
     <NumberField
       title={name[0]}
       description={name[1]}

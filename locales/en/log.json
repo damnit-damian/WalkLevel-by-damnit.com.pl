@@ -9,7 +9,7 @@
   "log.report-ready": "Report saved. It is attached to your next problem report automatically.",
   "log.report-error": "Could not collect the report. Check that Bluetooth is on.",
   "log.report-no-treadmill": "The report did not find the treadmill. Turn it on and close its phone app.",
-  "log.caption": "Live · {liczba} {liczba, plural, one {entry} other {entries}}",
+  "log.caption": "Live · {count} {count, plural, one {entry} other {entries}}",
   "log.empty": "The log is empty. Entries appear here when something happens.",
   "log.copy": "Copy log",
   "log.copied": "Log copied. You can paste it into a message.",

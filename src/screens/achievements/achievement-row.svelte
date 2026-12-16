@@ -26,19 +26,19 @@
   const progress = $derived(entry.earned ? '' : progressCaption(a, p));
   const footer = $derived(
     [
-      entry.earned && p.earnedAt ? t('leveling.achievement.earned', { kiedy: earnedWhen(p.earnedAt, now) }) : '',
+      entry.earned && p.earnedAt ? t('leveling.achievement.earned', { when: earnedWhen(p.earnedAt, now) }) : '',
       t('leveling.achievement.xp', { xp: num(xp) }),
-      percent === undefined ? '' : t('achievements.player-percent', { procent: num(percent, percent < 10 ? 1 : 0) }),
+      percent === undefined ? '' : t('achievements.player-percent', { percent: num(percent, percent < 10 ? 1 : 0) }),
     ]
       .filter(Boolean)
       .join(' · '),
   );
   const ariaLabel = $derived(
     t('achievements.aria', {
-      nazwa: a.name,
-      rzadkosc: rarity,
-      stan: entry.earned ? t('achievements.earned') : t('leveling.achievement.to-earn'),
-      warunek: a.condition,
+      name: a.name,
+      rarity,
+      state: entry.earned ? t('achievements.earned') : t('leveling.achievement.to-earn'),
+      condition: a.condition,
     }),
   );
 </script>

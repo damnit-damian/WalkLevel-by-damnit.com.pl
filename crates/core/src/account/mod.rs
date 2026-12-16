@@ -215,7 +215,7 @@ pub fn check_password(password: &str) -> String {
     if password.chars().count() < PASSWORD_MIN {
         t(
             "account.error.password-short",
-            &[("liczba", &PASSWORD_MIN.to_string())],
+            &[("count", &PASSWORD_MIN.to_string())],
         )
     } else {
         String::new()
@@ -564,7 +564,7 @@ impl Account {
                 "description",
                 &t(
                     "account.error.about-length",
-                    &[("liczba", &DESCRIPTION_MAX.to_string())],
+                    &[("count", &DESCRIPTION_MAX.to_string())],
                 ),
             ));
         }

@@ -58,7 +58,7 @@
   function hereSentence(next: number | null): string {
     if (next === null) return t('trail.end');
     const left = next - kmNow;
-    return t('trail.next', { km: shortKm(left), dni: Math.max(1, Math.round(left / 5)) });
+    return t('trail.next', { km: shortKm(left), days: Math.max(1, Math.round(left / 5)) });
   }
 
   let list = $state<HTMLElement>();
@@ -80,7 +80,7 @@
 <Page title={t('trail.title')} subtitle={levels ? t('trail.km', { km: shortKm(kmNow) }) : ''}>
   <section class="header">
     <span class="total">{t('trail.km', { km: num(kmNow, 1) })}</span>
-    <span class="description">{t('trail.total', { liczba: passedCount, razem: trail.length })}</span>
+    <span class="description">{t('trail.total', { count: passedCount, total: trail.length })}</span>
   </section>
 
   <ol class="trail" bind:this={list} aria-label={t('trail.stops')}>

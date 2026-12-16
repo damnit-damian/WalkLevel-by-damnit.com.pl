@@ -95,9 +95,9 @@ pub fn profile_label(keys: &ProfileKeys) -> String {
     match &keys.person {
         Some(person) => t(
             "key.collides-profile-person",
-            &[("profil", &keys.profile), ("osoba", person)],
+            &[("profile", &keys.profile), ("person", person)],
         ),
-        None => t("key.collides-profile", &[("profil", &keys.profile)]),
+        None => t("key.collides-profile", &[("profile", &keys.profile)]),
     }
 }
 
@@ -130,7 +130,7 @@ pub fn collision_warning_for(found: &Collisions) -> Option<String> {
     let mut parts: Vec<String> = found
         .hotkeys
         .iter()
-        .map(|h| t("key.collides-hotkey", &[("rola", h.id())]))
+        .map(|h| t("key.collides-hotkey", &[("role", h.id())]))
         .collect();
     for (key, list) in [
         ("key.collides-walk", &found.walk),
@@ -138,7 +138,7 @@ pub fn collision_warning_for(found: &Collisions) -> Option<String> {
     ] {
         if !list.is_empty() {
             let count = list.len().to_string();
-            parts.push(t(key, &[("liczba", &count), ("profile", &list.join(", "))]));
+            parts.push(t(key, &[("count", &count), ("profiles", &list.join(", "))]));
         }
     }
     parts.push(t("key.collides-effect", &[]));

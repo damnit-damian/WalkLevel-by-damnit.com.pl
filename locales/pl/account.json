@@ -1,9 +1,9 @@
 {
   "@@locale": "pl",
-  "account.card.title": "Konto online · {osoba} (opcjonalne)",
+  "account.card.title": "Konto online · {person} (opcjonalne)",
   "@account.card.title": {
     "placeholders": {
-      "osoba": {
+      "person": {
         "description": "nazwa osoby na tym komputerze"
       }
     }
@@ -32,19 +32,19 @@
   "account.field.code": "Kod zaproszenia",
   "account.code-about": "Konto założysz tylko z kodem zaproszenia. Kod da Ci ktoś, kto już ma konto.",
   "account.new-person-about": "Konto będzie nową osobą w aplikacji, z nazwą taką jak pseudonim.",
-  "account.for-person": "Konto dla osoby {osoba}.",
+  "account.for-person": "Konto dla osoby {person}.",
   "@account.for-person": {
     "placeholders": {
-      "osoba": {
+      "person": {
         "description": "nazwa osoby na tym komputerze"
       }
     }
   },
   "account.nickname-rules": "Pseudonim: 3–24 znaki, litery, cyfry, spacja, podkreślnik, łącznik i kropka. Nie wpisuj imienia i nazwiska.",
-  "account.password-rules": "Hasło: co najmniej {liczba} {liczba, plural, one {znak} few {znaki} many {znaków} other {znaki}}.",
+  "account.password-rules": "Hasło: co najmniej {count} {count, plural, one {znak} few {znaki} many {znaków} other {znaki}}.",
   "@account.password-rules": {
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
@@ -55,10 +55,10 @@
     "description": "Bez słowa „token”."
   },
   "account.terms-consent": "Akceptuję regulamin i politykę prywatności",
-  "account.terms-version": "Wersja z {data}",
+  "account.terms-version": "Wersja z {date}",
   "@account.terms-version": {
     "placeholders": {
-      "data": {
+      "date": {
         "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
       }
     }
@@ -80,28 +80,28 @@
   "account.reset.sent": "Jeśli konto z tym adresem istnieje, przyjdzie na nie e-mail z linkiem. Sprawdź też spam.",
   "account.error.passwords-differ": "Hasła się różnią. Wpisz to samo hasło w obu polach.",
   "account.error.terms": "Zaznacz akceptację regulaminu, żeby założyć konto.",
-  "account.signed-in": "Zalogowano jako {pseudonim}.",
+  "account.signed-in": "Zalogowano jako {nickname}.",
   "@account.signed-in": {
     "placeholders": {
-      "pseudonim": {
+      "nickname": {
         "description": "dane konta online"
       }
     }
   },
   "account.signed-out": "Wylogowano.",
   "account.removed": "Usunięto konto.",
-  "account.expired": "Logowanie osoby {osoba} wygasło albo hasło zostało zmienione. Zaloguj się ponownie w Ustawienia > Konto i osoby.",
+  "account.expired": "Logowanie osoby {person} wygasło albo hasło zostało zmienione. Zaloguj się ponownie w Ustawienia > Konto i osoby.",
   "@account.expired": {
     "placeholders": {
-      "osoba": {
+      "person": {
         "description": "nazwa osoby na tym komputerze"
       }
     }
   },
-  "account.linked": "To konto należy już do osoby {osoba} na tym komputerze. Przełącz się na nią.",
+  "account.linked": "To konto należy już do osoby {person} na tym komputerze. Przełącz się na nią.",
   "@account.linked": {
     "placeholders": {
-      "osoba": {
+      "person": {
         "description": "nazwa osoby na tym komputerze"
       }
     }
@@ -149,10 +149,10 @@
   "account.error.nickname-reserved": "Ten pseudonim jest zajęty. Wybierz inny.",
   "account.error.code": "Wpisz kod zaproszenia. Da Ci go ktoś, kto już ma konto.",
   "account.error.email": "Wpisz poprawny adres e-mail, np. imie@poczta.pl.",
-  "account.error.password-short": "Hasło musi mieć co najmniej {liczba} {liczba, plural, one {znak} few {znaki} many {znaków} other {znaki}}.",
+  "account.error.password-short": "Hasło musi mieć co najmniej {count} {count, plural, one {znak} few {znaki} many {znaków} other {znaki}}.",
   "@account.error.password-short": {
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
@@ -207,11 +207,11 @@
     "description": "0.6.2: wczytywanie danych już tego nie pokazuje (drugie wczytanie czeka na pierwsze)."
   },
   "account.error.save": "Nie udało się zapisać danych konta na tym komputerze.",
-  "account.error.about-length": "Opis może mieć najwyżej {liczba} znaków.",
+  "account.error.about-length": "Opis może mieć najwyżej {count} znaków.",
   "@account.error.about-length": {
     "description": "Ten sam tekst zwraca serwer (400).",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }

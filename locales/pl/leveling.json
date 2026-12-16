@@ -1,10 +1,10 @@
 {
   "@@locale": "pl",
   "leveling.title": "Poziomy i osiągnięcia",
-  "leveling.heading": "POZIOM {poziom}",
+  "leveling.heading": "POZIOM {level}",
   "@leveling.heading": {
     "placeholders": {
-      "poziom": {
+      "level": {
         "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
       }
     }
@@ -20,57 +20,57 @@
       }
     }
   },
-  "leveling.to-next": "Jeszcze {km} km do poziomu {poziom}",
+  "leveling.to-next": "Jeszcze {km} km do poziomu {level}",
   "@leveling.to-next": {
     "placeholders": {
       "km": {
         "description": "dystans w km"
       },
-      "poziom": {
+      "level": {
         "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
       }
     }
   },
-  "leveling.rank": "{ranga}: {opis_rangi}",
+  "leveling.rank": "{rank}: {rank_description}",
   "@leveling.rank": {
     "placeholders": {
-      "ranga": {
+      "rank": {
         "description": "nazwa i opis rangi"
       },
-      "opis_rangi": {
+      "rank_description": {
         "description": "nazwa i opis rangi"
       }
     }
   },
-  "leveling.rank-aria": "Poziom {poziom}, ranga {ranga}",
+  "leveling.rank-aria": "Poziom {level}, ranga {rank}",
   "@leveling.rank-aria": {
     "placeholders": {
-      "poziom": {
+      "level": {
         "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
       },
-      "ranga": {
+      "rank": {
         "description": "nazwa i opis rangi"
       }
     }
   },
-  "leveling.rank-row": "Poziom {poziom} · {ranga}",
+  "leveling.rank-row": "Poziom {level} · {rank}",
   "@leveling.rank-row": {
     "placeholders": {
-      "poziom": {
+      "level": {
         "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
       },
-      "ranga": {
+      "rank": {
         "description": "nazwa i opis rangi"
       }
     }
   },
-  "leveling.achievements-title": "Osiągnięcia · {liczba} z {razem}",
+  "leveling.achievements-title": "Osiągnięcia · {count} z {total}",
   "@leveling.achievements-title": {
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       },
-      "razem": {
+      "total": {
         "description": "liczby ogólne"
       }
     }
@@ -78,13 +78,13 @@
   "leveling.recent": "Ostatnio zdobyte",
   "leveling.closest": "Najbliżej zdobycia",
   "leveling.remaining": "Pozostałe",
-  "leveling.group-count": "{liczba} z {razem}",
+  "leveling.group-count": "{count} z {total}",
   "@leveling.group-count": {
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       },
-      "razem": {
+      "total": {
         "description": "liczby ogólne"
       }
     }
@@ -93,10 +93,10 @@
   "@leveling.no-achievements": {
     "description": "Pusty stan z podpowiedzią."
   },
-  "leveling.show-all": "Pokaż wszystkie ({liczba})",
+  "leveling.show-all": "Pokaż wszystkie ({count})",
   "@leveling.show-all": {
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
@@ -109,72 +109,72 @@
       }
     }
   },
-  "leveling.achievement.earned": "zdobyte {kiedy}",
+  "leveling.achievement.earned": "zdobyte {when}",
   "@leveling.achievement.earned": {
     "placeholders": {
-      "kiedy": {}
+      "when": {}
     }
   },
-  "leveling.achievement.days-ago": "{dni} {dni, plural, one {dzień} few {dni} many {dni} other {dni}} temu",
+  "leveling.achievement.days-ago": "{days} {days, plural, one {dzień} few {dni} many {dni} other {dni}} temu",
   "@leveling.achievement.days-ago": {
-    "description": "Dla 1: „wczoraj”, dla 0: „dziś”. Powyżej 30 dni data „{data}”.",
+    "description": "Dla 1: „wczoraj”, dla 0: „dziś”. Powyżej 30 dni data „{date}”.",
     "placeholders": {
-      "dni": {
+      "days": {
         "description": "liczby czasu"
       }
     }
   },
-  "leveling.achievement.aria": "{nazwa}: {stan}. {warunek}",
+  "leveling.achievement.aria": "{name}: {state}. {condition}",
   "@leveling.achievement.aria": {
     "placeholders": {
-      "nazwa": {},
-      "stan": {},
-      "warunek": {}
+      "name": {},
+      "state": {},
+      "condition": {}
     }
   },
   "leveling.achievement.to-earn": "do zdobycia",
-  "leveling.progress.km": "{liczba} / {razem} km",
+  "leveling.progress.km": "{count} / {total} km",
   "@leveling.progress.km": {
     "description": "Jednostki małą literą; wersaliki przez CSS, jeśli styl tego wymaga.",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       },
-      "razem": {
+      "total": {
         "description": "liczby ogólne"
       }
     }
   },
-  "leveling.progress.steps": "{liczba} / {razem} {razem, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
+  "leveling.progress.steps": "{count} / {total} {total, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
   "@leveling.progress.steps": {
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       },
-      "razem": {
+      "total": {
         "description": "liczby ogólne"
       }
     }
   },
-  "leveling.progress.days": "{liczba} / {razem} {razem, plural, one {dzień} few {dni} many {dni} other {dni}}",
+  "leveling.progress.days": "{count} / {total} {total, plural, one {dzień} few {dni} many {dni} other {dni}}",
   "@leveling.progress.days": {
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       },
-      "razem": {
+      "total": {
         "description": "liczby ogólne"
       }
     }
   },
-  "leveling.progress.games": "{liczba} / {razem} {razem, plural, one {gra} few {gry} many {gier} other {gry}}",
+  "leveling.progress.games": "{count} / {total} {total, plural, one {gra} few {gry} many {gier} other {gry}}",
   "@leveling.progress.games": {
     "description": "Dziś zawsze „GRY”.",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       },
-      "razem": {
+      "total": {
         "description": "liczby ogólne"
       }
     }

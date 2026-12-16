@@ -151,7 +151,7 @@ pub fn job<T>(
                     app.online = OnlineView::default();
                 }
                 let name = app.person_name(person);
-                app.toast_text("account.expired", &[("osoba", &name)]);
+                app.toast_text("account.expired", &[("person", &name)]);
             } else if !quiet && mine {
                 app.account_message = e.message.clone();
             } else if quiet {
@@ -416,7 +416,7 @@ fn signed_in(
         let name = lock(&core.0.app).person_name(&taken);
         return Err(AccountError::invalid(&crate::texts::t(
             "account.linked",
-            &[("osoba", &name)],
+            &[("person", &name)],
         )));
     }
     let mut person = person.to_string();
@@ -445,7 +445,7 @@ fn signed_in(
     let mut app = lock(&core.0.app);
     app.online = OnlineView::default();
     app.account_message.clear();
-    app.toast_text("account.signed-in", &[("pseudonim", &name)]);
+    app.toast_text("account.signed-in", &[("nickname", &name)]);
     app.account_timers.signed_in(now);
     app.nav("online", "signedIn", None);
     Ok(())
@@ -688,7 +688,7 @@ pub fn export_my_data(core: &Core) -> CmdResult<String> {
     let text = path.to_string_lossy().into_owned();
     set_message(
         core,
-        crate::texts::t("my-account.account.downloaded", &[("plik", &text)]),
+        crate::texts::t("my-account.account.downloaded", &[("file", &text)]),
     );
     core.flush();
     Ok(text)
@@ -940,7 +940,7 @@ fn invite(
     } else {
         "friends.invited"
     };
-    lock(&core.0.app).toast_text(key, &[("pseudonim", &answer.name)]);
+    lock(&core.0.app).toast_text(key, &[("nickname", &answer.name)]);
     core.flush();
     let _ = online_load(core, "friends", true);
     Ok(answer.state().into())

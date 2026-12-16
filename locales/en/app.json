@@ -1,9 +1,9 @@
 {
   "@@locale": "en",
   "app.tagline": "Walk IRL, level up in-game",
-  "app.version": "version {wersja}",
-  "app.person-and-version": "{osoba} · version {wersja}",
-  "app.about-app": "WalkLevel {wersja} · © 2026 {autor}",
+  "app.version": "version {version}",
+  "app.person-and-version": "{person} · version {version}",
+  "app.about-app": "WalkLevel {version} · © 2026 {author}",
   "app.link.website": "Author's website",
   "app.link.privacy": "Privacy policy",
   "app.link.code": "Source code",

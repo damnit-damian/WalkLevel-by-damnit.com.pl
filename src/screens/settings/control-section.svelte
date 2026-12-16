@@ -29,8 +29,8 @@
 
   const person = $derived(core.people.people.find((o) => o.id === core.people.activePersonId));
   const profile = $derived(person?.profiles.find((p) => p.id === core.people.activeProfileId));
-  const profilesCard = $derived(splitTitle(t('settings.profiles.title', { osoba: person?.name ?? '' })));
-  const controlCard = $derived(splitTitle(t('settings.control.title', { profil: profile?.name ?? '' })));
+  const profilesCard = $derived(splitTitle(t('settings.profiles.title', { person: person?.name ?? '' })));
+  const controlCard = $derived(splitTitle(t('settings.control.title', { profile: profile?.name ?? '' })));
   const active = $derived(core.settings.direction);
   const names = $derived(core.statics.modeNames);
 
@@ -49,9 +49,9 @@
     const z = p.summary;
     switch (z.direction) {
       case 'gamepad':
-        return t('settings.profiles.summary.pad', { liczba: z.padStepCount, kmh: kmh(z.padMaxKmh) });
+        return t('settings.profiles.summary.pad', { count: z.padStepCount, kmh: kmh(z.padMaxKmh) });
       case 'keyboard':
-        return t('settings.profiles.summary.keys', { kmh: kmh(z.walkSpeed), kmh_bieg: kmh(z.runSpeed) });
+        return t('settings.profiles.summary.keys', { kmh: kmh(z.walkSpeed), run_kmh: kmh(z.runSpeed) });
       case 'training':
         return t('settings.profiles.summary.training', { min_kmh: kmh(z.trainingMin), max_kmh: kmh(z.trainingMax) });
       default:
@@ -64,7 +64,7 @@
     core.control.padCapturing
       ? t('settings.toggle.pad-waiting')
       : core.settings.togglePad && core.control.padButtonLabel
-        ? t('key.button', { rola: t('settings.toggle.pad-role'), klawisz: core.control.padButtonLabel })
+        ? t('key.button', { role: t('settings.toggle.pad-role'), key: core.control.padButtonLabel })
         : t('settings.toggle.pad-assign'),
   );
   const padTexts = $derived([
@@ -79,7 +79,7 @@
       <span class="warning-icon"><Icon name="warning" size={16} /></span>
       <span class="texts">
         {#each texts as text, i (i)}
-          <span class="text">{i === 0 && role ? t('key.button', { rola: role, klawisz: text }) : text}</span>
+          <span class="text">{i === 0 && role ? t('key.button', { role, key: text }) : text}</span>
         {/each}
       </span>
     </p>
@@ -93,7 +93,7 @@
       title={p.name}
       description={summary(p)}
       selected={p.id === core.people.activeProfileId}
-      editLabel={t('common.edit-what', { nazwa: p.name })}
+      editLabel={t('common.edit-what', { name: p.name })}
       onselect={() => p.id !== core.people.activeProfileId && attempt(api.profileSwitch(p.id, 'settings'))}
       onedit={() => go('profile', { profileId: p.id })}
     >
@@ -115,10 +115,10 @@
       {#if shown === active}
         <p class="description">{t('settings.control.active')}</p>
       {:else}
-        <p class="description">{t('settings.control.inactive', { tryb_aktywny: names[active], tryb: names[shown] })}</p>
+        <p class="description">{t('settings.control.inactive', { active_mode: names[active], mode: names[shown] })}</p>
         <span class="switch-to">
           <Button
-            text={t('settings.control.enable-mode', { tryb: names[shown] })}
+            text={t('settings.control.enable-mode', { mode: names[shown] })}
             onclick={() => attempt(api.settingsSet('direction', shown))}
           />
         </span>

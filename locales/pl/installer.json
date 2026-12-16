@@ -1,11 +1,11 @@
 {
   "@@locale": "pl",
   "installer.title": "Instalacja WalkLevel",
-  "installer.done-1": "WalkLevel {wersja} zostanie zainstalowany na tym komputerze.",
+  "installer.done-1": "WalkLevel {version} zostanie zainstalowany na tym komputerze.",
   "@installer.done-1": {
     "description": "„by damnit.com.pl” to wtrącenie po angielsku; autor jest w danych wydawcy.",
     "placeholders": {
-      "wersja": {
+      "version": {
         "description": "numer wersji aplikacji"
       }
     }

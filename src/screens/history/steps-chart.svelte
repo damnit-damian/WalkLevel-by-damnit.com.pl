@@ -53,7 +53,7 @@
   function axisLabel(v: number): string {
     if (v === 0) return '0';
     if (v < 1000) return num(v);
-    return t('history.chart.thousands', { liczba: v % 1000 === 0 ? num(v / 1000) : num(v / 1000, 1) });
+    return t('history.chart.thousands', { count: v % 1000 === 0 ? num(v / 1000) : num(v / 1000, 1) });
   }
   const lines = $derived(
     Array.from({ length: axis.count + 1 }, (_, i) => {
@@ -137,13 +137,13 @@
           y -= h;
           return { name: p.name, y, h: Math.max(1, h - 1.5), color: chart.colors[p.name] };
         });
-      return { i, x, parts, tooltip: t('history.chart.column', { kiedy: when(i), kroki: sums[i] }) };
+      return { i, x, parts, tooltip: t('history.chart.column', { when: when(i), steps: sums[i] }) };
     }),
   );
 
   const busiest = $derived(sums.indexOf(Math.max(...sums)));
   const description = $derived(
-    t('history.chart.about', { kroki: sums.reduce((a, s) => a + s, 0), kiedy: busiest >= 0 ? when(busiest) : '' }),
+    t('history.chart.about', { steps: sums.reduce((a, s) => a + s, 0), when: busiest >= 0 ? when(busiest) : '' }),
   );
 
   /** Name in the legend: at most 14 characters + "…" (the full one in title). */

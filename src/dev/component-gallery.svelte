@@ -39,7 +39,7 @@
   let reportText = $state('Za');
   let password = $state('');
   const level = $derived(core.levels?.level ?? 12);
-  const profile = $derived(splitTitle(t('settings.profiles.title', { osoba: core.people.people[0]?.name ?? '' })));
+  const profile = $derived(splitTitle(t('settings.profiles.title', { person: core.people.people[0]?.name ?? '' })));
 </script>
 
 <Page title="Wzornik" subtitle={t('app.tagline')}>
@@ -107,14 +107,14 @@
   </Card>
 
   <div class="accordions">
-    <AccordionHeader icon="account" title={t('settings.category.people.name')} description={t('settings.category.people.about')} value={t('settings.value.people', { osoba: 'Damianejro_bardzo_dlugi1', pseudonim: 'Damianejro_bardzo_dlugi1' })} bind:open={open[0]}>
+    <AccordionHeader icon="account" title={t('settings.category.people.name')} description={t('settings.category.people.about')} value={t('settings.value.people', { person: 'Damianejro_bardzo_dlugi1', nickname: 'Damianejro_bardzo_dlugi1' })} bind:open={open[0]}>
       <Card>
         <Switch checked title={t('settings.appearance.on-top')} description={t('settings.appearance.on-top-about')} />
       </Card>
     </AccordionHeader>
-    <AccordionHeader icon="pad" title={t('settings.category.control.name')} description={t('settings.category.control.about')} value={t('settings.value.control', { profil: 'Gra o bardzo długiej nazwie, czterdzieści', tryb: t('mode.training.name'), klawisz_wlaczania: 'Ctrl+Shift+F8' })} bind:open={open[1]}>
+    <AccordionHeader icon="pad" title={t('settings.category.control.name')} description={t('settings.category.control.about')} value={t('settings.value.control', { profile: 'Gra o bardzo długiej nazwie, czterdzieści', mode: t('mode.training.name'), toggle_key: 'Ctrl+Shift+F8' })} bind:open={open[1]}>
       <Card>
-        <TextField label={t('report.about-label')} placeholder={t('report.about-example')} type="multiline" bind:value={reportText} error={reportText.trim().length < 5 ? t('report.error.too-short', { liczba: 5 - reportText.trim().length }) : ''} />
+        <TextField label={t('report.about-label')} placeholder={t('report.about-example')} type="multiline" bind:value={reportText} error={reportText.trim().length < 5 ? t('report.error.too-short', { count: 5 - reportText.trim().length }) : ''} />
       </Card>
     </AccordionHeader>
     <AccordionHeader icon="treadmill" title={t('settings.category.treadmill.name')} description={t('settings.category.treadmill.about')} value="WalkingPad X21 (KS-ST-X21C)" bind:open={open[2]} />
@@ -122,7 +122,7 @@
 
   <Card>
     <TextField label={t('account.field.email')} placeholder="imie@poczta.pl" type="email" error={t('account.error.email')} />
-    <TextField label={t('account.field.password')} type="password" bind:value={password} showLabel={t('account.field.password')} description={t('account.password-rules', { liczba: 10 })} />
+    <TextField label={t('account.field.password')} type="password" bind:value={password} showLabel={t('account.field.password')} description={t('account.password-rules', { count: 10 })} />
     <TextField ariaLabel={t('friends.add-field')} placeholder={t('friends.add-field')} />
   </Card>
 
@@ -133,9 +133,9 @@
     <StatTile title={t('main.counter.time')} value="12 h 05 min" />
   </TileGrid>
 
-  <Card title={t('leveling.rank-row', { poziom: level, ranga: core.levels?.rank.name ?? '' })} subtitle={t('leveling.xp', { xp: core.levels?.xp ?? 0, xp_max: core.levels?.levelCeilingXp ?? 0 })}>
+  <Card title={t('leveling.rank-row', { level, rank: core.levels?.rank.name ?? '' })} subtitle={t('leveling.xp', { xp: core.levels?.xp ?? 0, xp_max: core.levels?.levelCeilingXp ?? 0 })}>
     <div class="badges">
-      <RarityBadge rarity={levelRarity(level)} number={level} size={62} label={t('leveling.rank-aria', { poziom: level, ranga: core.levels?.rank.name ?? '' })} />
+      <RarityBadge rarity={levelRarity(level)} number={level} size={62} label={t('leveling.rank-aria', { level, rank: core.levels?.rank.name ?? '' })} />
       <RarityBadge rarity="legendarne" number={100} size={62} />
       {#each RARITIES as r, i (r)}
         <RarityBadge rarity={r} mark="korona" size={44} label={rarityName(r)} />
@@ -143,7 +143,7 @@
       {/each}
     </div>
     <XpBar value={core.levels?.levelFraction ?? 0.62} label={t('leveling.xp', { xp: core.levels?.xp ?? 0, xp_max: core.levels?.levelCeilingXp ?? 0 })} />
-    <XpBar value={0.4} height={8} segments={0} color="var(--rarity-epickie)" label={t('leveling.progress.km', { liczba: '12,3', razem: 42 })} />
+    <XpBar value={0.4} height={8} segments={0} color="var(--rarity-epickie)" label={t('leveling.progress.km', { count: '12,3', total: 42 })} />
     <p class="hud" style:color="var(--rarity-epickie-text)">{t('rarity.epic')}</p>
   </Card>
 
@@ -156,9 +156,9 @@
   </Card>
 
   <div class="list">
-    <ListRow title="Damianejro_bardzo_dlugi1_bez_spacji" description={t('settings.people.row', { liczba: 6, kroki: 12345, pseudonim: 'Damianejro' })} icon="account" selected />
-    <ListRow title="Gra o bardzo długiej nazwie, czterdzieści" description={t('history.sessions.row', { dzien: t('history.sessions.today'), godzina: '18:20', osoba: 'Damian', profil: 'Skyrim', kroki: 5432, czas: '42 min', kmh: '3,1' })} glyph={''} onclick={() => showToast(t('common.unknown-error'), 'error')} />
-    <ListRow title={t('backup.import.conflict', { osoba: 'Damian' })} description={t('backup.import.merge-about')}>
+    <ListRow title="Damianejro_bardzo_dlugi1_bez_spacji" description={t('settings.people.row', { count: 6, steps: 12345, nickname: 'Damianejro' })} icon="account" selected />
+    <ListRow title="Gra o bardzo długiej nazwie, czterdzieści" description={t('history.sessions.row', { day: t('history.sessions.today'), time: '18:20', person: 'Damian', profile: 'Skyrim', steps: 5432, duration: '42 min', kmh: '3,1' })} glyph={''} onclick={() => showToast(t('common.unknown-error'), 'error')} />
+    <ListRow title={t('backup.import.conflict', { person: 'Damian' })} description={t('backup.import.merge-about')}>
       {#snippet end()}
         <Switch label={t('backup.import.merge')} checked />
       {/snippet}

@@ -49,7 +49,7 @@ pub enum BleError {
     NotFound,
     #[error("{}", t("ble.reason.timeout", &[]))]
     Timeout,
-    #[error("{}", t("ble.reason.other", &[("szczegoly", .0)]))]
+    #[error("{}", t("ble.reason.other", &[("details", .0)]))]
     Other(String),
     #[error(transparent)]
     Driver(#[from] DriverError),

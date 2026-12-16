@@ -19,18 +19,18 @@
       <span class="name one-line" class:unnamed={!g.game.trim()} title={name}>{name}</span>
       <Stats
         value={num(g.steps)}
-        unit={t('ranking.row.steps-word', { kroki: g.steps })}
+        unit={t('ranking.row.steps-word', { steps: g.steps })}
         below={`${t('ranking.row.km', { km: km1(g.distanceKm) })} · ${duration(g.activeS)}`}
       />
     </li>
   {/each}
   {#if others}
-    {@const name = t('online-profile.other-games', { liczba: others.games })}
+    {@const name = t('online-profile.other-games', { count: others.games })}
     <li class="game">
       <span class="name one-line unnamed" title={name}>{name}</span>
       <Stats
         value={num(others.steps)}
-        unit={t('ranking.row.steps-word', { kroki: others.steps })}
+        unit={t('ranking.row.steps-word', { steps: others.steps })}
         below={`${t('ranking.row.km', { km: km1(others.distanceKm) })} · ${duration(others.activeS)}`}
       />
     </li>

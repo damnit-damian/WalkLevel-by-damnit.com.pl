@@ -108,7 +108,7 @@
   }
 </script>
 
-<Page title={t('log.title')} subtitle={entries.length ? t('log.caption', { liczba: entries.length }) : ''}>
+<Page title={t('log.title')} subtitle={entries.length ? t('log.caption', { count: entries.length }) : ''}>
   <div class="log" bind:this={block}>
     <div class="top">
       <p class="description">{t('log.about')}</p>

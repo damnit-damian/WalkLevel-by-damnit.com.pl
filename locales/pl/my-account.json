@@ -38,18 +38,18 @@
   "my-account.account.remember": "Zapamiętaj logowanie",
   "my-account.account.remember-off": "Gdy wyłączone, zamknięcie WalkLevel wyloguje z konta.",
   "my-account.account.download": "Pobierz moje dane z serwera",
-  "my-account.account.downloading": "Pobieram dane do {plik}…",
+  "my-account.account.downloading": "Pobieram dane do {file}…",
   "@my-account.account.downloading": {
     "placeholders": {
-      "plik": {
+      "file": {
         "description": "nazwa pliku, ścieżka folderu"
       }
     }
   },
-  "my-account.account.downloaded": "Zapisano Twoje dane z serwera w pliku {plik}.",
+  "my-account.account.downloaded": "Zapisano Twoje dane z serwera w pliku {file}.",
   "@my-account.account.downloaded": {
     "placeholders": {
-      "plik": {
+      "file": {
         "description": "nazwa pliku, ścieżka folderu"
       }
     }
@@ -62,11 +62,11 @@
     "description": "Przycisk z przytrzymaniem."
   },
   "my-account.account.remove-no-password": "Wpisz hasło, żeby usunąć konto.",
-  "my-account.sent": "Wysłano {liczba} {liczba, plural, one {sesję} few {sesje} many {sesji} other {sesje}}.",
+  "my-account.sent": "Wysłano {count} {count, plural, one {sesję} few {sesje} many {sesji} other {sesje}}.",
   "@my-account.sent": {
     "description": "Toast po „Wyślij teraz”.",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
@@ -75,11 +75,11 @@
   "@my-account.sent-nothing": {
     "description": "Toast po „Wyślij teraz”, gdy nie było czego wysłać."
   },
-  "my-account.pending": "Na wysłanie {liczba, plural, one {czeka} few {czekają} many {czeka} other {czekają}} {liczba} {liczba, plural, one {sesja} few {sesje} many {sesji} other {sesje}}.",
+  "my-account.pending": "Na wysłanie {count, plural, one {czeka} few {czekają} many {czeka} other {czekają}} {count} {count, plural, one {sesja} few {sesje} many {sesji} other {sesje}}.",
   "@my-account.pending": {
     "description": "Pod „Wyślij teraz”, gdy coś czeka.",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
@@ -93,11 +93,11 @@
       }
     }
   },
-  "my-account.account.terms-version": "Zaakceptowany regulamin: wersja z {data}.",
+  "my-account.account.terms-version": "Zaakceptowany regulamin: wersja z {date}.",
   "@my-account.account.terms-version": {
     "description": "Karta Konto, obok linku do regulaminu.",
     "placeholders": {
-      "data": {
+      "date": {
         "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
       }
     }

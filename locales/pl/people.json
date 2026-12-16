@@ -1,18 +1,18 @@
 {
   "@@locale": "pl",
-  "people.unreadable": "Nie da się odczytać pliku z osobami i ustawieniami ({powod}). Kopia pliku jest w {kopia}. WalkLevel się zamknie, żeby go nie nadpisać. Uruchom go ponownie za chwilę.",
+  "people.unreadable": "Nie da się odczytać pliku z osobami i ustawieniami ({reason}). Kopia pliku jest w {backup}. WalkLevel się zamknie, żeby go nie nadpisać. Uruchom go ponownie za chwilę.",
   "@people.unreadable": {
     "description": "Okno błędu przy starcie (0.6.3). Wcześniej pokazywał się kreator, który nadpisywał plik.",
     "placeholders": {
-      "powod": {},
-      "kopia": {}
+      "reason": {},
+      "backup": {}
     }
   },
-  "people.unreadable-no-copy": "Nie da się odczytać pliku z osobami i ustawieniami ({powod}). WalkLevel się zamknie, żeby go nie nadpisać. Uruchom go ponownie za chwilę. Jeśli to nie pomoże, przywróć dane z kopii.",
+  "people.unreadable-no-copy": "Nie da się odczytać pliku z osobami i ustawieniami ({reason}). WalkLevel się zamknie, żeby go nie nadpisać. Uruchom go ponownie za chwilę. Jeśli to nie pomoże, przywróć dane z kopii.",
   "@people.unreadable-no-copy": {
     "description": "Jw., gdy nie udało się też zrobić kopii pliku.",
     "placeholders": {
-      "powod": {}
+      "reason": {}
     }
   }
 }

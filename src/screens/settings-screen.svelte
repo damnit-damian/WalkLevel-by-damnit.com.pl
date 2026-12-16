@@ -99,19 +99,19 @@
     people: !person
       ? undefined
       : core.account.loggedIn && core.account.name
-        ? t('settings.value.people', { osoba: person.name, pseudonim: core.account.name })
+        ? t('settings.value.people', { person: person.name, nickname: core.account.name })
         : person.name,
     control: t('settings.value.control', {
-      profil: profile?.name ?? '',
-      tryb: core.statics.modeNames[core.settings.direction],
-      klawisz_wlaczania: core.settings.toggleKey.label,
+      profile: profile?.name ?? '',
+      mode: core.statics.modeNames[core.settings.direction],
+      toggle_key: core.settings.toggleKey.label,
     }),
     treadmill,
     levels: t(core.settings.achievementPopups ? 'settings.value.levels-on' : 'settings.value.levels-off'),
     appearance: theme,
     language: undefined,
     data: undefined,
-    help: t('settings.value.help', { wersja: core.app.version }),
+    help: t('settings.value.help', { version: core.app.version }),
   });
 </script>
 
@@ -121,7 +121,7 @@
       <AccordionHeader
         icon={k.icon}
         title={k.key === 'language' ? languageTitle : t(k.name)}
-        description={k.key === 'language' ? t(k.about, { jezyk: chosenLanguage }) : t(k.about)}
+        description={k.key === 'language' ? t(k.about, { language: chosenLanguage }) : t(k.about)}
         value={values[k.key]}
         bind:open={open[k.key]}
       >

@@ -25,13 +25,13 @@ export function progressCaption(a: Achievement, p: AchievementProgress): string 
     case 'dystans':
     case 'sesja_km':
     case 'gra_km':
-      return t('leveling.progress.km', { liczba: shortKm(p.current), razem: shortKm(p.target) });
+      return t('leveling.progress.km', { count: shortKm(p.current), total: shortKm(p.target) });
     case 'dzien_kroki':
-      return t('leveling.progress.steps', { liczba: Math.floor(p.current), razem: Math.round(p.target) });
+      return t('leveling.progress.steps', { count: Math.floor(p.current), total: Math.round(p.target) });
     case 'seria':
-      return t('leveling.progress.days', { liczba: Math.floor(p.current), razem: Math.round(p.target) });
+      return t('leveling.progress.days', { count: Math.floor(p.current), total: Math.round(p.target) });
     case 'gry_km':
-      return t('leveling.progress.games', { liczba: Math.floor(p.current), razem: Math.round(p.target) });
+      return t('leveling.progress.games', { count: Math.floor(p.current), total: Math.round(p.target) });
     default:
       return '';
   }
@@ -44,6 +44,6 @@ export function earnedWhen(utcS: number, now = new Date()): string {
   const days = Math.round((day(now) - day(date)) / 86_400_000);
   if (days <= 0) return t('achievements.today');
   if (days === 1) return t('achievements.yesterday');
-  if (days <= 30) return t('leveling.achievement.days-ago', { dni: days });
+  if (days <= 30) return t('leveling.achievement.days-ago', { days });
   return fullDate(utcS);
 }

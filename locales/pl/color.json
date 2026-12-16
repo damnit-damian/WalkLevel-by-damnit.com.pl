@@ -4,23 +4,23 @@
   "@color.button": {
     "description": "Otwiera 20 kolorów."
   },
-  "color.aria": "Kolor profilu: {kolor}",
+  "color.aria": "Kolor profilu: {color}",
   "@color.aria": {
     "placeholders": {
-      "kolor": {}
+      "color": {}
     }
   },
-  "color.swatch": "Kolor {kolor}",
+  "color.swatch": "Kolor {color}",
   "@color.swatch": {
     "placeholders": {
-      "kolor": {}
+      "color": {}
     }
   },
   "color.from-icon": "· dobrany z ikony gry",
-  "color.manual": "· wybrany ręcznie (z ikony: {kolor})",
+  "color.manual": "· wybrany ręcznie (z ikony: {color})",
   "@color.manual": {
     "placeholders": {
-      "kolor": {}
+      "color": {}
     }
   }
 }

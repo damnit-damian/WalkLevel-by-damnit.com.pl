@@ -38,7 +38,7 @@
         role="radio"
         class="swatch"
         aria-checked={k.name === value}
-        aria-label={t('color.swatch', { kolor: k.name })}
+        aria-label={t('color.swatch', { color: k.name })}
         title={k.name}
         tabindex={k.name === value ? 0 : -1}
         style:--swatch={k.dark}

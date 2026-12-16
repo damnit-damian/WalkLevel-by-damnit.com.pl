@@ -1,19 +1,19 @@
 {
   "@@locale": "pl",
   "bubble.window-title": "WalkLevel · sterowanie",
-  "bubble.aria": "Sterowanie: {stan}",
+  "bubble.aria": "Sterowanie: {state}",
   "@bubble.aria": {
-    "description": "`{stan}` = włączone / wyłączone.",
+    "description": "`{state}` = włączone / wyłączone.",
     "placeholders": {
-      "stan": {}
+      "state": {}
     }
   },
-  "bubble.hint": "Sterowanie {stan}\nKliknij, żeby {akcja}\nPrawy przycisk otwiera okno WalkLevel\nPrzeciągnij, żeby przesunąć",
+  "bubble.hint": "Sterowanie {state}\nKliknij, żeby {action}\nPrawy przycisk otwiera okno WalkLevel\nPrzeciągnij, żeby przesunąć",
   "@bubble.hint": {
     "description": "Usunięta stara nazwa „okno Bieżni”.",
     "placeholders": {
-      "stan": {},
-      "akcja": {}
+      "state": {},
+      "action": {}
     }
   },
   "bubble.state.on": "włączone",
@@ -26,32 +26,32 @@
   "@bubble.hint-off": {
     "description": "Jw. dla wyłączonego sterowania."
   },
-  "bubble.training.higher": "Poziom wyżej ({klawisz_szybciej})",
+  "bubble.training.higher": "Poziom wyżej ({faster_key})",
   "@bubble.training.higher": {
     "description": "Przycisk + przy kółku w trybie Trening (nazwa i podpowiedź).",
     "placeholders": {
-      "klawisz_szybciej": {
+      "faster_key": {
         "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
       }
     }
   },
-  "bubble.training.lower": "Poziom niżej ({klawisz_wolniej})",
+  "bubble.training.lower": "Poziom niżej ({slower_key})",
   "@bubble.training.lower": {
     "description": "Przycisk − w trybie Trening.",
     "placeholders": {
-      "klawisz_wolniej": {
+      "slower_key": {
         "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
       }
     }
   },
-  "bubble.training.level": "Poziom {poziom} z {liczba}",
+  "bubble.training.level": "Poziom {level} z {count}",
   "@bubble.training.level": {
     "description": "Numer poziomu między + i − (czytnik ekranu i podpowiedź).",
     "placeholders": {
-      "poziom": {
+      "level": {
         "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
       },
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }

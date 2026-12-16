@@ -59,7 +59,7 @@
         role="radio"
         class="cell"
         aria-checked={i === index}
-        aria-label={t('profile.icon-aria', { nazwa: iconName(g.name) })}
+        aria-label={t('profile.icon-aria', { name: iconName(g.name) })}
         title={iconName(g.name)}
         tabindex={i === index || (index < 0 && i === 0) ? 0 : -1}
         onclick={() => choose(i)}

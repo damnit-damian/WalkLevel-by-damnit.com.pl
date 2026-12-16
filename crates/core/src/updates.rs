@@ -116,7 +116,7 @@ pub enum UpdateError {
     MissingInstaller,
     #[error("{}", crate::texts::t("update.reason.no-releases", &[]))]
     NoReleases,
-    #[error("{}", crate::texts::t("update.reason.code", &[("kod", &.0.to_string())]))]
+    #[error("{}", crate::texts::t("update.reason.code", &[("code", &.0.to_string())]))]
     HttpStatus(u16),
     #[error("{}", crate::texts::t("update.reason.internet", &[]))]
     Network,

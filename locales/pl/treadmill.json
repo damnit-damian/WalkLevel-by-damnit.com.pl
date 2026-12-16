@@ -2,36 +2,36 @@
   "@@locale": "pl",
   "treadmill.list.title": "Wybierz bieżnię",
   "treadmill.list.searching": "Szukam bieżni w pobliżu (ok. 6 s)…",
-  "treadmill.list.found": "Bieżnie: {liczba}. Inne urządzenia: {razem}.",
+  "treadmill.list.found": "Bieżnie: {count}. Inne urządzenia: {total}.",
   "@treadmill.list.found": {
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       },
-      "razem": {
+      "total": {
         "description": "liczby ogólne"
       }
     }
   },
   "treadmill.list.search-again": "Szukaj ponownie",
-  "treadmill.list.treadmill-caption": "{model} · sygnał {sygnal}",
+  "treadmill.list.treadmill-caption": "{model} · sygnał {signal}",
   "@treadmill.list.treadmill-caption": {
-    "description": "Gdy model nieznany: „Bieżnia · sygnał {sygnal}”.",
+    "description": "Gdy model nieznany: „Bieżnia · sygnał {signal}”.",
     "placeholders": {
       "model": {
         "description": "nazwa modelu bieżni („KingSmith X21”)"
       },
-      "sygnal": {
+      "signal": {
         "description": "„silny”, „średni” albo „słaby”"
       }
     }
   },
   "treadmill.list.treadmill-generic": "Bieżnia",
   "treadmill.list.others-heading": "Inne urządzenia w pobliżu",
-  "treadmill.list.others-caption": "sygnał {sygnal}",
+  "treadmill.list.others-caption": "sygnał {signal}",
   "@treadmill.list.others-caption": {
     "placeholders": {
-      "sygnal": {
+      "signal": {
         "description": "„silny”, „średni” albo „słaby”"
       }
     }
@@ -52,7 +52,7 @@
   "treadmill.list.none.step-4": "4. Kliknij Szukaj ponownie.",
   "treadmill.signal.strong": "silny",
   "@treadmill.signal.strong": {
-    "description": "`{sygnal}` w wierszu urządzenia, rssi ≥ -60."
+    "description": "`{signal}` w wierszu urządzenia, rssi ≥ -60."
   },
   "treadmill.signal.medium": "średni",
   "@treadmill.signal.medium": {
@@ -62,14 +62,14 @@
   "@treadmill.signal.weak": {
     "description": "rssi poniżej -75."
   },
-  "treadmill.list.yours-caption": "{model} · Twoja bieżnia · sygnał {sygnal}",
+  "treadmill.list.yours-caption": "{model} · Twoja bieżnia · sygnał {signal}",
   "@treadmill.list.yours-caption": {
     "description": "Wiersz zapamiętanej bieżni na liście wyników skanowania.",
     "placeholders": {
       "model": {
         "description": "nazwa modelu bieżni („KingSmith X21”)"
       },
-      "sygnal": {
+      "signal": {
         "description": "„silny”, „średni” albo „słaby”"
       }
     }

@@ -1,8 +1,8 @@
 {
   "@@locale": "en",
-  "field.less": "{nazwa}: less",
-  "field.more": "{nazwa}: more",
-  "field.type": "{nazwa}: type a value",
+  "field.less": "{name}: less",
+  "field.more": "{name}: more",
+  "field.type": "{name}: type a value",
   "field.type-hint": "Click and type a value, e.g. 2.3",
   "field.kmh": "{kmh} km/h"
 }

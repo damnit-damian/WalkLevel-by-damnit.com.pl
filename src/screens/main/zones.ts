@@ -35,7 +35,7 @@ function chip(text: string, color: ZoneColor): Chip {
 }
 
 export function zoneLayout(s: Settings, maxSpeed: number): ZoneLayout {
-  const keys = { klawisz_chodu: s.walkKey.name, klawisz_biegu: s.runKey.name };
+  const keys = { walk_key: s.walkKey.name, run_key: s.runKey.name };
 
   if (s.direction === 'treadmill') {
     const lo = s.standBelow;
@@ -101,7 +101,7 @@ export function zoneLayout(s: Settings, maxSpeed: number): ZoneLayout {
       const speed = i === 0 && s.padIdle === 'zero' ? 0 : v;
       const [name, value] = i === 0
         ? tl('main.zones.released', { kmh: kmh(speed) })
-        : tl('main.zones.gear', { procent: at, kmh: kmh(speed) });
+        : tl('main.zones.gear', { percent: at, kmh: kmh(speed) });
       return {
         name: i === 0 && short ? t('main.zones.released-short') : name,
         value: i === 0 && s.padIdle === 'stop' ? t('main.zones.stop') : short ? kmh(speed) : value,

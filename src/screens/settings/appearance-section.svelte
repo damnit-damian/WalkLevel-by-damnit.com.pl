@@ -15,7 +15,7 @@
 
   const person = $derived(core.people.people.find((o) => o.id === core.people.activePersonId));
   const profile = $derived(person?.profiles.find((p) => p.id === core.people.activeProfileId));
-  const color = $derived(splitTitle(t('settings.appearance.color', { profil: profile?.name ?? '' })));
+  const color = $derived(splitTitle(t('settings.appearance.color', { profile: profile?.name ?? '' })));
 
   const themes: { value: ThemeChoice; label: string }[] = [
     { value: 'system', label: t('settings.appearance.theme.system') },
@@ -43,7 +43,7 @@
         palette={core.statics.palette}
         selected={profile.color}
         fromIcon={profile.iconColor}
-        label={t('color.aria', { kolor: profile.color })}
+        label={t('color.aria', { color: profile.color })}
         onselect={(k) => attempt(api.profileUpdate(profile.id, { color: k }))}
       />
     </div>

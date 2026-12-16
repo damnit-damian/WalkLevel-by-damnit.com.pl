@@ -1,9 +1,9 @@
 {
   "@@locale": "pl",
-  "online.title": "Konto online · {pseudonim}",
+  "online.title": "Konto online · {nickname}",
   "@online.title": {
     "placeholders": {
-      "pseudonim": {
+      "nickname": {
         "description": "dane konta online"
       }
     }
@@ -19,7 +19,7 @@
   "online.loading": "Wczytuję…",
   "online.load-error": "(0.6.2: zastąpione kartą błędu `online.error.*`)",
   "@online.load-error": {
-    "description": "Nie udało się wczytać danych. {powod}"
+    "description": "Nie udało się wczytać danych. {reason}"
   },
   "online.retry": "Spróbuj ponownie",
   "online.show-password": "Pokaż hasło",
@@ -36,11 +36,11 @@
   },
   "online.error.ranking": "Nie udało się wczytać rankingu",
   "online.error.people": "Nie udało się wczytać listy osób z kontem",
-  "online.next-retry": "Kolejna próba za {sekundy} s",
+  "online.next-retry": "Kolejna próba za {seconds} s",
   "@online.next-retry": {
     "description": "Obok „Spróbuj ponownie”, gdy aplikacja ponawia sama.",
     "placeholders": {
-      "sekundy": {
+      "seconds": {
         "description": "liczby czasu"
       }
     }

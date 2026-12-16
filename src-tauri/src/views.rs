@@ -50,7 +50,7 @@ impl CmdError {
     pub fn io(e: impl std::fmt::Display) -> Self {
         Self::new(
             ErrorCode::Io,
-            crate::texts::t("common.save-error", &[("szczegoly", &e.to_string())]),
+            crate::texts::t("common.save-error", &[("details", &e.to_string())]),
         )
     }
     /// A command the interface should never send (an unknown value): the detail goes to the log,

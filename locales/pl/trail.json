@@ -17,26 +17,26 @@
       }
     }
   },
-  "trail.total": "przebyte łącznie · {liczba} z {razem} przystanków",
+  "trail.total": "przebyte łącznie · {count} z {total} przystanków",
   "@trail.total": {
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       },
-      "razem": {
+      "total": {
         "description": "liczby ogólne"
       }
     }
   },
   "trail.you-are-here": "TU JESTEŚ",
-  "trail.next": "następny przystanek za {km} km, to ok. {dni} {dni, plural, one {dzień} few {dni} many {dni} other {dni}} po 5 km dziennie",
+  "trail.next": "następny przystanek za {km} km, to ok. {days} {days, plural, one {dzień} few {dni} many {dni} other {dni}} po 5 km dziennie",
   "@trail.next": {
     "description": "Odmiana.",
     "placeholders": {
       "km": {
         "description": "dystans w km"
       },
-      "dni": {
+      "days": {
         "description": "liczby czasu"
       }
     }

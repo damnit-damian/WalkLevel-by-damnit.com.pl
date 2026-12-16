@@ -918,8 +918,8 @@ pub fn report(
                 crate::texts::t(
                     "report.saved",
                     &[
-                        ("plik", &name),
-                        ("email_autora", walklevel_core::reports::CONTACT),
+                        ("file", &name),
+                        ("author_email", walklevel_core::reports::CONTACT),
                     ],
                 ),
                 None,
@@ -947,7 +947,7 @@ pub fn report(
             let _ = walklevel_core::reports::show_in_folder(&path);
             Ok((
                 name.clone(),
-                crate::texts::t("report.email-ready", &[("plik", &name)]),
+                crate::texts::t("report.email-ready", &[("file", &name)]),
                 None,
             ))
         }
@@ -1014,7 +1014,7 @@ pub fn update_check(core: &Core, install: bool) -> CmdResult<()> {
             if install {
                 set_update(core, |u| {
                     u.status =
-                        crate::texts::t("update.latest", &[("wersja", env!("CARGO_PKG_VERSION"))])
+                        crate::texts::t("update.latest", &[("version", env!("CARGO_PKG_VERSION"))])
                 });
             }
             return Ok(None);
@@ -1033,7 +1033,7 @@ pub fn update_check(core: &Core, install: bool) -> CmdResult<()> {
                 set_update(core, |u| {
                     u.status = crate::texts::t(
                         "update.downloading",
-                        &[("nowa_wersja", &version), ("procent", &percent.to_string())],
+                        &[("new_version", &version), ("percent", &percent.to_string())],
                     )
                 });
             }
@@ -1048,7 +1048,7 @@ pub fn update_check(core: &Core, install: bool) -> CmdResult<()> {
                 .clone()
                 .unwrap_or_default();
             set_update(core, |u| {
-                u.status = crate::texts::t("update.installing", &[("nowa_wersja", &version)]);
+                u.status = crate::texts::t("update.installing", &[("new_version", &version)]);
                 u.installing = true;
             });
             quit_prepare(core); // stop the belt and save the state before the installer

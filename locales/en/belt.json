@@ -1,7 +1,7 @@
 {
   "@@locale": "en",
   "belt.starting": "Starting the belt…",
-  "belt.starting-countdown": "Starting the belt. The treadmill counts down about {sekundy} s…",
+  "belt.starting-countdown": "Starting the belt. The treadmill counts down about {seconds} s…",
   "belt.started": "The belt is starting.",
   "belt.stopped": "Belt stopped.",
   "belt.refused": "The treadmill refused to start. Check the safety key, wake the treadmill with the remote and turn control on again.",

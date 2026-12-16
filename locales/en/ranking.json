@@ -9,13 +9,13 @@
   "ranking.title.steps-all-time": "Step ranking · all time",
   "ranking.title.steps": "Step ranking",
   "ranking.empty": "No one has results in this period yet.",
-  "ranking.place": "{liczba}.",
+  "ranking.place": "{count}.",
   "ranking.row.level": "{km} km in total",
-  "ranking.row.steps": "{kroki} {kroki, plural, one {step} other {steps}} · {km} km",
+  "ranking.row.steps": "{steps} {steps, plural, one {step} other {steps}} · {km} km",
   "ranking.about.levels": "The level ranking counts kilometres since the account was created. This week counts from Monday, this month from the 1st (Polish time).",
   "ranking.about.rules": "The ranking counts sessions on a real treadmill that are visible to friends or everyone. Hidden sessions and profiles are not counted.",
   "ranking.you": "(you)",
-  "ranking.row.steps-word": "{kroki, plural, one {step} other {steps}}",
+  "ranking.row.steps-word": "{steps, plural, one {step} other {steps}}",
   "ranking.row.km": "{km} km",
   "ranking.row.total": "in total"
 }

@@ -27,7 +27,7 @@
 
   function treadmillCaption(u: FoundDevice) {
     const model = u.model && u.model !== u.name ? u.model : t('treadmill.list.treadmill-generic');
-    const values = { model, sygnal: signal(u.rssi) };
+    const values = { model, signal: signal(u.rssi) };
     return remembered(u) ? t('treadmill.list.yours-caption', values) : t('treadmill.list.treadmill-caption', values);
   }
 
@@ -88,7 +88,7 @@
           <li>
             <ListRow
               title={deviceName(u)}
-              description={t('treadmill.list.others-caption', { sygnal: signal(u.rssi) })}
+              description={t('treadmill.list.others-caption', { signal: signal(u.rssi) })}
               icon="bluetooth"
               onclick={() => void connect(u)}
             />
@@ -102,8 +102,8 @@
     <Switch
       title={t('settings.treadmill.simulator')}
       description={t('settings.treadmill.simulator-switch-about', {
-        klawisz_szybciej: core.settings.fasterKey.label,
-        klawisz_wolniej: core.settings.slowerKey.label,
+        faster_key: core.settings.fasterKey.label,
+        slower_key: core.settings.slowerKey.label,
       })}
       checked={core.settings.simulator}
       onchange={(v) => succeeded(api.settingsSet('simulator', v))}

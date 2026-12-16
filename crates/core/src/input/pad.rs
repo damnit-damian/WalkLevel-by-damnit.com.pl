@@ -108,7 +108,7 @@ pub fn button_label(button: &str, pad_name: Option<&str>) -> String {
         && !num.is_empty()
         && num.chars().all(|c| c.is_ascii_digit())
     {
-        return crate::texts::t("pad.button-number", &[("liczba", num)]);
+        return crate::texts::t("pad.button-number", &[("count", num)]);
     }
     let sony = pad_name.is_none_or(|n| {
         ["DualSense", "DualShock", "PlayStation"]

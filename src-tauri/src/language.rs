@@ -154,7 +154,7 @@ pub fn download(core: &Core, code: &str, announce: bool) {
                     a.language_changed();
                 }
                 if announce {
-                    a.toast_text("language.downloaded", &[("jezyk", &language.name)]);
+                    a.toast_text("language.downloaded", &[("language", &language.name)]);
                 }
             }
             Err(e) => {

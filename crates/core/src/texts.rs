@@ -1,6 +1,6 @@
 //! User-facing texts in the current language (docs/i18n.md). Polish keys and texts come from
 //! docs/texts.md (`npm run texts`), messages are ICU MessageFormat:
-//! `t("main.hint.training", &[("klawisz_szybciej", "F7"), ("klawisz_wolniej", "F6")])`.
+//! `t("main.hint.training", &[("faster_key", "F7"), ("slower_key", "F6")])`.
 //! Lookup order: packs of the language and its BCP 47 parents (pt-BR, pt), then the built-in
 //! English pack, which carries Polish texts for keys not translated yet.
 //! Numbers passed as variables are already formatted with [`number`] in the current language.
@@ -268,7 +268,7 @@ pub fn from_052(old: &str, prefixes: &[&str]) -> String {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/texts.md"),
     )
     .expect("docs/texts.md");
-    // the most exact row: the most fixed text (not „{rola}: {klawisz}”)
+    // the most exact row: the most fixed text (not „{role}: {key}”)
     let mut best: Option<(usize, String)> = None;
     for line in md.lines().filter(|l| l.starts_with("| `")) {
         let cells: Vec<&str> = line.split(" | ").collect();
@@ -306,7 +306,7 @@ pub fn from_052(old: &str, prefixes: &[&str]) -> String {
             .map(|(i, n)| {
                 // the reason (e.g. „F6 to skrót symulatora”) is a 0.5.2 text too
                 let v = &caps[i + 1];
-                let v = if n == "powod" {
+                let v = if n == "reason" {
                     from_052(v, prefixes)
                 } else {
                     v.to_string()
@@ -318,7 +318,7 @@ pub fn from_052(old: &str, prefixes: &[&str]) -> String {
         let vars: Vec<(&str, &str)> = values
             .iter()
             .map(|(n, v)| (n.as_str(), v.as_str()))
-            .chain([("klawisz_szybciej", "F7"), ("klawisz_wolniej", "F6")])
+            .chain([("faster_key", "F7"), ("slower_key", "F6")])
             .collect();
         let fixed = before.len() - names.iter().map(|n| n.len() + 2).sum::<usize>();
         if best.as_ref().is_none_or(|(f, _)| fixed > *f) {
@@ -335,19 +335,19 @@ mod tests {
     #[test]
     fn substitutes_variables_and_plurals() {
         assert_eq!(
-            t("main.people.today", &[("kroki", "1\u{202f}234")]),
+            t("main.people.today", &[("steps", "1\u{202f}234")]),
             "dziś 1\u{202f}234 kroki"
         );
-        assert_eq!(t("main.people.today", &[("kroki", "1")]), "dziś 1 krok");
-        assert_eq!(t("main.people.today", &[("kroki", "12")]), "dziś 12 kroków");
+        assert_eq!(t("main.people.today", &[("steps", "1")]), "dziś 1 krok");
+        assert_eq!(t("main.people.today", &[("steps", "12")]), "dziś 12 kroków");
         assert_eq!(
-            t("main.people.today", &[("kroki", "2,5")]),
+            t("main.people.today", &[("steps", "2,5")]),
             "dziś 2,5 kroki"
         );
         // a missing variable stays visible
         assert_eq!(
             t("main.people.today", &[]),
-            "dziś {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}"
+            "dziś {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}}"
         );
     }
 

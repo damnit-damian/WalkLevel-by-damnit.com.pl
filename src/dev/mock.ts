@@ -230,8 +230,8 @@ function typingWarningFor(chars: string[], pace: boolean): string {
   const typed = !char.trim()
     ? t('key.types-space')
     : other
-      ? t('key.types-char-other-layout', { znak: char, inny_znak: other })
-      : t('key.types-char', { znak: char });
+      ? t('key.types-char-other-layout', { char, other_char: other })
+      : t('key.types-char', { char });
   return `${typed} ${t(pace ? 'key.types-speed' : 'key.types-toggle')}`;
 }
 
@@ -330,7 +330,7 @@ export function createMockCore(): Backend {
     const covers = (a: K.KeyBinding, b: K.KeyBinding) => a.mods.every((m) => b.mods.includes(m));
     const parts = (['toggle', 'faster', 'slower'] as const)
       .filter((other) => other !== which && hotkeys[other].name === k.name && (covers(k, hotkeys[other]) || covers(hotkeys[other], k)))
-      .map((role) => t('key.collides-hotkey', { rola: role }));
+      .map((role) => t('key.collides-hotkey', { role }));
     const walkProfiles: string[] = [];
     const runProfiles: string[] = [];
     const ordered = [...people.people].sort((a, b) => Number(b.id === people.activePersonId) - Number(a.id === people.activePersonId));
@@ -340,13 +340,13 @@ export function createMockCore(): Backend {
         const [w, r] = mine && pr.id === people.activeProfileId
           ? [settings.walkKey.name, settings.runKey.name]
           : profileKeys[mine ? pr.name : `${o.name}/${pr.name}`] ?? ['W', 'Shift'];
-        const label = mine ? t('key.collides-profile', { profil: pr.name }) : t('key.collides-profile-person', { profil: pr.name, osoba: o.name });
+        const label = mine ? t('key.collides-profile', { profile: pr.name }) : t('key.collides-profile-person', { profile: pr.name, person: o.name });
         if (w === k.name && !walkProfiles.includes(label)) walkProfiles.push(label);
         if (r === k.name && !runProfiles.includes(label)) runProfiles.push(label);
       }
     }
-    if (walkProfiles.length) parts.push(t('key.collides-walk', { liczba: walkProfiles.length, profile: walkProfiles.join(', ') }));
-    if (runProfiles.length) parts.push(t('key.collides-run', { liczba: runProfiles.length, profile: runProfiles.join(', ') }));
+    if (walkProfiles.length) parts.push(t('key.collides-walk', { count: walkProfiles.length, profiles: walkProfiles.join(', ') }));
+    if (runProfiles.length) parts.push(t('key.collides-run', { count: runProfiles.length, profiles: runProfiles.join(', ') }));
     return parts.length ? [...parts, t('key.collides-effect')].join(' ') : '';
   }
   const updateCollisions = () => {
@@ -409,13 +409,13 @@ export function createMockCore(): Backend {
       retrying: () => ({ ...st('run', true, 'retrying', 'disconnect', false), sub: t('ble.reason.timeout'), actionLabel: t('main.status.retrying.action') }),
       'bt-off': () => st('danger', false, 'bt-off', 'retry', true),
       unsupported: () => st('danger', false, 'unsupported', 'scan', true),
-      simulator: () => st('accent', false, 'simulator', 'simulatorOff', false, { klawisz_szybciej: settings.fasterKey.label, klawisz_wolniej: settings.slowerKey.label }),
+      simulator: () => st('accent', false, 'simulator', 'simulatorOff', false, { faster_key: settings.fasterKey.label, slower_key: settings.slowerKey.label }),
     };
     device.status = statuses[s]();
     device.label = s === 'simulator'
       ? t('settings.treadmill.simulator-about', beltRange)
       : device.remembered
-        ? t('settings.treadmill.about', { ...withModel, sekundy: caps.startDelayS, wersja_bt: '1.2.7' })
+        ? t('settings.treadmill.about', { ...withModel, seconds: caps.startDelayS, bt_version: '1.2.7' })
         : t('settings.treadmill.none');
     settings.simulator = s === 'simulator';
   }
@@ -429,7 +429,7 @@ export function createMockCore(): Backend {
       { address: 'A0:11:22:33:44:57', name: 'Słuchawki_Bluetooth_o_bardzo_długiej_nazwie_bez_spacji', rssi: -66, treadmill: false, model: '' },
       { address: 'A0:11:22:33:44:56', name: '', rssi: -88, treadmill: false, model: '' },
     ];
-    device.scanText = t('treadmill.list.found', { liczba: 3, razem: 3 });
+    device.scanText = t('treadmill.list.found', { count: 3, total: 3 });
   }
   if (device.scanning) device.scanText = t('treadmill.list.searching');
 
@@ -443,8 +443,8 @@ export function createMockCore(): Backend {
   function updateControl() {
     const d = settings.direction;
     const values = {
-      klawisz_chodu: settings.walkKey.name, klawisz_biegu: settings.runKey.name,
-      klawisz_szybciej: settings.fasterKey.label, klawisz_wolniej: settings.slowerKey.label,
+      walk_key: settings.walkKey.name, run_key: settings.runKey.name,
+      faster_key: settings.fasterKey.label, slower_key: settings.slowerKey.label,
     };
     control.direction = d;
     control.setsSpeed = d !== 'treadmill';
@@ -458,9 +458,9 @@ export function createMockCore(): Backend {
         : d === 'keyboard' ? t(settings.keyIdle === 'stop' ? 'main.hint.keys-stop' : 'main.hint.keys', values)
           : d === 'gamepad' ? t('main.hint.pad', values) : t('main.hint.training', values);
     let about = t(settings.beltControl ? 'main.control.about.belt' : 'main.control.about.without-belt');
-    if (control.padButtonLabel) about = t('main.control.about.with-pad', { opis: about, przycisk_pada: control.padButtonLabel });
+    if (control.padButtonLabel) about = t('main.control.about.with-pad', { description: about, pad_button: control.padButtonLabel });
     const modeKey = { treadmill: 'walking', keyboard: 'keys', gamepad: 'pad', training: 'training' } as const;
-    control.subtitle = t(`main.control.about.${modeKey[d]}`, { opis: about, ...values });
+    control.subtitle = t(`main.control.about.${modeKey[d]}`, { description: about, ...values });
     const pr = activeProfile();
     if (pr) pr.summary.direction = d;
   }
@@ -796,7 +796,7 @@ export function createMockCore(): Backend {
     let targetKmh = 0;
     let mode: K.GaugeMode = 'idle';
     let active = -1;
-    let caption = t('main.gauge.disabled', { klawisz_wlaczania: s.toggleKey.label });
+    let caption = t('main.gauge.disabled', { toggle_key: s.toggleKey.label });
     const beltText = (v: number) => t('main.gauge.belt-kmh', { kmh: kmh(v) });
     if (control.enabled) {
       if (s.direction === 'keyboard') {
@@ -805,18 +805,18 @@ export function createMockCore(): Backend {
         active = phase;
         mode = (['idle', 'walk', 'run'] as const)[phase];
         const noneKey = stops ? 'main.gauge.keys.stopped' : 'main.gauge.keys.none';
-        caption = t(([noneKey, 'main.gauge.keys.walk', 'main.gauge.keys.run'] as const)[phase], { kmh: kmh(targetKmh), klawisz_chodu: s.walkKey.name, klawisz_biegu: s.runKey.name });
+        caption = t(([noneKey, 'main.gauge.keys.walk', 'main.gauge.keys.run'] as const)[phase], { kmh: kmh(targetKmh), walk_key: s.walkKey.name, run_key: s.runKey.name });
       } else if (s.direction === 'training') {
         targetKmh = s.trainingLevels[s.trainingLevel];
         active = s.trainingLevel;
         mode = s.trainingLevel < 2 ? 'walk' : 'run';
-        caption = t('main.gauge.training', { poziom: s.trainingLevel + 1, kmh: kmh(targetKmh) });
+        caption = t('main.gauge.training', { level: s.trainingLevel + 1, kmh: kmh(targetKmh) });
       } else if (s.direction === 'gamepad') {
         const step = phase === 0 ? 0 : phase === 1 ? 2 : s.padSteps.length - 1;
         targetKmh = s.padSteps[step][1];
         active = step;
         mode = step === 0 ? 'idle' : step === s.padSteps.length - 1 ? 'run' : 'walk';
-        caption = t('main.gauge.pad.state', { procent: s.padSteps[step][0], stopien: step, tasma: step === 0 && s.padIdle === 'stop' ? t('main.gauge.belt-stopped') : beltText(targetKmh) });
+        caption = t('main.gauge.pad.state', { percent: s.padSteps[step][0], gear: step, belt: step === 0 && s.padIdle === 'stop' ? t('main.gauge.belt-stopped') : beltText(targetKmh) });
       } else {
         targetKmh = 2.2 + Math.sin(tMs / 3000) * 1.6;
         active = targetKmh < s.standBelow ? 0 : targetKmh < s.runOn ? 1 : 2;
@@ -824,7 +824,7 @@ export function createMockCore(): Backend {
         const dryRun = s.output === 'dry';
         caption = active === 0 ? t('main.gauge.walking.standing')
           : dryRun ? t('main.gauge.walking.trial')
-            : t(active === 1 ? 'main.gauge.walking.walk' : 'main.gauge.walking.run', { klawisz_chodu: s.walkKey.name, klawisz_biegu: s.runKey.name });
+            : t(active === 1 ? 'main.gauge.walking.walk' : 'main.gauge.walking.run', { walk_key: s.walkKey.name, run_key: s.runKey.name });
       }
     }
     if (!control.enabled && movingByRemote) targetKmh = s.idleSpeed;
@@ -894,8 +894,8 @@ export function createMockCore(): Backend {
       return long ? longest(list) : list[0];
     };
     const achievementPopup = (a: K.Achievement): PopupContent => ({
-      kicker: t('notification.achievement.kicker', { rzadkosc: rarityName(a.rarity) }),
-      title: a.name, line: t('notification.achievement.line', { xp: defs.rarityXp[a.rarity], warunek: a.condition }),
+      kicker: t('notification.achievement.kicker', { rarity: rarityName(a.rarity) }),
+      title: a.name, line: t('notification.achievement.line', { xp: defs.rarityXp[a.rarity], condition: a.condition }),
       color: RARITY_COLOR[a.rarity], rarity: a.rarity, mark: a.mark, badgeText: null, progress: null,
     });
     const level = long ? 87 : (levels?.level ?? 11) + 1;
@@ -904,19 +904,19 @@ export function createMockCore(): Backend {
     return [
       achievementPopup(long ? longest(defs.achievements) : ofRarity('epickie')),
       {
-        kicker: t('notification.level-up.kicker', { poziom: level }),
-        title: long ? rank.name : t('notification.level-up.title', { poziom: level }),
+        kicker: t('notification.level-up.kicker', { level }),
+        title: long ? rank.name : t('notification.level-up.title', { level }),
         line: t(long ? 'notification.level-up.rank-line' : 'notification.level-up.line', { km: num(long ? 1234.5 : 3.2, 1) }),
         color: RARITY_COLOR[rarityOfLevel], rarity: rarityOfLevel, mark: '', badgeText: String(level), progress: 0.08,
       },
       {
-        kicker: t('notification.many.kicker'), title: t('notification.many.title', { liczba: long ? 12 : 4 }),
+        kicker: t('notification.many.kicker'), title: t('notification.many.title', { count: long ? 12 : 4 }),
         line: t('notification.many.line'), color: RARITY_COLOR.rzadkie, rarity: 'rzadkie', mark: 'korona', badgeText: null, progress: null,
       },
       achievementPopup(ofRarity('legendarne')),
       {
-        kicker: t('notification.history.kicker'), title: t('notification.history.title', { poziom: level, ranga: rank.name }),
-        line: t('notification.history.line', { liczba: 7, km: num(levels?.km ?? 212, 1) }),
+        kicker: t('notification.history.kicker'), title: t('notification.history.title', { level, rank: rank.name }),
+        line: t('notification.history.line', { count: 7, km: num(levels?.km ?? 212, 1) }),
         color: RARITY_COLOR[rarityOfLevel], rarity: rarityOfLevel, mark: '', badgeText: String(level), progress: null,
       },
       achievementPopup(ofRarity('pospolite')),
@@ -1028,7 +1028,7 @@ export function createMockCore(): Backend {
       control.keyCapturing = null;
       if (k.code === 'Escape') {
         send('control');
-        throw cmdError('key', t('key.error.generic', { powod: t('key.reason.esc') }));
+        throw cmdError('key', t('key.error.generic', { reason: t('key.reason.esc') }));
       }
       const keyName = k.code.startsWith('Key') ? k.code.slice(3) : k.code.startsWith('Digit') ? k.code.slice(5) : k.key.length === 1 ? k.key.toUpperCase() : k.code;
       const mods: KeyBindingMods = role === 'toggle' || role === 'faster' || role === 'slower' ? [...(k.ctrl ? ['ctrl' as const] : []), ...(k.alt ? ['alt' as const] : []), ...(k.shift ? ['shift' as const] : [])] : [];
@@ -1054,9 +1054,9 @@ export function createMockCore(): Backend {
         if (taken) {
           send('control');
           const reason = taken === settings.fasterKey
-            ? t('key.reason.faster', { klawisz_szybciej: taken.label })
-            : t('key.reason.slower', { klawisz_wolniej: taken.label });
-          throw cmdError('key', t('key.error.generic', { powod: reason }));
+            ? t('key.reason.faster', { faster_key: taken.label })
+            : t('key.reason.slower', { slower_key: taken.label });
+          throw cmdError('key', t('key.error.generic', { reason }));
         }
       }
       if (role === 'walk') settings.walkKey = kb;
@@ -1123,7 +1123,7 @@ export function createMockCore(): Backend {
           { address: 'A0:11:22:33:44:55', name: 'Mi Band 7', rssi: -80, treadmill: false, model: 'Mi Band 7' },
           { address: 'A0:11:22:33:44:56', name: '', rssi: -88, treadmill: false, model: '' },
         ];
-        device.scanText = t('treadmill.list.found', { liczba: 2, razem: 2 });
+        device.scanText = t('treadmill.list.found', { count: 2, total: 2 });
         beltState = device.remembered ? 'disconnected' : 'none';
         updateDevice();
         device.scanning = false;
@@ -1266,7 +1266,7 @@ export function createMockCore(): Backend {
       const o = activePerson()!;
       const source = o.profiles.find((x) => x.id === a.profileId);
       if (!source) throw cmdError('notFound', t('common.unknown-error'));
-      const copy = { ...clone(source), id: id10(r), name: t('profile.copy-name', { profil: source.name }) };
+      const copy = { ...clone(source), id: id10(r), name: t('profile.copy-name', { profile: source.name }) };
       o.profiles.push(copy);
       send('people');
       return copy.id;
@@ -1312,7 +1312,7 @@ export function createMockCore(): Backend {
         o.accountName = 'Damianejro';
         Object.assign(account, { busy: [], loggedIn: true, name: 'Damianejro', email: String(a.email), userId: 'u-damianejro' });
         send('account', 'people');
-        toast(t('account.signed-in', { pseudonim: account.name }));
+        toast(t('account.signed-in', { nickname: account.name }));
         emit('wl:navigation', { to: 'online', reason: 'signedIn' });
         ok(account);
       });
@@ -1321,7 +1321,7 @@ export function createMockCore(): Backend {
       const fields: Record<string, string> = {};
       if (String(a.code).length < 4) fields.code = t('account.error.code');
       if (!String(a.email).includes('@')) fields.email = t('account.error.email');
-      if (String(a.password).length < 10) fields.password = t('account.error.password-short', { liczba: 10 });
+      if (String(a.password).length < 10) fields.password = t('account.error.password-short', { count: 10 });
       if (String(a.name).length < 3) fields.name = t('account.error.nickname-length', { min: 3, max: 24 });
       if (Object.keys(fields).length) throw cmdError('invalid', Object.values(fields)[0], fields);
       Object.assign(account, { loggedIn: true, verified: false, name: String(a.name), email: String(a.email), message: t('account.sign-up.done') });
@@ -1346,7 +1346,7 @@ export function createMockCore(): Backend {
       commands.account_logout({});
     },
     account_change_password: (a) => {
-      if (String(a.newPassword).length < 10) throw cmdError('invalid', t('account.error.password-short', { liczba: 10 }), { newPassword: t('account.error.password-short', { liczba: 10 }) });
+      if (String(a.newPassword).length < 10) throw cmdError('invalid', t('account.error.password-short', { count: 10 }), { newPassword: t('account.error.password-short', { count: 10 }) });
     },
     account_send_verification: () => {
       account.verifyPolling = true;
@@ -1365,7 +1365,7 @@ export function createMockCore(): Backend {
     },
     account_set_description: (a) => {
       const text = String(a.text ?? '').trim().replace(/\s+/g, ' ');
-      if ([...text].length > 40) throw cmdError('invalid', t('account.error.about-length', { liczba: 40 }));
+      if ([...text].length > 40) throw cmdError('invalid', t('account.error.about-length', { count: 40 }));
       account.description = text;
       send('account');
     },
@@ -1476,7 +1476,7 @@ export function createMockCore(): Backend {
       return person;
     },
     online_invite_name: (a) => {
-      toast(t('friends.invited', { pseudonim: String(a.name) }));
+      toast(t('friends.invited', { nickname: String(a.name) }));
       return 'oczekuje';
     },
     online_invite_user: () => 'oczekuje',
@@ -1507,7 +1507,7 @@ export function createMockCore(): Backend {
     },
     backup_export: (a) => {
       const s = commands.backup_export_summary(a) as K.ExportSummary;
-      toast(t('backup.export.done', { liczba: s.people, profile: s.profiles, sesje: s.sessions }));
+      toast(t('backup.export.done', { count: s.people, profiles: s.profiles, sessions: s.sessions }));
       return s;
     },
     backup_import_open: () => backupPick ? null : ({
@@ -1533,19 +1533,19 @@ export function createMockCore(): Backend {
       // characters as the core counts them (code points)
       const length = [...String(a.description).trim()].length;
       if (length === 0) return reject(cmdError('invalid', t('report.error.empty')));
-      if (length < 5) return reject(cmdError('invalid', t('report.error.too-short', { liczba: 5 - length })));
+      if (length < 5) return reject(cmdError('invalid', t('report.error.too-short', { count: 5 - length })));
       report.busy = true;
       report.status = t('report.preparing');
       send('report');
       later(1000, () => {
-        Object.assign(report, { busy: false, sentNumber: 'WL-1042', status: t('report.sent', { numer: 'WL-1042' }) });
+        Object.assign(report, { busy: false, sentNumber: 'WL-1042', status: t('report.sent', { number: 'WL-1042' }) });
         send('report');
         ok(undefined);
       });
     }),
     report_save: () => {
       report.lastFile = 'zgloszenie-20261126-120000.zip';
-      report.status = t('report.saved', { plik: report.lastFile, email_autora: 'kontakt@damnit.com.pl' });
+      report.status = t('report.saved', { file: report.lastFile, author_email: 'kontakt@damnit.com.pl' });
       send('report');
       return report.lastFile;
     },
@@ -1556,7 +1556,7 @@ export function createMockCore(): Backend {
       send('update');
       later(900, () => {
         update.busy = false;
-        update.status = update.available ? t('update.available-short', { nowa_wersja: update.available }) : t('update.latest', { wersja: app.version });
+        update.status = update.available ? t('update.available-short', { new_version: update.available }) : t('update.latest', { version: app.version });
         send('update');
       });
     },
@@ -1585,7 +1585,7 @@ export function createMockCore(): Backend {
   // Report a problem: preview states (?scenario=report-sent | report-sending |
   // report-email | report-error - sending fails with no internet)
   const reportState = p.get('scenario');
-  if (reportState === 'report-sent') Object.assign(report, { sentNumber: 'WL-1042', status: t('report.sent', { numer: 'WL-1042' }) });
+  if (reportState === 'report-sent') Object.assign(report, { sentNumber: 'WL-1042', status: t('report.sent', { number: 'WL-1042' }) });
   if (reportState === 'report-sending') Object.assign(report, { busy: true, status: t('report.preparing') });
   if (reportState === 'report-email') app.reportEndpoint = false;
   if (reportState === 'report-error') {

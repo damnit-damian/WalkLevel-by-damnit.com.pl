@@ -388,10 +388,10 @@ fn mailto_matches_python() {
     for case in fx["mailto"].as_array().expect("links") {
         let version = fx["version"].as_str().expect("version");
         let (description, report) = (s(&case["description"]), s(&case["report"]));
-        let subject = crate::texts::t("report.email.subject", &[("wersja", version)]);
+        let subject = crate::texts::t("report.email.subject", &[("version", version)]);
         let body = crate::texts::t(
             "report.email.body",
-            &[("opis", description.trim()), ("plik", report)],
+            &[("description", description.trim()), ("file", report)],
         ) + "\n";
         let link = mailto_link(description, report, version);
         assert!(s(&case["output"]).starts_with(&format!("mailto:{CONTACT}?subject=")));

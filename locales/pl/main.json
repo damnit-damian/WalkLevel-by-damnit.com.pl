@@ -5,11 +5,11 @@
     "description": "Podpowiedź i nazwa dostępności awatara."
   },
   "main.bar.update": "Aktualizuj",
-  "main.bar.update-to": "Zainstaluj wersję {nowa_wersja}",
+  "main.bar.update-to": "Zainstaluj wersję {new_version}",
   "@main.bar.update-to": {
     "description": "Podpowiedź, gdy jest nowa wersja.",
     "placeholders": {
-      "nowa_wersja": {
+      "new_version": {
         "description": "numer wersji aplikacji"
       }
     }
@@ -25,11 +25,11 @@
   },
   "main.bar.history": "Historia kroków",
   "main.bar.settings": "Ustawienia",
-  "main.people.today": "dziś {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
+  "main.people.today": "dziś {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
   "@main.people.today": {
     "description": "Lista osób pod awatarem. Dziś brak odmiany („dziś 1 kroków”).",
     "placeholders": {
-      "kroki": {
+      "steps": {
         "description": "liczba kroków"
       }
     }
@@ -132,13 +132,13 @@
   "main.status.unsupported.subtitle": "Wybierz inne urządzenie. Jeśli to bieżnia, zgłoś ją w Ustawienia > Pomoc i diagnostyka > Zgłoś problem.",
   "main.status.unsupported.action": "Szukaj bieżni",
   "main.status.simulator.title": "Symulator bieżni jest włączony",
-  "main.status.simulator.subtitle": "{klawisz_szybciej} przyspiesza, {klawisz_wolniej} zwalnia. Sesje nie trafiają na konto online.",
+  "main.status.simulator.subtitle": "{faster_key} przyspiesza, {slower_key} zwalnia. Sesje nie trafiają na konto online.",
   "@main.status.simulator.subtitle": {
     "placeholders": {
-      "klawisz_szybciej": {
+      "faster_key": {
         "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
       },
-      "klawisz_wolniej": {
+      "slower_key": {
         "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
       }
     }
@@ -148,11 +148,11 @@
   "@main.level.aria": {
     "description": "Nazwa dla czytnika ekranu."
   },
-  "main.level.heading": "POZIOM {poziom}",
+  "main.level.heading": "POZIOM {level}",
   "@main.level.heading": {
-    "description": "Wersaliki to styl, w danych zwykła pisownia „Poziom {poziom}” i CSS `text-transform`.",
+    "description": "Wersaliki to styl, w danych zwykła pisownia „Poziom {level}” i CSS `text-transform`.",
     "placeholders": {
-      "poziom": {
+      "level": {
         "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
       }
     }
@@ -177,37 +177,37 @@
       }
     }
   },
-  "main.level.to-next": "Jeszcze {km} km do poziomu {poziom}",
+  "main.level.to-next": "Jeszcze {km} km do poziomu {level}",
   "@main.level.to-next": {
     "placeholders": {
       "km": {
         "description": "dystans w km"
       },
-      "poziom": {
+      "level": {
         "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
       }
     }
   },
   "main.level.highest": "Najwyższy poziom. Szacunek.",
-  "main.level.counter": "{liczba}/{razem}",
+  "main.level.counter": "{count}/{total}",
   "@main.level.counter": {
     "description": "Liczba osiągnięć przy pucharze.",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       },
-      "razem": {
+      "total": {
         "description": "liczby ogólne"
       }
     }
   },
-  "main.level.hint": "{ranga}: {opis_rangi}",
+  "main.level.hint": "{rank}: {rank_description}",
   "@main.level.hint": {
     "placeholders": {
-      "ranga": {
+      "rank": {
         "description": "nazwa i opis rangi"
       },
-      "opis_rangi": {
+      "rank_description": {
         "description": "nazwa i opis rangi"
       }
     }
@@ -221,19 +221,19 @@
   "@main.gauge.unit": {
     "description": "Pod liczbą. „taśmy” jest w nazwie karty."
   },
-  "main.gauge.about-aria": "{kmh} km/h, {podpis}",
+  "main.gauge.about-aria": "{kmh} km/h, {caption}",
   "@main.gauge.about-aria": {
     "placeholders": {
       "kmh": {
         "description": "prędkość, zakres prędkości"
       },
-      "podpis": {}
+      "caption": {}
     }
   },
-  "main.gauge.disabled": "Sterowanie wyłączone. {klawisz_wlaczania} włącza.",
+  "main.gauge.disabled": "Sterowanie wyłączone. {toggle_key} włącza.",
   "@main.gauge.disabled": {
     "placeholders": {
-      "klawisz_wlaczania": {
+      "toggle_key": {
         "description": "np. „F8”"
       }
     }
@@ -244,21 +244,21 @@
   },
   "main.gauge.waiting": "Czekam na dane z bieżni…",
   "main.gauge.walking.standing": "Stoisz",
-  "main.gauge.walking.walk": "Chód · gra dostaje {klawisz_chodu}",
+  "main.gauge.walking.walk": "Chód · gra dostaje {walk_key}",
   "@main.gauge.walking.walk": {
     "placeholders": {
-      "klawisz_chodu": {
+      "walk_key": {
         "description": "np. „W”, „Shift”"
       }
     }
   },
-  "main.gauge.walking.run": "Bieg · gra dostaje {klawisz_biegu} + {klawisz_chodu}",
+  "main.gauge.walking.run": "Bieg · gra dostaje {run_key} + {walk_key}",
   "@main.gauge.walking.run": {
     "placeholders": {
-      "klawisz_biegu": {
+      "run_key": {
         "description": "np. „W”, „Shift”"
       },
-      "klawisz_chodu": {
+      "walk_key": {
         "description": "np. „W”, „Shift”"
       }
     }
@@ -275,10 +275,10 @@
       }
     }
   },
-  "main.gauge.keys.walk": "Chód · {klawisz_chodu} · taśma {kmh} km/h",
+  "main.gauge.keys.walk": "Chód · {walk_key} · taśma {kmh} km/h",
   "@main.gauge.keys.walk": {
     "placeholders": {
-      "klawisz_chodu": {
+      "walk_key": {
         "description": "np. „W”, „Shift”"
       },
       "kmh": {
@@ -286,13 +286,13 @@
       }
     }
   },
-  "main.gauge.keys.run": "Bieg · {klawisz_chodu} + {klawisz_biegu} · taśma {kmh} km/h",
+  "main.gauge.keys.run": "Bieg · {walk_key} + {run_key} · taśma {kmh} km/h",
   "@main.gauge.keys.run": {
     "placeholders": {
-      "klawisz_chodu": {
+      "walk_key": {
         "description": "np. „W”, „Shift”"
       },
-      "klawisz_biegu": {
+      "run_key": {
         "description": "np. „W”, „Shift”"
       },
       "kmh": {
@@ -300,23 +300,23 @@
       }
     }
   },
-  "main.gauge.pad.none": "Nie widać pada · {tasma}",
+  "main.gauge.pad.none": "Nie widać pada · {belt}",
   "@main.gauge.pad.none": {
-    "description": "`{tasma}` = `main.gauge.belt-stopped` albo `main.gauge.belt-kmh`.",
+    "description": "`{belt}` = `main.gauge.belt-stopped` albo `main.gauge.belt-kmh`.",
     "placeholders": {
-      "tasma": {}
+      "belt": {}
     }
   },
-  "main.gauge.pad.state": "Gałka {procent}% · stopień {stopien} · {tasma}",
+  "main.gauge.pad.state": "Gałka {percent}% · stopień {gear} · {belt}",
   "@main.gauge.pad.state": {
     "placeholders": {
-      "procent": {
+      "percent": {
         "description": "liczba procent bez znaku %"
       },
-      "stopien": {
+      "gear": {
         "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
       },
-      "tasma": {}
+      "belt": {}
     }
   },
   "main.gauge.belt-stopped": "taśma stoi",
@@ -328,10 +328,10 @@
       }
     }
   },
-  "main.gauge.training": "Trening · poziom {poziom} · taśma {kmh} km/h",
+  "main.gauge.training": "Trening · poziom {level} · taśma {kmh} km/h",
   "@main.gauge.training": {
     "placeholders": {
-      "poziom": {
+      "level": {
         "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
       },
       "kmh": {
@@ -347,10 +347,10 @@
       }
     }
   },
-  "main.zones.walk": "Chód · {klawisz_chodu} / od {kmh} km/h",
+  "main.zones.walk": "Chód · {walk_key} / od {kmh} km/h",
   "@main.zones.walk": {
     "placeholders": {
-      "klawisz_chodu": {
+      "walk_key": {
         "description": "np. „W”, „Shift”"
       },
       "kmh": {
@@ -358,14 +358,14 @@
       }
     }
   },
-  "main.zones.run": "Bieg · {klawisz_biegu} + {klawisz_chodu} / od {kmh} km/h",
+  "main.zones.run": "Bieg · {run_key} + {walk_key} / od {kmh} km/h",
   "@main.zones.run": {
     "description": "Spacje wokół „+” jak wszędzie indziej.",
     "placeholders": {
-      "klawisz_biegu": {
+      "run_key": {
         "description": "np. „W”, „Shift”"
       },
-      "klawisz_chodu": {
+      "walk_key": {
         "description": "np. „W”, „Shift”"
       },
       "kmh": {
@@ -382,10 +382,10 @@
       }
     }
   },
-  "main.zones.key": "{klawisz_chodu} / {kmh} km/h",
+  "main.zones.key": "{walk_key} / {kmh} km/h",
   "@main.zones.key": {
     "placeholders": {
-      "klawisz_chodu": {
+      "walk_key": {
         "description": "np. „W”, „Shift”"
       },
       "kmh": {
@@ -393,14 +393,14 @@
       }
     }
   },
-  "main.zones.key-run": "{klawisz_chodu} + {klawisz_biegu} / {kmh} km/h",
+  "main.zones.key-run": "{walk_key} + {run_key} / {kmh} km/h",
   "@main.zones.key-run": {
     "description": "Ta sama kolejność co we wskaźniku trybu Klawisze.",
     "placeholders": {
-      "klawisz_chodu": {
+      "walk_key": {
         "description": "np. „W”, „Shift”"
       },
-      "klawisz_biegu": {
+      "run_key": {
         "description": "np. „W”, „Shift”"
       },
       "kmh": {
@@ -408,11 +408,11 @@
       }
     }
   },
-  "main.zones.level": "Poziom {poziom} / {kmh} km/h",
+  "main.zones.level": "Poziom {level} / {kmh} km/h",
   "@main.zones.level": {
     "description": "Trening.",
     "placeholders": {
-      "poziom": {
+      "level": {
         "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
       },
       "kmh": {
@@ -429,10 +429,10 @@
       }
     }
   },
-  "main.zones.gear": "od {procent}% / {kmh} km/h",
+  "main.zones.gear": "od {percent}% / {kmh} km/h",
   "@main.zones.gear": {
     "placeholders": {
-      "procent": {
+      "percent": {
         "description": "liczba procent bez znaku %"
       },
       "kmh": {
@@ -444,11 +444,11 @@
   "@main.zones.stop": {
     "description": "Wartość, gdy puszczona gałka zatrzymuje taśmę."
   },
-  "main.training.level": "{poziom}\n{kmh} km/h",
+  "main.training.level": "{level}\n{kmh} km/h",
   "@main.training.level": {
     "description": "Przycisk poziomu.",
     "placeholders": {
-      "poziom": {
+      "level": {
         "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
       },
       "kmh": {
@@ -456,10 +456,10 @@
       }
     }
   },
-  "main.training.level-aria": "Poziom {poziom}: {kmh} km/h. Kliknij, żeby ustawić.",
+  "main.training.level-aria": "Poziom {level}: {kmh} km/h. Kliknij, żeby ustawić.",
   "@main.training.level-aria": {
     "placeholders": {
-      "poziom": {
+      "level": {
         "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
       },
       "kmh": {
@@ -488,19 +488,19 @@
       }
     }
   },
-  "main.control.profile": "{profil}",
+  "main.control.profile": "{profile}",
   "@main.control.profile": {
     "description": "Nazwa profilu gry, z rozwijaną listą, gdy profili jest więcej.",
     "placeholders": {
-      "profil": {
+      "profile": {
         "description": "nazwa profilu gry"
       }
     }
   },
-  "main.control.profile-aria": "Profil gry: {profil}. Kliknij, żeby zmienić.",
+  "main.control.profile-aria": "Profil gry: {profile}. Kliknij, żeby zmienić.",
   "@main.control.profile-aria": {
     "placeholders": {
-      "profil": {
+      "profile": {
         "description": "nazwa profilu gry"
       }
     }
@@ -517,10 +517,10 @@
   "@main.control.switch": {
     "description": "Przełącznik. W trybie Trening gra nic nie dostaje, więc „w grze” mylił."
   },
-  "main.control.key-aria": "Klawisz włączania: {klawisz_wlaczania}. Kliknij, żeby zmienić.",
+  "main.control.key-aria": "Klawisz włączania: {toggle_key}. Kliknij, żeby zmienić.",
   "@main.control.key-aria": {
     "placeholders": {
-      "klawisz_wlaczania": {
+      "toggle_key": {
         "description": "np. „F8”"
       }
     }
@@ -531,57 +531,57 @@
     "description": "Podpis przy klawiszu, gdy start i stop taśmy jest włączony."
   },
   "main.control.about.without-belt": "włącza i wyłącza sterowanie",
-  "main.control.about.with-pad": "{opis} · na padzie: {przycisk_pada}",
+  "main.control.about.with-pad": "{description} · na padzie: {pad_button}",
   "@main.control.about.with-pad": {
     "description": "Nawias na początku zdania był nieczytelny.",
     "placeholders": {
-      "opis": {},
-      "przycisk_pada": {
+      "description": {},
+      "pad_button": {
         "description": "np. „Panel dotykowy”"
       }
     }
   },
-  "main.control.about.training": "{opis} · {klawisz_szybciej} szybciej, {klawisz_wolniej} wolniej",
+  "main.control.about.training": "{description} · {faster_key} szybciej, {slower_key} wolniej",
   "@main.control.about.training": {
     "placeholders": {
-      "opis": {},
-      "klawisz_szybciej": {
+      "description": {},
+      "faster_key": {
         "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
       },
-      "klawisz_wolniej": {
+      "slower_key": {
         "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
       }
     }
   },
-  "main.control.about.keys": "{opis} · {klawisz_chodu} przyspiesza",
+  "main.control.about.keys": "{description} · {walk_key} przyspiesza",
   "@main.control.about.keys": {
     "placeholders": {
-      "opis": {},
-      "klawisz_chodu": {
+      "description": {},
+      "walk_key": {
         "description": "np. „W”, „Shift”"
       }
     }
   },
-  "main.control.about.pad": "{opis} · gałka ustawia tempo",
+  "main.control.about.pad": "{description} · gałka ustawia tempo",
   "@main.control.about.pad": {
     "placeholders": {
-      "opis": {}
+      "description": {}
     }
   },
-  "main.control.about.walking": "{opis} · działa też w grze",
+  "main.control.about.walking": "{description} · działa też w grze",
   "@main.control.about.walking": {
     "placeholders": {
-      "opis": {}
+      "description": {}
     }
   },
-  "main.hint.walking": "Idź po bieżni, a postać pójdzie razem z Tobą: gra dostaje {klawisz_chodu}, a przy szybszym tempie {klawisz_biegu} + {klawisz_chodu}. Okno gry musi być na wierzchu.",
+  "main.hint.walking": "Idź po bieżni, a postać pójdzie razem z Tobą: gra dostaje {walk_key}, a przy szybszym tempie {run_key} + {walk_key}. Okno gry musi być na wierzchu.",
   "@main.hint.walking": {
     "description": "Ostatnie zdanie to częsta przyczyna „postać nie idzie”.",
     "placeholders": {
-      "klawisz_chodu": {
+      "walk_key": {
         "description": "np. „W”, „Shift”"
       },
-      "klawisz_biegu": {
+      "run_key": {
         "description": "np. „W”, „Shift”"
       }
     }
@@ -590,25 +590,25 @@
   "@main.hint.walking-trial": {
     "description": "Nazwa opcji zgodna z `settings.walking.keys-in-game`."
   },
-  "main.hint.keys": "Trzymaj {klawisz_chodu}, a taśma przyspieszy. {klawisz_chodu} + {klawisz_biegu} to bieg. Puść klawisz, a taśma zwolni.",
+  "main.hint.keys": "Trzymaj {walk_key}, a taśma przyspieszy. {walk_key} + {run_key} to bieg. Puść klawisz, a taśma zwolni.",
   "@main.hint.keys": {
     "placeholders": {
-      "klawisz_chodu": {
+      "walk_key": {
         "description": "np. „W”, „Shift”"
       },
-      "klawisz_biegu": {
+      "run_key": {
         "description": "np. „W”, „Shift”"
       }
     }
   },
   "main.hint.pad": "Wychyl lewą gałkę: im dalej, tym szybciej jedzie taśma. Stopnie ustawisz w Ustawienia > Gry i sterowanie > Sterowanie.",
-  "main.hint.training": "Kliknij poziom albo użyj {klawisz_szybciej} i {klawisz_wolniej}. Gra nie dostaje klawiszy.",
+  "main.hint.training": "Kliknij poziom albo użyj {faster_key} i {slower_key}. Gra nie dostaje klawiszy.",
   "@main.hint.training": {
     "placeholders": {
-      "klawisz_szybciej": {
+      "faster_key": {
         "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
       },
-      "klawisz_wolniej": {
+      "slower_key": {
         "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
       }
     }
@@ -641,11 +641,11 @@
   "@main.gauge.keys.stopped": {
     "description": "Podpis wskaźnika przy „Taśma staje”."
   },
-  "main.hint.keys-stop": "Trzymaj {klawisz_chodu}, a taśma ruszy. Puść, a stanie.",
+  "main.hint.keys-stop": "Trzymaj {walk_key}, a taśma ruszy. Puść, a stanie.",
   "@main.hint.keys-stop": {
     "description": "Podpowiedź karty sterowania przy „Taśma staje” (zamiast `main.hint.keys`).",
     "placeholders": {
-      "klawisz_chodu": {
+      "walk_key": {
         "description": "np. „W”, „Shift”"
       }
     }

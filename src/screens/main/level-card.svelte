@@ -23,9 +23,9 @@
       ? t('main.level.simulator')
       : highest
         ? t('main.level.highest')
-        : t('main.level.to-next', { km: num(levels.kmToNextLevel, 1), poziom: levels.level + 1 }),
+        : t('main.level.to-next', { km: num(levels.kmToNextLevel, 1), level: levels.level + 1 }),
   );
-  const rank = $derived(t('main.level.hint', { ranga: levels.rank.name, opis_rangi: levels.rank.about }));
+  const rank = $derived(t('main.level.hint', { rank: levels.rank.name, rank_description: levels.rank.about }));
 </script>
 
 <Card label={t('main.level.aria')} onclick={() => go('achievements')}>
@@ -33,7 +33,7 @@
     <RarityBadge rarity={levelRarity(levels.level)} number={levels.level} size={62} />
     <span class="middle">
       <span class="top">
-        <span class="hud muted">{t('main.level.heading', { poziom: levels.level })}</span>
+        <span class="hud muted">{t('main.level.heading', { level: levels.level })}</span>
         <span class="xp num muted">{xp}</span>
       </span>
       <span class="rank one-line">{levels.rank.name}</span>
@@ -42,7 +42,7 @@
     </span>
     <span class="trophy">
       <RarityBadge rarity="legendarne" mark="korona" size={40} />
-      <span class="counter num">{t('main.level.counter', { liczba: levels.earnedCount, razem: levels.total })}</span>
+      <span class="counter num">{t('main.level.counter', { count: levels.earnedCount, total: levels.total })}</span>
     </span>
   </span>
 </Card>

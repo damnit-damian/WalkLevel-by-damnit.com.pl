@@ -20,7 +20,7 @@
     fromIcon === selected
       ? `${selected} ${t('color.from-icon')}`
       : fromIcon
-        ? `${selected} ${t('color.manual', { kolor: fromIcon })}`
+        ? `${selected} ${t('color.manual', { color: fromIcon })}`
         : selected,
   );
   const index = $derived(Math.max(0, palette.findIndex((k) => k.name === selected)));
@@ -44,7 +44,7 @@
         role="radio"
         class="swatch"
         aria-checked={k.name === selected}
-        aria-label={t('color.swatch', { kolor: k.name })}
+        aria-label={t('color.swatch', { color: k.name })}
         title={k.name}
         tabindex={i === index ? 0 : -1}
         style:background={k.dark}

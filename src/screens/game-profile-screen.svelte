@@ -268,7 +268,7 @@
           ]}
         />
         <p class="hint variants">
-          <span class:invisible={startFrom !== 'copy'}>{t('profile.start-about', { profil: activeProfile?.name ?? '' })}</span>
+          <span class:invisible={startFrom !== 'copy'}>{t('profile.start-about', { profile: activeProfile?.name ?? '' })}</span>
           <span class:invisible={startFrom !== 'default'}>{t('profile.start-default-about')}</span>
         </p>
       </Card>

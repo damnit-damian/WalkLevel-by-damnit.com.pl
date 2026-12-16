@@ -63,9 +63,9 @@ pub fn typing_warning_for(chars: &[String], role: HotkeyRole) -> Option<String> 
         match chars.iter().skip(1).find(|c| !c.trim().is_empty()) {
             Some(other) => t(
                 "key.types-char-other-layout",
-                &[("znak", first), ("inny_znak", other)],
+                &[("char", first), ("other_char", other)],
             ),
-            None => t("key.types-char", &[("znak", first)]),
+            None => t("key.types-char", &[("char", first)]),
         }
     };
     let effect = match role {

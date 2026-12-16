@@ -2012,7 +2012,7 @@ Wyłączone sterowanie: `main.gauge.disabled`.
 | Tryb | Warunek | mode | active | caption |
 |---|---|---|---|---|
 | treadmill | brak świeżych danych | offline | -1 | `main.gauge.no-data` (link ≠ streaming) / `main.gauge.waiting` |
-| gamepad | włączone | idle/walk/run (stopień 0 / ostatni / pozostałe) | indeks stopnia | `main.gauge.pad.none` albo `main.gauge.pad.state`; `{tasma}` = `main.gauge.belt-stopped` / `main.gauge.belt-kmh` |
+| gamepad | włączone | idle/walk/run (stopień 0 / ostatni / pozostałe) | indeks stopnia | `main.gauge.pad.none` albo `main.gauge.pad.state`; `{belt}` = `main.gauge.belt-stopped` / `main.gauge.belt-kmh` |
 | training | włączone | walk (poziom 1-2) / run (3-4) | poziom | `main.gauge.training` |
 | keyboard | włączone | idle/walk/run (trzymane klawisze) | 0/1/2 | `main.gauge.keys.{none,walk,run}` |
 | treadmill | włączone | z mapowania | 0/1/2 | `main.gauge.walking.{standing,walk,run}`; przy `output = dry` `main.gauge.walking.trial` / `trial-run` |
@@ -2041,7 +2041,7 @@ ustawia prędkość → prędkość bezczynna (`idle_target`). Przy włączeniu:
 
 ### 9.4 Podtytuł karty sterowania (`control.subtitle`)
 
-`{opis}` = `main.control.about.belt` (beltControl) albo `main.control.about.without-belt`;
+`{description}` = `main.control.about.belt` (beltControl) albo `main.control.about.without-belt`;
 z przyciskiem pada: `main.control.about.with-pad`. Dalej wg trybu:
 `main.control.about.{training,keys,pad,walking}`.
 

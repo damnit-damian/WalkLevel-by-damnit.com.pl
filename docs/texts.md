@@ -80,9 +80,9 @@ Kolumny w tabelach:
 
 ### 0.4. Zmienne i odmiana
 
-- Zmienne w nawiasach klamrowych: `{kroki}`, `{km}`, `{kmh}`, `{model}` itd. Lista nazw w 0.5.
+- Zmienne w nawiasach klamrowych: `{steps}`, `{km}`, `{kmh}`, `{model}` itd. Lista nazw w 0.5.
 - Teksty są w formacie ICU MessageFormat (od 0.6.4, docs/i18n.pl.md). Odmiana po liczbie:
-  `{kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}`. Kategorie i ich
+  `{steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}}`. Kategorie i ich
   reguły są z CLDR (`Intl.PluralRules`, w Rust ICU4X): `one` - 1; `few` - końcówka 2–4 (bez
   12–14); `many` - reszta liczb całkowitych; `other` - ułamki („2,5”). Polski tekst musi mieć
   wszystkie cztery. Wybór bez liczby: `{x, select, a {...} other {...}}`. Apostrof `'` przed `{`,
@@ -97,33 +97,33 @@ Kolumny w tabelach:
 
 | Zmienna | Znaczenie |
 |---|---|
-| `{kroki}` | liczba kroków |
+| `{steps}` | liczba kroków |
 | `{km}` | dystans w km |
 | `{kmh}`, `{min_kmh}`, `{max_kmh}` | prędkość, zakres prędkości |
-| `{czas}` | czas ruchu sformatowany („1 h 05 min”, „12 min”) |
+| `{duration}` | czas ruchu sformatowany („1 h 05 min”, „12 min”) |
 | `{model}` | nazwa modelu bieżni („KingSmith X21”) |
 | `{nazwa_bt}` | nazwa Bluetooth urządzenia („KS-NACH-MXG”) |
-| `{sygnal}` | „silny”, „średni” albo „słaby” |
-| `{osoba}` | nazwa osoby na tym komputerze |
-| `{profil}` | nazwa profilu gry |
-| `{tryb}` | nazwa trybu: Chodzenie, Klawisze, Pad, Trening |
-| `{pseudonim}`, `{email}` | dane konta online |
-| `{wersja}`, `{nowa_wersja}` | numer wersji aplikacji |
-| `{klawisz_wlaczania}` | np. „F8” |
-| `{klawisz_chodu}`, `{klawisz_biegu}` | np. „W”, „Shift” |
-| `{klawisz_szybciej}`, `{klawisz_wolniej}` | klawisze symulatora i treningu (np. „F7”, „F6”) |
-| `{przycisk_pada}` | np. „Panel dotykowy” |
+| `{signal}` | „silny”, „średni” albo „słaby” |
+| `{person}` | nazwa osoby na tym komputerze |
+| `{profile}` | nazwa profilu gry |
+| `{mode}` | nazwa trybu: Chodzenie, Klawisze, Pad, Trening |
+| `{nickname}`, `{email}` | dane konta online |
+| `{version}`, `{new_version}` | numer wersji aplikacji |
+| `{toggle_key}` | np. „F8” |
+| `{walk_key}`, `{run_key}` | np. „W”, „Shift” |
+| `{faster_key}`, `{slower_key}` | klawisze symulatora i treningu (np. „F7”, „F6”) |
+| `{pad_button}` | np. „Panel dotykowy” |
 | `{pad}` | nazwa pada („DualSense (Bluetooth)”) |
-| `{procent}` | liczba procent bez znaku % |
-| `{stopien}`, `{poziom}` | numer stopnia pada, numer poziomu treningu albo poziomu XP |
+| `{percent}` | liczba procent bez znaku % |
+| `{gear}`, `{level}` | numer stopnia pada, numer poziomu treningu albo poziomu XP |
 | `{xp}`, `{xp_max}` | punkty doświadczenia |
-| `{ranga}`, `{opis_rangi}` | nazwa i opis rangi |
-| `{liczba}`, `{razem}` | liczby ogólne |
-| `{data}`, `{godzina}`, `{dzien}` | „26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11” |
-| `{sekundy}`, `{minuty}`, `{dni}` | liczby czasu |
-| `{kod}`, `{numer}` | kod zaproszenia, numer zgłoszenia |
-| `{plik}`, `{folder}` | nazwa pliku, ścieżka folderu |
-| `{szczegoly}` | techniczny dopisek z błędu (zawsze na końcu, w nawiasie) |
+| `{rank}`, `{rank_description}` | nazwa i opis rangi |
+| `{count}`, `{total}` | liczby ogólne |
+| `{date}`, `{time}`, `{day}` | „26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11” |
+| `{seconds}`, `{minutes}`, `{days}` | liczby czasu |
+| `{code}`, `{number}` | kod zaproszenia, numer zgłoszenia |
+| `{file}`, `{folder}` | nazwa pliku, ścieżka folderu |
+| `{details}` | techniczny dopisek z błędu (zawsze na końcu, w nawiasie) |
 
 ---
 
@@ -133,9 +133,9 @@ Kolumny w tabelach:
 |---|---|---|---|
 | `app.name` | WalkLevel | WalkLevel | Nazwa własna, bez tłumaczenia. |
 | `app.tagline` | (tylko w mailach: Chodzisz w realu, idziesz w grze) | Chodzisz w realu, idziesz w grze | Bez zmian (hasło marki). Do okna „O aplikacji” i ekranu pierwszego uruchomienia. |
-| `app.version` | wersja {wersja} | wersja {wersja} | Pod nazwą na pasku. |
-| `app.person-and-version` | {osoba} · wersja {wersja} | {osoba} · wersja {wersja} | Gdy na komputerze jest więcej niż jedna osoba. |
-| `app.about-app` | WalkLevel {wersja} · © 2026 {autor} | WalkLevel {wersja} · © 2026 {autor} | |
+| `app.version` | wersja {version} | wersja {version} | Pod nazwą na pasku. |
+| `app.person-and-version` | {person} · wersja {version} | {person} · wersja {version} | Gdy na komputerze jest więcej niż jedna osoba. |
+| `app.about-app` | WalkLevel {version} · © 2026 {author} | WalkLevel {version} · © 2026 {author} | |
 | `app.link.website` | Strona autora | Strona autora | |
 | `app.link.privacy` | Prywatność | Polityka prywatności | Pełna nazwa dokumentu, jak przy rejestracji. |
 | `app.link.code` | Kod | Kod źródłowy | „Kod” myli się z kodem zaproszenia. |
@@ -151,13 +151,13 @@ Kolumny w tabelach:
 |---|---|---|---|
 | `main.bar.person` | Zmień osobę | Zmień osobę | Podpowiedź i nazwa dostępności awatara. |
 | `main.bar.update` | Aktualizuj | Aktualizuj | |
-| `main.bar.update-to` | Aktualizuj do wersji {nowa_wersja} | Zainstaluj wersję {nowa_wersja} | Podpowiedź, gdy jest nowa wersja. |
+| `main.bar.update-to` | Aktualizuj do wersji {new_version} | Zainstaluj wersję {new_version} | Podpowiedź, gdy jest nowa wersja. |
 | `main.bar.update-unavailable` | Aktualizacje działają w wersji zainstalowanej | Aktualizacje działają tylko w wersji zainstalowanej instalatorem. | Wersja deweloperska. |
 | `main.bar.report` | Zgłoś problem | Zgłoś problem | |
 | `main.bar.online` | Znajomi i ranking | Znajomi i ranking | Widoczne tylko z kontem online. |
 | `main.bar.history` | Historia kroków | Historia kroków | |
 | `main.bar.settings` | Ustawienia | Ustawienia | |
-| `main.people.today` | dziś {kroki} kroków | dziś {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} | Lista osób pod awatarem. Dziś brak odmiany („dziś 1 kroków”). |
+| `main.people.today` | dziś {steps} kroków | dziś {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} | Lista osób pod awatarem. Dziś brak odmiany („dziś 1 kroków”). |
 | `main.people.add` | Dodaj osobę | Dodaj osobę | |
 | `main.people.manage` | Zarządzaj osobami | Zarządzaj osobami | Otwiera Ustawienia > Konto i osoby. |
 
@@ -198,7 +198,7 @@ techniczny opis sterownika (np. „KS-NACH-MXG (KingSmith, usługa fed7, tablica
 | `main.status.unsupported.subtitle` | Wybierz inne albo zapisz raport | Wybierz inne urządzenie. Jeśli to bieżnia, zgłoś ją w Ustawienia > Pomoc i diagnostyka > Zgłoś problem. | |
 | `main.status.unsupported.action` | Szukaj bieżni | Szukaj bieżni | |
 | `main.status.simulator.title` | Symulator bieżni | Symulator bieżni jest włączony | |
-| `main.status.simulator.subtitle` | {klawisz_wolniej} wolniej, {klawisz_szybciej} szybciej | {klawisz_szybciej} przyspiesza, {klawisz_wolniej} zwalnia. Sesje nie trafiają na konto online. | |
+| `main.status.simulator.subtitle` | {slower_key} wolniej, {faster_key} szybciej | {faster_key} przyspiesza, {slower_key} zwalnia. Sesje nie trafiają na konto online. | |
 | `main.status.simulator.action` | Wyłącz symulator | Wyłącz symulator | |
 
 ## 4. Bluetooth: powody, lista urządzeń, start i stop taśmy
@@ -211,13 +211,13 @@ techniczny opis sterownika (np. „KS-NACH-MXG (KingSmith, usługa fed7, tablica
 | `ble.reason.not-seen` | Nie widzę bieżni - czy jest włączona i odłączona od telefonu? | Nie widać bieżni. Włącz ją i zamknij jej aplikację w telefonie. | Jeden tekst zamiast dwóch prawie takich samych (worker.py:121 i :375). |
 | `ble.reason.timeout` | Bieżnia nie odpowiedziała na czas | Bieżnia nie odpowiada. Jeśli to się powtarza, wyłącz ją i włącz ponownie. | |
 | `ble.reason.dropped` | Bieżnia się rozłączyła - łączę ponownie… | Bieżnia się rozłączyła. Łączę ponownie… | |
-| `ble.reason.other` | Błąd Bluetooth: {szczegoly} | Problem z Bluetooth. Łączę ponownie… ({szczegoly}) | Techniczny opis w nawiasie na końcu. |
+| `ble.reason.other` | Błąd Bluetooth: {details} | Problem z Bluetooth. Łączę ponownie… ({details}) | Techniczny opis w nawiasie na końcu. |
 | `ble.reason.unsupported` | To urządzenie nie wygląda na bieżnię (brak usługi KingSmith ani FTMS). Zapisz raport diagnostyczny i wyślij go. | To urządzenie nie wygląda na bieżnię. Jeśli to bieżnia, zgłoś ją w Ustawienia > Pomoc i diagnostyka > Zgłoś problem. | Bez nazw usług. |
 | `ble.disconnected` | Rozłączono | Rozłączono | |
 | `ble.choose-from-list` | Wybierz bieżnię z listy | Wybierz bieżnię z listy. | Po skanowaniu bez zapamiętanej bieżni. |
 | `ble.stop-not-sent` | Stop taśmy nie zdążył się wysłać | Przy zamykaniu aplikacji nie udało się wysłać bieżni polecenia zatrzymania. Jeśli taśma nadal jedzie, zatrzymaj ją pilotem albo wyjmij klucz bezpieczeństwa. | Okno systemowe przy zamykaniu aplikacji (0.6.7), gdy taśma mogła jechać, a stop nie wyszedł (błąd zapisu, brak odpowiedzi w 8 s albo ponowne łączenie). Okno aplikacji już się zamyka, więc nie komunikat w oknie. |
 | `ble.stop-unconfirmed` | Bieżnia nie potwierdziła stopu - zatrzymaj ją pilotem albo kluczem | Bieżnia nie potwierdziła zatrzymania. Zatrzymaj taśmę pilotem albo wyjmij klucz bezpieczeństwa. | Pokazać jako komunikat, nie tylko w logu. |
-| `ble.speed-refused` | Bieżnia nie przyjęła {kmh} km/h po {liczba} próbach | Bieżnia nie przyjmuje prędkości {kmh} km/h. Sprawdź, czy taśma jedzie, i spróbuj jeszcze raz. | Dziś tylko w logu. Pokazać jako komunikat. |
+| `ble.speed-refused` | Bieżnia nie przyjęła {kmh} km/h po {count} próbach | Bieżnia nie przyjmuje prędkości {kmh} km/h. Sprawdź, czy taśma jedzie, i spróbuj jeszcze raz. | Dziś tylko w logu. Pokazać jako komunikat. |
 
 ### 4.2. Ekran „Wybierz bieżnię” (lista urządzeń)
 
@@ -225,12 +225,12 @@ techniczny opis sterownika (np. „KS-NACH-MXG (KingSmith, usługa fed7, tablica
 |---|---|---|---|
 | `treadmill.list.title` | Wybierz bieżnię | Wybierz bieżnię | |
 | `treadmill.list.searching` | Szukam urządzeń Bluetooth (ok. 6 s)… | Szukam bieżni w pobliżu (ok. 6 s)… | |
-| `treadmill.list.found` | Znalezione bieżnie: {liczba}, inne urządzenia: {razem} | Bieżnie: {liczba}. Inne urządzenia: {razem}. | |
+| `treadmill.list.found` | Znalezione bieżnie: {count}, inne urządzenia: {total} | Bieżnie: {count}. Inne urządzenia: {total}. | |
 | `treadmill.list.search-again` | Szukaj ponownie | Szukaj ponownie | |
-| `treadmill.list.treadmill-caption` | {model} · sygnał {rssi} dBm | {model} · sygnał {sygnal} | Gdy model nieznany: „Bieżnia · sygnał {sygnal}”. |
+| `treadmill.list.treadmill-caption` | {model} · sygnał {rssi} dBm | {model} · sygnał {signal} | Gdy model nieznany: „Bieżnia · sygnał {signal}”. |
 | `treadmill.list.treadmill-generic` | Bieżnia | Bieżnia | |
 | `treadmill.list.others-heading` | Inne urządzenia w pobliżu | Inne urządzenia w pobliżu | |
-| `treadmill.list.others-caption` | sygnał {rssi} dBm | sygnał {sygnal} | |
+| `treadmill.list.others-caption` | sygnał {rssi} dBm | sygnał {signal} | |
 | `treadmill.list.unnamed` | (bez nazwy) | Urządzenie bez nazwy | |
 | `treadmill.list.automatic` | (tylko log: Znaleziono jedną bieżnię - łączę automatycznie) | Znaleziono jedną bieżnię. Łączę… | Krótki komunikat, żeby gracz wiedział, czemu lista zniknęła. |
 | `treadmill.list.bt-off.title` | Bluetooth jest wyłączony | Bluetooth jest wyłączony | |
@@ -249,7 +249,7 @@ techniczny opis sterownika (np. „KS-NACH-MXG (KingSmith, usługa fed7, tablica
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
 | `belt.starting` | Uruchamiam bieżnię… | Uruchamiam taśmę… | |
-| `belt.starting-countdown` | Uruchamiam bieżnię (odliczanie ok. {sekundy} s)… | Uruchamiam taśmę. Bieżnia odlicza ok. {sekundy} s… | |
+| `belt.starting-countdown` | Uruchamiam bieżnię (odliczanie ok. {seconds} s)… | Uruchamiam taśmę. Bieżnia odlicza ok. {seconds} s… | |
 | `belt.started` | Bieżnia rusza. | Taśma rusza. | |
 | `belt.stopped` | Bieżnia zatrzymana. | Taśma zatrzymana. | |
 | `belt.refused` | Bieżnia nie przyjęła startu. Obudź ją pilotem albo sprawdź, czy klucz bezpieczeństwa jest na miejscu, i spróbuj jeszcze raz. | Bieżnia nie przyjęła startu. Sprawdź klucz bezpieczeństwa, obudź bieżnię pilotem i włącz sterowanie jeszcze raz. | Kolejność czynności jak w praktyce. |
@@ -262,13 +262,13 @@ techniczny opis sterownika (np. „KS-NACH-MXG (KingSmith, usługa fed7, tablica
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
 | `main.level.aria` | Poziom i osiągnięcia | Poziom i osiągnięcia. Kliknij, żeby zobaczyć szczegóły. | Nazwa dla czytnika ekranu. |
-| `main.level.heading` | POZIOM {poziom} | POZIOM {poziom} | Wersaliki to styl, w danych zwykła pisownia „Poziom {poziom}” i CSS `text-transform`. |
+| `main.level.heading` | POZIOM {level} | POZIOM {level} | Wersaliki to styl, w danych zwykła pisownia „Poziom {level}” i CSS `text-transform`. |
 | `main.level.xp` | {xp} / {xp_max} XP | {xp} / {xp_max} XP | |
 | `main.level.xp-max` | {xp} XP | {xp} XP | Najwyższy poziom. |
-| `main.level.to-next` | Jeszcze {km} km do poziomu {poziom} | Jeszcze {km} km do poziomu {poziom} | |
+| `main.level.to-next` | Jeszcze {km} km do poziomu {level} | Jeszcze {km} km do poziomu {level} | |
 | `main.level.highest` | Najwyższy poziom. Szacunek. | Najwyższy poziom. Szacunek. | |
-| `main.level.counter` | {liczba}/{razem} | {liczba}/{razem} | Liczba osiągnięć przy pucharze. |
-| `main.level.hint` | {ranga}: {opis_rangi} | {ranga}: {opis_rangi} | |
+| `main.level.counter` | {count}/{total} | {count}/{total} | Liczba osiągnięć przy pucharze. |
+| `main.level.hint` | {rank}: {rank_description} | {rank}: {rank_description} | |
 | `main.level.simulator` | (nowy) | Poziomy rosną tylko za kilometry na prawdziwej bieżni. | Pokazać na karcie, gdy włączony jest symulator. Dziś brak informacji, dlaczego XP nie rośnie. |
 
 ## 6. Ekran główny: wskaźnik prędkości
@@ -277,44 +277,44 @@ techniczny opis sterownika (np. „KS-NACH-MXG (KingSmith, usługa fed7, tablica
 |---|---|---|---|
 | `main.gauge.aria` | Prędkość taśmy | Prędkość taśmy | |
 | `main.gauge.unit` | km/h taśmy | km/h | Pod liczbą. „taśmy” jest w nazwie karty. |
-| `main.gauge.about-aria` | {kmh} km/h, {podpis} | {kmh} km/h, {podpis} | |
-| `main.gauge.disabled` | Wyłączone - {klawisz_wlaczania} włącza | Sterowanie wyłączone. {klawisz_wlaczania} włącza. | |
+| `main.gauge.about-aria` | {kmh} km/h, {caption} | {kmh} km/h, {caption} | |
+| `main.gauge.disabled` | Wyłączone - {toggle_key} włącza | Sterowanie wyłączone. {toggle_key} włącza. | |
 | `main.gauge.no-data` | Brak danych z bieżni | Brak danych z bieżni | Tryb Chodzenie, bieżnia niepołączona. |
 | `main.gauge.waiting` | Czekam na dane | Czekam na dane z bieżni… | |
 | `main.gauge.walking.standing` | Stoisz | Stoisz | |
-| `main.gauge.walking.walk` | Chód · gra dostaje {klawisz_chodu} | Chód · gra dostaje {klawisz_chodu} | |
-| `main.gauge.walking.run` | Bieg · gra dostaje {klawisz_biegu} + {klawisz_chodu} | Bieg · gra dostaje {klawisz_biegu} + {klawisz_chodu} | |
-| `main.gauge.walking.trial` | {podpis} (podgląd) | Chód · tryb próbny, gra nic nie dostaje | Zastępuje dopisek „(podgląd)”. Dla biegu: „Bieg · tryb próbny, gra nic nie dostaje”. |
+| `main.gauge.walking.walk` | Chód · gra dostaje {walk_key} | Chód · gra dostaje {walk_key} | |
+| `main.gauge.walking.run` | Bieg · gra dostaje {run_key} + {walk_key} | Bieg · gra dostaje {run_key} + {walk_key} | |
+| `main.gauge.walking.trial` | {caption} (podgląd) | Chód · tryb próbny, gra nic nie dostaje | Zastępuje dopisek „(podgląd)”. Dla biegu: „Bieg · tryb próbny, gra nic nie dostaje”. |
 | `main.gauge.keys.none` | Bez klawisza · taśma {kmh} km/h | Bez klawisza · taśma {kmh} km/h | |
-| `main.gauge.keys.walk` | Chód · {klawisz_chodu} · taśma {kmh} km/h | Chód · {klawisz_chodu} · taśma {kmh} km/h | |
-| `main.gauge.keys.run` | Bieg · {klawisz_chodu} + {klawisz_biegu} · taśma {kmh} km/h | Bieg · {klawisz_chodu} + {klawisz_biegu} · taśma {kmh} km/h | |
-| `main.gauge.pad.none` | Brak pada - {tasma} | Nie widać pada · {tasma} | `{tasma}` = `main.gauge.belt-stopped` albo `main.gauge.belt-kmh`. |
-| `main.gauge.pad.state` | Gałka {procent}% - skok {stopien} - {tasma} | Gałka {procent}% · stopień {stopien} · {tasma} | |
+| `main.gauge.keys.walk` | Chód · {walk_key} · taśma {kmh} km/h | Chód · {walk_key} · taśma {kmh} km/h | |
+| `main.gauge.keys.run` | Bieg · {walk_key} + {run_key} · taśma {kmh} km/h | Bieg · {walk_key} + {run_key} · taśma {kmh} km/h | |
+| `main.gauge.pad.none` | Brak pada - {belt} | Nie widać pada · {belt} | `{belt}` = `main.gauge.belt-stopped` albo `main.gauge.belt-kmh`. |
+| `main.gauge.pad.state` | Gałka {percent}% - skok {gear} - {belt} | Gałka {percent}% · stopień {gear} · {belt} | |
 | `main.gauge.belt-stopped` | taśma stoi | taśma stoi | |
 | `main.gauge.belt-kmh` | taśma {kmh} km/h | taśma {kmh} km/h | |
-| `main.gauge.training` | Trening · poziom {poziom} · taśma {kmh} km/h | Trening · poziom {poziom} · taśma {kmh} km/h | |
+| `main.gauge.training` | Trening · poziom {level} · taśma {kmh} km/h | Trening · poziom {level} · taśma {kmh} km/h | |
 
 ### 6.1. Żetony stref pod wskaźnikiem
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
 | `main.zones.standing` | Stoisz / poniżej {kmh} | Stoisz / poniżej {kmh} km/h | |
-| `main.zones.walk` | Chód · {klawisz_chodu} / od {kmh} km/h | Chód · {klawisz_chodu} / od {kmh} km/h | |
-| `main.zones.run` | Bieg · {klawisz_biegu}+{klawisz_chodu} / od {kmh} km/h | Bieg · {klawisz_biegu} + {klawisz_chodu} / od {kmh} km/h | Spacje wokół „+” jak wszędzie indziej. |
+| `main.zones.walk` | Chód · {walk_key} / od {kmh} km/h | Chód · {walk_key} / od {kmh} km/h | |
+| `main.zones.run` | Bieg · {run_key}+{walk_key} / od {kmh} km/h | Bieg · {run_key} + {walk_key} / od {kmh} km/h | Spacje wokół „+” jak wszędzie indziej. |
 | `main.zones.no-key` | Bez klawisza / {kmh} km/h | Bez klawisza / {kmh} km/h | Tryb Klawisze. |
-| `main.zones.key` | {klawisz_chodu} / {kmh} km/h | {klawisz_chodu} / {kmh} km/h | |
-| `main.zones.key-run` | {klawisz_biegu} + {klawisz_chodu} / {kmh} km/h | {klawisz_chodu} + {klawisz_biegu} / {kmh} km/h | Ta sama kolejność co we wskaźniku trybu Klawisze. |
-| `main.zones.level` | Poziom {poziom} / {kmh} km/h | Poziom {poziom} / {kmh} km/h | Trening. |
+| `main.zones.key` | {walk_key} / {kmh} km/h | {walk_key} / {kmh} km/h | |
+| `main.zones.key-run` | {run_key} + {walk_key} / {kmh} km/h | {walk_key} + {run_key} / {kmh} km/h | Ta sama kolejność co we wskaźniku trybu Klawisze. |
+| `main.zones.level` | Poziom {level} / {kmh} km/h | Poziom {level} / {kmh} km/h | Trening. |
 | `main.zones.released` | Puszczona / {kmh} km/h | Gałka puszczona / {kmh} km/h | Pad, przy 5 stopniach skrót „0%”. |
-| `main.zones.gear` | {procent}% / {kmh} km/h | od {procent}% / {kmh} km/h | |
+| `main.zones.gear` | {percent}% / {kmh} km/h | od {percent}% / {kmh} km/h | |
 | `main.zones.stop` | stop | stop | Wartość, gdy puszczona gałka zatrzymuje taśmę. |
 
 ### 6.2. Pasek treningu
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `main.training.level` | {poziom}\n{kmh} km/h | {poziom}\n{kmh} km/h | Przycisk poziomu. |
-| `main.training.level-aria` | Poziom {poziom}: {kmh} km/h | Poziom {poziom}: {kmh} km/h. Kliknij, żeby ustawić. | |
+| `main.training.level` | {level}\n{kmh} km/h | {level}\n{kmh} km/h | Przycisk poziomu. |
+| `main.training.level-aria` | Poziom {level}: {kmh} km/h | Poziom {level}: {kmh} km/h. Kliknij, żeby ustawić. | |
 | `main.training.stop` | Stop | Stop | |
 | `main.training.stop-aria` | Stop - zatrzymaj taśmę | Zatrzymaj taśmę | |
 
@@ -333,20 +333,20 @@ techniczny opis sterownika (np. „KS-NACH-MXG (KingSmith, usługa fed7, tablica
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `main.control.profile` | {profil} | {profil} | Nazwa profilu gry, z rozwijaną listą, gdy profili jest więcej. |
-| `main.control.profile-aria` | Profil: {profil}. Kliknij, żeby zmienić | Profil gry: {profil}. Kliknij, żeby zmienić. | |
+| `main.control.profile` | {profile} | {profile} | Nazwa profilu gry, z rozwijaną listą, gdy profili jest więcej. |
+| `main.control.profile-aria` | Profil: {profile}. Kliknij, żeby zmienić | Profil gry: {profile}. Kliknij, żeby zmienić. | |
 | `main.control.no-profile` | Sterowanie | Sterowanie | Gdy nie ma jeszcze osoby. |
 | `main.control.manage` | Zarządzaj profilami | Zarządzaj profilami gier | Otwiera Ustawienia > Gry i sterowanie. |
 | `main.control.switch` | Sterowanie w grze | Sterowanie | Przełącznik. W trybie Trening gra nic nie dostaje, więc „w grze” mylił. |
-| `main.control.key-aria` | Klawisz włączania sterowania - kliknij, żeby zmienić | Klawisz włączania: {klawisz_wlaczania}. Kliknij, żeby zmienić. | |
+| `main.control.key-aria` | Klawisz włączania sterowania - kliknij, żeby zmienić | Klawisz włączania: {toggle_key}. Kliknij, żeby zmienić. | |
 | `main.control.key-hint` | Kliknij, żeby zmienić klawisz | Kliknij, żeby zmienić klawisz | |
 | `main.control.about.belt` | uruchamia i zatrzymuje taśmę | uruchamia i zatrzymuje taśmę | Podpis przy klawiszu, gdy start i stop taśmy jest włączony. |
 | `main.control.about.without-belt` | włącza i wyłącza sterowanie | włącza i wyłącza sterowanie | |
-| `main.control.about.with-pad` | (albo pad: {przycisk_pada}) {opis} | {opis} · na padzie: {przycisk_pada} | Nawias na początku zdania był nieczytelny. |
-| `main.control.about.training` | {opis} · {klawisz_szybciej} szybciej, {klawisz_wolniej} wolniej | {opis} · {klawisz_szybciej} szybciej, {klawisz_wolniej} wolniej | |
-| `main.control.about.keys` | {opis} · {klawisz_chodu} przyspiesza | {opis} · {klawisz_chodu} przyspiesza | |
-| `main.control.about.pad` | {opis} · gałka ustawia tempo | {opis} · gałka ustawia tempo | |
-| `main.control.about.walking` | {opis} · działa też w grze | {opis} · działa też w grze | |
+| `main.control.about.with-pad` | (albo pad: {pad_button}) {description} | {description} · na padzie: {pad_button} | Nawias na początku zdania był nieczytelny. |
+| `main.control.about.training` | {description} · {faster_key} szybciej, {slower_key} wolniej | {description} · {faster_key} szybciej, {slower_key} wolniej | |
+| `main.control.about.keys` | {description} · {walk_key} przyspiesza | {description} · {walk_key} przyspiesza | |
+| `main.control.about.pad` | {description} · gałka ustawia tempo | {description} · gałka ustawia tempo | |
+| `main.control.about.walking` | {description} · działa też w grze | {description} · działa też w grze | |
 
 ### 8.1. Kafelki trybów
 
@@ -355,13 +355,13 @@ techniczny opis sterownika (np. „KS-NACH-MXG (KingSmith, usługa fed7, tablica
 | `mode.walking.name` | Chodzenie | Chodzenie | |
 | `mode.walking.about` | ruch = W w grze | idziesz, postać idzie | Zapis z „=” był zagadką. Klawisz może nie być W. |
 | `mode.keys.name` | Klawisze | Klawisze | |
-| `mode.keys.about` | W rusza taśmę | {klawisz_chodu} rusza taśmę | Z prawdziwym klawiszem. |
+| `mode.keys.about` | W rusza taśmę | {walk_key} rusza taśmę | Z prawdziwym klawiszem. |
 | `mode.pad.name` | Pad | Pad | |
 | `mode.pad.about` | gałka = tempo | gałka ustawia tempo | |
 | `mode.training.name` | Trening | Trening | |
 | `mode.training.about` | 4 poziomy tempa | 4 stałe tempa, bez gry | |
-| `mode.aria` | Tryb: {tryb} - {opis} | Tryb {tryb}: {opis} | |
-| `mode.selected` | {tryb} (wybrany). {opis} | {tryb}, wybrany. {opis} | |
+| `mode.aria` | Tryb: {mode} - {description} | Tryb {mode}: {description} | |
+| `mode.selected` | {mode} (wybrany). {description} | {mode}, wybrany. {description} | |
 
 ### 8.2. Podpowiedź pod kafelkami trybów
 
@@ -371,11 +371,11 @@ dla Treningu), dlatego dochodzi osobny tekst.
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `main.hint.walking` | Gdy idziesz, aplikacja trzyma {klawisz_chodu} w aktywnym oknie gry, a przy szybszym chodzie {klawisz_biegu} + {klawisz_chodu}. | Idź po bieżni, a postać pójdzie razem z Tobą: gra dostaje {klawisz_chodu}, a przy szybszym tempie {klawisz_biegu} + {klawisz_chodu}. Okno gry musi być na wierzchu. | Ostatnie zdanie to częsta przyczyna „postać nie idzie”. |
+| `main.hint.walking` | Gdy idziesz, aplikacja trzyma {walk_key} w aktywnym oknie gry, a przy szybszym chodzie {run_key} + {walk_key}. | Idź po bieżni, a postać pójdzie razem z Tobą: gra dostaje {walk_key}, a przy szybszym tempie {run_key} + {walk_key}. Okno gry musi być na wierzchu. | Ostatnie zdanie to częsta przyczyna „postać nie idzie”. |
 | `main.hint.walking-trial` | Tryb próbny: aplikacja nie naciska klawiszy w grze. Żeby postać szła, w Ustawieniach > Gry i sterowanie ustaw Wyjście na Klawiatura. | Tryb próbny: gra nie dostaje klawiszy, więc postać stoi. Żeby szła, włącz Ustawienia > Gry i sterowanie > Sterowanie > Klawisze w grze. | Nazwa opcji zgodna z `settings.walking.keys-in-game`. |
-| `main.hint.keys` | Trzymaj {klawisz_chodu}, żeby przyspieszyć, {klawisz_chodu} + {klawisz_biegu} - bieg. | Trzymaj {klawisz_chodu}, a taśma przyspieszy. {klawisz_chodu} + {klawisz_biegu} to bieg. Puść klawisz, a taśma zwolni. | |
+| `main.hint.keys` | Trzymaj {walk_key}, żeby przyspieszyć, {walk_key} + {run_key} - bieg. | Trzymaj {walk_key}, a taśma przyspieszy. {walk_key} + {run_key} to bieg. Puść klawisz, a taśma zwolni. | |
 | `main.hint.pad` | Wychyl lewą gałkę - im dalej, tym szybciej. Skoki zmienisz w Ustawieniach. | Wychyl lewą gałkę: im dalej, tym szybciej jedzie taśma. Stopnie ustawisz w Ustawienia > Gry i sterowanie > Sterowanie. | |
-| `main.hint.training` | (nowy; dziś tekst trybu Chodzenie) | Kliknij poziom albo użyj {klawisz_szybciej} i {klawisz_wolniej}. Gra nie dostaje klawiszy. | |
+| `main.hint.training` | (nowy; dziś tekst trybu Chodzenie) | Kliknij poziom albo użyj {faster_key} i {slower_key}. Gra nie dostaje klawiszy. | |
 
 ## 9. Ustawienia: kategorie i ścieżki
 
@@ -396,20 +396,20 @@ Nazwy kategorii i kart są celem ścieżek „Ustawienia > …” we wszystkich 
 | `settings.category.appearance.name` | Wygląd i okno | Wygląd i okno | |
 | `settings.category.appearance.about` | Motyw, kolor, tekst, okno, przycisk na ekranie | Motyw, kolor, wielkość tekstu, okno, przycisk na ekranie | Język był tu w 0.6.4, od 0.6.5 ma własną kategorię. |
 | `language.category.name` | (nowy) | Język | Od 0.6.5: kategoria tuż po „Wygląd i okno”. Cel ścieżek „Ustawienia > Język”. Samo słowo, bez „Language”: poza angielskim interfejs sam dopisuje „ · Language” (docs/i18n.md, „Droga powrotu”). |
-| `language.category.about` | (nowy) | {jezyk} · wybór i pobieranie języków | Opis pod nazwą kategorii. `{jezyk}` to nazwa wybranego języka w nim samym („Polski”, „English”). |
+| `language.category.about` | (nowy) | {language} · wybór i pobieranie języków | Opis pod nazwą kategorii. `{language}` to nazwa wybranego języka w nim samym („Polski”, „English”). |
 | `settings.category.data.name` | Dane i kopia | Dane i kopia | |
 | `settings.category.data.about` | Eksport, import, folder danych | Kopia danych, przeniesienie na inny komputer | |
 | `settings.category.help.name` | Pomoc i diagnostyka | Pomoc i diagnostyka | |
 | `settings.category.help.about` | Zgłoś problem, logi, aktualizacje | Zgłoś problem, dziennik, aktualizacje | |
-| `settings.value.people` | {osoba} · konto {pseudonim} | {osoba} · konto {pseudonim} | Wartość przy zwiniętej kategorii. |
-| `settings.value.control` | {profil} · {tryb} · {klawisz_wlaczania} | {profil} · {tryb} · {klawisz_wlaczania} | |
+| `settings.value.people` | {person} · konto {nickname} | {person} · konto {nickname} | Wartość przy zwiniętej kategorii. |
+| `settings.value.control` | {profile} · {mode} · {toggle_key} | {profile} · {mode} · {toggle_key} | |
 | `settings.value.treadmill-simulator` | symulator | symulator | |
 | `settings.value.treadmill-none` | nie wybrano | nie wybrano | |
 | `settings.value.treadmill` | {nazwa_bt} | {model} | Nazwa modelu zamiast nazwy Bluetooth. |
 | `settings.value.levels-on` | popupy włączone | powiadomienia włączone | |
 | `settings.value.levels-off` | bez popupów | powiadomienia wyłączone | |
 | `settings.value.theme` | jak Windows / jasny / ciemny | jak Windows / jasny / ciemny | |
-| `settings.value.help` | wersja {wersja} | wersja {wersja} | |
+| `settings.value.help` | wersja {version} | wersja {version} | |
 
 ## 10. Ustawienia > Konto i osoby > Osoby
 
@@ -417,20 +417,20 @@ Nazwy kategorii i kart są celem ścieżek „Ustawienia > …” we wszystkich 
 |---|---|---|---|
 | `settings.people.title` | Osoby | Osoby | |
 | `settings.people.about` | Każda osoba ma swoje profile gier, ustawienia i historię kroków. | Każda osoba ma własne profile gier, ustawienia i historię kroków. | |
-| `settings.people.row` | {liczba} prof. gier · dziś {kroki} kroków · konto {pseudonim} | {liczba} {liczba, plural, one {profil gry} few {profile gier} many {profili gier} other {profile gier}} · dziś {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · konto {pseudonim} | Bez skrótu „prof.”, z odmianą. Część „· konto …” tylko z kontem. |
+| `settings.people.row` | {count} prof. gier · dziś {steps} kroków · konto {nickname} | {count} {count, plural, one {profil gry} few {profile gier} many {profili gier} other {profile gier}} · dziś {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} · konto {nickname} | Bez skrótu „prof.”, z odmianą. Część „· konto …” tylko z kontem. |
 | `settings.people.add` | Dodaj osobę | Dodaj osobę | |
 | `settings.people.add-with-account` | Dodaj osobę z kontem online | Dodaj osobę z kontem online | |
-| `settings.people.edit` | Edytuj: {osoba} | Edytuj: {osoba} | Ikona ołówka w wierszu. |
+| `settings.people.edit` | Edytuj: {person} | Edytuj: {person} | Ikona ołówka w wierszu. |
 
 ## 11. Ustawienia > Gry i sterowanie > Profile gier oraz edycja profilu
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `settings.profiles.title` | Profile gier · {osoba} | Profile gier · {osoba} | |
+| `settings.profiles.title` | Profile gier · {person} | Profile gier · {person} | |
 | `settings.profiles.about` | Ustawienia sterowania i kolor zapisują się w zaznaczonym profilu. | Sterowanie i kolor zapisują się w zaznaczonym profilu gry. | |
 | `settings.profiles.new` | Nowy profil | Nowy profil gry | |
-| `settings.profiles.summary.pad` | Pad · {liczba} skoki · do {kmh} km/h | Pad · {liczba} {liczba, plural, one {stopień} few {stopnie} many {stopni} other {stopnie}} · do {kmh} km/h | Dziś zawsze „skoki”, także przy 5. |
-| `settings.profiles.summary.keys` | Klawisze · {kmh} / {kmh_bieg} km/h | Klawisze · chód {kmh} km/h, bieg {kmh_bieg} km/h | |
+| `settings.profiles.summary.pad` | Pad · {count} skoki · do {kmh} km/h | Pad · {count} {count, plural, one {stopień} few {stopnie} many {stopni} other {stopnie}} · do {kmh} km/h | Dziś zawsze „skoki”, także przy 5. |
+| `settings.profiles.summary.keys` | Klawisze · {kmh} / {run_kmh} km/h | Klawisze · chód {kmh} km/h, bieg {run_kmh} km/h | |
 | `settings.profiles.summary.training` | Trening · {min_kmh}-{max_kmh} km/h | Trening · {min_kmh}–{max_kmh} km/h | |
 | `settings.profiles.summary.walking` | Chodzenie · chód od {kmh} km/h | Chodzenie · chód od {kmh} km/h | |
 | `profile.title-edit` | Edytuj profil | Edytuj profil gry | |
@@ -455,44 +455,44 @@ Nazwy kategorii i kart są celem ścieżek „Ustawienia > …” we wszystkich 
 | `profile.start-from` | Zacznij od | Zacznij od | |
 | `profile.start-copy` | Kopia obecnego | Kopii obecnego | Druga forma pasuje do „Zacznij od”. |
 | `profile.start-default` | Domyślne | Ustawień domyślnych | |
-| `profile.start-about` | Kopia obecnego bierze tryb, klawisze, skoki pada i prędkości z profilu {profil}. | Kopia przejmie tryb, klawisze, stopnie pada i prędkości z profilu {profil}. | |
+| `profile.start-about` | Kopia obecnego bierze tryb, klawisze, skoki pada i prędkości z profilu {profile}. | Kopia przejmie tryb, klawisze, stopnie pada i prędkości z profilu {profile}. | |
 | `profile.create` | Utwórz i włącz profil | Utwórz profil i przełącz na niego | |
 | `profile.default-name` | Profil | Profil | Nazwa nowego profilu, gdy pole puste. |
 | `profile.default` | Domyślny | Domyślny | Nazwa pierwszego profilu. |
-| `profile.copy-name` | {profil} (kopia) | {profil} (kopia) | |
-| `profile.icon.pad` | Pad | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`. |
-| `profile.icon.shield` | Tarcza | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`. |
-| `profile.icon.fire` | Ogień | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`. |
-| `profile.icon.star` | Gwiazda | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`. |
-| `profile.icon.auto` | Auto | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`. |
-| `profile.icon.plane` | Samolot | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`. |
-| `profile.icon.world` | Świat | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`. |
-| `profile.icon.flag` | Flaga | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`. |
-| `profile.icon.robot` | Robot | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`. |
-| `profile.icon.brick` | Klocek | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`. |
-| `profile.icon.sparkles` | Iskry | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`. |
-| `profile.icon.heart` | Serce | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`. |
+| `profile.copy-name` | {profile} (kopia) | {profile} (kopia) | |
+| `profile.icon.pad` | Pad | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {name}`. |
+| `profile.icon.shield` | Tarcza | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {name}`. |
+| `profile.icon.fire` | Ogień | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {name}`. |
+| `profile.icon.star` | Gwiazda | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {name}`. |
+| `profile.icon.auto` | Auto | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {name}`. |
+| `profile.icon.plane` | Samolot | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {name}`. |
+| `profile.icon.world` | Świat | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {name}`. |
+| `profile.icon.flag` | Flaga | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {name}`. |
+| `profile.icon.robot` | Robot | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {name}`. |
+| `profile.icon.brick` | Klocek | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {name}`. |
+| `profile.icon.sparkles` | Iskry | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {name}`. |
+| `profile.icon.heart` | Serce | bez zmian | Nazwy ikon dla czytnika ekranu: `Ikona {name}`. |
 
 ### 11.1. Wybór koloru
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
 | `color.button` | Kolor | Kolor | Otwiera 20 kolorów. |
-| `color.aria` | Kolor profilu: {kolor} | Kolor profilu: {kolor} | |
-| `color.swatch` | Kolor {kolor} | Kolor {kolor} | |
+| `color.aria` | Kolor profilu: {color} | Kolor profilu: {color} | |
+| `color.swatch` | Kolor {color} | Kolor {color} | |
 | `color.from-icon` | · dobrany z ikony gry | · dobrany z ikony gry | |
-| `color.manual` | · wybrany ręcznie (z ikony: {kolor}) | · wybrany ręcznie (z ikony: {kolor}) | |
-| `settings.appearance.color` | Kolor · zapisuje się w profilu {profil} | Kolor · zapisuje się w profilu gry {profil} | |
+| `color.manual` | · wybrany ręcznie (z ikony: {color}) | · wybrany ręcznie (z ikony: {color}) | |
+| `settings.appearance.color` | Kolor · zapisuje się w profilu {profile} | Kolor · zapisuje się w profilu gry {profile} | |
 
 ## 12. Ustawienia > Gry i sterowanie > Sterowanie
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `settings.control.title` | Sterowanie · {profil} | Sterowanie · {profil} | |
+| `settings.control.title` | Sterowanie · {profile} | Sterowanie · {profile} | |
 | `settings.control.choice` | Ustawienia trybu | Tryb | Nazwa przełącznika trybów dla czytnika ekranu. |
 | `settings.control.active` | ✓ to aktywny tryb. Wybierz inny, żeby ustawić go zawczasu. | Ten tryb działa teraz. Możesz też wybrać inny i ustawić go na później. | Bez znaku ✓ w treści (ikona w przełączniku wystarczy). |
-| `settings.control.inactive` | Aktywny jest tryb {tryb} - te ustawienia zadziałają po zmianie trybu. | Teraz działa tryb {tryb_aktywny}. Te ustawienia zadziałają po przełączeniu na tryb {tryb}. | |
-| `settings.control.enable-mode` | Włącz {tryb} | Przełącz na {tryb} | |
+| `settings.control.inactive` | Aktywny jest tryb {mode} - te ustawienia zadziałają po zmianie trybu. | Teraz działa tryb {active_mode}. Te ustawienia zadziałają po przełączeniu na tryb {mode}. | |
+| `settings.control.enable-mode` | Włącz {mode} | Przełącz na {mode} | |
 
 ### 12.1. Tryb Chodzenie
 
@@ -504,7 +504,7 @@ Nazwy kategorii i kart są celem ścieżek „Ustawienia > …” we wszystkich 
 | `settings.walking.keys-in-game-about` | (nowy) | Tryb próbny: aplikacja pokazuje, co by nacisnęła, ale gra nic nie dostaje. Do sprawdzenia progów bez ruszania postacią. | Pod przełącznikiem. |
 | `settings.walking.walk-from` | Chód od | Chód od | Pole z km/h. |
 | `settings.walking.run-from` | Bieg od | Bieg od | |
-| `settings.walking.hysteresis` | Bieg wyłącza się {kmh} km/h niżej, żeby Shift nie migał. | Bieg wyłącza się {kmh} km/h poniżej progu, żeby {klawisz_biegu} nie włączał się i nie wyłączał co chwilę. | Z prawdziwym klawiszem zamiast „Shift”. |
+| `settings.walking.hysteresis` | Bieg wyłącza się {kmh} km/h niżej, żeby Shift nie migał. | Bieg wyłącza się {kmh} km/h poniżej progu, żeby {run_key} nie włączał się i nie wyłączał co chwilę. | Z prawdziwym klawiszem zamiast „Shift”. |
 | `settings.walking.quick-stop` | Szybkie zatrzymanie postaci | Szybkie zatrzymanie postaci | |
 | `settings.walking.quick-stop-about` | Gdy taśma gwałtownie hamuje | Postać staje od razu, gdy taśma gwałtownie zwalnia. | |
 | `settings.walking.quick-stop-aria` | Szybkie zatrzymanie | Szybkie zatrzymanie postaci | |
@@ -516,8 +516,8 @@ Nazwy kategorii i kart są celem ścieżek „Ustawienia > …” we wszystkich 
 | `settings.keys.walk-key` | Chód | Klawisz chodu | |
 | `settings.keys.run-key` | Bieg | Klawisz biegu | |
 | `settings.keys.none` | Bez klawisza / taśma zwalnia do | Bez klawisza / Tempo, gdy nie trzymasz klawisza i po wyłączeniu sterowania. | Pole z km/h przy „Klawisz puszczony: Wolne tempo” (0.6.1). |
-| `settings.keys.walk` | {klawisz_chodu} / chód | {klawisz_chodu} / tempo chodu | |
-| `settings.keys.run` | {klawisz_biegu} + {klawisz_chodu} / bieg | {klawisz_chodu} + {klawisz_biegu} / tempo biegu | |
+| `settings.keys.walk` | {walk_key} / chód | {walk_key} / tempo chodu | |
+| `settings.keys.run` | {run_key} + {walk_key} / bieg | {walk_key} + {run_key} / tempo biegu | |
 | `settings.keys.about` | (nowy) | Trzymany klawisz ustawia prędkość taśmy. Gra też dostaje te klawisze. | Dziś tryb nie ma żadnego opisu w Ustawieniach. Jeśli gra nie dostaje klawiszy w tym trybie, drugie zdanie usunąć (sprawdzić w kodzie 0.6.0). |
 
 ### 12.3. Tryb Pad
@@ -525,7 +525,7 @@ Nazwy kategorii i kart są celem ścieżek „Ustawienia > …” we wszystkich 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
 | `settings.pad.none` | Nie widzę pada. Podłącz DualSense albo pada Xbox (kablem albo Bluetooth). | Nie widać pada. Podłącz DualSense, DualShock 4 albo pad Xbox kablem lub przez Bluetooth. | |
-| `settings.pad.state` | {pad}: wychylenie {procent}%, skok {stopien}. | {pad}: wychylenie {procent}%, stopień {stopien}. | |
+| `settings.pad.state` | {pad}: wychylenie {percent}%, skok {gear}. | {pad}: wychylenie {percent}%, stopień {gear}. | |
 | `settings.pad.ladder-about` | Przeciągnij kółka, żeby zmienić, od jakiego wychylenia działa skok. Trójkąt to gałka teraz. | Przeciągnij kółko, żeby ustawić, od jakiego wychylenia gałki zaczyna się stopień. Trójkąt pokazuje, gdzie jest gałka teraz. | |
 | `settings.pad.ladder-aria` | Progi skoków pada | Progi stopni pada | |
 | `settings.pad.count` | Liczba skoków | Liczba stopni | |
@@ -533,24 +533,24 @@ Nazwy kategorii i kart są celem ścieżek „Ustawienia > …” we wszystkich 
 | `settings.pad.released.stop` | Taśma staje | Taśma staje | |
 | `settings.pad.released.slow` | Skok 1 | Tempo stopnia 1 | Taśma jedzie dalej najwolniejszym tempem. |
 | `settings.pad.released.zero` | 0 km/h (test) | 0 km/h (próba) | |
-| `settings.pad.countdown` | Ta bieżnia po zatrzymaniu rusza dopiero po ok. {sekundy} s odliczania. „Skok 1” trzyma taśmę w ruchu - gałka działa od razu. | Ta bieżnia po zatrzymaniu rusza dopiero po ok. {sekundy} s. Wybierz „Tempo stopnia 1”, żeby taśma nie stawała i gałka działała od razu. | |
-| `settings.pad.gear` | Skok {stopien} / od {procent}% wychylenia | Stopień {stopien} / od {procent}% wychylenia | |
+| `settings.pad.countdown` | Ta bieżnia po zatrzymaniu rusza dopiero po ok. {seconds} s odliczania. „Skok 1” trzyma taśmę w ruchu - gałka działa od razu. | Ta bieżnia po zatrzymaniu rusza dopiero po ok. {seconds} s. Wybierz „Tempo stopnia 1”, żeby taśma nie stawała i gałka działała od razu. | |
+| `settings.pad.gear` | Skok {gear} / od {percent}% wychylenia | Stopień {gear} / od {percent}% wychylenia | |
 | `settings.pad.gear-released` | Gałka puszczona | Gałka puszczona | Pierwszy wiersz listy prędkości. |
 
 ### 12.4. Tryb Trening
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `settings.training.about` | Zwykłe sterowanie bieżnią z komputera. {klawisz_wlaczania} rusza i zatrzymuje, {klawisz_szybciej} i {klawisz_wolniej} zmieniają poziom, a na ekranie głównym poziom wybierzesz kliknięciem. Gra nie dostaje klawiszy. | Sterowanie bieżnią z komputera, bez gry. {klawisz_wlaczania} uruchamia i zatrzymuje taśmę, {klawisz_szybciej} i {klawisz_wolniej} zmieniają poziom. Poziom wybierzesz też kliknięciem na ekranie głównym. | |
-| `settings.training.level` | Poziom {poziom} | Poziom {poziom} | Pole z km/h. |
+| `settings.training.about` | Zwykłe sterowanie bieżnią z komputera. {toggle_key} rusza i zatrzymuje, {faster_key} i {slower_key} zmieniają poziom, a na ekranie głównym poziom wybierzesz kliknięciem. Gra nie dostaje klawiszy. | Sterowanie bieżnią z komputera, bez gry. {toggle_key} uruchamia i zatrzymuje taśmę, {faster_key} i {slower_key} zmieniają poziom. Poziom wybierzesz też kliknięciem na ekranie głównym. | |
+| `settings.training.level` | Poziom {level} | Poziom {level} | Pole z km/h. |
 
 ### 12.5. Pole liczby (wspólne)
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `field.less` | {nazwa}: mniej | {nazwa}: mniej | Dostępność. |
-| `field.more` | {nazwa}: więcej | {nazwa}: więcej | |
-| `field.type` | {nazwa}: wpisz wartość | {nazwa}: wpisz wartość | |
+| `field.less` | {name}: mniej | {name}: mniej | Dostępność. |
+| `field.more` | {name}: więcej | {name}: więcej | |
+| `field.type` | {name}: wpisz wartość | {name}: wpisz wartość | |
 | `field.type-hint` | Kliknij i wpisz wartość, np. 2,3 | Kliknij i wpisz wartość, np. 2,3 | |
 | `field.kmh` | {kmh} km/h | {kmh} km/h | |
 
@@ -566,7 +566,7 @@ Nazwy kategorii i kart są celem ścieżek „Ustawienia > …” we wszystkich 
 | `settings.toggle.pad-waiting` | Naciśnij przycisk na padzie… | Naciśnij przycisk na padzie… | |
 | `settings.toggle.pad-hint` | Przycisk pada działa jak klawisz włączania - też w grze. Najlepiej taki, którego gra nie używa: panel dotykowy, Create albo kliknięcie gałki. | Przycisk pada działa jak klawisz włączania, także w trakcie gry. Wybierz taki, którego gra nie używa, np. panel dotykowy, Create albo wciśnięcie gałki. | |
 | `settings.toggle.pad-remove` | Usuń | Usuń | |
-| `settings.toggle.pad-warning` | {przycisk_pada} to w wielu grach skok albo akcja - rozważ inny przycisk. | {przycisk_pada} w wielu grach to skok albo akcja. Lepiej wybierz inny przycisk. | Komunikat po przypisaniu Krzyżyka/Kółka/A/B. |
+| `settings.toggle.pad-warning` | {pad_button} to w wielu grach skok albo akcja - rozważ inny przycisk. | {pad_button} w wielu grach to skok albo akcja. Lepiej wybierz inny przycisk. | Komunikat po przypisaniu Krzyżyka/Kółka/A/B. |
 | `settings.pace.title` | (nowy) | Klawisze szybciej i wolniej | Karta pod kartą klawisza włączania. |
 | `settings.pace.about` | (nowy) | W trybie Trening zmieniają poziom, z symulatorem jego prędkość. Działają też w trakcie gry. Kombinacje są dozwolone, np. Ctrl+F7. | |
 | `settings.pace.faster` | (nowy) | Szybciej | Rola przycisku przypisywania („Szybciej: F7”). |
@@ -578,11 +578,11 @@ Nazwy kategorii i kart są celem ścieżek „Ustawienia > …” we wszystkich 
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `key.button` | {rola}: {klawisz} | {rola}: {klawisz} | |
-| `key.waiting` | {rola}: naciśnij klawisz… | {rola}: naciśnij klawisz… | |
-| `key.waiting-combination` | {rola}: {wcisniete}+… | {rola}: {wcisniete}+… | Trzymane modyfikatory. |
+| `key.button` | {role}: {key} | {role}: {key} | |
+| `key.waiting` | {role}: naciśnij klawisz… | {role}: naciśnij klawisz… | |
+| `key.waiting-combination` | {role}: {pressed}+… | {role}: {pressed}+… | Trzymane modyfikatory. |
 | `key.hint` | Kliknij i naciśnij nowy klawisz (Esc anuluje) | Kliknij i naciśnij nowy klawisz. Esc anuluje. | |
-| `key.aria` | {rola}: {klawisz}. Kliknij, żeby zmienić klawisz | {rola}: {klawisz}. Kliknij, żeby zmienić. | |
+| `key.aria` | {role}: {key}. Kliknij, żeby zmienić klawisz | {role}: {key}. Kliknij, żeby zmienić. | |
 
 ### 13.2. Klawisze, których nie da się użyć (`klawisze.py`)
 
@@ -590,9 +590,9 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `key.error.generic` | Nie można użyć tego klawisza: {powod}. | Tego klawisza nie da się użyć: {powod}. Wybierz inny. | |
-| `key.reason.slower` | F6 to skrót symulatora | {klawisz_wolniej} zwalnia symulator i trening | Klawisz wolniej z Ustawień (domyślnie F6). Do 0.6.0 klucz `klawisz.powod.f6` ze stałym F6. |
-| `key.reason.faster` | F7 to skrót symulatora | {klawisz_szybciej} przyspiesza symulator i trening | Jw. dla klawisza szybciej (domyślnie F7). |
+| `key.error.generic` | Nie można użyć tego klawisza: {reason}. | Tego klawisza nie da się użyć: {reason}. Wybierz inny. | |
+| `key.reason.slower` | F6 to skrót symulatora | {slower_key} zwalnia symulator i trening | Klawisz wolniej z Ustawień (domyślnie F6). Do 0.6.0 klucz `klawisz.powod.f6` ze stałym F6. |
+| `key.reason.faster` | F7 to skrót symulatora | {faster_key} przyspiesza symulator i trening | Jw. dla klawisza szybciej (domyślnie F7). |
 | `key.reason.esc` | Esc anuluje wybór klawisza | Esc anuluje wybór klawisza | |
 | `key.reason.f12` | F12 jest zarezerwowany przez Windows | F12 jest zajęty przez Windows | |
 | `key.reason.print-screen` | Print Screen robi zrzut ekranu w Windows | Print Screen robi zrzut ekranu | |
@@ -612,8 +612,8 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `key.reason.ctrl-c` | Ctrl+C kopiuje | Ctrl+C kopiuje | Analogicznie Ctrl+V wkleja, Ctrl+X wycina, Ctrl+Z cofa, Ctrl+Y ponawia, Ctrl+A zaznacza wszystko, Ctrl+S zapisuje. |
 | `key.error.win` | Skróty z klawiszem Windows są zarezerwowane przez system. | Skrótów z klawiszem Windows nie da się użyć. Wybierz inną kombinację. | |
 | `key.error.single` | Wybierz klawisz razem z Ctrl, Alt albo Shift, np. Ctrl+Shift+F8. | Ten klawisz zadziała tylko z Ctrl, Alt albo Shift, np. Ctrl+Shift+F8. | |
-| `key.error.taken` | {powod} - wybierz inną kombinację. | {powod}. Wybierz inną kombinację. | |
-| `key.error.altgr` | {klawisz} to AltGr - pisze polskie znaki. Wybierz inną kombinację. | {klawisz} działa jak AltGr i pisze polskie znaki. Wybierz inną kombinację. | |
+| `key.error.taken` | {reason} - wybierz inną kombinację. | {reason}. Wybierz inną kombinację. | |
+| `key.error.altgr` | {key} to AltGr - pisze polskie znaki. Wybierz inną kombinację. | {key} działa jak AltGr i pisze polskie znaki. Wybierz inną kombinację. | |
 | `key.error.shift-letter` | Shift + litera pisze wielką literę - dodaj Ctrl albo Alt, np. Ctrl+Shift. | Shift z literą pisze wielką literę. Dodaj Ctrl albo Alt, np. Ctrl+Shift+K. | |
 | `key.error.same` | Chód i bieg muszą mieć różne klawisze. | Chód i bieg muszą mieć różne klawisze. | |
 | `key.error.toggle-collides` | Start/stop musi mieć inny klawisz niż chód i bieg. | Klawisz włączania musi być inny niż klawisze chodu i biegu. | |
@@ -622,21 +622,21 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `key.error.pace-collides` | (nowy) | Klawisze szybciej i wolniej muszą być inne niż klawisze włączania, chodu i biegu. | Ten sam klawisz z innym modyfikatorem też się liczy. |
 | `key.error.pace-forbidden` | (nowy) | Tego klawisza nie da się użyć do zmiany prędkości. Wybierz inny. | Klawisz bez kodu wirtualnego. |
 | `key.error.walk-with-modifier` | Chód i bieg to pojedyncze klawisze - bez Ctrl, Alt i Shift. | Chód i bieg to pojedyncze klawisze, bez kombinacji z Ctrl, Alt albo Shift. | Sam Shift jako klawisz biegu jest dozwolony (domyślny), zabronione są tylko kombinacje. Stare zdanie sugerowało, że Shift w ogóle odpada. |
-| `key.code` | Kod {liczba} | Klawisz nr {liczba} | Klawisz bez nazwy. |
+| `key.code` | Kod {count} | Klawisz nr {count} | Klawisz bez nazwy. |
 
 ## 14. Ustawienia > Bieżnia
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
 | `settings.treadmill.title` | Taśma i połączenie | Twoja bieżnia | |
-| `settings.treadmill.about` | {model} ({nazwa_bt})\n{min_kmh}-{max_kmh} km/h · rozruch ok. {sekundy} s · firmware {wersja_bt} | {model}\nTaśma {min_kmh}–{max_kmh} km/h · start ok. {sekundy} s · oprogramowanie {wersja_bt} | Nazwę Bluetooth pokazać w podpowiedzi po najechaniu, nie w treści. |
+| `settings.treadmill.about` | {model} ({nazwa_bt})\n{min_kmh}-{max_kmh} km/h · rozruch ok. {seconds} s · firmware {bt_version} | {model}\nTaśma {min_kmh}–{max_kmh} km/h · start ok. {seconds} s · oprogramowanie {bt_version} | Nazwę Bluetooth pokazać w podpowiedzi po najechaniu, nie w treści. |
 | `settings.treadmill.simulator-about` | Symulator bieżni · {min_kmh}-{max_kmh} km/h | Symulator bieżni · {min_kmh}–{max_kmh} km/h | |
 | `settings.treadmill.none` | Brak zapamiętanej bieżni | Nie wybrano bieżni. Kliknij Szukaj bieżni na ekranie głównym. | |
-| `settings.treadmill.start-stop` | Klawisz uruchamia i zatrzymuje taśmę | {klawisz_wlaczania} uruchamia i zatrzymuje taśmę | |
+| `settings.treadmill.start-stop` | Klawisz uruchamia i zatrzymuje taśmę | {toggle_key} uruchamia i zatrzymuje taśmę | |
 | `settings.treadmill.start-stop-about` | Wyłącz, jeśli wolisz startować tylko pilotem | Wyłącz, jeśli taśmę uruchamiasz tylko pilotem. | |
 | `settings.treadmill.start-stop-aria` | Start i stop bieżni | Start i stop taśmy | |
 | `settings.treadmill.simulator` | Symulator bieżni | Symulator bieżni | |
-| `settings.treadmill.simulator-switch-about` | Bez bieżni: {klawisz_wolniej} wolniej, {klawisz_szybciej} szybciej | Próba bez bieżni: {klawisz_szybciej} przyspiesza, {klawisz_wolniej} zwalnia. Sesje z symulatora nie dają XP i nie trafiają na konto online. | Gracz nie wiedział, czemu nie rośnie poziom. |
+| `settings.treadmill.simulator-switch-about` | Bez bieżni: {slower_key} wolniej, {faster_key} szybciej | Próba bez bieżni: {faster_key} przyspiesza, {slower_key} zwalnia. Sesje z symulatora nie dają XP i nie trafiają na konto online. | Gracz nie wiedział, czemu nie rośnie poziom. |
 | `settings.treadmill.models` | Obsługiwane bieżnie… | Obsługiwane bieżnie… | |
 | `settings.treadmill.models-hint` | Lista modeli, pobieranie nowych i dodawanie profilu z pliku | Lista modeli, pobieranie nowych i dodawanie profilu bieżni z pliku | |
 | `settings.treadmill.forget` | Zapomnij bieżnię | Zapomnij bieżnię | Przycisk z przytrzymaniem. |
@@ -652,8 +652,8 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `models.built-in` | w aplikacji | wbudowany | |
 | `models.range` | {min_kmh}-{max_kmh} km/h | {min_kmh}–{max_kmh} km/h | |
 | `models.brand-others` | pozostałe modele marki | pozostałe modele marki | |
-| `models.start-delay` | rozruch ok. {sekundy} s | start ok. {sekundy} s | |
-| `models.names` | nazwy {lista} | nazwy Bluetooth: {lista} | |
+| `models.start-delay` | rozruch ok. {seconds} s | start ok. {seconds} s | |
+| `models.names` | nazwy {list} | nazwy Bluetooth: {list} | |
 | `models.yours` | {model} · Twoja bieżnia | {model} · Twoja bieżnia | |
 | `models.remove` | Usuń | Usuń | |
 | `models.remove-aria` | Usuń profil {model} | Usuń profil bieżni {model} | |
@@ -663,24 +663,24 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `models.add-filter` | Profil bieżni (*.json) | Profil bieżni (*.json) | |
 | `models.check` | Sprawdź nowe modele | Sprawdź nowe modele | |
 | `models.checking` | Sprawdzam listę modeli na GitHubie… | Sprawdzam listę modeli… | |
-| `models.error` | Nie udało się pobrać listy modeli. | Nie udało się pobrać listy modeli. {powod} | `{powod}` z `models.reason.*`. |
-| `models.new` | Nowe modele: {lista} | Nowe modele: {lista}. | |
-| `models.updated` | Zaktualizowane: {lista} | Zaktualizowane: {lista}. | |
-| `models.rejected` | Odrzucone (nie przeszły sprawdzenia): {liczba}. | Pominięte, bo plik był uszkodzony: {liczba}. | |
+| `models.error` | Nie udało się pobrać listy modeli. | Nie udało się pobrać listy modeli. {reason} | `{reason}` z `models.reason.*`. |
+| `models.new` | Nowe modele: {list} | Nowe modele: {list}. | |
+| `models.updated` | Zaktualizowane: {list} | Zaktualizowane: {list}. | |
+| `models.rejected` | Odrzucone (nie przeszły sprawdzenia): {count}. | Pominięte, bo plik był uszkodzony: {count}. | |
 | `models.up-to-date` | Masz wszystkie znane modele. | Masz wszystkie znane modele. | |
 | `models.added` | Dodano: {model}. | Dodano profil bieżni {model}. | |
 | `models.removed` | Profil usunięty. | Usunięto profil bieżni. | |
 | `models.reason.address` | Nieoczekiwany adres - przerwano dla bezpieczeństwa. | Pobieranie przerwane dla bezpieczeństwa (nieznany adres). | |
 | `models.reason.redirect` | Serwer przekierował poza GitHub - przerwano. | Pobieranie przerwane dla bezpieczeństwa (nieznany adres). | Jeden tekst dla obu przypadków. |
 | `models.reason.no-list` | Lista modeli nie jest jeszcze opublikowana - spróbuj po aktualizacji aplikacji. | Lista modeli jest jeszcze niedostępna. Spróbuj po aktualizacji WalkLevel. | |
-| `models.reason.code` | Serwer odpowiedział błędem {kod}. | Serwer nie odpowiada poprawnie. Spróbuj później. (kod {kod}) | |
+| `models.reason.code` | Serwer odpowiedział błędem {code}. | Serwer nie odpowiada poprawnie. Spróbuj później. (kod {code}) | |
 | `models.reason.internet` | Brak internetu albo GitHub nie odpowiada. | Brak połączenia z internetem. Sprawdź połączenie i spróbuj ponownie. | |
 | `models.reason.too-large` | Plik jest za duży jak na profil bieżni - odrzucono. | To nie jest profil bieżni: plik jest za duży. | |
 | `models.reason.format` | Nieznany format listy modeli - zaktualizuj aplikację. | Ta lista modeli wymaga nowszej wersji. Zaktualizuj WalkLevel. | |
 | `models.reason.bad-entry` | Lista modeli zawiera niepoprawny wpis - przerwano. | Lista modeli jest uszkodzona. Spróbuj później. | |
 | `models.file.unreadable` | Nie da się odczytać pliku. | Nie da się odczytać tego pliku. | Dodawanie z pliku. |
 | `models.file.too-large` | Plik jest za duży jak na profil bieżni. | To nie jest profil bieżni: plik jest za duży. | |
-| `models.file.wrong` | To nie jest poprawny profil bieżni: {szczegoly} | To nie jest poprawny profil bieżni. ({szczegoly}) | Szczegóły z walidacji (`sterowniki/profile.py`) zostają techniczne, w nawiasie. |
+| `models.file.wrong` | To nie jest poprawny profil bieżni: {details} | To nie jest poprawny profil bieżni. ({details}) | Szczegóły z walidacji (`sterowniki/profile.py`) zostają techniczne, w nawiasie. |
 
 ## 15. Ustawienia > Poziomy i powiadomienia
 
@@ -717,8 +717,8 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
 | `bubble.window-title` | WalkLevel - sterowanie | WalkLevel · sterowanie | |
-| `bubble.aria` | Sterowanie w grze: {stan} | Sterowanie: {stan} | `{stan}` = włączone / wyłączone. |
-| `bubble.hint` | Sterowanie: {stan}\nKliknij - {wyłącz/włącz}\nPrawy przycisk - okno Bieżni\nPrzeciągnij - przesuń | Sterowanie {stan}\nKliknij, żeby {akcja}\nPrawy przycisk otwiera okno WalkLevel\nPrzeciągnij, żeby przesunąć | Usunięta stara nazwa „okno Bieżni”. |
+| `bubble.aria` | Sterowanie w grze: {state} | Sterowanie: {state} | `{state}` = włączone / wyłączone. |
+| `bubble.hint` | Sterowanie: {state}\nKliknij - {wyłącz/włącz}\nPrawy przycisk - okno Bieżni\nPrzeciągnij - przesuń | Sterowanie {state}\nKliknij, żeby {action}\nPrawy przycisk otwiera okno WalkLevel\nPrzeciągnij, żeby przesunąć | Usunięta stara nazwa „okno Bieżni”. |
 | `bubble.state.on` | włączone | włączone | |
 | `bubble.state.off` | wyłączone | wyłączone | |
 
@@ -740,7 +740,7 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 |---|---|---|---|
 | `backup.export.title` | Eksport danych | Zapis kopii danych | |
 | `backup.export.people` | Osoby i profile gier | Osoby i profile gier | |
-| `backup.export.selected-profiles` | {liczba} z {razem} profili gier | {liczba} z {razem} profili gier | |
+| `backup.export.selected-profiles` | {count} z {total} profili gier | {count} z {total} profili gier | |
 | `backup.export.what` | Co zapisać | Co zapisać | |
 | `backup.export.settings` | Ustawienia i profile gier / tryby, klawisze, skoki pada, prędkości, ikony, kolory | Ustawienia i profile gier / tryby, klawisze, stopnie pada, prędkości, ikony, kolory | |
 | `backup.export.results` | Wyniki / historia kroków: sesje, kroki, dystans, czas | Wyniki / historia kroków: sesje, kroki, dystans, czas | |
@@ -749,12 +749,12 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `backup.export.range.all` | Wszystko | Wszystko | |
 | `backup.export.range.year` | Rok | Ostatni rok | |
 | `backup.export.range.30` | 30 dni | Ostatnie 30 dni | |
-| `backup.export.summary` | Plik: {liczba} os., {profile} profili gier, {sesje} sesji | W pliku: {liczba} {liczba, plural, one {osoba} few {osoby} many {osób} other {osoby}}, {profile} {profile, plural, one {profil gry} few {profile gier} many {profili gier} other {profile gier}}, {sesje} {sesje, plural, one {sesja} few {sesje} many {sesji} other {sesje}} | Bez skrótu „os.”, z odmianą. |
+| `backup.export.summary` | Plik: {count} os., {profiles} profili gier, {sessions} sesji | W pliku: {count} {count, plural, one {osoba} few {osoby} many {osób} other {osoby}}, {profiles} {profiles, plural, one {profil gry} few {profile gier} many {profili gier} other {profile gier}}, {sessions} {sessions, plural, one {sesja} few {sesje} many {sesji} other {sesje}} | Bez skrótu „os.”, z odmianą. |
 | `backup.export.save` | Zapisz plik kopii… | Zapisz plik kopii… | |
 | `backup.export.file-description` | Plik .bieznia to archiwum ZIP z danymi w JSON - można je otworzyć i sprawdzić. | Plik kopii możesz otworzyć jak zwykłe archiwum ZIP i sprawdzić, co jest w środku. | Patrz uwaga o rozszerzeniu niżej. |
 | `backup.export.dialog` | Zapisz kopię danych | Zapisz kopię danych | Tytuł okna systemowego. |
 | `backup.filter` | Kopia Bieżni (*.bieznia) | Kopia WalkLevel (*.walklevel, *.bieznia) | Stara nazwa. Decyzja dla Damiana: nowe pliki z rozszerzeniem `.walklevel`, wczytywanie obu. Jeśli rozszerzenie zostaje, filtr „Kopia WalkLevel (*.bieznia)”. |
-| `backup.export.done` | Zapisano: {liczba} os., {profile} profili, {sesje} sesji. | Zapisano kopię: {liczba} {liczba, plural, one {osoba} few {osoby} many {osób} other {osoby}}, {profile} {profile, plural, one {profil gry} few {profile gier} many {profili gier} other {profile gier}}, {sesje} {sesje, plural, one {sesja} few {sesje} many {sesji} other {sesje}}. | |
+| `backup.export.done` | Zapisano: {count} os., {profiles} profili, {sessions} sesji. | Zapisano kopię: {count} {count, plural, one {osoba} few {osoby} many {osób} other {osoby}}, {profiles} {profiles, plural, one {profil gry} few {profile gier} many {profili gier} other {profile gier}}, {sessions} {sessions, plural, one {sesja} few {sesje} many {sesji} other {sesje}}. | |
 | `backup.error.no-person` | Zaznacz co najmniej jedną osobę. | Zaznacz co najmniej jedną osobę. | |
 | `backup.error.no-content` | Zaznacz, co zapisać: ustawienia, wyniki albo logi. | Zaznacz, co zapisać: ustawienia, wyniki albo dziennik. | |
 
@@ -765,30 +765,30 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `backup.import.dialog` | Wybierz kopię danych | Wybierz plik kopii | |
 | `backup.import.title` | Import danych | Wczytanie kopii danych | |
 | `backup.import.file` | Plik | Plik | |
-| `backup.import.file-about` | z wersji {wersja} · {liczba} os. · {profile} profili · {sesje} sesji | z wersji {wersja} · {liczba} {liczba, plural, one {osoba} few {osoby} many {osób} other {osoby}} · {profile} {profile, plural, one {profil gry} few {profile gier} many {profili gier} other {profile gier}} · {sesje} {sesje, plural, one {sesja} few {sesje} many {sesji} other {sesje}} | |
+| `backup.import.file-about` | z wersji {version} · {count} os. · {profiles} profili · {sessions} sesji | z wersji {version} · {count} {count, plural, one {osoba} few {osoby} many {osób} other {osoby}} · {profiles} {profiles, plural, one {profil gry} few {profile gier} many {profili gier} other {profile gier}} · {sessions} {sessions, plural, one {sesja} few {sesje} many {sesji} other {sesje}} | |
 | `backup.import.what` | Co zaimportować | Co wczytać | |
 | `backup.import.person-exists` | już jest na tym komputerze | już jest na tym komputerze | |
 | `backup.import.person-new` | nowa osoba | nowa osoba | |
-| `backup.import.person-about` | {stan} · {profile} prof. · {sesje} sesji | {stan} · {profile} {profile, plural, one {profil} few {profile} many {profili} other {profile}} · {sesje} {sesje, plural, one {sesja} few {sesje} many {sesji} other {sesje}} | |
+| `backup.import.person-about` | {state} · {profiles} prof. · {sessions} sesji | {state} · {profiles} {profiles, plural, one {profil} few {profile} many {profili} other {profile}} · {sessions} {sessions, plural, one {sesja} few {sesje} many {sesji} other {sesje}} | |
 | `backup.import.settings` | Ustawienia i profile gier / tryby, klawisze, prędkości, ikony, kolory | Ustawienia i profile gier / tryby, klawisze, prędkości, ikony, kolory | |
 | `backup.import.results` | Wyniki / historia kroków | Wyniki / historia kroków | |
-| `backup.import.conflict` | {osoba} już jest | Osoba {osoba} już jest na tym komputerze | |
-| `backup.import.conflict-aria` | Konflikt osoby | Co zrobić z osobą {osoba} | |
+| `backup.import.conflict` | {person} już jest | Osoba {person} już jest na tym komputerze | |
+| `backup.import.conflict-aria` | Konflikt osoby | Co zrobić z osobą {person} | |
 | `backup.import.merge` | Połącz | Połącz | |
 | `backup.import.as-new` | Dodaj jako nową | Dodaj jako nową osobę | |
 | `backup.import.merge-about` | Połącz: wyniki się dodają (bez dublowania tych samych sesji), profile o tej samej nazwie dostają ustawienia z pliku, nowe profile dochodzą. | Połącz: wyniki z pliku się dodadzą (te same sesje nie powtórzą się), profile o tej samej nazwie dostaną ustawienia z pliku, a nowe profile dojdą. | |
 | `backup.import.keep` | Zachowaj moje ustawienia profili / Z pliku weź tylko nowe profile i wyniki | Zachowaj moje ustawienia profili / Z pliku weź tylko nowe profile i wyniki | |
 | `backup.import.load` | Importuj | Wczytaj | |
 | `backup.import.backup-before` | Przed importem aplikacja robi kopię obecnych danych - można ją przywrócić w Ustawieniach. | Przed wczytaniem WalkLevel zapisze kopię obecnych danych. Przywrócisz ją w Ustawienia > Dane i kopia. | |
-| `backup.import.done` | Zaimportowano: nowe osoby {liczba}, połączone {razem}, profile +{profile}, sesje +{sesje}. | Wczytano kopię. Nowe osoby: {liczba}, połączone: {razem}, nowe profile: {profile}, nowe sesje: {sesje}. | |
-| `backup.import.error` | Import nie powiódł się: {szczegoly} | Nie udało się wczytać kopii. {powod} | `{powod}` z `backup.error.*`. Dane na komputerze zostają bez zmian (sprawdzić w kodzie). |
+| `backup.import.done` | Zaimportowano: nowe osoby {count}, połączone {total}, profile +{profiles}, sesje +{sessions}. | Wczytano kopię. Nowe osoby: {count}, połączone: {total}, nowe profile: {profiles}, nowe sesje: {sessions}. | |
+| `backup.import.error` | Import nie powiódł się: {details} | Nie udało się wczytać kopii. {reason} | `{reason}` z `backup.error.*`. Dane na komputerze zostają bez zmian (sprawdzić w kodzie). |
 | `backup.import.restored` | Przywrócono dane sprzed importu. | Przywrócono dane sprzed wczytania kopii. | |
 | `backup.error.no-file` | Plik nie istnieje albo jest za duży. | Tego pliku nie ma albo jest za duży na kopię WalkLevel. | |
 | `backup.error.unknown-files` | To nie jest plik kopii Bieżni (nieznane pliki w środku). | To nie jest plik kopii WalkLevel. | Stara nazwa usunięta. |
 | `backup.error.not-backup` | To nie jest plik kopii Bieżni. | To nie jest plik kopii WalkLevel. | |
 | `backup.error.newer` | Plik pochodzi z nowszej wersji aplikacji - zaktualizuj Bieżnię. | Ta kopia pochodzi z nowszej wersji WalkLevel. Zaktualizuj aplikację i spróbuj ponownie. | |
 | `backup.error.corrupt` | Plik kopii jest uszkodzony. | Plik kopii jest uszkodzony. Spróbuj innej kopii. | |
-| `backup.duplicate-name` | {nazwa} {liczba} | {nazwa} {liczba} | Gdy nazwa osoby albo profilu się powtarza. |
+| `backup.duplicate-name` | {name} {count} | {name} {count} | Gdy nazwa osoby albo profilu się powtarza. |
 
 ## 18. Ustawienia > Pomoc i diagnostyka
 
@@ -810,20 +810,20 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
 | `update.checking` | Sprawdzam aktualizacje… | Sprawdzam aktualizacje… | |
-| `update.downloading` | Pobieram {nowa_wersja}: {procent}% | Pobieram wersję {nowa_wersja}: {procent}% | |
-| `update.available-short` | Dostępna wersja {nowa_wersja} | Dostępna wersja {nowa_wersja} | Pod nazwą na pasku. |
-| `update.available` | Dostępna nowa wersja {nowa_wersja} - kliknij Aktualizuj. | Jest nowa wersja {nowa_wersja}. Kliknij Aktualizuj na górnym pasku. | Ikona pobierania ma podpis „Aktualizuj”. |
+| `update.downloading` | Pobieram {new_version}: {percent}% | Pobieram wersję {new_version}: {percent}% | |
+| `update.available-short` | Dostępna wersja {new_version} | Dostępna wersja {new_version} | Pod nazwą na pasku. |
+| `update.available` | Dostępna nowa wersja {new_version} - kliknij Aktualizuj. | Jest nowa wersja {new_version}. Kliknij Aktualizuj na górnym pasku. | Ikona pobierania ma podpis „Aktualizuj”. |
 | `update.latest-short` | Masz najnowszą wersję | Masz najnowszą wersję | |
-| `update.latest` | Masz najnowszą wersję ({wersja}). | Masz najnowszą wersję ({wersja}). | |
+| `update.latest` | Masz najnowszą wersję ({version}). | Masz najnowszą wersję ({version}). | |
 | `update.failed-short` | Aktualizacja nieudana | Aktualizacja się nie udała | Pod nazwą na pasku; pełny powód w Ustawienia > Pomoc i diagnostyka. |
-| `update.installing` | Instaluję {nowa_wersja} - uruchomię się ponownie | Instaluję wersję {nowa_wersja}. WalkLevel za chwilę uruchomi się ponownie. | |
+| `update.installing` | Instaluję {new_version} - uruchomię się ponownie | Instaluję wersję {new_version}. WalkLevel za chwilę uruchomi się ponownie. | |
 | `update.installer-error` | Nie udało się uruchomić instalatora | Nie udało się uruchomić instalatora. Pobierz go ze strony autora. | |
 | `update.reason.address` | Nieoczekiwany adres pobierania - przerwano dla bezpieczeństwa. | Pobieranie przerwane dla bezpieczeństwa (nieznany adres). | |
 | `update.reason.number` | Wydanie na GitHubie nie ma poprawnego numeru wersji. | Nowa wersja jest źle opisana na serwerze. Spróbuj później. | |
 | `update.reason.checksum-missing` | Wydanie nie ma sumy kontrolnej - nie instaluję. | Nowej wersji nie da się sprawdzić, więc nie zostanie zainstalowana. Spróbuj później. | |
 | `update.reason.no-installer` | Wydanie nie zawiera instalatora. | Nowa wersja nie ma jeszcze instalatora. Spróbuj później. | |
 | `update.reason.no-releases` | Na GitHubie nie ma jeszcze żadnego wydania. | Brak wersji do pobrania. | |
-| `update.reason.code` | GitHub odpowiedział błędem {kod} - spróbuj później. | Serwer aktualizacji nie odpowiada poprawnie. Spróbuj później. (kod {kod}) | |
+| `update.reason.code` | GitHub odpowiedział błędem {code} - spróbuj później. | Serwer aktualizacji nie odpowiada poprawnie. Spróbuj później. (kod {code}) | |
 | `update.reason.internet` | Nie udało się sprawdzić aktualizacji - sprawdź internet. | Nie udało się sprawdzić aktualizacji. Sprawdź połączenie z internetem. | |
 | `update.reason.response` | Nieoczekiwana odpowiedź GitHuba. | Serwer aktualizacji odpowiedział niezrozumiale. Spróbuj później. | |
 | `update.reason.too-large` | Plik aktualizacji jest większy niż zapowiadany - przerwano. | Pobrany plik się nie zgadza, więc został odrzucony. Spróbuj ponownie. | Oba przypadki tym samym tekstem. |
@@ -832,7 +832,7 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `update.reason.system` | Aktualizacja działa tylko na Windows. | Aktualizacja działa tylko w Windows. | |
 | `update.reason.signature-missing` | (nowy) | Nowa wersja nie ma podpisu autora, więc nie zostanie zainstalowana. Spróbuj później. | Od 0.6.4: wydanie bez pliku `.sig` obok instalatora. |
 | `update.reason.signature-invalid` | (nowy) | Podpis nowej wersji się nie zgadza, więc nie zostanie zainstalowana. Zgłoś to w Ustawienia > Pomoc i diagnostyka. | Od 0.6.4: podpis innym kluczem, innego pliku albo innej wersji. |
-| `update.updated` | (tylko log: Zaktualizowano z {wersja} do {nowa_wersja}) | Zaktualizowano WalkLevel do wersji {nowa_wersja}. | Komunikat po pierwszym uruchomieniu nowej wersji. |
+| `update.updated` | (tylko log: Zaktualizowano z {version} do {new_version}) | Zaktualizowano WalkLevel do wersji {new_version}. | Komunikat po pierwszym uruchomieniu nowej wersji. |
 
 ### 18.2. Dziennik zdarzeń
 
@@ -858,7 +858,7 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `report.about-example` | Np. bieżnia rozłącza się po kilku minutach albo postać nie biegnie w grze. | Np. bieżnia rozłącza się po kilku minutach albo postać nie biegnie w grze. | |
 | `report.about-aria` | Opis problemu | Opis problemu | |
 | `report.error.empty` | Opisz, co się stało - wystarczy jedno zdanie. | Opisz, co się stało. Wystarczy jedno zdanie. | Pod polem. |
-| `report.error.too-short` | Opis jest za krótki - dopisz jeszcze {liczba} {znak/znaki/znaków}, np. co poszło nie tak. | Opis jest za krótki. Dopisz jeszcze {liczba} {liczba, plural, one {znak} few {znaki} many {znaków} other {znaki}}, np. co poszło nie tak. | |
+| `report.error.too-short` | Opis jest za krótki - dopisz jeszcze {count} {znak/znaki/znaków}, np. co poszło nie tak. | Opis jest za krótki. Dopisz jeszcze {count} {count, plural, one {znak} few {znaki} many {znaków} other {znaki}}, np. co poszło nie tak. | |
 | `report.contact-label` | Kontakt (opcjonalnie) | Kontakt (opcjonalnie) | |
 | `report.contact-example` | Np. nick na Discordzie albo e-mail | Np. nick na Discordzie albo e-mail | |
 | `report.contact-aria` | Kontakt | Kontakt | |
@@ -874,32 +874,32 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `report.included-2` | - ostatni raport diagnostyczny, jeśli go zapisano, | ostatni raport diagnostyczny, jeśli jest, | |
 | `report.included-3` | - wersja aplikacji i Windows, ustawienia (progi, wybrana bieżnia). | wersja aplikacji i Windows, ustawienia sterowania i model bieżni. | |
 | `report.not-included` | Bez haseł, plików z komputera, wciśniętych klawiszy i historii kroków. Ścieżki z nazwą użytkownika Windows i adresy innych urządzeń Bluetooth są usuwane. | Nie dołączamy haseł, plików z komputera, naciśniętych klawiszy ani historii kroków. Nazwa użytkownika Windows i adresy innych urządzeń Bluetooth są usuwane. | |
-| `report.route` | Zgłoszenie idzie przez serwer bieznia.damnit-live.pl prosto na skrzynkę autora; serwer nie zachowuje treści ani paczki. | Zgłoszenie trafia przez serwer {serwer} prosto na skrzynkę autora. Serwer niczego nie przechowuje. | Adres serwera jako zmienna (konfiguracja). |
+| `report.route` | Zgłoszenie idzie przez serwer bieznia.damnit-live.pl prosto na skrzynkę autora; serwer nie zachowuje treści ani paczki. | Zgłoszenie trafia przez serwer {server} prosto na skrzynkę autora. Serwer niczego nie przechowuje. | Adres serwera jako zmienna (konfiguracja). |
 | `report.send` | Wyślij zgłoszenie | Wyślij zgłoszenie | |
 | `report.prepare-email` | Przygotuj e-mail z logami | Przygotuj e-mail ze zgłoszeniem | Gdy brak serwera zgłoszeń. |
 | `report.save` | Zapisz paczkę na dysk | Zapisz paczkę na dysk | |
 | `report.save-hint` | Paczka z logami do wysłania samodzielnie, np. e-mailem | Zapisuje paczkę z dziennikiem do pliku, żeby wysłać ją samodzielnie, np. e-mailem. | |
 | `report.preparing` | Przygotowuję paczkę z logami… | Przygotowuję zgłoszenie… | |
-| `report.sent` | Wysłano zgłoszenie nr {numer} - dziękuję! Autor dostał opis i logi. | Wysłano zgłoszenie nr {numer}. Dziękujemy, autor dostał opis i dziennik. | Bez wykrzyknika. Bez numeru: „Wysłano zgłoszenie. Dziękujemy, autor dostał opis i dziennik.” |
-| `report.email-ready` | Gotowe: otworzył się e-mail do autora i folder z paczką {plik}. Przeciągnij plik do wiadomości i wyślij. | Otworzył się e-mail do autora i folder z paczką {plik}. Przeciągnij plik do wiadomości i wyślij ją. | |
-| `report.saved` | Zapisano paczkę {plik} (folder dane/zgloszenia otworzył się obok). Możesz ją wysłać e-mailem na {email_autora}. | Zapisano paczkę {plik}. Folder z nią otworzył się obok. Wyślij ją e-mailem na {email_autora}. | |
+| `report.sent` | Wysłano zgłoszenie nr {number} - dziękuję! Autor dostał opis i logi. | Wysłano zgłoszenie nr {number}. Dziękujemy, autor dostał opis i dziennik. | Bez wykrzyknika. Bez numeru: „Wysłano zgłoszenie. Dziękujemy, autor dostał opis i dziennik.” |
+| `report.email-ready` | Gotowe: otworzył się e-mail do autora i folder z paczką {file}. Przeciągnij plik do wiadomości i wyślij. | Otworzył się e-mail do autora i folder z paczką {file}. Przeciągnij plik do wiadomości i wyślij ją. | |
+| `report.saved` | Zapisano paczkę {file} (folder dane/zgloszenia otworzył się obok). Możesz ją wysłać e-mailem na {author_email}. | Zapisano paczkę {file}. Folder z nią otworzył się obok. Wyślij ją e-mailem na {author_email}. | |
 | `report.no-description` | (bez opisu) | (bez opisu) | Treść zgłoszenia, gdy zapis paczki bez opisu. |
-| `report.error.package` | Nie udało się przygotować paczki: {szczegoly} | Nie udało się przygotować zgłoszenia. Spróbuj ponownie. ({szczegoly}) | |
+| `report.error.package` | Nie udało się przygotować paczki: {details} | Nie udało się przygotować zgłoszenia. Spróbuj ponownie. ({details}) | |
 | `report.error.too-large` | Paczka z logami jest za duża - usuń stare logi i spróbuj ponownie. | Paczka jest za duża. Wybierz krótszy okres w polu Kiedy był problem i spróbuj ponownie. | Gracz nie wie, jak „usunąć stare logi”. |
 | `report.error.address` | Adres zgłoszeń musi zaczynać się od https:// | Adres serwera zgłoszeń w konfiguracji jest błędny. | Błąd konfiguracji, rzadki. |
-| `report.error.rejected` | Serwer odrzucił zgłoszenie (kod {kod}). | Serwer nie przyjął zgłoszenia. Zapisz paczkę na dysk i wyślij ją e-mailem. (kod {kod}) | |
+| `report.error.rejected` | Serwer odrzucił zgłoszenie (kod {code}). | Serwer nie przyjął zgłoszenia. Zapisz paczkę na dysk i wyślij ją e-mailem. (kod {code}) | |
 | `report.error.too-large-server` | Paczka jest za duża dla serwera - zapisz ją na dysk. | Paczka jest za duża, żeby ją wysłać. Zapisz ją na dysk i wyślij e-mailem. | |
 | `report.error.limit` | Za dużo zgłoszeń naraz - spróbuj za godzinę albo zapisz paczkę. | Wysłano już dużo zgłoszeń. Spróbuj za godzinę albo zapisz paczkę na dysk. | |
-| `report.error.mail` | Serwer nie wysłał teraz maila. Zapisz paczkę na dysk i wyślij ją e-mailem na {email_autora}. | Serwer nie mógł teraz wysłać zgłoszenia. Zapisz paczkę na dysk i wyślij ją e-mailem na {email_autora}. | |
+| `report.error.mail` | Serwer nie wysłał teraz maila. Zapisz paczkę na dysk i wyślij ją e-mailem na {author_email}. | Serwer nie mógł teraz wysłać zgłoszenia. Zapisz paczkę na dysk i wyślij ją e-mailem na {author_email}. | |
 | `report.error.internet` | Nie udało się wysłać - sprawdź internet albo zapisz paczkę. | Nie udało się wysłać zgłoszenia. Sprawdź połączenie z internetem albo zapisz paczkę na dysk. | |
-| `report.email.subject` | {app} {wersja} - zgłoszenie problemu | WalkLevel {wersja}: zgłoszenie problemu | |
-| `report.email.body` | {opis}\n\nPaczka z logami do dołączenia: {plik}\n(folder otworzył się obok - przeciągnij plik do tej wiadomości) | {opis}\n\nPaczka do dołączenia: {plik}\nFolder z paczką otworzył się obok. Przeciągnij plik do tej wiadomości. | |
+| `report.email.subject` | {app} {version} - zgłoszenie problemu | WalkLevel {version}: zgłoszenie problemu | |
+| `report.email.body` | {description}\n\nPaczka z logami do dołączenia: {file}\n(folder otworzył się obok - przeciągnij plik do tej wiadomości) | {description}\n\nPaczka do dołączenia: {file}\nFolder z paczką otworzył się obok. Przeciągnij plik do tej wiadomości. | |
 
 ## 19. Kreator osoby i edycja osoby
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `wizard.step` | Krok {liczba} z 3 | Krok {liczba} z 3 | |
+| `wizard.step` | Krok {count} z 3 | Krok {count} z 3 | |
 | `wizard.back` | Wstecz | Wstecz | |
 | `wizard.cancel` | Anuluj | Anuluj | |
 | `wizard.next` | Dalej | Dalej | |
@@ -919,20 +919,20 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `wizard.game.change` | Zmień | Zmień | |
 | `wizard.game.name` | Nazwa profilu - wpisz dowolną | Nazwa profilu, dowolna | Placeholder. |
 | `wizard.game.name-aria` | Nazwa profilu gry | Nazwa profilu gry | |
-| `wizard.game.color-from-icon` | Kolor {kolor} dobrany z ikony. Przycisk Kolor otwiera 20 kolorów. | Kolor {kolor} jest z ikony gry. Inny wybierzesz przyciskiem Kolor. | |
+| `wizard.game.color-from-icon` | Kolor {color} dobrany z ikony. Przycisk Kolor otwiera 20 kolorów. | Kolor {color} jest z ikony gry. Inny wybierzesz przyciskiem Kolor. | |
 | `wizard.game.keep` | Zostaw moje obecne ustawienia / Profil Domyślny z dotychczasowymi ustawieniami | Zostaw moje obecne ustawienia / Profil Domyślny z dotychczasowymi ustawieniami | Migracja. |
 | `wizard.game.default` | Profil Domyślny / Dla dowolnej gry - nazwę i ikonę zmienisz później | Profil Domyślny / Dla dowolnej gry. Nazwę i ikonę zmienisz później. | |
 | `wizard.game.copy` | Skopiuj moje profile gier | Skopiuj moje profile gier | |
-| `wizard.game.copy-from` | Skopiuj profile gier: {osoba} | Skopiuj profile gier osoby {osoba} | |
+| `wizard.game.copy-from` | Skopiuj profile gier: {person} | Skopiuj profile gier osoby {person} | |
 | `wizard.game.copy-about` | Z ikonami i ustawieniami. Historia kroków nowej osoby zaczyna się od zera. | Z ikonami i ustawieniami. Historia kroków nowej osoby zacznie się od zera. | |
 | `wizard.game.no-file` | Nie znalazłem pliku gry w tym miejscu. | Nie ma pliku gry w tym folderze. Wskaż folder z plikiem .exe gry. | |
 | `wizard.mode.title` | Jak sterujesz? | Jak chcesz sterować? | |
-| `wizard.mode.about` | Dla profilu {profil}. Wszystko zmienisz później w Ustawieniach. | Dla profilu {profil}. Zmienisz to w Ustawienia > Gry i sterowanie. | |
+| `wizard.mode.about` | Dla profilu {profile}. Wszystko zmienisz później w Ustawieniach. | Dla profilu {profile}. Zmienisz to w Ustawienia > Gry i sterowanie. | |
 | `wizard.mode.keys` | Klawisze / Trzymasz W - taśma przyspiesza, puszczasz - zwalnia | Klawisze / Trzymasz W, a taśma przyspiesza. Puszczasz, a zwalnia. | |
 | `wizard.mode.pad` | Pad / Wychylenie gałki ustawia prędkość taśmy skokami | Pad / Wychylenie gałki ustawia prędkość taśmy w kilku stopniach. | |
 | `wizard.mode.walking` | Chodzenie / Chodzisz po bieżni - gra dostaje W, szybciej W + Shift | Chodzenie / Chodzisz po bieżni, a postać idzie w grze. Gra dostaje W, przy szybszym tempie W + Shift. | |
 | `wizard.mode.training` | – | Trening / Cztery stałe tempa bez gry. Poziom wybierasz kliknięciem albo F7 i F6. | Nowy (26.11): w 0.5 tryb Trening nie był do wyboru w kreatorze. |
-| `wizard.mode.selected` | {tryb} (wybrane) | {tryb}, wybrany | Dostępność. |
+| `wizard.mode.selected` | {mode} (wybrane) | {mode}, wybrany | Dostępność. |
 | `person.edit.title` | Edytuj osobę | Edytuj osobę | |
 | `person.edit.name` | Nazwa | Nazwa | |
 | `person.edit.color` | Kolor osoby | Kolor osoby | |
@@ -961,20 +961,20 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `history.totals.average` | Średnio | Średnie tempo | |
 | `history.chart.day` | Kroki w ciągu dnia | Kroki w ciągu dnia | |
 | `history.chart.days` | Kroki dziennie | Kroki dziennie | |
-| `history.chart.thousands` | {liczba} tys. | {liczba} tys. | Oś wykresu. |
+| `history.chart.thousands` | {count} tys. | {count} tys. | Oś wykresu. |
 | `history.chart.today` | dziś | dziś | |
 | `history.empty` | Brak kroków w tym okresie. Wejdź na bieżnię - wyniki pojawią się tu same. | Brak kroków w tym okresie. Wejdź na bieżnię, a wyniki pojawią się tu same. | |
 | `history.breakdown.people` | Osoby | Osoby | |
 | `history.breakdown.profiles` | Profile gier | Profile gier | |
-| `history.breakdown.row` | {kroki} kroków / {km} km · {czas} · {procent}% | {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} / {km} km · {czas} · {procent}% | |
+| `history.breakdown.row` | {steps} kroków / {km} km · {duration} · {percent}% | {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} / {km} km · {duration} · {percent}% | |
 | `history.sessions.title` | Ostatnie sesje | Ostatnie sesje | |
 | `history.sessions.today` | Dziś | Dziś | |
 | `history.sessions.yesterday` | Wczoraj | Wczoraj | |
-| `history.sessions.row` | {dzien} {godzina} · {osoba} · {profil} / {kroki} kroków · {czas} · {kmh} km/h | {dzien} {godzina} · {osoba} · {profil} / {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {czas} · {kmh} km/h | |
-| `history.sessions.aria` | Sesja {dzien} {godzina} - szczegóły | Sesja {dzien} {godzina}. Kliknij, żeby zobaczyć szczegóły. | |
+| `history.sessions.row` | {day} {time} · {person} · {profile} / {steps} kroków · {duration} · {kmh} km/h | {day} {time} · {person} · {profile} / {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {duration} · {kmh} km/h | |
+| `history.sessions.aria` | Sesja {day} {time} - szczegóły | Sesja {day} {time}. Kliknij, żeby zobaczyć szczegóły. | |
 | `history.sessions.empty` | (nowy) | Jeszcze nie ma sesji. Pierwsza zapisze się sama po kilku krokach na bieżni. | Pusta lista sesji. |
-| `history.time.hours` | {godziny} h {minuty} min | {godziny} h {minuty} min | |
-| `history.time.minutes` | {minuty} min | {minuty} min | |
+| `history.time.hours` | {hours} h {minutes} min | {hours} h {minutes} min | |
+| `history.time.minutes` | {minutes} min | {minutes} min | |
 
 ### 20.1. Szczegóły sesji
 
@@ -983,8 +983,8 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `session.title-aria` | Szczegóły sesji | Szczegóły sesji | |
 | `session.title` | Sesja | Sesja | |
 | `session.none` | Tej sesji już nie ma. | Tej sesji już nie ma. Mogła zostać usunięta. | |
-| `session.when` | {data} · {godzina}-{godzina_koniec} | {data} · {godzina}–{godzina_koniec} | |
-| `session.who` | {osoba} · {profil} | {osoba} · {profil} | |
+| `session.when` | {date} · {time}-{end_time} | {date} · {time}–{end_time} | |
+| `session.who` | {person} · {profile} | {person} · {profile} | |
 | `session.steps` | Kroki | Kroki | |
 | `session.distance` | Dystans | Dystans | |
 | `session.time` | Czas ruchu | Czas ruchu | |
@@ -994,9 +994,9 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `session.source` | Skąd | Źródło | |
 | `session.source.simulator` | Symulator bieżni | Symulator bieżni | |
 | `session.source.treadmill` | Bieżnia | Bieżnia | Gdy model nieznany. |
-| `session.source.firmware` | firmware {wersja_bt} | oprogramowanie bieżni {wersja_bt} | |
-| `session.source.app` | aplikacja {wersja} | WalkLevel {wersja} | |
-| `session.online.label` | Konto online: {stan} | Konto online: {stan} | |
+| `session.source.firmware` | firmware {bt_version} | oprogramowanie bieżni {bt_version} | |
+| `session.source.app` | aplikacja {version} | WalkLevel {version} | |
+| `session.online.label` | Konto online: {state} | Konto online: {state} | |
 | `session.online.hidden` | ukryta (tylko u Ciebie) | ukryta, widać ją tylko tutaj | |
 | `session.online.sent` | na koncie | wysłana | |
 | `session.online.pending` | czeka na wysyłkę | czeka na wysłanie | |
@@ -1016,28 +1016,28 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
 | `leveling.title` | Poziomy i osiągnięcia | Poziomy i osiągnięcia | |
-| `leveling.heading` | POZIOM {poziom} | POZIOM {poziom} | |
+| `leveling.heading` | POZIOM {level} | POZIOM {level} | |
 | `leveling.xp` | {xp} / {xp_max} XP | {xp} / {xp_max} XP | |
-| `leveling.to-next` | Jeszcze {km} km do poziomu {poziom} | Jeszcze {km} km do poziomu {poziom} | |
-| `leveling.rank` | {ranga}: {opis_rangi} | {ranga}: {opis_rangi} | |
-| `leveling.rank-aria` | Poziom {poziom}, ranga {ranga} | Poziom {poziom}, ranga {ranga} | |
-| `leveling.rank-row` | Poziom {poziom} · {ranga} | Poziom {poziom} · {ranga} | |
-| `leveling.achievements-title` | Osiągnięcia · {liczba} z {razem} | Osiągnięcia · {liczba} z {razem} | |
+| `leveling.to-next` | Jeszcze {km} km do poziomu {level} | Jeszcze {km} km do poziomu {level} | |
+| `leveling.rank` | {rank}: {rank_description} | {rank}: {rank_description} | |
+| `leveling.rank-aria` | Poziom {level}, ranga {rank} | Poziom {level}, ranga {rank} | |
+| `leveling.rank-row` | Poziom {level} · {rank} | Poziom {level} · {rank} | |
+| `leveling.achievements-title` | Osiągnięcia · {count} z {total} | Osiągnięcia · {count} z {total} | |
 | `leveling.recent` | Ostatnio zdobyte | Ostatnio zdobyte | |
 | `leveling.closest` | Najbliżej | Najbliżej zdobycia | |
 | `leveling.remaining` | Pozostałe | Pozostałe | |
-| `leveling.group-count` | {liczba} z {razem} | {liczba} z {razem} | |
+| `leveling.group-count` | {count} z {total} | {count} z {total} | |
 | `leveling.no-achievements` | Jeszcze bez osiągnięć. | Jeszcze nie ma osiągnięć. Pierwsze wpadnie po 1 km na bieżni. | Pusty stan z podpowiedzią. |
-| `leveling.show-all` | Pokaż wszystkie ({liczba}) | Pokaż wszystkie ({liczba}) | |
+| `leveling.show-all` | Pokaż wszystkie ({count}) | Pokaż wszystkie ({count}) | |
 | `leveling.achievement.xp` | +{xp} XP | +{xp} XP | |
-| `leveling.achievement.earned` | zdobyte {kiedy} | zdobyte {kiedy} | |
-| `leveling.achievement.days-ago` | {dni} dni temu | {dni} {dni, plural, one {dzień} few {dni} many {dni} other {dni}} temu | Dla 1: „wczoraj”, dla 0: „dziś”. Powyżej 30 dni data „{data}”. |
-| `leveling.achievement.aria` | {nazwa}: zdobyte/do zdobycia. {warunek} | {nazwa}: {stan}. {warunek} | |
+| `leveling.achievement.earned` | zdobyte {when} | zdobyte {when} | |
+| `leveling.achievement.days-ago` | {days} dni temu | {days} {days, plural, one {dzień} few {dni} many {dni} other {dni}} temu | Dla 1: „wczoraj”, dla 0: „dziś”. Powyżej 30 dni data „{date}”. |
+| `leveling.achievement.aria` | {name}: zdobyte/do zdobycia. {condition} | {name}: {state}. {condition} | |
 | `leveling.achievement.to-earn` | do zdobycia | do zdobycia | |
-| `leveling.progress.km` | {liczba} / {razem} KM | {liczba} / {razem} km | Jednostki małą literą; wersaliki przez CSS, jeśli styl tego wymaga. |
-| `leveling.progress.steps` | {liczba} / {razem} KROKÓW | {liczba} / {razem} {razem, plural, one {krok} few {kroki} many {kroków} other {kroki}} | |
-| `leveling.progress.days` | {liczba} / {razem} DNI | {liczba} / {razem} {razem, plural, one {dzień} few {dni} many {dni} other {dni}} | |
-| `leveling.progress.games` | {liczba} / {razem} GRY | {liczba} / {razem} {razem, plural, one {gra} few {gry} many {gier} other {gry}} | Dziś zawsze „GRY”. |
+| `leveling.progress.km` | {count} / {total} KM | {count} / {total} km | Jednostki małą literą; wersaliki przez CSS, jeśli styl tego wymaga. |
+| `leveling.progress.steps` | {count} / {total} KROKÓW | {count} / {total} {total, plural, one {krok} few {kroki} many {kroków} other {kroki}} | |
+| `leveling.progress.days` | {count} / {total} DNI | {count} / {total} {total, plural, one {dzień} few {dni} many {dni} other {dni}} | |
+| `leveling.progress.games` | {count} / {total} GRY | {count} / {total} {total, plural, one {gra} few {gry} many {gier} other {gry}} | Dziś zawsze „GRY”. |
 | `leveling.simulator` | (nowy) | XP i osiągnięcia liczą się tylko z prawdziwej bieżni, bez symulatora. | Na dole ekranu. |
 
 ### 21.2. Szlak
@@ -1047,28 +1047,28 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `trail.title` | Twój szlak | Twój szlak | |
 | `trail.title-km` | Twój szlak · {km} km | Twój szlak · {km} km | |
 | `trail.km` | {km} km | {km} km | |
-| `trail.total` | przebyte łącznie · {liczba} z {razem} przystanków szlaku | przebyte łącznie · {liczba} z {razem} przystanków | |
+| `trail.total` | przebyte łącznie · {count} z {total} przystanków szlaku | przebyte łącznie · {count} z {total} przystanków | |
 | `trail.you-are-here` | TU JESTEŚ | TU JESTEŚ | |
-| `trail.next` | następny przystanek za {km} km · ok. {dni} dni przy 5 km dziennie | następny przystanek za {km} km, to ok. {dni} {dni, plural, one {dzień} few {dni} many {dni} other {dni}} po 5 km dziennie | Odmiana. |
+| `trail.next` | następny przystanek za {km} km · ok. {days} dni przy 5 km dziennie | następny przystanek za {km} km, to ok. {days} {days, plural, one {dzień} few {dni} many {dni} other {dni}} po 5 km dziennie | Odmiana. |
 
 ### 21.3. Powiadomienia (okienka w rogu ekranu)
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `notification.window-title` | {tytul} - WalkLevel | {tytul} · WalkLevel | |
+| `notification.window-title` | {title} - WalkLevel | {title} · WalkLevel | |
 | `notification.aria` | Popup osiągnięcia | Powiadomienie o osiągnięciu | |
-| `notification.achievement.kicker` | OSIĄGNIĘCIE · {rzadkosc} | OSIĄGNIĘCIE · {rzadkosc} | Wersaliki przez CSS. |
-| `notification.achievement.line` | +{xp} XP  ·  {warunek} | +{xp} XP · {warunek} | Jedna spacja wokół kropki. |
-| `notification.level-up.kicker` | AWANS · POZIOM {poziom} | AWANS · POZIOM {poziom} | |
-| `notification.level-up.title` | Poziom {poziom} | Poziom {poziom} | Bez nowej rangi; z nową rangą tytułem jest `{ranga}`. |
+| `notification.achievement.kicker` | OSIĄGNIĘCIE · {rarity} | OSIĄGNIĘCIE · {rarity} | Wersaliki przez CSS. |
+| `notification.achievement.line` | +{xp} XP  ·  {condition} | +{xp} XP · {condition} | Jedna spacja wokół kropki. |
+| `notification.level-up.kicker` | AWANS · POZIOM {level} | AWANS · POZIOM {level} | |
+| `notification.level-up.title` | Poziom {level} | Poziom {level} | Bez nowej rangi; z nową rangą tytułem jest `{rank}`. |
 | `notification.level-up.line` | Następny poziom za {km} km | Następny poziom za {km} km | |
 | `notification.level-up.rank-line` | Nowa ranga · następny poziom za {km} km | Nowa ranga · następny poziom za {km} km | |
 | `notification.many.kicker` | OSIĄGNIĘCIA | OSIĄGNIĘCIA | |
-| `notification.many.title` | +{liczba} kolejnych | I {liczba} {liczba, plural, one {kolejne} few {kolejne} many {kolejnych} other {kolejne}} | „+1 kolejnych” było błędne. |
+| `notification.many.title` | +{count} kolejnych | I {count} {count, plural, one {kolejne} few {kolejne} many {kolejnych} other {kolejne}} | „+1 kolejnych” było błędne. |
 | `notification.many.line` | Wszystkie na liście osiągnięć | Wszystkie są w Poziomy i osiągnięcia. | Ścieżka do ekranu. |
 | `notification.history.kicker` | Z TWOJEJ HISTORII | Z TWOJEJ HISTORII | Po pierwszym przeliczeniu historii. |
-| `notification.history.title` | Poziom {poziom} · {ranga} | Poziom {poziom} · {ranga} | |
-| `notification.history.line` | {liczba} {osiągnięcie/osiągnięcia/osiągnięć} · {km} km przebyte | {liczba} {liczba, plural, one {osiągnięcie} few {osiągnięcia} many {osiągnięć} other {osiągnięcia}} · {km} km za Tobą | |
+| `notification.history.title` | Poziom {level} · {rank} | Poziom {level} · {rank} | |
+| `notification.history.line` | {count} {osiągnięcie/osiągnięcia/osiągnięć} · {km} km przebyte | {count} {count, plural, one {osiągnięcie} few {osiągnięcia} many {osiągnięć} other {osiągnięcia}} · {km} km za Tobą | |
 | `notification.no-sound` | (tylko log) | bez tekstu | Brak dźwięku nie wymaga komunikatu. |
 
 ### 21.4. Rzadkość osiągnięć
@@ -1087,7 +1087,7 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `account.card.title` | Konto online · {osoba} (opcjonalne) | Konto online · {osoba} (opcjonalne) | |
+| `account.card.title` | Konto online · {person} (opcjonalne) | Konto online · {person} (opcjonalne) | |
 | `account.card.about` | Bez konta wszystko działa na tym komputerze i nic nie jest wysyłane. Z kontem: wyniki online, znajomi, ranking i lista osób. Konto należy do jednej osoby - inne osoby mogą mieć swoje konta albo żadnego. | Bez konta wszystko działa na tym komputerze i nic nie jest wysyłane. Konto daje wyniki online, znajomych i ranking. Każda osoba może mieć własne konto albo żadnego. | |
 | `account.card.sign-up` | Załóż konto | Załóż konto | |
 | `account.card.sign-in` | Zaloguj się | Zaloguj się | |
@@ -1111,13 +1111,13 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `account.field.code` | Kod zaproszenia | Kod zaproszenia | |
 | `account.code-about` | Konta zakładamy na zaproszenie: kod dostaniesz od kogoś, kto już ma konto. | Konto założysz tylko z kodem zaproszenia. Kod da Ci ktoś, kto już ma konto. | |
 | `account.new-person-about` | Konto będzie nową osobą w aplikacji (nazwa = pseudonim). | Konto będzie nową osobą w aplikacji, z nazwą taką jak pseudonim. | |
-| `account.for-person` | Konto dla osoby: {osoba}. | Konto dla osoby {osoba}. | |
+| `account.for-person` | Konto dla osoby: {person}. | Konto dla osoby {person}. | |
 | `account.nickname-rules` | Pseudonim: 3-24 znaki - litery, cyfry, spacja, _, - i kropka. Nie wpisuj imienia i nazwiska. | Pseudonim: 3–24 znaki, litery, cyfry, spacja, podkreślnik, łącznik i kropka. Nie wpisuj imienia i nazwiska. | |
-| `account.password-rules` | Hasło: co najmniej {liczba} znaków. | Hasło: co najmniej {liczba} {liczba, plural, one {znak} few {znaki} many {znaków} other {znaki}}. | |
+| `account.password-rules` | Hasło: co najmniej {count} znaków. | Hasło: co najmniej {count} {count, plural, one {znak} few {znaki} many {znaków} other {znaki}}. | |
 | `account.remember` | Zapamiętaj logowanie | Zapamiętaj logowanie | |
 | `account.remember-about` | Hasła nie zapisujemy - tylko bezpieczny token w Windows | Hasło nie jest zapisywane. Windows przechowuje tylko klucz logowania. | Bez słowa „token”. |
 | `account.terms-consent` | Akceptuję regulamin i politykę prywatności | Akceptuję regulamin i politykę prywatności | |
-| `account.terms-version` | Wersja z {data} | Wersja z {data} | |
+| `account.terms-version` | Wersja z {date} | Wersja z {date} | |
 | `account.terms-read` | Przeczytaj regulamin i politykę prywatności | Przeczytaj regulamin i politykę prywatności | |
 | `account.button.sign-in` | Zaloguj się | Zaloguj się | |
 | `account.button.sign-up` | Załóż konto | Załóż konto | |
@@ -1135,11 +1135,11 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `account.reset.sent` | Jeśli konto z tym adresem istnieje, wysłaliśmy wiadomość z linkiem. Sprawdź też spam. | Jeśli konto z tym adresem istnieje, przyjdzie na nie e-mail z linkiem. Sprawdź też spam. | |
 | `account.error.passwords-differ` | Hasła różnią się. | Hasła się różnią. Wpisz to samo hasło w obu polach. | |
 | `account.error.terms` | Zaakceptuj regulamin, żeby założyć konto. | Zaznacz akceptację regulaminu, żeby założyć konto. | |
-| `account.signed-in` | Zalogowano jako {pseudonim}. | Zalogowano jako {pseudonim}. | |
+| `account.signed-in` | Zalogowano jako {nickname}. | Zalogowano jako {nickname}. | |
 | `account.signed-out` | Wylogowano. | Wylogowano. | |
 | `account.removed` | Konto usunięte. | Usunięto konto. | |
-| `account.expired` | Logowanie konta osoby {osoba} wygasło (albo hasło zostało zmienione) - zaloguj się ponownie. | Logowanie osoby {osoba} wygasło albo hasło zostało zmienione. Zaloguj się ponownie w Ustawienia > Konto i osoby. | |
-| `account.linked` | To konto jest już przypięte do osoby {osoba} - wybierz ją. | To konto należy już do osoby {osoba} na tym komputerze. Przełącz się na nią. | |
+| `account.expired` | Logowanie konta osoby {person} wygasło (albo hasło zostało zmienione) - zaloguj się ponownie. | Logowanie osoby {person} wygasło albo hasło zostało zmienione. Zaloguj się ponownie w Ustawienia > Konto i osoby. | |
+| `account.linked` | To konto jest już przypięte do osoby {person} - wybierz ją. | To konto należy już do osoby {person} na tym komputerze. Przełącz się na nią. | |
 | `account.linked-unknown` | ? | inna osoba | Gdy nazwy nie da się ustalić (dziś „?”). |
 
 ### 22.3. Potwierdzenie adresu e-mail
@@ -1167,14 +1167,14 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `online.title` | Konto online · {pseudonim} | Konto online · {pseudonim} | |
+| `online.title` | Konto online · {nickname} | Konto online · {nickname} | |
 | `online.title-generic` | Konto online | Konto online | |
 | `online.tab.friends` | Znajomi | Znajomi | |
 | `online.tab.ranking` | Ranking | Ranking | |
 | `online.tab.people` | Osoby | Osoby z kontem | „Osoby” myliło się z osobami na komputerze. |
 | `online.tab.account` | Konto | Moje konto | |
 | `online.loading` | Ładuję… | Wczytuję… | |
-| `online.load-error` | (nowy; dziś zostaje „Ładuję…” albo pusto) | (0.6.2: zastąpione kartą błędu `online.error.*`) | Nie udało się wczytać danych. {powod} | Zostaje dla zgodności; ekrany używają `KartaBledu` z tytułem `online.error.*` i powodem z `account.error.*`. |
+| `online.load-error` | (nowy; dziś zostaje „Ładuję…” albo pusto) | (0.6.2: zastąpione kartą błędu `online.error.*`) | Nie udało się wczytać danych. {reason} | Zostaje dla zgodności; ekrany używają `KartaBledu` z tytułem `online.error.*` i powodem z `account.error.*`. |
 | `online.retry` | (nowy) | Spróbuj ponownie | |
 
 ### 22.6. Zakładka Znajomi
@@ -1183,7 +1183,7 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 |---|---|---|---|
 | `friends.my-profile` | Mój profil - jak widzą mnie inni | Mój profil oczami innych | Przycisk i podpowiedź. |
 | `friends.my-results` | Moje wyniki online · ten tydzień | Moje wyniki online · ten tydzień | |
-| `friends.my-results-row` | {kroki} kroków · {km} km · {czas} | {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km · {czas} | |
+| `friends.my-results-row` | {steps} kroków · {km} km · {duration} | {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km · {duration} | |
 | `friends.breakdown-show` | Pokaż podział na gry | Pokaż podział na gry | |
 | `friends.breakdown-hide` | Ukryj podział na gry | Ukryj podział na gry | |
 | `friends.received-invitations` | Zaproszenia do Ciebie | Zaproszenia do Ciebie | |
@@ -1191,8 +1191,8 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `friends.accept` | Przyjmij | Przyjmij | |
 | `friends.list` | Znajomi | Znajomi | |
 | `friends.empty` | Jeszcze nikogo. Zaproś znajomego po pseudonimie albo zaproś do WalkLevel kogoś, kto nie ma konta. | Lista znajomych jest pusta. Zaproś kogoś po pseudonimie albo daj kod na nowe konto komuś, kto konta nie ma. | |
-| `friends.walking-now` | idzie teraz {kmh} km/h · {kroki} kroków | idzie teraz {kmh} km/h · {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} | |
-| `friends.week` | tydzień: {kroki} kroków · {czas} | w tym tygodniu: {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {czas} | |
+| `friends.walking-now` | idzie teraz {kmh} km/h · {steps} kroków | idzie teraz {kmh} km/h · {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} | |
+| `friends.week` | tydzień: {steps} kroków · {duration} | w tym tygodniu: {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {duration} | |
 | `friends.remove` | Usuń | Usuń ze znajomych | Przycisk z przytrzymaniem. |
 | `friends.add` | Dodaj znajomego | Dodaj znajomego | |
 | `friends.add-about` | Wpisz pseudonim osoby, która ma konto. Zaproszenie musi przyjąć. | Wpisz pseudonim osoby, która ma konto. Ta osoba musi przyjąć zaproszenie. | |
@@ -1200,14 +1200,14 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `friends.invite` | Zaproś | Zaproś | |
 | `friends.sent` | Wysłane - czekają na odpowiedź | Wysłane zaproszenia, czekają na odpowiedź | |
 | `friends.withdraw` | Wycofaj | Wycofaj | |
-| `friends.invited` | Wysłano zaproszenie do {pseudonim}. | Wysłano zaproszenie do {pseudonim}. | |
-| `friends.accepted` | {pseudonim} jest teraz Twoim znajomym. | {pseudonim} jest teraz na liście Twoich znajomych. | Bez rodzaju. |
+| `friends.invited` | Wysłano zaproszenie do {nickname}. | Wysłano zaproszenie do {nickname}. | |
+| `friends.accepted` | {nickname} jest teraz Twoim znajomym. | {nickname} jest teraz na liście Twoich znajomych. | Bez rodzaju. |
 | `friends.answered` | Gotowe. | Zapisano odpowiedź. | „Gotowe.” po przyjęciu albo odrzuceniu niczego nie mówiło. Lepiej osobno: „Przyjęto zaproszenie.” / „Odrzucono zaproszenie.” |
 | `friends.removed` | Usunięto ze znajomych. | Usunięto ze znajomych. | |
 | `friends.code.title` | Zaproś do WalkLevel | Zaproś do WalkLevel | |
 | `friends.code.about` | Dla kogoś bez konta: kod do wpisania przy zakładaniu konta. Ta osoba od razu będzie Twoim znajomym. | Dla kogoś bez konta: kod do wpisania przy zakładaniu konta. Ta osoba od razu trafi na Twoją listę znajomych. | Bez rodzaju. |
 | `friends.code.show` | Pokaż kod na nowe konto | Pokaż kod na nowe konto | |
-| `friends.code.code` | Kod na nowe konto: {kod} | Kod na nowe konto: {kod} | |
+| `friends.code.code` | Kod na nowe konto: {code} | Kod na nowe konto: {code} | |
 | `friends.code.rules` | Działa raz, przez 14 dni. Ta osoba od razu będzie Twoim znajomym. | Kod działa raz, przez 14 dni. | Druga część jest już w opisie. |
 | `friends.code.another` | Kolejny kod | Nowy kod | |
 | `friends.code.copy` | (nowy) | Kopiuj kod | Przycisk; po kliknięciu „Skopiowano kod.” (`friends.code.copied`). |
@@ -1225,9 +1225,9 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `ranking.title.steps-all-time` | Ranking kroków · od początku | Ranking kroków · od początku | |
 | `ranking.title.steps` | Ranking kroków | Ranking kroków | |
 | `ranking.empty` | Na razie nikt nie ma wyników w tym okresie. | W tym okresie nikt nie ma jeszcze wyników. | |
-| `ranking.place` | {liczba}. | {liczba}. | |
+| `ranking.place` | {count}. | {count}. | |
 | `ranking.row.level` | {km} km łącznie | {km} km łącznie | |
-| `ranking.row.steps` | {kroki} kroków · {km} km | {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km | |
+| `ranking.row.steps` | {steps} kroków · {km} km | {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km | |
 | `ranking.about.levels` | Ranking poziomów liczy wszystko od początku konta (tylko sesje wysłane na bieżąco). Tydzień i miesiąc to rankingi „na teraz”. | Ranking poziomów liczy kilometry od założenia konta. Ten tydzień liczy się od poniedziałku, ten miesiąc od 1. dnia (czas polski). | Nawias „tylko sesje wysłane na bieżąco” był niezrozumiały. Jeśli to ważne (sesje sprzed konta się nie liczą), napisać wprost: „Sesje sprzed założenia konta się nie liczą.” |
 | `ranking.about.rules` | W rankingu są tylko sesje z bieżni (bez symulatora) widoczne dla wszystkich albo dla znajomych. Ukryte sesje i profil ukryty nie wchodzą do rankingu. | W rankingu liczą się sesje z prawdziwej bieżni, widoczne dla znajomych albo wszystkich. Sesje i profile ukryte nie są liczone. | |
 
@@ -1240,9 +1240,9 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `online-people.title` | Osoby z kontem | Osoby z kontem | |
 | `online-people.previous` | Poprzednie | Poprzednia strona | |
 | `online-people.next` | Następne | Następna strona | |
-| `online-people.page` | strona {liczba} | strona {liczba} | |
+| `online-people.page` | strona {count} | strona {count} | |
 | `online-people.empty` | Nikogo nie znaleziono. | Nie ma nikogo o takim pseudonimie. Sprawdź pisownię. | Wariant bez wyszukiwania: „Na liście nie ma jeszcze nikogo.” (`online-people.empty-list`). |
-| `online-people.row` | tydzień: {kroki} kroków · {liczba}. miejsce | w tym tygodniu: {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {liczba}. miejsce | |
+| `online-people.row` | tydzień: {steps} kroków · {count}. miejsce | w tym tygodniu: {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {count}. miejsce | |
 | `online-people.invite` | Zaproś | Zaproś | |
 | `online-people.about` | Na liście są tylko osoby, które same ustawiły profil jako widoczny dla wszystkich. E-maili nikt nie widzi. | Na liście są tylko osoby, które pokazują swój profil wszystkim. Adresów e-mail nikt nie widzi. | |
 
@@ -1282,8 +1282,8 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `my-account.account.remember` | Zapamiętaj logowanie | Zapamiętaj logowanie | |
 | `my-account.account.remember-off` | Wyłączone - wylogowanie przy zamknięciu | Gdy wyłączone, zamknięcie WalkLevel wyloguje z konta. | |
 | `my-account.account.download` | Pobierz moje dane | Pobierz moje dane z serwera | |
-| `my-account.account.downloading` | Pobieram do {plik}… | Pobieram dane do {plik}… | |
-| `my-account.account.downloaded` | Zapisano Twoje dane z serwera: {plik} | Zapisano Twoje dane z serwera w pliku {plik}. | |
+| `my-account.account.downloading` | Pobieram do {file}… | Pobieram dane do {file}… | |
+| `my-account.account.downloaded` | Zapisano Twoje dane z serwera: {file} | Zapisano Twoje dane z serwera w pliku {file}. | |
 | `my-account.account.sign-out` | Wyloguj | Wyloguj się | |
 | `my-account.account.remove-about` | Usunięcie konta kasuje je z serwera razem z wynikami i znajomościami. Wyniki na tym komputerze zostają. Wpisz hasło i przytrzymaj przycisk. | Usunięcie konta kasuje je z serwera razem z wynikami i znajomymi. Wyniki na tym komputerze zostaną. Wpisz hasło i przytrzymaj przycisk. | |
 | `my-account.account.remove-password` | Hasło | Hasło | |
@@ -1297,19 +1297,19 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 | `online-profile.title` | Profil | Profil | |
 | `online-profile.show` | Pokaż profil | Pokaż profil | |
 | `online-profile.my-about` | To Twój profil w takim widoku, jaki dostają inni. Kto go widzi, ustawiasz w zakładce Ja (widoczność profilu i sesji). | Tak widzą Twój profil inni. Kto go widzi, ustawisz w zakładce Moje konto. | Zakładka „Ja” nie istnieje od 0.5.0 (nazywa się „Konto”). |
-| `online-profile.since` | W WalkLevel od {data} | W WalkLevel od {data} | |
+| `online-profile.since` | W WalkLevel od {date} | W WalkLevel od {date} | |
 | `online-profile.treadmill` | Bieżnia: {model} | Bieżnia: {model} | |
 | `online-profile.friend` | Znajomy | Na liście znajomych | Bez rodzaju. |
 | `online-profile.stranger` | Nie jesteście znajomymi | Nie jesteście znajomymi | |
 | `online-profile.7-days` | Ostatnie 7 dni | Ten tydzień | 0.6.2: serwer liczy tydzień od poniedziałku. |
 | `online-profile.total` | Razem | Od początku | |
-| `online-profile.row` | {kroki} kroków · {km} km · {czas} | {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km · {czas} | |
-| `online-profile.sessions` | sesje: {liczba} | {liczba} {liczba, plural, one {sesja} few {sesje} many {sesji} other {sesje}} | |
+| `online-profile.row` | {steps} kroków · {km} km · {duration} | {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km · {duration} | |
+| `online-profile.sessions` | sesje: {count} | {count} {count, plural, one {sesja} few {sesje} many {sesji} other {sesje}} | |
 | `online-profile.games` | Gry · razem | Gry · razem | |
 | `online-profile.games-hidden` | Ta osoba nie pokazuje podziału na gry. | Ta osoba nie pokazuje wyników w poszczególnych grach. | |
 | `online-profile.no-games` | Brak danych o grach. | Brak danych o grach. | |
 | `online-profile.no-game` | bez gry | bez nazwy gry | |
-| `online-profile.game-row` | {kroki} kroków · {km} km · {czas} | {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km · {czas} | |
+| `online-profile.game-row` | {steps} kroków · {km} km · {duration} | {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km · {duration} | |
 | `online-profile.mine-hidden` | Sesje ukryte („Tylko ja”) nie wchodzą do wyników widocznych dla innych. | Sesje ukryte („Tylko ja”) nie liczą się w wynikach widocznych dla innych. | |
 | `online-profile.others-hidden` | Widać tylko sesje, które ta osoba pokazuje Tobie (bez ukrytych). | Widać tylko sesje, które ta osoba Ci pokazuje. | |
 
@@ -1326,7 +1326,7 @@ Trzeba je przejrzeć osobno w kodzie serwera według tych samych zasad.
 | `account.error.nickname-reserved` | Ten pseudonim jest zarezerwowany - wybierz inny. | Ten pseudonim jest zajęty. Wybierz inny. | |
 | `account.error.code` | Wpisz kod zaproszenia (dostaniesz go od znajomego). | Wpisz kod zaproszenia. Da Ci go ktoś, kto już ma konto. | |
 | `account.error.email` | Wpisz poprawny adres e-mail. | Wpisz poprawny adres e-mail, np. imie@poczta.pl. | |
-| `account.error.password-short` | Hasło: co najmniej {liczba} znaków. | Hasło musi mieć co najmniej {liczba} {liczba, plural, one {znak} few {znaki} many {znaków} other {znaki}}. | |
+| `account.error.password-short` | Hasło: co najmniej {count} znaków. | Hasło musi mieć co najmniej {count} {count, plural, one {znak} few {znaki} many {znaków} other {znaki}}. | |
 | `account.error.internet` | Brak połączenia z serwerem kont - sprawdź internet. | Brak połączenia z internetem. Sprawdź sieć. Wyniki zostają na komputerze i wyślą się później. | 0.6.2: zrozumiale dla każdego (zgłoszenie Damiana). |
 | `account.error.400` | Serwer nie przyjął danych. | Serwer nie przyjął tych danych. Sprawdź pola i spróbuj ponownie. | |
 | `account.error.403` | Brak dostępu - potwierdź adres e-mail (link w wiadomości). | Najpierw potwierdź adres e-mail: kliknij link w wiadomości od WalkLevel. Nowy link wyślesz w zakładce Moje konto. | |
@@ -1337,7 +1337,7 @@ Trzeba je przejrzeć osobno w kodzie serwera według tych samych zasad.
 | `account.error.429-sign-in` | Za dużo prób - spróbuj za minutę. | Za dużo prób logowania. Spróbuj za minutę. | |
 | `account.error.sign-in` | Nieprawidłowy e-mail lub hasło. | Nieprawidłowy e-mail lub hasło. | |
 | `account.error.500` | Serwer kont ma chwilowy problem - spróbuj później. | Serwer kont chwilowo nie odpowiada. Wyniki zostają na komputerze i wyślą się później. | |
-| `account.error.other-code` | Serwer odpowiedział błędem {kod}. | Serwer kont chwilowo nie działa poprawnie. Wyniki zostają na komputerze. Spróbuj później. | Bez kodu dla gracza (kod jest w dzienniku). |
+| `account.error.other-code` | Serwer odpowiedział błędem {code}. | Serwer kont chwilowo nie działa poprawnie. Wyniki zostają na komputerze. Spróbuj później. | Bez kodu dla gracza (kod jest w dzienniku). |
 | `account.error.signed-out` | Zaloguj się, żeby korzystać z funkcji online. | Zaloguj się, żeby korzystać z funkcji online. | |
 | `account.error.session-expired` | Sesja wygasła - zaloguj się ponownie. | Logowanie wygasło. Zaloguj się ponownie w Ustawienia > Konto i osoby. | „Sesja” znaczy w aplikacji co innego (sesja chodzenia). |
 | `account.error.update` | (tekst z serwera przy kodzie 426) | Ta wersja WalkLevel jest za stara dla konta online. Zaktualizuj aplikację: kliknij Aktualizuj na górnym pasku. | Tekst zastępczy, gdy serwer nie poda własnego. |
@@ -1374,11 +1374,11 @@ Trzeba je przejrzeć osobno w kodzie serwera według tych samych zasad.
 | `pad.xbox.lb` | LB | bez zmian | |
 | `pad.xbox.rb` | RB | bez zmian | |
 | `pad.arrows` | Strzałka w górę / w dół / w lewo / w prawo | bez zmian | |
-| `pad.button-number` | Przycisk {liczba} | Przycisk {liczba} | Nieznany pad. |
-| `pad.name.xbox` | Pad Xbox (XInput {liczba}) | Pad Xbox {liczba} | Bez „XInput”. |
+| `pad.button-number` | Przycisk {count} | Przycisk {count} | Nieznany pad. |
+| `pad.name.xbox` | Pad Xbox (XInput {count}) | Pad Xbox {count} | Bez „XInput”. |
 | `pad.name.ps` | Pad PlayStation | Pad PlayStation | |
 | `pad.name.ps-model` | {model} (Bluetooth/USB) | {model} (Bluetooth/USB) | DualSense, DualSense Edge, DualShock 4. |
-| `pad.name.generic` | Pad {liczba} | Pad {liczba} | |
+| `pad.name.generic` | Pad {count} | Pad {count} | |
 | `pad.none` | brak | brak | Gdy nie przypisano przycisku. |
 
 ## 24. Nazwy klawiszy (`klawisze.py`)
@@ -1413,11 +1413,11 @@ Trzeba je przejrzeć osobno w kodzie serwera według tych samych zasad.
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
 | `common.confirm` | – | Na pewno? Kliknij jeszcze raz | Napis groźnego przycisku po pierwszym kliknięciu (26.11: zamiast przytrzymania, które nic nie zapowiadało). Po 4 s wraca. |
-| `common.confirm-aria` | – | {tekst} - kliknij dwa razy, żeby potwierdzić | Nazwa dostępna groźnego przycisku. |
+| `common.confirm-aria` | – | {text} - kliknij dwa razy, żeby potwierdzić | Nazwa dostępna groźnego przycisku. |
 | `common.checked` | zaznaczone / niezaznaczone / częściowo | zaznaczone / niezaznaczone / zaznaczone częściowo | Dostępność pola wyboru. |
 | `common.edit` | Edytuj | Edytuj | |
-| `common.edit-what` | Edytuj: {nazwa} | Edytuj: {nazwa} | |
-| `common.selected` | {nazwa} (wybrany). {opis} | {nazwa}, wybrany. {opis} | |
+| `common.edit-what` | Edytuj: {name} | Edytuj: {name} | |
+| `common.selected` | {name} (wybrany). {description} | {name}, wybrany. {description} | |
 | `common.cancel` | Anuluj | Anuluj | |
 | `common.remove` | Usuń | Usuń | |
 | `common.change` | Zmień | Zmień | |
@@ -1433,7 +1433,7 @@ przyciski, pasek postępu) są z plików językowych Inno Setup.
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
 | `installer.title` | Instalacja WalkLevel | Instalacja WalkLevel | |
-| `installer.done-1` | WalkLevel {wersja} by damnit.com.pl zostanie zainstalowany na tym komputerze. | WalkLevel {wersja} zostanie zainstalowany na tym komputerze. | „by damnit.com.pl” to wtrącenie po angielsku; autor jest w danych wydawcy. |
+| `installer.done-1` | WalkLevel {version} by damnit.com.pl zostanie zainstalowany na tym komputerze. | WalkLevel {version} zostanie zainstalowany na tym komputerze. | „by damnit.com.pl” to wtrącenie po angielsku; autor jest w danych wydawcy. |
 | `installer.done-2` | Kliknij Instaluj. Nie są potrzebne uprawnienia administratora, a po instalacji aplikacja otworzy się sama. | Kliknij Instaluj. Uprawnienia administratora nie są potrzebne, a po instalacji WalkLevel otworzy się sam. | |
 | `installer.shortcut` | WalkLevel | WalkLevel | Skrót w menu Start i na pulpicie. Instalator nadal usuwa stare skróty „Bieżnia” i „Bieżnia Gamingowa” (to nazwy plików, nie tekst dla gracza). |
 | `installer.languages` | (nowy) | Wybierz języki WalkLevel. Angielski jest wbudowany. Język zmienisz później w Ustawienia > Język. | Od 0.6.4: nad listą języków aplikacji, przed `installer.done-2`. |
@@ -1475,7 +1475,7 @@ pliku, nie z tego słownika. Przegląd według tych samych zasad:
 - **Raport diagnostyczny** (`ble/diagnostics.py`): plik tekstowy dla autora (skan, usługi,
   charakterystyki). Bez zmian. Gracz widzi tylko stan z `dziennik.raport_*`.
 - **Opisy błędów walidacji profilu bieżni** (`sterowniki/profile.py`, np. „speed_min musi być
-  mniejsze od speed_max”): trafiają do `{szczegoly}` w `models.file.wrong`.
+  mniejsze od speed_max”): trafiają do `{details}` w `models.file.wrong`.
 - **Komunikaty protokołu FTMS** (`sterowniki/ftms/protokol.py`: „przyjęte”, „nieobsługiwane”,
   „zatrzymana kluczem bezpieczeństwa”): tylko dziennik.
 - **Teksty serwera kont** (`message` z `/api/bieznia/*`) i maile: osobny
@@ -1522,31 +1522,31 @@ pliku, nie z tego słownika. Przegląd według tych samych zasad:
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `settings.people.row-no-account` | (nowy) | {liczba} {liczba, plural, one {profil gry} few {profile gier} many {profili gier} other {profile gier}} · dziś {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} | Wiersz osoby bez konta online (`settings.people.row` bez części „· konto …”). |
+| `settings.people.row-no-account` | (nowy) | {count} {count, plural, one {profil gry} few {profile gier} many {profili gier} other {profile gier}} · dziś {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} | Wiersz osoby bez konta online (`settings.people.row` bez części „· konto …”). |
 | `settings.control.active-mode` | (nowy) | aktywny tryb | Podpowiedź przy kropce przed nazwą trybu, który działa teraz (zamiast „✓”). |
 | `settings.toggle.pad-role` | (nowy) | Przycisk pada | Rola przycisku pada: „Przycisk pada: Panel dotykowy”. |
 ## Dodatki: historia
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `history.sessions.row-mine` | (nowy) | {dzien} {godzina} · {profil} / {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {czas} · {kmh} km/h | Wiersz sesji w historii jednej osoby (bez nazwy osoby). |
+| `history.sessions.row-mine` | (nowy) | {day} {time} · {profile} / {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {duration} · {kmh} km/h | Wiersz sesji w historii jednej osoby (bez nazwy osoby). |
 | `history.chart.now` | teraz | teraz | Oś wykresu godzinowego, bieżąca godzina. W 0.5.2 wpisane w kod. |
 | `history.chart.weekdays` | pn wt śr cz pt sb nd | pn wt śr cz pt sb nd | Oś wykresu 7 dni. Skróty od poniedziałku, rozdzielone spacją. |
-| `history.chart.column` | (nowy) | {kiedy} · {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} | Podpowiedź po najechaniu na słupek, np. „13:00 · 1 234 kroki”. |
-| `history.chart.about` | (nowy) | Razem {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}, najwięcej: {kiedy}. | Opis wykresu dla czytnika ekranu. |
-| `session.online.who` | (nowy) | Kto ją widzi: {kto}. Zmienisz to w Konto online > Moje konto. | `{kto}` z `my-account.visibility.*`. Tylko dla wybranej osoby z kontem. |
+| `history.chart.column` | (nowy) | {when} · {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} | Podpowiedź po najechaniu na słupek, np. „13:00 · 1 234 kroki”. |
+| `history.chart.about` | (nowy) | Razem {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}}, najwięcej: {when}. | Opis wykresu dla czytnika ekranu. |
+| `session.online.who` | (nowy) | Kto ją widzi: {who}. Zmienisz to w Konto online > Moje konto. | `{who}` z `my-account.visibility.*`. Tylko dla wybranej osoby z kontem. |
 | `session.remove.about-local` | (nowy) | Sesja zniknie z historii na tym komputerze. Tego nie da się cofnąć. Przytrzymaj przycisk, żeby usunąć. | Wariant `session.remove.about` dla osoby bez konta online. |
 ## Dodatki: Osiągnięcia i szlak
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
 | `achievements.title` | (nowy) | Osiągnięcia | Tytuł ekranu (design.md 9.1: zmienna część w podpisie). |
-| `achievements.caption` | (nowy) | {liczba} z {razem} zdobytych | Podpis pod tytułem. |
+| `achievements.caption` | (nowy) | {count} z {total} zdobytych | Podpis pod tytułem. |
 | `achievements.today` | dzisiaj | dziś | Do `leveling.achievement.earned`. |
 | `achievements.yesterday` | wczoraj | wczoraj | Do `leveling.achievement.earned`. |
 | `achievements.earned` | zdobyte | zdobyte | Stan dla czytnika ekranu. |
-| `achievements.aria` | (nowy) | {nazwa}, {rzadkosc}, {stan}. {warunek} | Nazwa wiersza osiągnięcia dla czytnika ekranu (zastępuje `leveling.achievement.aria`). |
-| `achievements.rarity-aria` | (nowy) | {rzadkosc}: {liczba} z {razem} | Komórka paska rzadkości dla czytnika ekranu. |
+| `achievements.aria` | (nowy) | {name}, {rarity}, {state}. {condition} | Nazwa wiersza osiągnięcia dla czytnika ekranu (zastępuje `leveling.achievement.aria`). |
+| `achievements.rarity-aria` | (nowy) | {rarity}: {count} z {total} | Komórka paska rzadkości dla czytnika ekranu. |
 | `achievements.rarity-list` | (nowy) | Zdobyte według rzadkości | Nazwa paska rzadkości dla czytnika ekranu. |
 | `trail.end` | (nowy) | Cały szlak jest już za Tobą. | Wiersz „TU JESTEŚ” po ostatnim przystanku. |
 | `trail.stops` | (nowy) | Przystanki szlaku | Nazwa listy dla czytnika ekranu. |
@@ -1557,18 +1557,18 @@ pliku, nie z tego słownika. Przegląd według tych samych zasad:
 | `online.show-password` | (nowy) | Pokaż hasło | Przycisk z okiem w polu hasła (logowanie, rejestracja, Moje konto). |
 | `ranking.you` | (nowy) | (Ty) | Dopisek przy własnym pseudonimie w rankingu i na liście osób. |
 | `online.level-hidden` | (nowy) | Poziom ukryty | Podpowiedź przy inicjale nicku zamiast odznaki poziomu (znajomi, ranking, osoby z kontem) i wiersz w profilu osoby: serwer nie podaje poziomu bez zgody tej osoby. |
-| `ranking.row.steps-word` | (nowy) | {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} | Słowo pod liczbą kroków w kolumnie statystyk (liczba osobno, krojem liczb). |
+| `ranking.row.steps-word` | (nowy) | {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} | Słowo pod liczbą kroków w kolumnie statystyk (liczba osobno, krojem liczb). |
 | `ranking.row.km` | (nowy) | {km} km | Druga linia statystyk w wierszu rankingu i gry. |
 | `ranking.row.total` | (nowy) | łącznie | Słowo przy kilometrach w rankingu poziomów. |
 | `friends.code.copied` | (nowy) | Skopiowano kod. | Toast po „Kopiuj kod”. |
 | `online-people.empty-list` | (nowy) | Na liście nie ma jeszcze nikogo. | Lista osób bez wyszukiwania. |
-| `online-people.row-no-place` | (nowy) | w tym tygodniu: {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} | Osoba bez miejsca w rankingu tygodnia. |
+| `online-people.row-no-place` | (nowy) | w tym tygodniu: {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} | Osoba bez miejsca w rankingu tygodnia. |
 | `online-people.sent` | (nowy) | Wysłano | Napis przycisku „Zaproś” po wysłaniu zaproszenia (lista osób, profil). |
-| `my-account.sent` | (nowy) | Wysłano {liczba} {liczba, plural, one {sesję} few {sesje} many {sesji} other {sesje}}. | Toast po „Wyślij teraz”. |
+| `my-account.sent` | (nowy) | Wysłano {count} {count, plural, one {sesję} few {sesje} many {sesji} other {sesje}}. | Toast po „Wyślij teraz”. |
 | `my-account.sent-nothing` | (nowy) | Wszystkie sesje są już na serwerze. | Toast po „Wyślij teraz”, gdy nie było czego wysłać. |
-| `my-account.pending` | (nowy) | Na wysłanie {liczba, plural, one {czeka} few {czekają} many {czeka} other {czekają}} {liczba} {liczba, plural, one {sesja} few {sesje} many {sesji} other {sesje}}. | Pod „Wyślij teraz”, gdy coś czeka. |
+| `my-account.pending` | (nowy) | Na wysłanie {count, plural, one {czeka} few {czekają} many {czeka} other {czekają}} {count} {count, plural, one {sesja} few {sesje} many {sesji} other {sesje}}. | Pod „Wyślij teraz”, gdy coś czeka. |
 | `my-account.account.address` | (nowy) | Adres e-mail: {email} | Karta Konto w zakładce Moje konto. |
-| `my-account.account.terms-version` | (nowy) | Zaakceptowany regulamin: wersja z {data}. | Karta Konto, obok linku do regulaminu. |
+| `my-account.account.terms-version` | (nowy) | Zaakceptowany regulamin: wersja z {date}. | Karta Konto, obok linku do regulaminu. |
 | `online-profile.no-achievements` | (nowy) | Jeszcze bez osiągnięć. | Profil osoby bez zdobytych osiągnięć. |
 | `online-profile.earned-today` | (nowy) | dziś | „zdobyte dziś” w wierszu osiągnięcia na profilu. |
 | `online-profile.earned-yesterday` | (nowy) | wczoraj | „zdobyte wczoraj” w wierszu osiągnięcia na profilu. |
@@ -1583,7 +1583,7 @@ pliku, nie z tego słownika. Przegląd według tych samych zasad:
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `log.caption` | (nowy) | Na żywo · {liczba} {liczba, plural, one {wpis} few {wpisy} many {wpisów} other {wpisy}} | Podpis tytułu strony; najwyżej 500 ostatnich wpisów. |
+| `log.caption` | (nowy) | Na żywo · {count} {count, plural, one {wpis} few {wpisy} many {wpisów} other {wpisy}} | Podpis tytułu strony; najwyżej 500 ostatnich wpisów. |
 | `log.empty` | (nowy) | Dziennik jest pusty. Wpisy pojawią się tutaj, gdy coś się wydarzy. | W miejscu listy wpisów. |
 | `log.copy` | (nowy) | Kopiuj dziennik | Przycisk: wszystkie wpisy z listy do schowka. |
 | `log.copied` | (nowy) | Skopiowano dziennik. Możesz go wkleić do wiadomości. | Komunikat na dole okna. |
@@ -1611,10 +1611,10 @@ pliku, nie z tego słownika. Przegląd według tych samych zasad:
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `treadmill.signal.strong` | (nowy) | silny | `{sygnal}` w wierszu urządzenia, rssi ≥ -60. |
+| `treadmill.signal.strong` | (nowy) | silny | `{signal}` w wierszu urządzenia, rssi ≥ -60. |
 | `treadmill.signal.medium` | (nowy) | średni | rssi od -61 do -75. |
 | `treadmill.signal.weak` | (nowy) | słaby | rssi poniżej -75. |
-| `treadmill.list.yours-caption` | (nowy) | {model} · Twoja bieżnia · sygnał {sygnal} | Wiersz zapamiętanej bieżni na liście wyników skanowania. |
+| `treadmill.list.yours-caption` | (nowy) | {model} · Twoja bieżnia · sygnał {signal} | Wiersz zapamiętanej bieżni na liście wyników skanowania. |
 | `models.extra` | dodany | dodatkowy | Profil bieżni spoza aplikacji (pobrany albo dodany z pliku), można go usunąć. |
 ## Dodatki: Profil gry
 
@@ -1622,7 +1622,7 @@ pliku, nie z tego słownika. Przegląd według tych samych zasad:
 |---|---|---|---|
 | `profile.browse-file` | (nowy) | Wskaż plik gry… | Drugi przycisk obok „Wskaż folder gry…”: plik .exe albo skrót (podpowiedź `profile.browse-hint`). |
 | `profile.game-folder` | (nowy) | …\{folder} | Pod nazwą pliku gry: folder, w którym leży. |
-| `profile.icon-aria` | (nowy) | Ikona {nazwa} | Nazwa pola w siatce ikon dla czytnika ekranu (nazwy w `profile.icon.*`). |
+| `profile.icon-aria` | (nowy) | Ikona {name} | Nazwa pola w siatce ikon dla czytnika ekranu (nazwy w `profile.icon.*`). |
 | `profile.start-default-about` | (nowy) | Tryb, klawisze, stopnie pada i prędkości będą takie jak po instalacji. | Pod „Zacznij od”, gdy wybrane „Ustawień domyślnych”. |
 
 ## Dodatki: Edycja osoby
@@ -1630,7 +1630,7 @@ pliku, nie z tego słownika. Przegląd według tych samych zasad:
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
 | `person.edit.account` | (nowy) | Konto online | Tytuł karty konta osoby. |
-| `person.edit.has-account` | (nowy) | Ta osoba ma konto online {pseudonim}. | |
+| `person.edit.has-account` | (nowy) | Ta osoba ma konto online {nickname}. | |
 | `person.edit.no-account` | (nowy) | Ta osoba nie ma konta online. Bez konta wszystko działa na tym komputerze. | |
 | `person.edit.choose-account` | (nowy) | Kontem online zarządzasz, gdy ta osoba jest wybrana. | Edycja osoby, która nie jest teraz wybrana. |
 | `person.edit.choose` | (nowy) | Wybierz tę osobę | Przełącza aplikację na tę osobę. |
@@ -1640,9 +1640,9 @@ pliku, nie z tego słownika. Przegląd według tych samych zasad:
 |---|---|---|---|
 | `bubble.hint-on` | (nowy) | Sterowanie włączone\nKliknij, żeby wyłączyć\nPrawy przycisk otwiera okno WalkLevel\nPrzeciągnij, żeby przesunąć | Gotowa forma `bubble.hint` dla włączonego sterowania (`{wyłączyć/włączyć}` nie jest zmienną słownika). |
 | `bubble.hint-off` | (nowy) | Sterowanie wyłączone\nKliknij, żeby włączyć\nPrawy przycisk otwiera okno WalkLevel\nPrzeciągnij, żeby przesunąć | Jw. dla wyłączonego sterowania. |
-| `bubble.training.higher` | (nowy) | Poziom wyżej ({klawisz_szybciej}) | Przycisk + przy kółku w trybie Trening (nazwa i podpowiedź). |
-| `bubble.training.lower` | (nowy) | Poziom niżej ({klawisz_wolniej}) | Przycisk − w trybie Trening. |
-| `bubble.training.level` | (nowy) | Poziom {poziom} z {liczba} | Numer poziomu między + i − (czytnik ekranu i podpowiedź). |
+| `bubble.training.higher` | (nowy) | Poziom wyżej ({faster_key}) | Przycisk + przy kółku w trybie Trening (nazwa i podpowiedź). |
+| `bubble.training.lower` | (nowy) | Poziom niżej ({slower_key}) | Przycisk − w trybie Trening. |
+| `bubble.training.level` | (nowy) | Poziom {level} z {count} | Numer poziomu między + i − (czytnik ekranu i podpowiedź). |
 | `bubble.training.stop` | (nowy) | Stop | Przycisk pod kółkiem w trybie Trening. |
 | `bubble.training.stop-aria` | (nowy) | Zatrzymaj taśmę i wyłącz sterowanie | |
 
@@ -1655,15 +1655,15 @@ wcześniej wpisu.
 |---|---|---|---|
 | `main.gauge.walking.trial-run` | (nowy) | Bieg · tryb próbny, gra nic nie dostaje | Wariant `main.gauge.walking.trial` dla biegu. |
 | `report.sent-no-number` | Wysłano zgłoszenie - dziękuję! Autor dostał opis i logi. | Wysłano zgłoszenie. Dziękujemy, autor dostał opis i dziennik. | `report.sent`, gdy serwer nie podał numeru. |
-| `report.error.mail-server` | {powod} Zapisz paczkę na dysk i wyślij ją e-mailem na {email_autora}. | {powod} Zapisz paczkę na dysk i wyślij ją e-mailem na {email_autora}. | `report.error.mail`, gdy serwer podał własny powód. |
+| `report.error.mail-server` | {reason} Zapisz paczkę na dysk i wyślij ją e-mailem na {author_email}. | {reason} Zapisz paczkę na dysk i wyślij ją e-mailem na {author_email}. | `report.error.mail`, gdy serwer podał własny powód. |
 | `report.busy` | Zgłoszenie już się przygotowuje. | Zgłoszenie już się przygotowuje… | Drugie kliknięcie w trakcie. |
 | `settings.pad.error.count` | Od 2 do 5 skoków. | Liczba stopni pada: od 2 do 5. | Ochrona komendy; interfejs nie pozwala na inne. |
 | `settings.pad.error.none` | Nie ma takiego skoku. | Nie ma takiego stopnia pada. | Jw. |
 | `settings.pad.error.thresholds` | Skoki: pierwszy od 0%, kolejne co najmniej 5 punktów dalej, najwyżej 100%, prędkość 0,5-12 km/h. | Stopnie pada: pierwszy od 0%, kolejne co najmniej 5 punktów dalej, najwyżej 100%. Prędkość 0,5–12 km/h. | Jw. |
 | `settings.training.speed-error` | Prędkość poziomu: 0,5-20 km/h. | Prędkość poziomu treningu: 0,5–20 km/h. | Jw. |
 | `key.error.unknown` | Tego klawisza nie da się użyć - wybierz inny. | Tego klawisza nie da się użyć. Wybierz inny. | Klawisz bez kodu Windows. |
-| `people.unreadable` | (nowy) | Nie da się odczytać pliku z osobami i ustawieniami ({powod}). Kopia pliku jest w {kopia}. WalkLevel się zamknie, żeby go nie nadpisać. Uruchom go ponownie za chwilę. | Okno błędu przy starcie (0.6.3). Wcześniej pokazywał się kreator, który nadpisywał plik. |
-| `people.unreadable-no-copy` | (nowy) | Nie da się odczytać pliku z osobami i ustawieniami ({powod}). WalkLevel się zamknie, żeby go nie nadpisać. Uruchom go ponownie za chwilę. Jeśli to nie pomoże, przywróć dane z kopii. | Jw., gdy nie udało się też zrobić kopii pliku. |
+| `people.unreadable` | (nowy) | Nie da się odczytać pliku z osobami i ustawieniami ({reason}). Kopia pliku jest w {backup}. WalkLevel się zamknie, żeby go nie nadpisać. Uruchom go ponownie za chwilę. | Okno błędu przy starcie (0.6.3). Wcześniej pokazywał się kreator, który nadpisywał plik. |
+| `people.unreadable-no-copy` | (nowy) | Nie da się odczytać pliku z osobami i ustawieniami ({reason}). WalkLevel się zamknie, żeby go nie nadpisać. Uruchom go ponownie za chwilę. Jeśli to nie pomoże, przywróć dane z kopii. | Jw., gdy nie udało się też zrobić kopii pliku. |
 | `key.reason.ctrl-v` | Ctrl+V wkleja | Ctrl+V wkleja | Rodzeństwo `key.reason.ctrl-c`. |
 | `key.reason.ctrl-x` | Ctrl+X wycina | Ctrl+X wycina | |
 | `key.reason.ctrl-z` | Ctrl+Z cofa | Ctrl+Z cofa | |
@@ -1688,8 +1688,8 @@ wcześniej wpisu.
 | `profile.error.none` | Nie ma takiego profilu. | Nie ma takiego profilu gry. | |
 | `profile.error.last` | Ostatniego profilu nie da się usunąć. | Ostatniego profilu gry nie da się usunąć. | |
 | `models.folder-error` | Brak folderu danych na profile bieżni. | Nie da się zapisać profilu bieżni: brak folderu danych. | |
-| `models.save-error` | Nie da się zapisać profilu: {szczegoly} | Nie da się zapisać profilu bieżni. ({szczegoly}) | |
-| `common.save-error` | Błąd zapisu na dysku: {szczegoly} | Nie udało się zapisać na dysku. Sprawdź, czy jest wolne miejsce, i spróbuj ponownie. ({szczegoly}) | |
+| `models.save-error` | Nie da się zapisać profilu: {details} | Nie da się zapisać profilu bieżni. ({details}) | |
+| `common.save-error` | Błąd zapisu na dysku: {details} | Nie udało się zapisać na dysku. Sprawdź, czy jest wolne miejsce, i spróbuj ponownie. ({details}) | |
 
 ## Dodatki: tryb Klawisze i przycisk na ekranie (0.6.1)
 
@@ -1699,21 +1699,21 @@ wcześniej wpisu.
 | `settings.keys.released.slow` | (nowy) | Wolne tempo | Taśma jedzie tempem „Bez klawisza” (jak do 0.6.0). |
 | `settings.keys.released.stop` | (nowy) | Taśma staje | Puszczony klawisz zatrzymuje taśmę; wpisany też zamiast liczby w polu „Bez klawisza”. |
 | `settings.keys.none-stops` | (nowy) | Puść klawisz, a taśma stanie. Wciśnij, a ruszy. | Opis pola „Bez klawisza” przy „Taśma staje”, bieżnia z rozruchem poniżej 2 s. |
-| `settings.keys.none-stops-start-delay` | (nowy) | Puść klawisz, a taśma stanie. Wciśnij, a ruszy (rozruch ok. {sekundy} s). | Jw., rozruch bieżni od 2 s (`caps.startDelayS`). |
+| `settings.keys.none-stops-start-delay` | (nowy) | Puść klawisz, a taśma stanie. Wciśnij, a ruszy (rozruch ok. {seconds} s). | Jw., rozruch bieżni od 2 s (`caps.startDelayS`). |
 | `settings.keys.hold` | (nowy) | Przyspieszaj po przytrzymaniu | Grupa z wyborem (ustawienie `key_hold_s`). |
 | `settings.keys.hold.immediately` | (nowy) | Od razu | Bez opóźnienia (jak do 0.6.0). |
-| `settings.keys.hold.seconds` | (nowy) | {sekundy} s | 1, 2 albo 3 s. |
+| `settings.keys.hold.seconds` | (nowy) | {seconds} s | 1, 2 albo 3 s. |
 | `settings.keys.hold-about` | (nowy) | Taśma przyspiesza dopiero, gdy trzymasz klawisz tyle sekund - krótkie kliknięcie nic nie zmienia. Puszczenie działa od razu. Gra dostaje klawisze bez opóźnienia. | Pod wyborem. |
 | `main.gauge.keys.stopped` | (nowy) | Bez klawisza · taśma stoi | Podpis wskaźnika przy „Taśma staje”. |
-| `main.hint.keys-stop` | (nowy) | Trzymaj {klawisz_chodu}, a taśma ruszy. Puść, a stanie. | Podpowiedź karty sterowania przy „Taśma staje” (zamiast `main.hint.keys`). |
+| `main.hint.keys-stop` | (nowy) | Trzymaj {walk_key}, a taśma ruszy. Puść, a stanie. | Podpowiedź karty sterowania przy „Taśma staje” (zamiast `main.hint.keys`). |
 | `bubble.stop-aria` | (nowy) | Zatrzymaj taśmę | Stop pod kółkiem poza Treningiem, gdy taśma jedzie (napis jak `bubble.training.stop`). Włączone sterowanie się wyłącza. |
 
 ## Dodatki: pola konta online pod regulamin 2026-11-27 (0.6.1)
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `online-profile.other-games` | (nowy) | Inne gry ({liczba}) | Ostatni wiersz podziału na gry w profilu osoby (`inne_gry`: gry bez nazw). |
-| `achievements.player-percent` | (nowy) | Ma to {procent}% graczy | Stopka osiągnięcia na ekranie Osiągnięcia (konto online, od 25 kont). |
+| `online-profile.other-games` | (nowy) | Inne gry ({count}) | Ostatni wiersz podziału na gry w profilu osoby (`inne_gry`: gry bez nazw). |
+| `achievements.player-percent` | (nowy) | Ma to {percent}% graczy | Stopka osiągnięcia na ekranie Osiągnięcia (konto online, od 25 kont). |
 
 ## Dodatki: podziękowania (0.6.2)
 
@@ -1735,8 +1735,8 @@ Panel z boku okna (docs/design.md 8.20), status i opis dla znajomych, Ustawienia
 | `settings.appearance.panel-notify` | (nowy) | Powiadom, gdy znajomy zacznie chodzić | Domyślnie wyłączone. |
 | `settings.appearance.panel-notify-about` | (nowy) | Krótki komunikat w oknie WalkLevel. Nad grą nic się nie pokazuje. | |
 | `panel.title` | (nowy) | Znajomi | Nagłówek panelu i jego nazwa dostępna. |
-| `panel.walking-count` | (nowy) | {liczba} z {razem} {liczba, plural, one {chodzi} few {chodzą} many {chodzi} other {chodzą}} teraz | Podpis nagłówka. |
-| `panel.on-list` | (nowy) | Na liście: {liczba} | Podpis nagłówka, gdy nikt nie chodzi. |
+| `panel.walking-count` | (nowy) | {count} z {total} {count, plural, one {chodzi} few {chodzą} many {chodzi} other {chodzą}} teraz | Podpis nagłówka. |
+| `panel.on-list` | (nowy) | Na liście: {count} | Podpis nagłówka, gdy nikt nie chodzi. |
 | `panel.no-account` | (nowy) | bez konta online | Podpis nagłówka bez konta. |
 | `panel.no-account-about` | (nowy) | Tu zobaczysz znajomych: kto teraz chodzi, w co gra i jak rośnie mu poziom. | |
 | `panel.no-account-about-2` | (nowy) | Potrzebne konto online (darmowe, na kod zaproszenia). | |
@@ -1747,22 +1747,22 @@ Panel z boku okna (docs/design.md 8.20), status i opis dla znajomych, Ustawienia
 | `panel.field` | (nowy) | Pseudonim | Podpowiedź w polu. |
 | `panel.field-aria` | (nowy) | Szukaj wśród znajomych albo zaproś po pseudonimie | |
 | `panel.field-about` | (nowy) | Filtruje listę. Pseudonim spoza listy możesz od razu zaprosić. | |
-| `panel.invite` | (nowy) | Zaproś „{pseudonim}” do znajomych | Pseudonim spoza listy, co najmniej 3 znaki. |
-| `panel.nobody` | (nowy) | Nikt z listy nie pasuje do „{fraza}”. | |
+| `panel.invite` | (nowy) | Zaproś „{nickname}” do znajomych | Pseudonim spoza listy, co najmniej 3 znaki. |
+| `panel.nobody` | (nowy) | Nikt z listy nie pasuje do „{phrase}”. | |
 | `panel.empty` | (nowy) | Lista znajomych jest pusta. Kliknij plus i wpisz pseudonim. | |
 | `panel.invites` | (nowy) | zaprasza Cię | Wiersz zaproszenia do mnie. |
-| `panel.walking-now` | (nowy) | Chodzą teraz · {liczba} | Nagłówek grupy. |
-| `panel.others` | (nowy) | Pozostali · {liczba} | Nagłówek grupy (sortowani po krokach tygodnia). |
-| `panel.game` | (nowy) | {gra} · {kmh} km/h | Czynność: gra z włączonym „Pokazuj tę grę na koncie online”. |
+| `panel.walking-now` | (nowy) | Chodzą teraz · {count} | Nagłówek grupy. |
+| `panel.others` | (nowy) | Pozostali · {count} | Nagłówek grupy (sortowani po krokach tygodnia). |
+| `panel.game` | (nowy) | {game} · {kmh} km/h | Czynność: gra z włączonym „Pokazuj tę grę na koncie online”. |
 | `panel.training` | (nowy) | Trening · {kmh} km/h | |
 | `panel.in-game` | (nowy) | W grze · {kmh} km/h | Gra ukryta. |
 | `panel.walking-pace` | (nowy) | Chodzi · {kmh} km/h | Osoba bez regulaminu z grami (serwer nie podaje trybu). |
-| `panel.week` | (nowy) | w tym tygodniu {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} | |
+| `panel.week` | (nowy) | w tym tygodniu {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} | |
 | `panel.xp-session` | (nowy) | +{xp} XP | Licznik przy pasku: XP z bieżącej sesji. |
-| `panel.xp-percent` | (nowy) | {procent}% | Licznik przy pasku: postęp do następnego poziomu. |
-| `panel.xp-aria` | (nowy) | {xp} XP, {procent}% do poziomu {nastepny} | |
-| `panel.person` | (nowy) | {pseudonim} · poziom {poziom} · {ranga} | Podpowiedź wiersza i komunikat awansu w panelu. |
-| `panel.started-walking` | (nowy) | {pseudonim} zaczyna chodzić. | Komunikat w oknie WalkLevel przy „Powiadom, gdy znajomy zacznie chodzić”. |
+| `panel.xp-percent` | (nowy) | {percent}% | Licznik przy pasku: postęp do następnego poziomu. |
+| `panel.xp-aria` | (nowy) | {xp} XP, {percent}% do poziomu {next} | |
+| `panel.person` | (nowy) | {nickname} · poziom {level} · {rank} | Podpowiedź wiersza i komunikat awansu w panelu. |
+| `panel.started-walking` | (nowy) | {nickname} zaczyna chodzić. | Komunikat w oknie WalkLevel przy „Powiadom, gdy znajomy zacznie chodzić”. |
 | `panel.status` | (nowy) | Status dla znajomych | Nazwa dostępna menu statusu i tytuł wyboru w Moje konto. |
 | `panel.status.all` | (nowy) | Pokazuj grę i tempo | |
 | `panel.status.all-about` | (nowy) | Znajomi widzą, że chodzisz, jak szybko i w co grasz (gry z przełącznikiem). | |
@@ -1770,13 +1770,13 @@ Panel z boku okna (docs/design.md 8.20), status i opis dla znajomych, Ustawienia
 | `panel.status.walking-about` | (nowy) | Tempo i kroki tak, nazwa gry nie. | |
 | `panel.status.invisible` | (nowy) | Niewidoczny | |
 | `panel.status.invisible-about` | (nowy) | Znajomi nie widzą, że teraz chodzisz. Wyniki tygodnia zostają. | |
-| `panel.about` | (nowy) | Opis dla znajomych (do {liczba} znaków) | Pole w menu statusu; Enter zapisuje. |
+| `panel.about` | (nowy) | Opis dla znajomych (do {count} znaków) | Pole w menu statusu; Enter zapisuje. |
 | `panel.about-hint` | (nowy) | np. Cel: 5 km dziennie | |
 | `panel.menu.profile` | (nowy) | Profil | Menu prawego przycisku na znajomym. |
 | `panel.menu.remove` | (nowy) | Usuń ze znajomych | |
-| `panel.removed` | (nowy) | Usunięto {pseudonim} ze znajomych | Usunięcie idzie na serwer dopiero po zniknięciu komunikatu. |
+| `panel.removed` | (nowy) | Usunięto {nickname} ze znajomych | Usunięcie idzie na serwer dopiero po zniknięciu komunikatu. |
 | `panel.undo` | (nowy) | Cofnij | |
-| `account.error.about-length` | (nowy) | Opis może mieć najwyżej {liczba} znaków. | Ten sam tekst zwraca serwer (400). |
+| `account.error.about-length` | (nowy) | Opis może mieć najwyżej {count} znaków. | Ten sam tekst zwraca serwer (400). |
 
 ## Dodatki: komunikaty błędów konta online (0.6.2)
 
@@ -1789,7 +1789,7 @@ jeśli są już dane do pokazania.
 | `online.error.friends` | (nowy) | Nie udało się wczytać znajomych | Tytuł karty błędu (zakładka Znajomi, panel znajomych). |
 | `online.error.ranking` | (nowy) | Nie udało się wczytać rankingu | |
 | `online.error.people` | (nowy) | Nie udało się wczytać listy osób z kontem | |
-| `online.next-retry` | (nowy) | Kolejna próba za {sekundy} s | Obok „Spróbuj ponownie”, gdy aplikacja ponawia sama. |
+| `online.next-retry` | (nowy) | Kolejna próba za {seconds} s | Obok „Spróbuj ponownie”, gdy aplikacja ponawia sama. |
 
 ## Dodatki: dzisiaj i okresy kalendarzowe (0.6.2)
 
@@ -1799,7 +1799,7 @@ Serwer i Historia liczą okresy kalendarzowo: dzisiaj (doba), ten tydzień (od p
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
 | `online-profile.today` | (nowy) | Dzisiaj | Karta nad „Ten tydzień” w profilu osoby; tylko gdy serwer podał `dzis`. |
-| `panel.today-week` | (nowy) | dziś {dzis} {dzis, plural, one {krok} few {kroki} many {kroków} other {kroki}} · tydzień {tydzien} | Panel znajomych, „Pozostali”, gdy dziś > 0 (inaczej `panel.week`). |
+| `panel.today-week` | (nowy) | dziś {today} {today, plural, one {krok} few {kroki} many {kroków} other {kroki}} · tydzień {week} | Panel znajomych, „Pozostali”, gdy dziś > 0 (inaczej `panel.week`). |
 
 ## Dodatki: zwinięty pasek panelu znajomych (0.6.3)
 
@@ -1809,15 +1809,15 @@ nie pokazuje. Podpowiedź awatara mówi tyle, ile serwer podał: przy chodzie da
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `panel.bar-walking` | (nowy) | {pseudonim} · idzie teraz | Początek podpowiedzi awatara w pasku, gdy znajomy idzie: „Ola · idzie teraz · World of Warcraft · 3,4 km/h”. |
-| `panel.bar-week` | (nowy) | {pseudonim} · w tym tygodniu {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} | Podpowiedź awatara w pasku, gdy znajomy nie idzie. |
-| `panel.bar-count` | (nowy) | {liczba} {liczba, plural, one {osoba idzie} few {osoby idą} many {osób idzie} other {osoby idą}} teraz | Licznik pod przyciskiem rozwijania (kropka + liczba); nazwa dostępna i podpowiedź. Bez licznika, gdy nikt nie idzie. |
+| `panel.bar-walking` | (nowy) | {nickname} · idzie teraz | Początek podpowiedzi awatara w pasku, gdy znajomy idzie: „Ola · idzie teraz · World of Warcraft · 3,4 km/h”. |
+| `panel.bar-week` | (nowy) | {nickname} · w tym tygodniu {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} | Podpowiedź awatara w pasku, gdy znajomy nie idzie. |
+| `panel.bar-count` | (nowy) | {count} {count, plural, one {osoba idzie} few {osoby idą} many {osób idzie} other {osoby idą}} teraz | Licznik pod przyciskiem rozwijania (kropka + liczba); nazwa dostępna i podpowiedź. Bez licznika, gdy nikt nie idzie. |
 
 ## Dodatki: języki (0.6.4)
 
 Wybór języka w Ustawienia > Język (do 0.6.4 w Wygląd i okno). Lista pokazuje języki wbudowane, zainstalowane
 instalatorem, pobrane i dostępne w repozytorium WalkLevel. Nowe klucze są po angielsku
-(kebab-case), jak cały nowy kod. `{jezyk}` to nazwa języka w nim samym („English”, „Polski”).
+(kebab-case), jak cały nowy kod. `{language}` to nazwa języka w nim samym („English”, „Polski”).
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
@@ -1826,18 +1826,18 @@ instalatorem, pobrane i dostępne w repozytorium WalkLevel. Nowe klucze są po a
 | `language.list` | (nowy) | Języki | Nazwa dostępności listy języków. |
 | `language.installed` | (nowy) | Zainstalowany | Podpis języka, który jest na tym komputerze (wbudowany, z instalatora albo pobrany). |
 | `language.download` | (nowy) | Do pobrania | Podpis języka z repozytorium, którego nie ma na komputerze. Kliknięcie pobiera i włącza. |
-| `language.downloading` | (nowy) | Pobieranie… {procent}% | Podpis w trakcie pobierania. |
+| `language.downloading` | (nowy) | Pobieranie… {percent}% | Podpis w trakcie pobierania. |
 | `language.selected` | (nowy) | Wybrany | Podpis wybranego języka (zamiast „Zainstalowany”). |
 | `language.in-progress` | (nowy) | tłumaczenie w toku | Dopisek po „ · ”, gdy część tekstów jest jeszcze po polsku. |
 | `language.shown-instead` | (nowy) | Wybrany język nie jest jeszcze pobrany, więc teksty są po angielsku. | Pod listą, gdy wybranego języka nie ma na komputerze (np. bez internetu przy pierwszym starcie). |
-| `language.downloaded` | (nowy) | Pobrano język: {jezyk} | Komunikat po pobraniu. |
+| `language.downloaded` | (nowy) | Pobrano język: {language} | Komunikat po pobraniu. |
 | `language.error.title` | (nowy) | Nie udało się pobrać języka | Tytuł karty błędu. |
 | `language.error.offline` | (nowy) | Brak połączenia z internetem. Sprawdź połączenie i spróbuj ponownie. | |
 | `language.error.not-published` | (nowy) | Tego języka nie ma jeszcze w repozytorium WalkLevel. | |
-| `language.error.status` | (nowy) | Serwer odpowiedział kodem {kod}. Spróbuj ponownie później. | |
+| `language.error.status` | (nowy) | Serwer odpowiedział kodem {code}. Spróbuj ponownie później. | |
 | `language.error.address` | (nowy) | Pakiet języka może pochodzić tylko z repozytorium WalkLevel na GitHubie. | |
 | `language.error.format` | (nowy) | Pobrany pakiet języka jest uszkodzony. Spróbuj ponownie później. | |
-| `language.error.write` | (nowy) | Nie da się zapisać pakietu języka. ({szczegoly}) | |
+| `language.error.write` | (nowy) | Nie da się zapisać pakietu języka. ({details}) | |
 
 ## Dodatki: menu stopki panelu znajomych (0.6.6)
 
@@ -1855,13 +1855,13 @@ i sterowanie), dopóki wybrany klawisz pisze znak w układzie klawiatury tego ko
 działają też w grze, więc taki klawisz przełącza sterowanie przy każdym pisaniu tego znaku, np.
 w czacie. Rdzeń skleja dwa zdania: najpierw co klawisz pisze (`key.types-char`,
 `key.types-char-other-layout` albo `key.types-space`), potem skutek i rada
-(`key.types-toggle` albo `key.types-speed`). `{znak}` to znak w bieżącym układzie
-(„ś”, „]”), `{inny_znak}` w innym układzie zainstalowanym w Windows.
+(`key.types-toggle` albo `key.types-speed`). `{char}` to znak w bieżącym układzie
+(„ś”, „]”), `{other_char}` w innym układzie zainstalowanym w Windows.
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `key.types-char` | (nowy) | Ten klawisz pisze znak „{znak}”. | |
-| `key.types-char-other-layout` | (nowy) | Ten klawisz pisze znak „{znak}”, a w innym układzie klawiatury na tym komputerze „{inny_znak}”. | Np. „]” w układzie Polski (programisty) i „ś” w układzie Polski (214). |
+| `key.types-char` | (nowy) | Ten klawisz pisze znak „{char}”. | |
+| `key.types-char-other-layout` | (nowy) | Ten klawisz pisze znak „{char}”, a w innym układzie klawiatury na tym komputerze „{other_char}”. | Np. „]” w układzie Polski (programisty) i „ś” w układzie Polski (214). |
 | `key.types-space` | (nowy) | Ten klawisz pisze odstęp między wyrazami. | Spacja. |
 | `key.types-toggle` | (nowy) | Przy każdym wpisaniu tego znaku, także w czacie gry, sterowanie się włączy albo wyłączy. Wybierz klawisz F1–F11 albo kombinację z Ctrl lub Alt. | Pod klawiszem włączania. F12 jest zajęty przez Windows. |
 | `key.types-speed` | (nowy) | Przy każdym wpisaniu tego znaku, także w czacie gry, zmieni się poziom Treningu albo prędkość symulatora. Wybierz klawisz F1–F11 albo kombinację z Ctrl lub Alt. | Pod klawiszami szybciej i wolniej. |
@@ -1873,15 +1873,15 @@ i sterowanie), dopóki ten sam fizyczny klawisz jest innym skrótem albo klawisz
 w którymś profilu gry (także innej osoby). Przy chodzeniu w takim profilu jedno naciśnięcie robi
 dwie rzeczy, a klawisz chodu naciska też sama aplikacja. Rdzeń skleja zdania: najpierw z czym
 klawisz się pokrywa (`key.collides-hotkey`, `key.collides-walk`, `key.collides-run`),
-na końcu skutek i rada (`key.collides-effect`). `{profile}` to nazwy profili
+na końcu skutek i rada (`key.collides-effect`). `{profiles}` to nazwy profili
 (`key.collides-profile` albo `key.collides-profile-person`) rozdzielone przecinkami,
-`{liczba}` to ich liczba. Gdy klawisz do tego pisze znak, oba ostrzeżenia stoją w jednym bloku.
+`{count}` to ich liczba. Gdy klawisz do tego pisze znak, oba ostrzeżenia stoją w jednym bloku.
 
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
-| `key.collides-hotkey` | (nowy) | To także klawisz {rola, select, toggle {włączania} faster {szybciej} other {wolniej}}. | Dwa skróty na tym samym klawiszu (np. z zapisu sprzed sprawdzania). |
-| `key.collides-walk` | (nowy) | {liczba, plural, one {W profilu gry {profile}} few {W profilach gier {profile}} many {W profilach gier {profile}} other {W profilach gier {profile}}} to także klawisz chodu. | |
-| `key.collides-run` | (nowy) | {liczba, plural, one {W profilu gry {profile}} few {W profilach gier {profile}} many {W profilach gier {profile}} other {W profilach gier {profile}}} to także klawisz biegu. | |
-| `key.collides-profile` | (nowy) | „{profil}” | Nazwa profilu w ostrzeżeniu. |
-| `key.collides-profile-person` | (nowy) | „{profil}” ({osoba}) | Profil innej osoby. |
+| `key.collides-hotkey` | (nowy) | To także klawisz {role, select, toggle {włączania} faster {szybciej} other {wolniej}}. | Dwa skróty na tym samym klawiszu (np. z zapisu sprzed sprawdzania). |
+| `key.collides-walk` | (nowy) | {count, plural, one {W profilu gry {profiles}} few {W profilach gier {profiles}} many {W profilach gier {profiles}} other {W profilach gier {profiles}}} to także klawisz chodu. | |
+| `key.collides-run` | (nowy) | {count, plural, one {W profilu gry {profiles}} few {W profilach gier {profiles}} many {W profilach gier {profiles}} other {W profilach gier {profiles}}} to także klawisz biegu. | |
+| `key.collides-profile` | (nowy) | „{profile}” | Nazwa profilu w ostrzeżeniu. |
+| `key.collides-profile-person` | (nowy) | „{profile}” ({person}) | Profil innej osoby. |
 | `key.collides-effect` | (nowy) | Jedno naciśnięcie zrobi wtedy dwie rzeczy naraz. Wybierz inny klawisz. | Na końcu ostrzeżenia. |

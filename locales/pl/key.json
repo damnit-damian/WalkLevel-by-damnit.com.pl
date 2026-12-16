@@ -1,54 +1,54 @@
 {
   "@@locale": "pl",
-  "key.button": "{rola}: {klawisz}",
+  "key.button": "{role}: {key}",
   "@key.button": {
     "placeholders": {
-      "rola": {},
-      "klawisz": {}
+      "role": {},
+      "key": {}
     }
   },
-  "key.waiting": "{rola}: naciśnij klawisz…",
+  "key.waiting": "{role}: naciśnij klawisz…",
   "@key.waiting": {
     "placeholders": {
-      "rola": {}
+      "role": {}
     }
   },
-  "key.waiting-combination": "{rola}: {wcisniete}+…",
+  "key.waiting-combination": "{role}: {pressed}+…",
   "@key.waiting-combination": {
     "description": "Trzymane modyfikatory.",
     "placeholders": {
-      "rola": {},
-      "wcisniete": {}
+      "role": {},
+      "pressed": {}
     }
   },
   "key.hint": "Kliknij i naciśnij nowy klawisz. Esc anuluje.",
-  "key.aria": "{rola}: {klawisz}. Kliknij, żeby zmienić.",
+  "key.aria": "{role}: {key}. Kliknij, żeby zmienić.",
   "@key.aria": {
     "placeholders": {
-      "rola": {},
-      "klawisz": {}
+      "role": {},
+      "key": {}
     }
   },
-  "key.error.generic": "Tego klawisza nie da się użyć: {powod}. Wybierz inny.",
+  "key.error.generic": "Tego klawisza nie da się użyć: {reason}. Wybierz inny.",
   "@key.error.generic": {
     "placeholders": {
-      "powod": {}
+      "reason": {}
     }
   },
-  "key.reason.slower": "{klawisz_wolniej} zwalnia symulator i trening",
+  "key.reason.slower": "{slower_key} zwalnia symulator i trening",
   "@key.reason.slower": {
     "description": "Klawisz wolniej z Ustawień (domyślnie F6). Do 0.6.0 klucz `klawisz.powod.f6` ze stałym F6.",
     "placeholders": {
-      "klawisz_wolniej": {
+      "slower_key": {
         "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
       }
     }
   },
-  "key.reason.faster": "{klawisz_szybciej} przyspiesza symulator i trening",
+  "key.reason.faster": "{faster_key} przyspiesza symulator i trening",
   "@key.reason.faster": {
     "description": "Jw. dla klawisza szybciej (domyślnie F7).",
     "placeholders": {
-      "klawisz_szybciej": {
+      "faster_key": {
         "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
       }
     }
@@ -78,16 +78,16 @@
   },
   "key.error.win": "Skrótów z klawiszem Windows nie da się użyć. Wybierz inną kombinację.",
   "key.error.single": "Ten klawisz zadziała tylko z Ctrl, Alt albo Shift, np. Ctrl+Shift+F8.",
-  "key.error.taken": "{powod}. Wybierz inną kombinację.",
+  "key.error.taken": "{reason}. Wybierz inną kombinację.",
   "@key.error.taken": {
     "placeholders": {
-      "powod": {}
+      "reason": {}
     }
   },
-  "key.error.altgr": "{klawisz} działa jak AltGr i pisze polskie znaki. Wybierz inną kombinację.",
+  "key.error.altgr": "{key} działa jak AltGr i pisze polskie znaki. Wybierz inną kombinację.",
   "@key.error.altgr": {
     "placeholders": {
-      "klawisz": {}
+      "key": {}
     }
   },
   "key.error.shift-letter": "Shift z literą pisze wielką literę. Dodaj Ctrl albo Alt, np. Ctrl+Shift+K.",
@@ -107,11 +107,11 @@
   "@key.error.walk-with-modifier": {
     "description": "Sam Shift jako klawisz biegu jest dozwolony (domyślny), zabronione są tylko kombinacje. Stare zdanie sugerowało, że Shift w ogóle odpada."
   },
-  "key.code": "Klawisz nr {liczba}",
+  "key.code": "Klawisz nr {count}",
   "@key.code": {
     "description": "Klawisz bez nazwy.",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
@@ -129,18 +129,18 @@
   "key.reason.ctrl-y": "Ctrl+Y ponawia",
   "key.reason.ctrl-a": "Ctrl+A zaznacza wszystko",
   "key.reason.ctrl-s": "Ctrl+S zapisuje",
-  "key.types-char": "Ten klawisz pisze znak „{znak}”.",
+  "key.types-char": "Ten klawisz pisze znak „{char}”.",
   "@key.types-char": {
     "placeholders": {
-      "znak": {}
+      "char": {}
     }
   },
-  "key.types-char-other-layout": "Ten klawisz pisze znak „{znak}”, a w innym układzie klawiatury na tym komputerze „{inny_znak}”.",
+  "key.types-char-other-layout": "Ten klawisz pisze znak „{char}”, a w innym układzie klawiatury na tym komputerze „{other_char}”.",
   "@key.types-char-other-layout": {
     "description": "Np. „]” w układzie Polski (programisty) i „ś” w układzie Polski (214).",
     "placeholders": {
-      "znak": {},
-      "inny_znak": {}
+      "char": {},
+      "other_char": {}
     }
   },
   "key.types-space": "Ten klawisz pisze odstęp między wyrazami.",
@@ -155,48 +155,48 @@
   "@key.types-speed": {
     "description": "Pod klawiszami szybciej i wolniej."
   },
-  "key.collides-hotkey": "To także klawisz {rola, select, toggle {włączania} faster {szybciej} other {wolniej}}.",
+  "key.collides-hotkey": "To także klawisz {role, select, toggle {włączania} faster {szybciej} other {wolniej}}.",
   "@key.collides-hotkey": {
     "description": "Dwa skróty na tym samym klawiszu (np. z zapisu sprzed sprawdzania).",
     "placeholders": {
-      "rola": {}
+      "role": {}
     }
   },
-  "key.collides-walk": "{liczba, plural, one {W profilu gry {profile}} few {W profilach gier {profile}} many {W profilach gier {profile}} other {W profilach gier {profile}}} to także klawisz chodu.",
+  "key.collides-walk": "{count, plural, one {W profilu gry {profiles}} few {W profilach gier {profiles}} many {W profilach gier {profiles}} other {W profilach gier {profiles}}} to także klawisz chodu.",
   "@key.collides-walk": {
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       },
-      "profile": {}
+      "profiles": {}
     }
   },
-  "key.collides-run": "{liczba, plural, one {W profilu gry {profile}} few {W profilach gier {profile}} many {W profilach gier {profile}} other {W profilach gier {profile}}} to także klawisz biegu.",
+  "key.collides-run": "{count, plural, one {W profilu gry {profiles}} few {W profilach gier {profiles}} many {W profilach gier {profiles}} other {W profilach gier {profiles}}} to także klawisz biegu.",
   "@key.collides-run": {
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       },
-      "profile": {}
+      "profiles": {}
     }
   },
-  "key.collides-profile": "„{profil}”",
+  "key.collides-profile": "„{profile}”",
   "@key.collides-profile": {
     "description": "Nazwa profilu w ostrzeżeniu.",
     "placeholders": {
-      "profil": {
+      "profile": {
         "description": "nazwa profilu gry"
       }
     }
   },
-  "key.collides-profile-person": "„{profil}” ({osoba})",
+  "key.collides-profile-person": "„{profile}” ({person})",
   "@key.collides-profile-person": {
     "description": "Profil innej osoby.",
     "placeholders": {
-      "profil": {
+      "profile": {
         "description": "nazwa profilu gry"
       },
-      "osoba": {
+      "person": {
         "description": "nazwa osoby na tym komputerze"
       }
     }

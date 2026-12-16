@@ -69,7 +69,7 @@
               {:else}
                 <Stats
                   value={num(r.steps)}
-                  unit={t('ranking.row.steps-word', { kroki: r.steps })}
+                  unit={t('ranking.row.steps-word', { steps: r.steps })}
                   below={t('ranking.row.km', { km: km1(r.distanceKm) })}
                 />
               {/if}

@@ -21,10 +21,10 @@
   "pad.xbox.lb": "LB",
   "pad.xbox.rb": "RB",
   "pad.arrows": "D-pad up / down / left / right",
-  "pad.button-number": "Button {liczba}",
-  "pad.name.xbox": "Xbox controller {liczba}",
+  "pad.button-number": "Button {count}",
+  "pad.name.xbox": "Xbox controller {count}",
   "pad.name.ps": "PlayStation controller",
   "pad.name.ps-model": "{model} (Bluetooth/USB)",
-  "pad.name.generic": "Gamepad {liczba}",
+  "pad.name.generic": "Gamepad {count}",
   "pad.none": "none"
 }

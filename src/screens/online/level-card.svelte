@@ -38,11 +38,11 @@
       rarity={levelRarity(level)}
       number={level}
       {size}
-      label={t('leveling.rank-aria', { poziom: level, ranga: rank?.name ?? '' })}
+      label={t('leveling.rank-aria', { level, rank: rank?.name ?? '' })}
     />
     <span class="column">
       <span class="top">
-        <span class="hud muted">{t('leveling.heading', { poziom: level })}</span>
+        <span class="hud muted">{t('leveling.heading', { level })}</span>
         {#if xpText}<span class="xp num muted">{xpText}</span>{/if}
       </span>
       {#if rank}<span class="rank wrap-anywhere">{rank.name}</span>{/if}

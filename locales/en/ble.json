@@ -4,7 +4,7 @@
   "ble.reason.not-seen": "Cannot see the treadmill. Turn it on and close its phone app.",
   "ble.reason.timeout": "The treadmill is not responding. If this keeps happening, turn it off and on again.",
   "ble.reason.dropped": "The treadmill disconnected. Reconnecting…",
-  "ble.reason.other": "Bluetooth problem. Reconnecting… ({szczegoly})",
+  "ble.reason.other": "Bluetooth problem. Reconnecting… ({details})",
   "ble.reason.unsupported": "This device does not look like a treadmill. If it is one, report it in Settings > Help and diagnostics > Report a problem.",
   "ble.disconnected": "Disconnected",
   "ble.choose-from-list": "Choose a treadmill from the list.",

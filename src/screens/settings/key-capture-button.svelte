@@ -27,17 +27,17 @@
 
   const text = $derived(
     !waiting
-      ? t('key.button', { rola: roleName, klawisz: keyName })
+      ? t('key.button', { role: roleName, key: keyName })
       : pressed
-        ? t('key.waiting-combination', { rola: roleName, wcisniete: pressed })
-        : t('key.waiting', { rola: roleName }),
+        ? t('key.waiting-combination', { role: roleName, pressed })
+        : t('key.waiting', { role: roleName }),
   );
   const texts = $derived([
     ...new Set([
       text,
-      t('key.button', { rola: roleName, klawisz: keyName }),
-      t('key.waiting', { rola: roleName }),
-      t('key.button', { rola: roleName, klawisz: combinations ? 'Ctrl+Shift+F10' : 'Shift' }),
+      t('key.button', { role: roleName, key: keyName }),
+      t('key.waiting', { role: roleName }),
+      t('key.button', { role: roleName, key: combinations ? 'Ctrl+Shift+F10' : 'Shift' }),
     ]),
   ]);
 
@@ -105,7 +105,7 @@
     wide
     {text}
     {texts}
-    label={waiting ? text : t('key.aria', { rola: roleName, klawisz: keyName })}
+    label={waiting ? text : t('key.aria', { role: roleName, key: keyName })}
     title={t('key.hint')}
     onclick={begin}
   />

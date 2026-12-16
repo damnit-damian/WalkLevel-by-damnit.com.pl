@@ -5,10 +5,10 @@
   "online-people.title": "Osoby z kontem",
   "online-people.previous": "Poprzednia strona",
   "online-people.next": "Następna strona",
-  "online-people.page": "strona {liczba}",
+  "online-people.page": "strona {count}",
   "@online-people.page": {
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
@@ -17,13 +17,13 @@
   "@online-people.empty": {
     "description": "Wariant bez wyszukiwania: „Na liście nie ma jeszcze nikogo.” (`online-people.empty-list`)."
   },
-  "online-people.row": "w tym tygodniu: {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {liczba}. miejsce",
+  "online-people.row": "w tym tygodniu: {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {count}. miejsce",
   "@online-people.row": {
     "placeholders": {
-      "kroki": {
+      "steps": {
         "description": "liczba kroków"
       },
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
@@ -34,11 +34,11 @@
   "@online-people.empty-list": {
     "description": "Lista osób bez wyszukiwania."
   },
-  "online-people.row-no-place": "w tym tygodniu: {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
+  "online-people.row-no-place": "w tym tygodniu: {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
   "@online-people.row-no-place": {
     "description": "Osoba bez miejsca w rankingu tygodnia.",
     "placeholders": {
-      "kroki": {
+      "steps": {
         "description": "liczba kroków"
       }
     }

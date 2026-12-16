@@ -2,12 +2,12 @@
   "@@locale": "en",
   "treadmill.list.title": "Choose a treadmill",
   "treadmill.list.searching": "Looking for treadmills nearby (about 6 s)…",
-  "treadmill.list.found": "Treadmills: {liczba}. Other devices: {razem}.",
+  "treadmill.list.found": "Treadmills: {count}. Other devices: {total}.",
   "treadmill.list.search-again": "Search again",
-  "treadmill.list.treadmill-caption": "{model} · signal {sygnal}",
+  "treadmill.list.treadmill-caption": "{model} · signal {signal}",
   "treadmill.list.treadmill-generic": "Treadmill",
   "treadmill.list.others-heading": "Other devices nearby",
-  "treadmill.list.others-caption": "signal {sygnal}",
+  "treadmill.list.others-caption": "signal {signal}",
   "treadmill.list.unnamed": "Unnamed device",
   "treadmill.list.automatic": "Found one treadmill. Connecting…",
   "treadmill.list.bt-off.title": "Bluetooth is off",
@@ -22,5 +22,5 @@
   "treadmill.signal.strong": "strong",
   "treadmill.signal.medium": "medium",
   "treadmill.signal.weak": "weak",
-  "treadmill.list.yours-caption": "{model} · your treadmill · signal {sygnal}"
+  "treadmill.list.yours-caption": "{model} · your treadmill · signal {signal}"
 }

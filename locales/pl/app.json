@@ -8,34 +8,34 @@
   "@app.tagline": {
     "description": "Bez zmian (hasło marki). Do okna „O aplikacji” i ekranu pierwszego uruchomienia."
   },
-  "app.version": "wersja {wersja}",
+  "app.version": "wersja {version}",
   "@app.version": {
     "description": "Pod nazwą na pasku.",
     "placeholders": {
-      "wersja": {
+      "version": {
         "description": "numer wersji aplikacji"
       }
     }
   },
-  "app.person-and-version": "{osoba} · wersja {wersja}",
+  "app.person-and-version": "{person} · wersja {version}",
   "@app.person-and-version": {
     "description": "Gdy na komputerze jest więcej niż jedna osoba.",
     "placeholders": {
-      "osoba": {
+      "person": {
         "description": "nazwa osoby na tym komputerze"
       },
-      "wersja": {
+      "version": {
         "description": "numer wersji aplikacji"
       }
     }
   },
-  "app.about-app": "WalkLevel {wersja} · © 2026 {autor}",
+  "app.about-app": "WalkLevel {version} · © 2026 {author}",
   "@app.about-app": {
     "placeholders": {
-      "wersja": {
+      "version": {
         "description": "numer wersji aplikacji"
       },
-      "autor": {}
+      "author": {}
     }
   },
   "app.link.website": "Strona autora",

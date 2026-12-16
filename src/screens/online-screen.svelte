@@ -42,7 +42,7 @@
 
   const account = $derived(core.account);
   const heading = $derived(
-    account.loggedIn ? splitTitle(t('online.title', { pseudonim: account.name })) : { title: t('online.title-generic'), subtitle: '' },
+    account.loggedIn ? splitTitle(t('online.title', { nickname: account.name })) : { title: t('online.title-generic'), subtitle: '' },
   );
 
   // --- loading: on entry, on a tab change and when the person changes ---

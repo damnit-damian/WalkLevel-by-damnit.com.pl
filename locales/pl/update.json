@@ -1,40 +1,40 @@
 {
   "@@locale": "pl",
   "update.checking": "Sprawdzam aktualizacje…",
-  "update.downloading": "Pobieram wersję {nowa_wersja}: {procent}%",
+  "update.downloading": "Pobieram wersję {new_version}: {percent}%",
   "@update.downloading": {
     "placeholders": {
-      "nowa_wersja": {
+      "new_version": {
         "description": "numer wersji aplikacji"
       },
-      "procent": {
+      "percent": {
         "description": "liczba procent bez znaku %"
       }
     }
   },
-  "update.available-short": "Dostępna wersja {nowa_wersja}",
+  "update.available-short": "Dostępna wersja {new_version}",
   "@update.available-short": {
     "description": "Pod nazwą na pasku.",
     "placeholders": {
-      "nowa_wersja": {
+      "new_version": {
         "description": "numer wersji aplikacji"
       }
     }
   },
-  "update.available": "Jest nowa wersja {nowa_wersja}. Kliknij Aktualizuj na górnym pasku.",
+  "update.available": "Jest nowa wersja {new_version}. Kliknij Aktualizuj na górnym pasku.",
   "@update.available": {
     "description": "Ikona pobierania ma podpis „Aktualizuj”.",
     "placeholders": {
-      "nowa_wersja": {
+      "new_version": {
         "description": "numer wersji aplikacji"
       }
     }
   },
   "update.latest-short": "Masz najnowszą wersję",
-  "update.latest": "Masz najnowszą wersję ({wersja}).",
+  "update.latest": "Masz najnowszą wersję ({version}).",
   "@update.latest": {
     "placeholders": {
-      "wersja": {
+      "version": {
         "description": "numer wersji aplikacji"
       }
     }
@@ -43,10 +43,10 @@
   "@update.failed-short": {
     "description": "Pod nazwą na pasku; pełny powód w Ustawienia > Pomoc i diagnostyka."
   },
-  "update.installing": "Instaluję wersję {nowa_wersja}. WalkLevel za chwilę uruchomi się ponownie.",
+  "update.installing": "Instaluję wersję {new_version}. WalkLevel za chwilę uruchomi się ponownie.",
   "@update.installing": {
     "placeholders": {
-      "nowa_wersja": {
+      "new_version": {
         "description": "numer wersji aplikacji"
       }
     }
@@ -57,10 +57,10 @@
   "update.reason.checksum-missing": "Nowej wersji nie da się sprawdzić, więc nie zostanie zainstalowana. Spróbuj później.",
   "update.reason.no-installer": "Nowa wersja nie ma jeszcze instalatora. Spróbuj później.",
   "update.reason.no-releases": "Brak wersji do pobrania.",
-  "update.reason.code": "Serwer aktualizacji nie odpowiada poprawnie. Spróbuj później. (kod {kod})",
+  "update.reason.code": "Serwer aktualizacji nie odpowiada poprawnie. Spróbuj później. (kod {code})",
   "@update.reason.code": {
     "placeholders": {
-      "kod": {
+      "code": {
         "description": "kod zaproszenia, numer zgłoszenia"
       }
     }
@@ -82,11 +82,11 @@
   "@update.reason.signature-invalid": {
     "description": "Od 0.6.4: podpis innym kluczem, innego pliku albo innej wersji."
   },
-  "update.updated": "Zaktualizowano WalkLevel do wersji {nowa_wersja}.",
+  "update.updated": "Zaktualizowano WalkLevel do wersji {new_version}.",
   "@update.updated": {
     "description": "Komunikat po pierwszym uruchomieniu nowej wersji.",
     "placeholders": {
-      "nowa_wersja": {
+      "new_version": {
         "description": "numer wersji aplikacji"
       }
     }

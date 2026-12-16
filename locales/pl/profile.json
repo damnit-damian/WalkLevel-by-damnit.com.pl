@@ -43,10 +43,10 @@
     "description": "Druga forma pasuje do „Zacznij od”."
   },
   "profile.start-default": "Ustawień domyślnych",
-  "profile.start-about": "Kopia przejmie tryb, klawisze, stopnie pada i prędkości z profilu {profil}.",
+  "profile.start-about": "Kopia przejmie tryb, klawisze, stopnie pada i prędkości z profilu {profile}.",
   "@profile.start-about": {
     "placeholders": {
-      "profil": {
+      "profile": {
         "description": "nazwa profilu gry"
       }
     }
@@ -60,61 +60,61 @@
   "@profile.default": {
     "description": "Nazwa pierwszego profilu."
   },
-  "profile.copy-name": "{profil} (kopia)",
+  "profile.copy-name": "{profile} (kopia)",
   "@profile.copy-name": {
     "placeholders": {
-      "profil": {
+      "profile": {
         "description": "nazwa profilu gry"
       }
     }
   },
   "profile.icon.pad": "Pad",
   "@profile.icon.pad": {
-    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {name}`."
   },
   "profile.icon.shield": "Tarcza",
   "@profile.icon.shield": {
-    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {name}`."
   },
   "profile.icon.fire": "Ogień",
   "@profile.icon.fire": {
-    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {name}`."
   },
   "profile.icon.star": "Gwiazda",
   "@profile.icon.star": {
-    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {name}`."
   },
   "profile.icon.auto": "Auto",
   "@profile.icon.auto": {
-    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {name}`."
   },
   "profile.icon.plane": "Samolot",
   "@profile.icon.plane": {
-    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {name}`."
   },
   "profile.icon.world": "Świat",
   "@profile.icon.world": {
-    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {name}`."
   },
   "profile.icon.flag": "Flaga",
   "@profile.icon.flag": {
-    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {name}`."
   },
   "profile.icon.robot": "Robot",
   "@profile.icon.robot": {
-    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {name}`."
   },
   "profile.icon.brick": "Klocek",
   "@profile.icon.brick": {
-    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {name}`."
   },
   "profile.icon.sparkles": "Iskry",
   "@profile.icon.sparkles": {
-    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {name}`."
   },
   "profile.icon.heart": "Serce",
   "@profile.icon.heart": {
-    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {nazwa}`."
+    "description": "Nazwy ikon dla czytnika ekranu: `Ikona {name}`."
   },
   "profile.browse-file": "Wskaż plik gry…",
   "@profile.browse-file": {
@@ -129,11 +129,11 @@
       }
     }
   },
-  "profile.icon-aria": "Ikona {nazwa}",
+  "profile.icon-aria": "Ikona {name}",
   "@profile.icon-aria": {
     "description": "Nazwa pola w siatce ikon dla czytnika ekranu (nazwy w `profile.icon.*`).",
     "placeholders": {
-      "nazwa": {}
+      "name": {}
     }
   },
   "profile.start-default-about": "Tryb, klawisze, stopnie pada i prędkości będą takie jak po instalacji.",

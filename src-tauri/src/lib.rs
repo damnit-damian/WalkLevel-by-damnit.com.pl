@@ -315,9 +315,9 @@ fn unreadable_store(handle: &tauri::AppHandle, e: &store::LoadError) {
     let text = match &e.copy {
         Some(copy) => texts::t(
             "people.unreadable",
-            &[("powod", &e.reason), ("kopia", &copy.display().to_string())],
+            &[("reason", &e.reason), ("backup", &copy.display().to_string())],
         ),
-        None => texts::t("people.unreadable-no-copy", &[("powod", &e.reason)]),
+        None => texts::t("people.unreadable-no-copy", &[("reason", &e.reason)]),
     };
     let exit = handle.clone();
     handle

@@ -44,29 +44,29 @@
   });
   const kmh = $derived(f.live ? num(f.live.kmh, 1) : '');
   // "World of Warcraft · 3.4 km/h": game name in bold (pattern from texts.md, split at a marker)
-  const [beforeGame, afterGame] = t('panel.game', { gra: '{GRA}', kmh: '{KMH}' }).split('{GRA}');
+  const [beforeGame, afterGame] = t('panel.game', { game: '{GRA}', kmh: '{KMH}' }).split('{GRA}');
   const activity = $derived.by(() => {
     if (!f.live) return '';
     if (f.live.mode === 'trening') return t('panel.training', { kmh });
-    if (f.live.mode === 'gra') return f.live.game ? t('panel.game', { gra: f.live.game, kmh }) : t('panel.in-game', { kmh });
+    if (f.live.mode === 'gra') return f.live.game ? t('panel.game', { game: f.live.game, kmh }) : t('panel.in-game', { kmh });
     return t('panel.walking-pace', { kmh });
   });
   // "today 3,200 steps · week 31,240" when the server sent today's steps (> 0)
   const week = $derived(
     f.today && f.today.steps > 0
-      ? t('panel.today-week', { dzis: f.today.steps, tydzien: f.week.steps })
-      : t('panel.week', { kroki: f.week.steps }),
+      ? t('panel.today-week', { today: f.today.steps, week: f.week.steps })
+      : t('panel.week', { steps: f.week.steps }),
   );
   const counter = $derived(
     f.live && live.fromSession !== null
       ? t('panel.xp-session', { xp: num(live.fromSession) })
       : progress === null
         ? ''
-        : t('panel.xp-percent', { procent: Math.floor(progress * 100) }),
+        : t('panel.xp-percent', { percent: Math.floor(progress * 100) }),
   );
   const tooltip = $derived(
     [
-      level === null ? `${f.name} · ${t('online.level-hidden')}` : t('panel.person', { pseudonim: f.name, poziom: level, ranga: rank?.name ?? '' }),
+      level === null ? `${f.name} · ${t('online.level-hidden')}` : t('panel.person', { nickname: f.name, level, rank: rank?.name ?? '' }),
       activity,
     ]
       .filter(Boolean)
@@ -76,9 +76,9 @@
   // collapsed strip: walking - "Ola · walking now · World of Warcraft · 3.4 km/h" (as far as the
   // server tells), otherwise "Ola · 31,240 steps this week"
   const stripTitle = $derived.by(() => {
-    if (!f.live) return t('panel.bar-week', { pseudonim: f.name, kroki: f.week.steps });
+    if (!f.live) return t('panel.bar-week', { nickname: f.name, steps: f.week.steps });
     const what = f.live.mode === null ? t('field.kmh', { kmh }) : activity;
-    return `${t('panel.bar-walking', { pseudonim: f.name })} · ${what}`;
+    return `${t('panel.bar-walking', { nickname: f.name })} · ${what}`;
   });
 
   function menu(e: MouseEvent) {
@@ -107,7 +107,7 @@
         rarity={levelRarity(level)}
         number={level}
         size={34}
-        label={t('leveling.rank-aria', { poziom: level, ranga: rank?.name ?? '' })}
+        label={t('leveling.rank-aria', { level, rank: rank?.name ?? '' })}
       />
     {/if}
     {#if narrow && f.live}<span class="status-dot" aria-hidden="true"></span>{/if}
@@ -137,7 +137,7 @@
             value={progress}
             height={8}
             segments={0}
-            label={t('panel.xp-aria', { xp: num(live.xp), procent: Math.floor(progress * 100), nastepny: (level ?? 1) + 1 })}
+            label={t('panel.xp-aria', { xp: num(live.xp), percent: Math.floor(progress * 100), next: (level ?? 1) + 1 })}
           />
           <span class="counter num" class:walking={!!f.live}>{counter}</span>
         </span>

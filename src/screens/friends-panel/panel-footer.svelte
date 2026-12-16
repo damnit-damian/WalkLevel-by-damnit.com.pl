@@ -26,7 +26,7 @@
   const account = $derived(core.account);
   const level = $derived(core.levels?.level ?? 1);
   const rank = $derived(rankForLevel(core.statics.definitions, level));
-  const me = $derived(t('panel.person', { pseudonim: account.name, poziom: level, ranga: rank?.name ?? '' }));
+  const me = $derived(t('panel.person', { nickname: account.name, level, rank: rank?.name ?? '' }));
 
   let description = $state('');
   let descriptionError = $state('');
@@ -114,7 +114,7 @@
       <div class="description-field">
         <TextField
           bind:value={description}
-          label={t('panel.about', { liczba: DESCRIPTION_MAX })}
+          label={t('panel.about', { count: DESCRIPTION_MAX })}
           placeholder={t('panel.about-hint')}
           maxlength={DESCRIPTION_MAX}
           error={descriptionError}

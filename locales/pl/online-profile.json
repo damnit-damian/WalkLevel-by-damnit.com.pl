@@ -6,10 +6,10 @@
   "@online-profile.my-about": {
     "description": "Zakładka „Ja” nie istnieje od 0.5.0 (nazywa się „Konto”)."
   },
-  "online-profile.since": "W WalkLevel od {data}",
+  "online-profile.since": "W WalkLevel od {date}",
   "@online-profile.since": {
     "placeholders": {
-      "data": {
+      "date": {
         "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
       }
     }
@@ -32,24 +32,24 @@
     "description": "0.6.2: serwer liczy tydzień od poniedziałku."
   },
   "online-profile.total": "Od początku",
-  "online-profile.row": "{kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km · {czas}",
+  "online-profile.row": "{steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km · {duration}",
   "@online-profile.row": {
     "placeholders": {
-      "kroki": {
+      "steps": {
         "description": "liczba kroków"
       },
       "km": {
         "description": "dystans w km"
       },
-      "czas": {
+      "duration": {
         "description": "czas ruchu sformatowany („1 h 05 min”, „12 min”)"
       }
     }
   },
-  "online-profile.sessions": "{liczba} {liczba, plural, one {sesja} few {sesje} many {sesji} other {sesje}}",
+  "online-profile.sessions": "{count} {count, plural, one {sesja} few {sesje} many {sesji} other {sesje}}",
   "@online-profile.sessions": {
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
@@ -58,16 +58,16 @@
   "online-profile.games-hidden": "Ta osoba nie pokazuje wyników w poszczególnych grach.",
   "online-profile.no-games": "Brak danych o grach.",
   "online-profile.no-game": "bez nazwy gry",
-  "online-profile.game-row": "{kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km · {czas}",
+  "online-profile.game-row": "{steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km · {duration}",
   "@online-profile.game-row": {
     "placeholders": {
-      "kroki": {
+      "steps": {
         "description": "liczba kroków"
       },
       "km": {
         "description": "dystans w km"
       },
-      "czas": {
+      "duration": {
         "description": "czas ruchu sformatowany („1 h 05 min”, „12 min”)"
       }
     }
@@ -87,11 +87,11 @@
     "description": "„zdobyte wczoraj” w wierszu osiągnięcia na profilu."
   },
   "online-profile.no-person": "Nie ma już tej osoby na liście. Odśwież listę.",
-  "online-profile.other-games": "Inne gry ({liczba})",
+  "online-profile.other-games": "Inne gry ({count})",
   "@online-profile.other-games": {
     "description": "Ostatni wiersz podziału na gry w profilu osoby (`inne_gry`: gry bez nazw).",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }

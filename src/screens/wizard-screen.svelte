@@ -164,7 +164,7 @@
   }
 </script>
 
-<Page {title} subtitle={t('wizard.step', { liczba: step })} home={first}>
+<Page {title} subtitle={t('wizard.step', { count: step })} home={first}>
   <div class="progress" aria-hidden="true" bind:this={progress}>
     {#each [1, 2, 3] as n (n)}<span class="segment" class:done={n <= step}></span>{/each}
   </div>
@@ -213,8 +213,8 @@
             </span>
             <span class="game-actions">
               <Button
-                label={t('color.aria', { kolor: gameColor })}
-                title={t('color.aria', { kolor: gameColor })}
+                label={t('color.aria', { color: gameColor })}
+                title={t('color.aria', { color: gameColor })}
                 onclick={() => (gamePalette = !gamePalette)}
               >
                 <span class="color-button"><span class="color-dot" style:--swatch={swatch(gameColor, core.statics.palette)}></span>{t('color.button')}</span>
@@ -234,12 +234,12 @@
                 palette={core.statics.palette}
                 value={gameColor}
                 label={t('color.button')}
-                note={gameColor === game.iconColor ? t('color.from-icon') : t('color.manual', { kolor: game.iconColor })}
+                note={gameColor === game.iconColor ? t('color.from-icon') : t('color.manual', { color: game.iconColor })}
                 onchange={(k) => (gameColor = k)}
               />
             </div>
           {:else if gameColor === game.iconColor}
-            <p class="small">{t('wizard.game.color-from-icon', { kolor: gameColor })}</p>
+            <p class="small">{t('wizard.game.color-from-icon', { color: gameColor })}</p>
           {/if}
         {/if}
       </OptionRow>
@@ -248,14 +248,14 @@
     {#if mode === 'add' && person}
       <div class="copy">
         <Switch
-          title={t('wizard.game.copy-from', { osoba: person.name })}
+          title={t('wizard.game.copy-from', { person: person.name })}
           description={t('wizard.game.copy-about')}
           bind:checked={copyProfiles}
         />
       </div>
     {/if}
   {:else}
-    <p class="description">{t('wizard.mode.about', { profil: profileName })}</p>
+    <p class="description">{t('wizard.mode.about', { profile: profileName })}</p>
     <div class="options" role="radiogroup" aria-label={t('wizard.mode.title')}>
       {#each MODES as o (o.direction)}
         {@const [modeName, modeDescription] = tl(o.key)}

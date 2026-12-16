@@ -6,11 +6,11 @@
     "description": "Zapis z „=” był zagadką. Klawisz może nie być W."
   },
   "mode.keys.name": "Klawisze",
-  "mode.keys.about": "{klawisz_chodu} rusza taśmę",
+  "mode.keys.about": "{walk_key} rusza taśmę",
   "@mode.keys.about": {
     "description": "Z prawdziwym klawiszem.",
     "placeholders": {
-      "klawisz_chodu": {
+      "walk_key": {
         "description": "np. „W”, „Shift”"
       }
     }
@@ -19,22 +19,22 @@
   "mode.pad.about": "gałka ustawia tempo",
   "mode.training.name": "Trening",
   "mode.training.about": "4 stałe tempa, bez gry",
-  "mode.aria": "Tryb {tryb}: {opis}",
+  "mode.aria": "Tryb {mode}: {description}",
   "@mode.aria": {
     "placeholders": {
-      "tryb": {
+      "mode": {
         "description": "nazwa trybu: Chodzenie, Klawisze, Pad, Trening"
       },
-      "opis": {}
+      "description": {}
     }
   },
-  "mode.selected": "{tryb}, wybrany. {opis}",
+  "mode.selected": "{mode}, wybrany. {description}",
   "@mode.selected": {
     "placeholders": {
-      "tryb": {
+      "mode": {
         "description": "nazwa trybu: Chodzenie, Klawisze, Pad, Trening"
       },
-      "opis": {}
+      "description": {}
     }
   },
   "mode.walking.about-trial": "tryb próbny, postać stoi",

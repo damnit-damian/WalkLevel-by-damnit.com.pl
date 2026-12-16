@@ -7,11 +7,11 @@
   },
   "ble.reason.timeout": "Bieżnia nie odpowiada. Jeśli to się powtarza, wyłącz ją i włącz ponownie.",
   "ble.reason.dropped": "Bieżnia się rozłączyła. Łączę ponownie…",
-  "ble.reason.other": "Problem z Bluetooth. Łączę ponownie… ({szczegoly})",
+  "ble.reason.other": "Problem z Bluetooth. Łączę ponownie… ({details})",
   "@ble.reason.other": {
     "description": "Techniczny opis w nawiasie na końcu.",
     "placeholders": {
-      "szczegoly": {
+      "details": {
         "description": "techniczny dopisek z błędu (zawsze na końcu, w nawiasie)"
       }
     }

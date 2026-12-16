@@ -16,10 +16,10 @@
   "@person.edit.account": {
     "description": "Tytuł karty konta osoby."
   },
-  "person.edit.has-account": "Ta osoba ma konto online {pseudonim}.",
+  "person.edit.has-account": "Ta osoba ma konto online {nickname}.",
   "@person.edit.has-account": {
     "placeholders": {
-      "pseudonim": {
+      "nickname": {
         "description": "dane konta online"
       }
     }

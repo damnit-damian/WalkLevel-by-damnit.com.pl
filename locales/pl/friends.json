@@ -5,16 +5,16 @@
     "description": "Przycisk i podpowiedź."
   },
   "friends.my-results": "Moje wyniki online · ten tydzień",
-  "friends.my-results-row": "{kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km · {czas}",
+  "friends.my-results-row": "{steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km · {duration}",
   "@friends.my-results-row": {
     "placeholders": {
-      "kroki": {
+      "steps": {
         "description": "liczba kroków"
       },
       "km": {
         "description": "dystans w km"
       },
-      "czas": {
+      "duration": {
         "description": "czas ruchu sformatowany („1 h 05 min”, „12 min”)"
       }
     }
@@ -26,24 +26,24 @@
   "friends.accept": "Przyjmij",
   "friends.list": "Znajomi",
   "friends.empty": "Lista znajomych jest pusta. Zaproś kogoś po pseudonimie albo daj kod na nowe konto komuś, kto konta nie ma.",
-  "friends.walking-now": "idzie teraz {kmh} km/h · {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
+  "friends.walking-now": "idzie teraz {kmh} km/h · {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
   "@friends.walking-now": {
     "placeholders": {
       "kmh": {
         "description": "prędkość, zakres prędkości"
       },
-      "kroki": {
+      "steps": {
         "description": "liczba kroków"
       }
     }
   },
-  "friends.week": "w tym tygodniu: {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {czas}",
+  "friends.week": "w tym tygodniu: {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {duration}",
   "@friends.week": {
     "placeholders": {
-      "kroki": {
+      "steps": {
         "description": "liczba kroków"
       },
-      "czas": {
+      "duration": {
         "description": "czas ruchu sformatowany („1 h 05 min”, „12 min”)"
       }
     }
@@ -58,19 +58,19 @@
   "friends.invite": "Zaproś",
   "friends.sent": "Wysłane zaproszenia, czekają na odpowiedź",
   "friends.withdraw": "Wycofaj",
-  "friends.invited": "Wysłano zaproszenie do {pseudonim}.",
+  "friends.invited": "Wysłano zaproszenie do {nickname}.",
   "@friends.invited": {
     "placeholders": {
-      "pseudonim": {
+      "nickname": {
         "description": "dane konta online"
       }
     }
   },
-  "friends.accepted": "{pseudonim} jest teraz na liście Twoich znajomych.",
+  "friends.accepted": "{nickname} jest teraz na liście Twoich znajomych.",
   "@friends.accepted": {
     "description": "Bez rodzaju.",
     "placeholders": {
-      "pseudonim": {
+      "nickname": {
         "description": "dane konta online"
       }
     }
@@ -86,10 +86,10 @@
     "description": "Bez rodzaju."
   },
   "friends.code.show": "Pokaż kod na nowe konto",
-  "friends.code.code": "Kod na nowe konto: {kod}",
+  "friends.code.code": "Kod na nowe konto: {code}",
   "@friends.code.code": {
     "placeholders": {
-      "kod": {
+      "code": {
         "description": "kod zaproszenia, numer zgłoszenia"
       }
     }

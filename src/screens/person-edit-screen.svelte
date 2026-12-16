@@ -123,7 +123,7 @@
       <Card title={t('person.edit.account')}>
         <p class="text wrap-anywhere">
           {view.hasAccount
-            ? t('person.edit.has-account', { pseudonim: view.accountName ?? '' })
+            ? t('person.edit.has-account', { nickname: view.accountName ?? '' })
             : t('person.edit.no-account')}
         </p>
         {#if !selected}

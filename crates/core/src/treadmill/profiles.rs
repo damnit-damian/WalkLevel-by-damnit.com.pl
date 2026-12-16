@@ -656,7 +656,7 @@ pub enum DownloadError {
     Redirected,
     #[error("{}", crate::texts::t("models.reason.no-list", &[]))]
     NotPublished,
-    #[error("{}", crate::texts::t("models.reason.code", &[("kod", &.0.to_string())]))]
+    #[error("{}", crate::texts::t("models.reason.code", &[("code", &.0.to_string())]))]
     Status(u16),
     #[error("{}", crate::texts::t("models.reason.internet", &[]))]
     Offline,
@@ -670,11 +670,11 @@ pub enum DownloadError {
     Unreadable,
     #[error("{}", crate::texts::t("models.file.too-large", &[]))]
     FileTooLarge,
-    #[error("{}", crate::texts::t("models.file.wrong", &[("szczegoly", .0)]))]
+    #[error("{}", crate::texts::t("models.file.wrong", &[("details", .0)]))]
     InvalidProfile(String),
     #[error("{}", crate::texts::t("models.folder-error", &[]))]
     NoUserDir,
-    #[error("{}", crate::texts::t("models.save-error", &[("szczegoly", &.0.to_string())]))]
+    #[error("{}", crate::texts::t("models.save-error", &[("details", &.0.to_string())]))]
     Write(std::io::Error),
 }
 

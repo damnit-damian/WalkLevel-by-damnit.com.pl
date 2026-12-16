@@ -4,11 +4,11 @@
   "@common.confirm": {
     "description": "Napis groźnego przycisku po pierwszym kliknięciu (26.11: zamiast przytrzymania, które nic nie zapowiadało). Po 4 s wraca."
   },
-  "common.confirm-aria": "{tekst} - kliknij dwa razy, żeby potwierdzić",
+  "common.confirm-aria": "{text} - kliknij dwa razy, żeby potwierdzić",
   "@common.confirm-aria": {
     "description": "Nazwa dostępna groźnego przycisku.",
     "placeholders": {
-      "tekst": {}
+      "text": {}
     }
   },
   "common.checked": "zaznaczone / niezaznaczone / zaznaczone częściowo",
@@ -16,17 +16,17 @@
     "description": "Dostępność pola wyboru."
   },
   "common.edit": "Edytuj",
-  "common.edit-what": "Edytuj: {nazwa}",
+  "common.edit-what": "Edytuj: {name}",
   "@common.edit-what": {
     "placeholders": {
-      "nazwa": {}
+      "name": {}
     }
   },
-  "common.selected": "{nazwa}, wybrany. {opis}",
+  "common.selected": "{name}, wybrany. {description}",
   "@common.selected": {
     "placeholders": {
-      "nazwa": {},
-      "opis": {}
+      "name": {},
+      "description": {}
     }
   },
   "common.cancel": "Anuluj",
@@ -36,10 +36,10 @@
   "@common.unknown-error": {
     "description": "Ostatnia deska dla nieprzewidzianych błędów z Rust. Nigdy surowy komunikat wyjątku."
   },
-  "common.save-error": "Nie udało się zapisać na dysku. Sprawdź, czy jest wolne miejsce, i spróbuj ponownie. ({szczegoly})",
+  "common.save-error": "Nie udało się zapisać na dysku. Sprawdź, czy jest wolne miejsce, i spróbuj ponownie. ({details})",
   "@common.save-error": {
     "placeholders": {
-      "szczegoly": {
+      "details": {
         "description": "techniczny dopisek z błędu (zawsze na końcu, w nawiasie)"
       }
     }

@@ -57,10 +57,10 @@ pub fn output_hint(
     faster: &str,
 ) -> String {
     let keys = [
-        ("klawisz_chodu", walk),
-        ("klawisz_biegu", run),
-        ("klawisz_wolniej", slower),
-        ("klawisz_szybciej", faster),
+        ("walk_key", walk),
+        ("run_key", run),
+        ("slower_key", slower),
+        ("faster_key", faster),
     ];
     let key = match direction {
         "gamepad" => "main.hint.pad",
@@ -93,7 +93,7 @@ pub fn control_subtitle(
     if !pad_button.is_empty() {
         start = t(
             "main.control.about.with-pad",
-            &[("opis", &start), ("przycisk_pada", pad_button)],
+            &[("description", &start), ("pad_button", pad_button)],
         );
     }
     let key = match direction {
@@ -105,10 +105,10 @@ pub fn control_subtitle(
     t(
         key,
         &[
-            ("opis", &start),
-            ("klawisz_chodu", walk),
-            ("klawisz_wolniej", slower),
-            ("klawisz_szybciej", faster),
+            ("description", &start),
+            ("walk_key", walk),
+            ("slower_key", slower),
+            ("faster_key", faster),
         ],
     )
 }
@@ -121,8 +121,8 @@ pub fn pad_status(name: Option<&str>, deflection: f64, step: usize) -> String {
             "settings.pad.state",
             &[
                 ("pad", name),
-                ("procent", &format!("{}", (deflection * 100.0).round())),
-                ("stopien", &(step + 1).to_string()),
+                ("percent", &format!("{}", (deflection * 100.0).round())),
+                ("gear", &(step + 1).to_string()),
             ],
         ),
     }
@@ -231,8 +231,8 @@ mod tests {
     fn status_card_for_every_state() {
         let vars = [
             ("model", "KingSmith X21"),
-            ("klawisz_wolniej", "F6"),
-            ("klawisz_szybciej", "F7"),
+            ("slower_key", "F6"),
+            ("faster_key", "F7"),
             ("min_kmh", "0,5"),
             ("max_kmh", "6,0"),
         ];

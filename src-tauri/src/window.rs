@@ -326,7 +326,7 @@ fn overlay<'a>(
 fn build_popup(app: &AppHandle, dir: PathBuf) -> tauri::Result<WebviewWindow> {
     let title = crate::texts::t(
         "notification.window-title",
-        &[("tytul", &crate::texts::t("achievements.title", &[]))],
+        &[("title", &crate::texts::t("achievements.title", &[]))],
     );
     let popup = overlay(app, POPUP, "popup.html", title, dir)
         .inner_size(POPUP_W, POPUP_H)

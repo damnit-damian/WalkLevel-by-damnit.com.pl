@@ -46,7 +46,7 @@
   }
 
   // --- code for a new account ---
-  const [beforeCode, afterCode] = t('friends.code.code', { kod: '\u0000' }).split('\u0000');
+  const [beforeCode, afterCode] = t('friends.code.code', { code: '\u0000' }).split('\u0000');
   async function copyCode(code: string) {
     try {
       await navigator.clipboard.writeText(code);
@@ -71,7 +71,7 @@
   <Card title={results.title} subtitle={results.subtitle}>
     {#if online.stats}
       <p class="results-row">
-        {t('friends.my-results-row', { kroki: online.stats.steps, km: num(online.stats.distanceKm, 2), czas: duration(online.stats.activeS) })}
+        {t('friends.my-results-row', { steps: online.stats.steps, km: num(online.stats.distanceKm, 2), duration: duration(online.stats.activeS) })}
       </p>
       {#if online.stats.games?.length}
         <div class="buttons">
@@ -118,9 +118,9 @@
           <UserRow name={f.name} level={f.level} onopen={() => onopen(f.id)}>
             {#snippet details()}
               {#if f.live}
-                <span class="walking">{t('friends.walking-now', { kmh: num(f.live.kmh, 1), kroki: f.live.steps })}</span>
+                <span class="walking">{t('friends.walking-now', { kmh: num(f.live.kmh, 1), steps: f.live.steps })}</span>
               {:else}
-                <span class="line">{t('friends.week', { kroki: f.week.steps, czas: duration(f.week.activeS) })}</span>
+                <span class="line">{t('friends.week', { steps: f.week.steps, duration: duration(f.week.activeS) })}</span>
               {/if}
             {/snippet}
           </UserRow>

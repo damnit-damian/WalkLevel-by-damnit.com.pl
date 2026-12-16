@@ -322,10 +322,10 @@ pub async fn models_fetch(core: State<'_, Core>) -> CmdResult<String> {
             Ok(r) => {
                 let mut parts = Vec::new();
                 if !r.added.is_empty() {
-                    parts.push(t("models.new", &[("lista", &r.added.join(", "))]));
+                    parts.push(t("models.new", &[("list", &r.added.join(", "))]));
                 }
                 if !r.updated.is_empty() {
-                    parts.push(t("models.updated", &[("lista", &r.updated.join(", "))]));
+                    parts.push(t("models.updated", &[("list", &r.updated.join(", "))]));
                 }
                 if parts.is_empty() {
                     parts.push(t("models.up-to-date", &[]));
@@ -333,12 +333,12 @@ pub async fn models_fetch(core: State<'_, Core>) -> CmdResult<String> {
                 if !r.rejected.is_empty() {
                     parts.push(t(
                         "models.rejected",
-                        &[("liczba", &r.rejected.len().to_string())],
+                        &[("count", &r.rejected.len().to_string())],
                     ));
                 }
                 parts.join(" ")
             }
-            Err(e) => t("models.error", &[("powod", &e.to_string())]),
+            Err(e) => t("models.error", &[("reason", &e.to_string())]),
         };
         c.with(|app| {
             if result.is_ok() {
@@ -886,9 +886,9 @@ pub async fn backup_export(
             a.toast(crate::texts::t(
                 "backup.export.done",
                 &[
-                    ("liczba", &result.people.to_string()),
-                    ("profile", &result.profiles.to_string()),
-                    ("sesje", &result.sessions.to_string()),
+                    ("count", &result.people.to_string()),
+                    ("profiles", &result.profiles.to_string()),
+                    ("sessions", &result.sessions.to_string()),
                 ],
             ))
         });

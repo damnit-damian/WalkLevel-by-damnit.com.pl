@@ -199,7 +199,7 @@ pub enum DriverError {
     )]
     UnsupportedDevice,
     /// Bluetooth error (write, read, subscribe).
-    #[error("{}", crate::texts::t("ble.reason.other", &[("szczegoly", .0)]))]
+    #[error("{}", crate::texts::t("ble.reason.other", &[("details", .0)]))]
     Gatt(String),
     /// Connection dropped.
     #[error("{}", crate::texts::t("ble.reason.dropped", &[]))]

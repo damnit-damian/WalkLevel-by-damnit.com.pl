@@ -39,7 +39,7 @@
             ? ''
             : length === 0
               ? t('report.error.empty')
-              : t('report.error.too-short', { liczba: minimum - length })),
+              : t('report.error.too-short', { count: minimum - length })),
   );
   const periods = $derived(core.statics.reportPeriods.map((p) => ({ value: p.seconds, label: p.label })));
   const server = $derived(core.app.reportEndpoint);

@@ -114,7 +114,7 @@
     <button
       type="button"
       class="pm"
-      aria-label={t('field.less', { nazwa: title })}
+      aria-label={t('field.less', { name: title })}
       disabled={!!fixed || current <= min}
       onpointerdown={() => hold(-1)}
       onpointerup={release}
@@ -129,7 +129,7 @@
         class="value num"
         value={shown}
         inputmode="decimal"
-        aria-label={t('field.type', { nazwa: title })}
+        aria-label={t('field.type', { name: title })}
         title={t('field.type-hint')}
         onfocus={(e) => {
           editing = num(current, 1);
@@ -144,7 +144,7 @@
     <button
       type="button"
       class="pm"
-      aria-label={t('field.more', { nazwa: title })}
+      aria-label={t('field.more', { name: title })}
       disabled={!!fixed || current >= max}
       onpointerdown={() => hold(1)}
       onpointerup={release}

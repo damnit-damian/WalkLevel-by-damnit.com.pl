@@ -53,7 +53,7 @@
   // the width fits the longer text, so the button does not jump when it asks
   const all = $derived(confirm && !children ? [text ?? '', question] : texts);
   const accessibleName = $derived(
-    confirm && !asking ? t('common.confirm-aria', { tekst: label ?? text ?? '' }) : (label ?? undefined),
+    confirm && !asking ? t('common.confirm-aria', { text: label ?? text ?? '' }) : (label ?? undefined),
   );
   const tooltip = $derived(title ?? (variant === 'icon' ? label : shown || undefined));
 </script>

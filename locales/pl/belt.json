@@ -1,10 +1,10 @@
 {
   "@@locale": "pl",
   "belt.starting": "Uruchamiam taśmę…",
-  "belt.starting-countdown": "Uruchamiam taśmę. Bieżnia odlicza ok. {sekundy} s…",
+  "belt.starting-countdown": "Uruchamiam taśmę. Bieżnia odlicza ok. {seconds} s…",
   "@belt.starting-countdown": {
     "placeholders": {
-      "sekundy": {
+      "seconds": {
         "description": "liczby czasu"
       }
     }

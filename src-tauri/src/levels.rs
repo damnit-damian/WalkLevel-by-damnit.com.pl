@@ -104,7 +104,7 @@ impl App {
         PopupData {
             kicker: texts::t(
                 "notification.achievement.kicker",
-                &[("rzadkosc", &texts::rarity_name(&a.rarity).to_uppercase())],
+                &[("rarity", &texts::rarity_name(&a.rarity).to_uppercase())],
             ),
             title: texts::level_text(&format!("levels.achievement.{}.name", a.id), &a.name),
             line: texts::t(
@@ -112,7 +112,7 @@ impl App {
                 &[
                     ("xp", &texts::int(xp)),
                     (
-                        "warunek",
+                        "condition",
                         &texts::level_text(
                             &format!("levels.achievement.{}.condition", a.id),
                             &a.condition,
@@ -132,7 +132,7 @@ impl App {
         let new_rank = status.rank.level == status.level;
         let next = texts::km(status.km_to_next_level);
         let level = status.level.to_string();
-        let vars = [("poziom", level.as_str()), ("km", next.as_str())];
+        let vars = [("level", level.as_str()), ("km", next.as_str())];
         PopupData {
             kicker: texts::t("notification.level-up.kicker", &vars),
             title: if new_rank {
@@ -168,7 +168,7 @@ impl App {
                 kicker: texts::t("notification.many.kicker", &[]),
                 title: texts::t(
                     "notification.many.title",
-                    &[("liczba", &queue.grouped.len().to_string())],
+                    &[("count", &queue.grouped.len().to_string())],
                 ),
                 line: texts::t("notification.many.line", &[]),
                 color: self.accent(),
@@ -199,9 +199,9 @@ impl App {
         let km = texts::km(status.km);
         let rank = crate::views::RankView::from(&status.rank).name;
         let vars = [
-            ("liczba", n.as_str()),
-            ("poziom", level.as_str()),
-            ("ranga", rank.as_str()),
+            ("count", n.as_str()),
+            ("level", level.as_str()),
+            ("rank", rank.as_str()),
             ("km", km.as_str()),
         ];
         self.popups.push(PopupData {

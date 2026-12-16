@@ -107,7 +107,7 @@ pub enum ReportError {
     #[error("{0}")]
     Message(String),
     /// Disk error while building or reading the bundle.
-    #[error("{}", t("report.error.package", &[("szczegoly", &.0.to_string())]))]
+    #[error("{}", t("report.error.package", &[("details", &.0.to_string())]))]
     Io(#[from] io::Error),
 }
 
@@ -213,7 +213,7 @@ pub fn description_problem(description: &str) -> Option<String> {
         return Some(t("report.error.empty", &[]));
     }
     let missing = (REPORT_MIN_CHARS - length).to_string();
-    Some(t("report.error.too-short", &[("liczba", &missing)]))
+    Some(t("report.error.too-short", &[("count", &missing)]))
 }
 
 /// Message after a successful upload (the report number from the server, or empty).
@@ -221,7 +221,7 @@ pub fn sent_message(number: &str) -> String {
     if number.is_empty() {
         t("report.sent-no-number", &[])
     } else {
-        t("report.sent", &[("numer", number)])
+        t("report.sent", &[("number", number)])
     }
 }
 
@@ -907,12 +907,12 @@ fn http_error(status: u16, body: &[u8]) -> ReportError {
     ReportError::Message(match status {
         413 => t("report.error.too-large-server", &[]),
         429 => or(t("report.error.limit", &[])),
-        503 if message.is_empty() => t("report.error.mail", &[("email_autora", CONTACT)]),
+        503 if message.is_empty() => t("report.error.mail", &[("author_email", CONTACT)]),
         503 => t(
             "report.error.mail-server",
-            &[("powod", &message), ("email_autora", CONTACT)],
+            &[("reason", &message), ("author_email", CONTACT)],
         ),
-        _ => or(t("report.error.rejected", &[("kod", &status.to_string())])),
+        _ => or(t("report.error.rejected", &[("code", &status.to_string())])),
     })
 }
 
@@ -999,10 +999,10 @@ pub fn send_report(
 /// `mailto:` link to the author with a subject and body (description + name of the bundle to attach).
 /// The app opens it (e.g. the opener in Tauri).
 pub fn mailto_link(description: &str, report_name: &str, version: &str) -> String {
-    let subject = t("report.email.subject", &[("wersja", version)]);
+    let subject = t("report.email.subject", &[("version", version)]);
     let body = t(
         "report.email.body",
-        &[("opis", py_strip(description)), ("plik", report_name)],
+        &[("description", py_strip(description)), ("file", report_name)],
     ) + "\n";
     format!(
         "mailto:{CONTACT}?subject={}&body={}",

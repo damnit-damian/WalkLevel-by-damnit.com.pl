@@ -21,8 +21,8 @@
     MODES.map((k) => {
       const dryRun = k.mode === 'treadmill' && core.settings.output === 'dry';
       const name = t(k.name);
-      const about = t(dryRun ? 'mode.walking.about-trial' : k.about, { klawisz_chodu: core.settings.walkKey.name });
-      return { ...k, nameText: name, aboutText: about, ariaLabel: t('mode.aria', { tryb: name, opis: about }) };
+      const about = t(dryRun ? 'mode.walking.about-trial' : k.about, { walk_key: core.settings.walkKey.name });
+      return { ...k, nameText: name, aboutText: about, ariaLabel: t('mode.aria', { mode: name, description: about }) };
     }),
   );
 

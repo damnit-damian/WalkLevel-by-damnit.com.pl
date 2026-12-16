@@ -43,7 +43,7 @@
   // Window title (e.g. for screen readers): the newest notification
   $effect(() => {
     const newest = items.at(-1);
-    document.title = newest ? t('notification.window-title', { tytul: newest.title }) : t('app.name');
+    document.title = newest ? t('notification.window-title', { title: newest.title }) : t('app.name');
   });
 </script>
 

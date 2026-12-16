@@ -36,7 +36,7 @@ export function daysAgo(seconds: number): string {
   const days = Math.round((dayStart(new Date()) - dayStart(new Date(seconds * 1000))) / 86_400_000);
   if (days <= 0) return t('online-profile.earned-today');
   if (days === 1) return t('online-profile.earned-yesterday');
-  return t('leveling.achievement.days-ago', { dni: days });
+  return t('leveling.achievement.days-ago', { days });
 }
 
 /** Distance with one decimal place ("12.3"). */
@@ -58,7 +58,7 @@ export const emailError = (email: string, rules: K.AccountRules) =>
   new RegExp(rules.emailRe).test(email.trim()) ? '' : t('account.error.email');
 
 export const passwordError = (password: string, rules: K.AccountRules) =>
-  password.length >= rules.passwordMin ? '' : t('account.error.password-short', { liczba: rules.passwordMin });
+  password.length >= rules.passwordMin ? '' : t('account.error.password-short', { count: rules.passwordMin });
 
 // ---------------------------------------------------------------------------
 // Commands with the error shown on the screen

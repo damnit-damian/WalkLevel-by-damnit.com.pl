@@ -4,14 +4,14 @@
   "@achievements.title": {
     "description": "Tytuł ekranu (design.md 9.1: zmienna część w podpisie)."
   },
-  "achievements.caption": "{liczba} z {razem} zdobytych",
+  "achievements.caption": "{count} z {total} zdobytych",
   "@achievements.caption": {
     "description": "Podpis pod tytułem.",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       },
-      "razem": {
+      "total": {
         "description": "liczby ogólne"
       }
     }
@@ -28,25 +28,25 @@
   "@achievements.earned": {
     "description": "Stan dla czytnika ekranu."
   },
-  "achievements.aria": "{nazwa}, {rzadkosc}, {stan}. {warunek}",
+  "achievements.aria": "{name}, {rarity}, {state}. {condition}",
   "@achievements.aria": {
     "description": "Nazwa wiersza osiągnięcia dla czytnika ekranu (zastępuje `leveling.achievement.aria`).",
     "placeholders": {
-      "nazwa": {},
-      "rzadkosc": {},
-      "stan": {},
-      "warunek": {}
+      "name": {},
+      "rarity": {},
+      "state": {},
+      "condition": {}
     }
   },
-  "achievements.rarity-aria": "{rzadkosc}: {liczba} z {razem}",
+  "achievements.rarity-aria": "{rarity}: {count} z {total}",
   "@achievements.rarity-aria": {
     "description": "Komórka paska rzadkości dla czytnika ekranu.",
     "placeholders": {
-      "rzadkosc": {},
-      "liczba": {
+      "rarity": {},
+      "count": {
         "description": "liczby ogólne"
       },
-      "razem": {
+      "total": {
         "description": "liczby ogólne"
       }
     }
@@ -55,11 +55,11 @@
   "@achievements.rarity-list": {
     "description": "Nazwa paska rzadkości dla czytnika ekranu."
   },
-  "achievements.player-percent": "Ma to {procent}% graczy",
+  "achievements.player-percent": "Ma to {percent}% graczy",
   "@achievements.player-percent": {
     "description": "Stopka osiągnięcia na ekranie Osiągnięcia (konto online, od 25 kont).",
     "placeholders": {
-      "procent": {
+      "percent": {
         "description": "liczba procent bez znaku %"
       }
     }

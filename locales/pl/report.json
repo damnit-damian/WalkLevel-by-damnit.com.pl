@@ -12,10 +12,10 @@
   "@report.error.empty": {
     "description": "Pod polem."
   },
-  "report.error.too-short": "Opis jest za krótki. Dopisz jeszcze {liczba} {liczba, plural, one {znak} few {znaki} many {znaków} other {znaki}}, np. co poszło nie tak.",
+  "report.error.too-short": "Opis jest za krótki. Dopisz jeszcze {count} {count, plural, one {znak} few {znaki} many {znaków} other {znaki}}, np. co poszło nie tak.",
   "@report.error.too-short": {
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
@@ -38,11 +38,11 @@
   "report.included-2": "ostatni raport diagnostyczny, jeśli jest,",
   "report.included-3": "wersja aplikacji i Windows, ustawienia sterowania i model bieżni.",
   "report.not-included": "Nie dołączamy haseł, plików z komputera, naciśniętych klawiszy ani historii kroków. Nazwa użytkownika Windows i adresy innych urządzeń Bluetooth są usuwane.",
-  "report.route": "Zgłoszenie trafia przez serwer {serwer} prosto na skrzynkę autora. Serwer niczego nie przechowuje.",
+  "report.route": "Zgłoszenie trafia przez serwer {server} prosto na skrzynkę autora. Serwer niczego nie przechowuje.",
   "@report.route": {
     "description": "Adres serwera jako zmienna (konfiguracja).",
     "placeholders": {
-      "serwer": {}
+      "server": {}
     }
   },
   "report.send": "Wyślij zgłoszenie",
@@ -53,40 +53,40 @@
   "report.save": "Zapisz paczkę na dysk",
   "report.save-hint": "Zapisuje paczkę z dziennikiem do pliku, żeby wysłać ją samodzielnie, np. e-mailem.",
   "report.preparing": "Przygotowuję zgłoszenie…",
-  "report.sent": "Wysłano zgłoszenie nr {numer}. Dziękujemy, autor dostał opis i dziennik.",
+  "report.sent": "Wysłano zgłoszenie nr {number}. Dziękujemy, autor dostał opis i dziennik.",
   "@report.sent": {
     "description": "Bez wykrzyknika. Bez numeru: „Wysłano zgłoszenie. Dziękujemy, autor dostał opis i dziennik.”",
     "placeholders": {
-      "numer": {
+      "number": {
         "description": "kod zaproszenia, numer zgłoszenia"
       }
     }
   },
-  "report.email-ready": "Otworzył się e-mail do autora i folder z paczką {plik}. Przeciągnij plik do wiadomości i wyślij ją.",
+  "report.email-ready": "Otworzył się e-mail do autora i folder z paczką {file}. Przeciągnij plik do wiadomości i wyślij ją.",
   "@report.email-ready": {
     "placeholders": {
-      "plik": {
+      "file": {
         "description": "nazwa pliku, ścieżka folderu"
       }
     }
   },
-  "report.saved": "Zapisano paczkę {plik}. Folder z nią otworzył się obok. Wyślij ją e-mailem na {email_autora}.",
+  "report.saved": "Zapisano paczkę {file}. Folder z nią otworzył się obok. Wyślij ją e-mailem na {author_email}.",
   "@report.saved": {
     "placeholders": {
-      "plik": {
+      "file": {
         "description": "nazwa pliku, ścieżka folderu"
       },
-      "email_autora": {}
+      "author_email": {}
     }
   },
   "report.no-description": "(bez opisu)",
   "@report.no-description": {
     "description": "Treść zgłoszenia, gdy zapis paczki bez opisu."
   },
-  "report.error.package": "Nie udało się przygotować zgłoszenia. Spróbuj ponownie. ({szczegoly})",
+  "report.error.package": "Nie udało się przygotować zgłoszenia. Spróbuj ponownie. ({details})",
   "@report.error.package": {
     "placeholders": {
-      "szczegoly": {
+      "details": {
         "description": "techniczny dopisek z błędu (zawsze na końcu, w nawiasie)"
       }
     }
@@ -99,36 +99,36 @@
   "@report.error.address": {
     "description": "Błąd konfiguracji, rzadki."
   },
-  "report.error.rejected": "Serwer nie przyjął zgłoszenia. Zapisz paczkę na dysk i wyślij ją e-mailem. (kod {kod})",
+  "report.error.rejected": "Serwer nie przyjął zgłoszenia. Zapisz paczkę na dysk i wyślij ją e-mailem. (kod {code})",
   "@report.error.rejected": {
     "placeholders": {
-      "kod": {
+      "code": {
         "description": "kod zaproszenia, numer zgłoszenia"
       }
     }
   },
   "report.error.too-large-server": "Paczka jest za duża, żeby ją wysłać. Zapisz ją na dysk i wyślij e-mailem.",
   "report.error.limit": "Wysłano już dużo zgłoszeń. Spróbuj za godzinę albo zapisz paczkę na dysk.",
-  "report.error.mail": "Serwer nie mógł teraz wysłać zgłoszenia. Zapisz paczkę na dysk i wyślij ją e-mailem na {email_autora}.",
+  "report.error.mail": "Serwer nie mógł teraz wysłać zgłoszenia. Zapisz paczkę na dysk i wyślij ją e-mailem na {author_email}.",
   "@report.error.mail": {
     "placeholders": {
-      "email_autora": {}
+      "author_email": {}
     }
   },
   "report.error.internet": "Nie udało się wysłać zgłoszenia. Sprawdź połączenie z internetem albo zapisz paczkę na dysk.",
-  "report.email.subject": "WalkLevel {wersja}: zgłoszenie problemu",
+  "report.email.subject": "WalkLevel {version}: zgłoszenie problemu",
   "@report.email.subject": {
     "placeholders": {
-      "wersja": {
+      "version": {
         "description": "numer wersji aplikacji"
       }
     }
   },
-  "report.email.body": "{opis}\n\nPaczka do dołączenia: {plik}\nFolder z paczką otworzył się obok. Przeciągnij plik do tej wiadomości.",
+  "report.email.body": "{description}\n\nPaczka do dołączenia: {file}\nFolder z paczką otworzył się obok. Przeciągnij plik do tej wiadomości.",
   "@report.email.body": {
     "placeholders": {
-      "opis": {},
-      "plik": {
+      "description": {},
+      "file": {
         "description": "nazwa pliku, ścieżka folderu"
       }
     }
@@ -145,12 +145,12 @@
   "@report.sent-no-number": {
     "description": "`report.sent`, gdy serwer nie podał numeru."
   },
-  "report.error.mail-server": "{powod} Zapisz paczkę na dysk i wyślij ją e-mailem na {email_autora}.",
+  "report.error.mail-server": "{reason} Zapisz paczkę na dysk i wyślij ją e-mailem na {author_email}.",
   "@report.error.mail-server": {
     "description": "`report.error.mail`, gdy serwer podał własny powód.",
     "placeholders": {
-      "powod": {},
-      "email_autora": {}
+      "reason": {},
+      "author_email": {}
     }
   },
   "report.busy": "Zgłoszenie już się przygotowuje…",

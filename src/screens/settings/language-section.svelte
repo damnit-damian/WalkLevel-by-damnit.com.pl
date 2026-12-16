@@ -22,7 +22,7 @@
     const d = view.download;
     const state =
       d && d.code === l.code
-        ? t('language.downloading', { procent: d.total ? Math.floor((d.done / d.total) * 100) : 0 })
+        ? t('language.downloading', { percent: d.total ? Math.floor((d.done / d.total) * 100) : 0 })
         : l.code === view.chosen
           ? t('language.selected')
           : l.availability === 'download'

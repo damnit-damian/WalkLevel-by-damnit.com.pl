@@ -395,11 +395,11 @@ pub fn combo_problem(key: &Key) -> Option<String> {
         .iter()
         .find(|(mods, scan, _)| *mods == key.mods.as_slice() && *scan == key.scan);
     if let Some((_, _, reason)) = taken {
-        return Some(t("key.error.taken", &[("powod", &t(reason, &[]))]));
+        return Some(t("key.error.taken", &[("reason", &t(reason, &[]))]));
     }
     let only_ctrl_alt = order_mods(key.mods.iter().copied()) == [Mod::Ctrl, Mod::Alt];
     if only_ctrl_alt && ALTGR_LETTERS.contains(&key.scan) && !key.extended {
-        return Some(t("key.error.altgr", &[("klawisz", &key.label())]));
+        return Some(t("key.error.altgr", &[("key", &key.label())]));
     }
     if key.mods == [Mod::Shift] && is_typing_key(key.scan) && !key.extended {
         return Some(t("key.error.shift-letter", &[]));
@@ -418,7 +418,7 @@ pub fn key_from_native(native_scan: u32, fallback_name: &str, vk: i64) -> Option
     let name = match polish_name(scan, extended) {
         Some(n) => n.to_string(),
         None if !fallback_name.trim().is_empty() => fallback_name.trim().to_string(),
-        None => t("key.code", &[("liczba", &format!("{scan:#04x}"))]),
+        None => t("key.code", &[("count", &format!("{scan:#04x}"))]),
     };
     Some(Key::new(scan, extended, &name, vk))
 }
@@ -446,18 +446,18 @@ pub fn problem_with(
 ) -> Option<String> {
     for key in [walk, run, toggle] {
         let reason = if key.same_key(slower) {
-            t("key.reason.slower", &[("klawisz_wolniej", &slower.label())])
+            t("key.reason.slower", &[("slower_key", &slower.label())])
         } else if key.same_key(faster) {
             t(
                 "key.reason.faster",
-                &[("klawisz_szybciej", &faster.label())],
+                &[("faster_key", &faster.label())],
             )
         } else if let Some(reason) = lookup(RESERVED, (key.scan, key.extended)) {
             t(reason, &[])
         } else {
             continue;
         };
-        return Some(t("key.error.generic", &[("powod", &reason)]));
+        return Some(t("key.error.generic", &[("reason", &reason)]));
     }
     if walk.same_key(run) {
         return Some(t("key.error.same", &[]));
@@ -486,7 +486,7 @@ pub fn speed_problem(
 ) -> Option<String> {
     for key in [faster, slower] {
         if let Some(reason) = lookup(RESERVED, (key.scan, key.extended)) {
-            return Some(t("key.error.generic", &[("powod", &t(reason, &[]))]));
+            return Some(t("key.error.generic", &[("reason", &t(reason, &[]))]));
         }
     }
     if faster.same_key(slower) {

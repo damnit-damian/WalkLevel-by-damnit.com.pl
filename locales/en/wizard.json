@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "wizard.step": "Step {liczba} of 3",
+  "wizard.step": "Step {count} of 3",
   "wizard.back": "Back",
   "wizard.cancel": "Cancel",
   "wizard.next": "Next",
@@ -20,18 +20,18 @@
   "wizard.game.change": "Change",
   "wizard.game.name": "Profile name, anything you like",
   "wizard.game.name-aria": "Game profile name",
-  "wizard.game.color-from-icon": "The {kolor} colour comes from the game icon. Choose another with the Colour button.",
+  "wizard.game.color-from-icon": "The {color} colour comes from the game icon. Choose another with the Colour button.",
   "wizard.game.keep": "Keep my current settings / The Default profile with your settings so far",
   "wizard.game.default": "Default profile / For any game. You can change its name and icon later.",
   "wizard.game.copy": "Copy my game profiles",
-  "wizard.game.copy-from": "Copy game profiles from {osoba}",
+  "wizard.game.copy-from": "Copy game profiles from {person}",
   "wizard.game.copy-about": "With icons and settings. The step history of the new person starts from zero.",
   "wizard.game.no-file": "There is no game file in this folder. Choose the folder with the game .exe file.",
   "wizard.mode.title": "How do you want to control?",
-  "wizard.mode.about": "For the {profil} profile. You can change it in Settings > Games and controls.",
+  "wizard.mode.about": "For the {profile} profile. You can change it in Settings > Games and controls.",
   "wizard.mode.keys": "Keys / Hold W and the belt speeds up. Let go and it slows down.",
   "wizard.mode.pad": "Gamepad / Tilting the stick sets the belt speed in a few gears.",
   "wizard.mode.walking": "Walking / You walk on the treadmill and your character walks in the game. The game gets W, and W + Shift at a faster pace.",
   "wizard.mode.training": "Training / Four fixed paces without a game. Pick a level by clicking or with F7 and F6.",
-  "wizard.mode.selected": "{tryb}, selected"
+  "wizard.mode.selected": "{mode}, selected"
 }

@@ -3,25 +3,25 @@
   "session.title-aria": "Szczegóły sesji",
   "session.title": "Sesja",
   "session.none": "Tej sesji już nie ma. Mogła zostać usunięta.",
-  "session.when": "{data} · {godzina}–{godzina_koniec}",
+  "session.when": "{date} · {time}–{end_time}",
   "@session.when": {
     "placeholders": {
-      "data": {
+      "date": {
         "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
       },
-      "godzina": {
+      "time": {
         "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
       },
-      "godzina_koniec": {}
+      "end_time": {}
     }
   },
-  "session.who": "{osoba} · {profil}",
+  "session.who": "{person} · {profile}",
   "@session.who": {
     "placeholders": {
-      "osoba": {
+      "person": {
         "description": "nazwa osoby na tym komputerze"
       },
-      "profil": {
+      "profile": {
         "description": "nazwa profilu gry"
       }
     }
@@ -38,24 +38,24 @@
   "@session.source.treadmill": {
     "description": "Gdy model nieznany."
   },
-  "session.source.firmware": "oprogramowanie bieżni {wersja_bt}",
+  "session.source.firmware": "oprogramowanie bieżni {bt_version}",
   "@session.source.firmware": {
     "placeholders": {
-      "wersja_bt": {}
+      "bt_version": {}
     }
   },
-  "session.source.app": "WalkLevel {wersja}",
+  "session.source.app": "WalkLevel {version}",
   "@session.source.app": {
     "placeholders": {
-      "wersja": {
+      "version": {
         "description": "numer wersji aplikacji"
       }
     }
   },
-  "session.online.label": "Konto online: {stan}",
+  "session.online.label": "Konto online: {state}",
   "@session.online.label": {
     "placeholders": {
-      "stan": {}
+      "state": {}
     }
   },
   "session.online.hidden": "ukryta, widać ją tylko tutaj",
@@ -78,11 +78,11 @@
   },
   "session.remove.button": "Usuń sesję",
   "session.removed": "Usunięto sesję.",
-  "session.online.who": "Kto ją widzi: {kto}. Zmienisz to w Konto online > Moje konto.",
+  "session.online.who": "Kto ją widzi: {who}. Zmienisz to w Konto online > Moje konto.",
   "@session.online.who": {
-    "description": "`{kto}` z `my-account.visibility.*`. Tylko dla wybranej osoby z kontem.",
+    "description": "`{who}` z `my-account.visibility.*`. Tylko dla wybranej osoby z kontem.",
     "placeholders": {
-      "kto": {}
+      "who": {}
     }
   },
   "session.remove.about-local": "Sesja zniknie z historii na tym komputerze. Tego nie da się cofnąć. Przytrzymaj przycisk, żeby usunąć.",

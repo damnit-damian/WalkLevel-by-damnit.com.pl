@@ -26,11 +26,11 @@
   "history.totals.average": "Średnie tempo",
   "history.chart.day": "Kroki w ciągu dnia",
   "history.chart.days": "Kroki dziennie",
-  "history.chart.thousands": "{liczba} tys.",
+  "history.chart.thousands": "{count} tys.",
   "@history.chart.thousands": {
     "description": "Oś wykresu.",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
@@ -39,19 +39,19 @@
   "history.empty": "Brak kroków w tym okresie. Wejdź na bieżnię, a wyniki pojawią się tu same.",
   "history.breakdown.people": "Osoby",
   "history.breakdown.profiles": "Profile gier",
-  "history.breakdown.row": "{kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} / {km} km · {czas} · {procent}%",
+  "history.breakdown.row": "{steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} / {km} km · {duration} · {percent}%",
   "@history.breakdown.row": {
     "placeholders": {
-      "kroki": {
+      "steps": {
         "description": "liczba kroków"
       },
       "km": {
         "description": "dystans w km"
       },
-      "czas": {
+      "duration": {
         "description": "czas ruchu sformatowany („1 h 05 min”, „12 min”)"
       },
-      "procent": {
+      "percent": {
         "description": "liczba procent bez znaku %"
       }
     }
@@ -59,25 +59,25 @@
   "history.sessions.title": "Ostatnie sesje",
   "history.sessions.today": "Dziś",
   "history.sessions.yesterday": "Wczoraj",
-  "history.sessions.row": "{dzien} {godzina} · {osoba} · {profil} / {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {czas} · {kmh} km/h",
+  "history.sessions.row": "{day} {time} · {person} · {profile} / {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {duration} · {kmh} km/h",
   "@history.sessions.row": {
     "placeholders": {
-      "dzien": {
+      "day": {
         "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
       },
-      "godzina": {
+      "time": {
         "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
       },
-      "osoba": {
+      "person": {
         "description": "nazwa osoby na tym komputerze"
       },
-      "profil": {
+      "profile": {
         "description": "nazwa profilu gry"
       },
-      "kroki": {
+      "steps": {
         "description": "liczba kroków"
       },
-      "czas": {
+      "duration": {
         "description": "czas ruchu sformatowany („1 h 05 min”, „12 min”)"
       },
       "kmh": {
@@ -85,13 +85,13 @@
       }
     }
   },
-  "history.sessions.aria": "Sesja {dzien} {godzina}. Kliknij, żeby zobaczyć szczegóły.",
+  "history.sessions.aria": "Sesja {day} {time}. Kliknij, żeby zobaczyć szczegóły.",
   "@history.sessions.aria": {
     "placeholders": {
-      "dzien": {
+      "day": {
         "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
       },
-      "godzina": {
+      "time": {
         "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
       }
     }
@@ -100,40 +100,40 @@
   "@history.sessions.empty": {
     "description": "Pusta lista sesji."
   },
-  "history.time.hours": "{godziny} h {minuty} min",
+  "history.time.hours": "{hours} h {minutes} min",
   "@history.time.hours": {
     "placeholders": {
-      "godziny": {},
-      "minuty": {
+      "hours": {},
+      "minutes": {
         "description": "liczby czasu"
       }
     }
   },
-  "history.time.minutes": "{minuty} min",
+  "history.time.minutes": "{minutes} min",
   "@history.time.minutes": {
     "placeholders": {
-      "minuty": {
+      "minutes": {
         "description": "liczby czasu"
       }
     }
   },
-  "history.sessions.row-mine": "{dzien} {godzina} · {profil} / {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {czas} · {kmh} km/h",
+  "history.sessions.row-mine": "{day} {time} · {profile} / {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {duration} · {kmh} km/h",
   "@history.sessions.row-mine": {
     "description": "Wiersz sesji w historii jednej osoby (bez nazwy osoby).",
     "placeholders": {
-      "dzien": {
+      "day": {
         "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
       },
-      "godzina": {
+      "time": {
         "description": "„26.11.2026”, „18:40”, „Dziś”/„Wczoraj”/„24.11”"
       },
-      "profil": {
+      "profile": {
         "description": "nazwa profilu gry"
       },
-      "kroki": {
+      "steps": {
         "description": "liczba kroków"
       },
-      "czas": {
+      "duration": {
         "description": "czas ruchu sformatowany („1 h 05 min”, „12 min”)"
       },
       "kmh": {
@@ -149,24 +149,24 @@
   "@history.chart.weekdays": {
     "description": "Oś wykresu 7 dni. Skróty od poniedziałku, rozdzielone spacją."
   },
-  "history.chart.column": "{kiedy} · {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
+  "history.chart.column": "{when} · {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
   "@history.chart.column": {
     "description": "Podpowiedź po najechaniu na słupek, np. „13:00 · 1 234 kroki”.",
     "placeholders": {
-      "kiedy": {},
-      "kroki": {
+      "when": {},
+      "steps": {
         "description": "liczba kroków"
       }
     }
   },
-  "history.chart.about": "Razem {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}, najwięcej: {kiedy}.",
+  "history.chart.about": "Razem {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}}, najwięcej: {when}.",
   "@history.chart.about": {
     "description": "Opis wykresu dla czytnika ekranu.",
     "placeholders": {
-      "kroki": {
+      "steps": {
         "description": "liczba kroków"
       },
-      "kiedy": {}
+      "when": {}
     }
   }
 }

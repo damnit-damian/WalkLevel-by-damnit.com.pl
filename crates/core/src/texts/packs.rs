@@ -412,13 +412,13 @@ pub enum DownloadError {
     Offline,
     #[error("{}", super::t("language.error.not-published", &[]))]
     NotPublished,
-    #[error("{}", super::t("language.error.status", &[("kod", &.0.to_string())]))]
+    #[error("{}", super::t("language.error.status", &[("code", &.0.to_string())]))]
     Status(u16),
     #[error("{}", super::t("language.error.address", &[]))]
     Address,
     #[error("{}", super::t("language.error.format", &[]))]
     Format,
-    #[error("{}", super::t("language.error.write", &[("szczegoly", .0)]))]
+    #[error("{}", super::t("language.error.write", &[("details", .0)]))]
     Write(String),
 }
 

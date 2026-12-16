@@ -1,7 +1,7 @@
 // Interface texts in the current language (docs/i18n.md). Key source: docs/texts.md
 // (`npm run texts`), messages in ICU MessageFormat, engine: src/lib/i18n.svelte.ts.
 // Usage: t('main.status.connected.title', { model: 'KingSmith X21' })
-//        t('main.people.today', { kroki: 1234 })  ->  "today 1,234 steps"
+//        t('main.people.today', { steps: 1234 })  ->  "today 1,234 steps"
 import type { LiveStatus, Rarity } from './contract';
 import { translate, type TextKey, type Values } from './i18n.svelte';
 
@@ -28,8 +28,8 @@ export function duration(seconds: number): string {
   const minutes = Math.floor(Math.max(0, seconds) / 60);
   const hours = Math.floor(minutes / 60);
   return hours > 0
-    ? t('history.time.hours', { godziny: hours, minuty: String(minutes % 60).padStart(2, '0') })
-    : t('history.time.minutes', { minuty: minutes });
+    ? t('history.time.hours', { hours, minutes: String(minutes % 60).padStart(2, '0') })
+    : t('history.time.minutes', { minutes });
 }
 
 /** "Online account · Damianejro" -> title "Online account" and subtitle "Damianejro" (design.md 9.1). */

@@ -54,15 +54,15 @@
   });
 
   const when = $derived(
-    session ? t('session.when', { data: fullDate(session.start), godzina: clockTime(session.start), godzina_koniec: clockTime(session.end) }) : '',
+    session ? t('session.when', { date: fullDate(session.start), time: clockTime(session.start), end_time: clockTime(session.end) }) : '',
   );
 
   const source = $derived.by(() => {
     if (!session) return '';
     if (session.source === 'symulator') return t('session.source.simulator');
     const parts = [session.deviceModel || t('session.source.treadmill')];
-    if (session.firmware) parts.push(t('session.source.firmware', { wersja_bt: session.firmware }));
-    if (session.appVersion) parts.push(t('session.source.app', { wersja: session.appVersion }));
+    if (session.firmware) parts.push(t('session.source.firmware', { bt_version: session.firmware }));
+    if (session.appVersion) parts.push(t('session.source.app', { version: session.appVersion }));
     return parts.join(' · ');
   });
 
@@ -74,7 +74,7 @@
       : o.rejected
         ? t('session.online.rejected')
         : o.sent ? t('session.online.sent') : t('session.online.pending');
-    return t('session.online.label', { stan: s });
+    return t('session.online.label', { state: s });
   });
 
   /** Who sees the session: the account setting, when the session belongs to the selected person with an account. */
@@ -82,7 +82,7 @@
     const a = core.account;
     if (!session?.online || session.online.hidden || !a.loggedIn || a.personId !== session.personId) return '';
     const key = { prywatna: 'my-account.visibility.me', znajomi: 'my-account.visibility.friends', publiczna: 'my-account.visibility.everyone' } as const;
-    return t('session.online.who', { kto: t(key[a.visibility]) });
+    return t('session.online.who', { who: t(key[a.visibility]) });
   });
 
   function hide(hidden: boolean) {

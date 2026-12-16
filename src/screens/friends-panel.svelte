@@ -53,8 +53,8 @@
       : online.friends === null
         ? ''
         : walkingCount
-        ? t('panel.walking-count', { liczba: walkingCount, razem: everyone.length })
-        : t('panel.on-list', { liczba: everyone.length }),
+        ? t('panel.walking-count', { count: walkingCount, total: everyone.length })
+        : t('panel.on-list', { count: everyone.length }),
   );
   const invitations = $derived(query.trim() ? [] : (online.invitations?.incoming ?? []));
   const toInvite = $derived.by(() => {
@@ -113,7 +113,7 @@
   function remove(f: Friend) {
     hidden.add(f.id);
     panelToast(
-      t('panel.removed', { pseudonim: f.name }),
+      t('panel.removed', { nickname: f.name }),
       () => hidden.delete(f.id),
       () => {
         void attempt(api.onlineFriendRemove(f.id)).finally(() => hidden.delete(f.id));
@@ -134,7 +134,7 @@
       const was = levels.get(f.id);
       levels.set(f.id, Math.max(was ?? n, n));
       if (was !== undefined && n > was) {
-        panelToast(t('panel.person', { pseudonim: f.name, poziom: n, ranga: rankForLevel(defs, n)?.name ?? '' }));
+        panelToast(t('panel.person', { nickname: f.name, level: n, rank: rankForLevel(defs, n)?.name ?? '' }));
       }
     }
   });
@@ -194,7 +194,7 @@
     {#if narrow}
       {@render collapseButton()}
       {#if account.loggedIn && walkingCount}
-        {@const walkingLabel = t('panel.bar-count', { liczba: walkingCount })}
+        {@const walkingLabel = t('panel.bar-count', { count: walkingCount })}
         <span class="walking-count" role="img" aria-label={walkingLabel} title={walkingLabel}>
           <span class="status-dot"></span><span class="num">{walkingCount}</span>
         </span>
@@ -240,7 +240,7 @@
           onenter={invite}
         />
         {#if toInvite}
-          <Button wide text={t('panel.invite', { pseudonim: toInvite })} disabled={account.busy.includes('invite')} onclick={invite} />
+          <Button wide text={t('panel.invite', { nickname: toInvite })} disabled={account.busy.includes('invite')} onclick={invite} />
         {:else}
           <p class="hint">{t('panel.field-about')}</p>
         {/if}
@@ -277,14 +277,14 @@
       {/if}
 
       {#if walking.length}
-        {#if !narrow}<p class="group">{t('panel.walking-now', { liczba: walking.length })}</p>{/if}
+        {#if !narrow}<p class="group">{t('panel.walking-now', { count: walking.length })}</p>{/if}
         {#each walking as f (f.id)}
           <FriendRow {f} {narrow} expanded={menu?.f.id === f.id} onopen={open} onmenu={openMenu} />
         {/each}
         {#if narrow && others.length}<span class="divider"></span>{/if}
       {/if}
       {#if others.length}
-        {#if !narrow}<p class="group">{t('panel.others', { liczba: others.length })}</p>{/if}
+        {#if !narrow}<p class="group">{t('panel.others', { count: others.length })}</p>{/if}
         {#each others as f (f.id)}
           <FriendRow {f} {narrow} expanded={menu?.f.id === f.id} onopen={open} onmenu={openMenu} />
         {/each}
@@ -301,7 +301,7 @@
         </div>
       {/if}
       {#if !narrow && online.friends !== null && !walking.length && !others.length}
-        <p class="hint empty">{query.trim() ? t('panel.nobody', { fraza: query.trim() }) : t('panel.empty')}</p>
+        <p class="hint empty">{query.trim() ? t('panel.nobody', { phrase: query.trim() }) : t('panel.empty')}</p>
       {/if}
     </div>
 

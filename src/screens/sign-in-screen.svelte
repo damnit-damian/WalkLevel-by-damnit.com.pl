@@ -137,7 +137,7 @@
         {#if mode === 'reset'}
           <p class="description">{t('account.reset.about')}</p>
         {:else}
-          <p class="description wrap-anywhere">{newPerson ? t('account.new-person-about') : t('account.for-person', { osoba: personName })}</p>
+          <p class="description wrap-anywhere">{newPerson ? t('account.new-person-about') : t('account.for-person', { person: personName })}</p>
         {/if}
 
         {#if mode === 'register'}
@@ -162,7 +162,7 @@
             autocomplete={mode === 'register' ? 'new-password' : 'current-password'}
             bind:value={password}
             error={errors.password}
-            description={mode === 'register' ? t('account.password-rules', { liczba: rules.passwordMin }) : undefined}
+            description={mode === 'register' ? t('account.password-rules', { count: rules.passwordMin }) : undefined}
             showLabel={t('online.show-password')}
             oninput={clear('password')}
           />
@@ -187,7 +187,7 @@
             <Switch
               bind:checked={terms}
               title={t('account.terms-consent')}
-              description={account.termsCurrent ? t('account.terms-version', { data: termsVersion(account.termsCurrent) }) : undefined}
+              description={account.termsCurrent ? t('account.terms-version', { date: termsVersion(account.termsCurrent) }) : undefined}
               onchange={() => clear('terms')()}
             />
             {#if errors.terms}<p class="error" role="alert">{errors.terms}</p>{/if}

@@ -18,28 +18,28 @@
   "settings.category.data.about": "Kopia danych, przeniesienie na inny komputer",
   "settings.category.help.name": "Pomoc i diagnostyka",
   "settings.category.help.about": "Zgłoś problem, dziennik, aktualizacje",
-  "settings.value.people": "{osoba} · konto {pseudonim}",
+  "settings.value.people": "{person} · konto {nickname}",
   "@settings.value.people": {
     "description": "Wartość przy zwiniętej kategorii.",
     "placeholders": {
-      "osoba": {
+      "person": {
         "description": "nazwa osoby na tym komputerze"
       },
-      "pseudonim": {
+      "nickname": {
         "description": "dane konta online"
       }
     }
   },
-  "settings.value.control": "{profil} · {tryb} · {klawisz_wlaczania}",
+  "settings.value.control": "{profile} · {mode} · {toggle_key}",
   "@settings.value.control": {
     "placeholders": {
-      "profil": {
+      "profile": {
         "description": "nazwa profilu gry"
       },
-      "tryb": {
+      "mode": {
         "description": "nazwa trybu: Chodzenie, Klawisze, Pad, Trening"
       },
-      "klawisz_wlaczania": {
+      "toggle_key": {
         "description": "np. „F8”"
       }
     }
@@ -58,57 +58,57 @@
   "settings.value.levels-on": "powiadomienia włączone",
   "settings.value.levels-off": "powiadomienia wyłączone",
   "settings.value.theme": "jak Windows / jasny / ciemny",
-  "settings.value.help": "wersja {wersja}",
+  "settings.value.help": "wersja {version}",
   "@settings.value.help": {
     "placeholders": {
-      "wersja": {
+      "version": {
         "description": "numer wersji aplikacji"
       }
     }
   },
   "settings.people.title": "Osoby",
   "settings.people.about": "Każda osoba ma własne profile gier, ustawienia i historię kroków.",
-  "settings.people.row": "{liczba} {liczba, plural, one {profil gry} few {profile gier} many {profili gier} other {profile gier}} · dziś {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · konto {pseudonim}",
+  "settings.people.row": "{count} {count, plural, one {profil gry} few {profile gier} many {profili gier} other {profile gier}} · dziś {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} · konto {nickname}",
   "@settings.people.row": {
     "description": "Bez skrótu „prof.”, z odmianą. Część „· konto …” tylko z kontem.",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       },
-      "kroki": {
+      "steps": {
         "description": "liczba kroków"
       },
-      "pseudonim": {
+      "nickname": {
         "description": "dane konta online"
       }
     }
   },
   "settings.people.add": "Dodaj osobę",
   "settings.people.add-with-account": "Dodaj osobę z kontem online",
-  "settings.people.edit": "Edytuj: {osoba}",
+  "settings.people.edit": "Edytuj: {person}",
   "@settings.people.edit": {
     "description": "Ikona ołówka w wierszu.",
     "placeholders": {
-      "osoba": {
+      "person": {
         "description": "nazwa osoby na tym komputerze"
       }
     }
   },
-  "settings.profiles.title": "Profile gier · {osoba}",
+  "settings.profiles.title": "Profile gier · {person}",
   "@settings.profiles.title": {
     "placeholders": {
-      "osoba": {
+      "person": {
         "description": "nazwa osoby na tym komputerze"
       }
     }
   },
   "settings.profiles.about": "Sterowanie i kolor zapisują się w zaznaczonym profilu gry.",
   "settings.profiles.new": "Nowy profil gry",
-  "settings.profiles.summary.pad": "Pad · {liczba} {liczba, plural, one {stopień} few {stopnie} many {stopni} other {stopnie}} · do {kmh} km/h",
+  "settings.profiles.summary.pad": "Pad · {count} {count, plural, one {stopień} few {stopnie} many {stopni} other {stopnie}} · do {kmh} km/h",
   "@settings.profiles.summary.pad": {
     "description": "Dziś zawsze „skoki”, także przy 5.",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       },
       "kmh": {
@@ -116,13 +116,13 @@
       }
     }
   },
-  "settings.profiles.summary.keys": "Klawisze · chód {kmh} km/h, bieg {kmh_bieg} km/h",
+  "settings.profiles.summary.keys": "Klawisze · chód {kmh} km/h, bieg {run_kmh} km/h",
   "@settings.profiles.summary.keys": {
     "placeholders": {
       "kmh": {
         "description": "prędkość, zakres prędkości"
       },
-      "kmh_bieg": {}
+      "run_kmh": {}
     }
   },
   "settings.profiles.summary.training": "Trening · {min_kmh}–{max_kmh} km/h",
@@ -144,18 +144,18 @@
       }
     }
   },
-  "settings.appearance.color": "Kolor · zapisuje się w profilu gry {profil}",
+  "settings.appearance.color": "Kolor · zapisuje się w profilu gry {profile}",
   "@settings.appearance.color": {
     "placeholders": {
-      "profil": {
+      "profile": {
         "description": "nazwa profilu gry"
       }
     }
   },
-  "settings.control.title": "Sterowanie · {profil}",
+  "settings.control.title": "Sterowanie · {profile}",
   "@settings.control.title": {
     "placeholders": {
-      "profil": {
+      "profile": {
         "description": "nazwa profilu gry"
       }
     }
@@ -168,19 +168,19 @@
   "@settings.control.active": {
     "description": "Bez znaku ✓ w treści (ikona w przełączniku wystarczy)."
   },
-  "settings.control.inactive": "Teraz działa tryb {tryb_aktywny}. Te ustawienia zadziałają po przełączeniu na tryb {tryb}.",
+  "settings.control.inactive": "Teraz działa tryb {active_mode}. Te ustawienia zadziałają po przełączeniu na tryb {mode}.",
   "@settings.control.inactive": {
     "placeholders": {
-      "tryb_aktywny": {},
-      "tryb": {
+      "active_mode": {},
+      "mode": {
         "description": "nazwa trybu: Chodzenie, Klawisze, Pad, Trening"
       }
     }
   },
-  "settings.control.enable-mode": "Przełącz na {tryb}",
+  "settings.control.enable-mode": "Przełącz na {mode}",
   "@settings.control.enable-mode": {
     "placeholders": {
-      "tryb": {
+      "mode": {
         "description": "nazwa trybu: Chodzenie, Klawisze, Pad, Trening"
       }
     }
@@ -203,14 +203,14 @@
     "description": "Pole z km/h."
   },
   "settings.walking.run-from": "Bieg od",
-  "settings.walking.hysteresis": "Bieg wyłącza się {kmh} km/h poniżej progu, żeby {klawisz_biegu} nie włączał się i nie wyłączał co chwilę.",
+  "settings.walking.hysteresis": "Bieg wyłącza się {kmh} km/h poniżej progu, żeby {run_key} nie włączał się i nie wyłączał co chwilę.",
   "@settings.walking.hysteresis": {
     "description": "Z prawdziwym klawiszem zamiast „Shift”.",
     "placeholders": {
       "kmh": {
         "description": "prędkość, zakres prędkości"
       },
-      "klawisz_biegu": {
+      "run_key": {
         "description": "np. „W”, „Shift”"
       }
     }
@@ -224,21 +224,21 @@
   "@settings.keys.none": {
     "description": "Pole z km/h przy „Klawisz puszczony: Wolne tempo” (0.6.1)."
   },
-  "settings.keys.walk": "{klawisz_chodu} / tempo chodu",
+  "settings.keys.walk": "{walk_key} / tempo chodu",
   "@settings.keys.walk": {
     "placeholders": {
-      "klawisz_chodu": {
+      "walk_key": {
         "description": "np. „W”, „Shift”"
       }
     }
   },
-  "settings.keys.run": "{klawisz_chodu} + {klawisz_biegu} / tempo biegu",
+  "settings.keys.run": "{walk_key} + {run_key} / tempo biegu",
   "@settings.keys.run": {
     "placeholders": {
-      "klawisz_chodu": {
+      "walk_key": {
         "description": "np. „W”, „Shift”"
       },
-      "klawisz_biegu": {
+      "run_key": {
         "description": "np. „W”, „Shift”"
       }
     }
@@ -248,16 +248,16 @@
     "description": "Dziś tryb nie ma żadnego opisu w Ustawieniach. Jeśli gra nie dostaje klawiszy w tym trybie, drugie zdanie usunąć (sprawdzić w kodzie 0.6.0)."
   },
   "settings.pad.none": "Nie widać pada. Podłącz DualSense, DualShock 4 albo pad Xbox kablem lub przez Bluetooth.",
-  "settings.pad.state": "{pad}: wychylenie {procent}%, stopień {stopien}.",
+  "settings.pad.state": "{pad}: wychylenie {percent}%, stopień {gear}.",
   "@settings.pad.state": {
     "placeholders": {
       "pad": {
         "description": "nazwa pada („DualSense (Bluetooth)”)"
       },
-      "procent": {
+      "percent": {
         "description": "liczba procent bez znaku %"
       },
-      "stopien": {
+      "gear": {
         "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
       }
     }
@@ -272,21 +272,21 @@
     "description": "Taśma jedzie dalej najwolniejszym tempem."
   },
   "settings.pad.released.zero": "0 km/h (próba)",
-  "settings.pad.countdown": "Ta bieżnia po zatrzymaniu rusza dopiero po ok. {sekundy} s. Wybierz „Tempo stopnia 1”, żeby taśma nie stawała i gałka działała od razu.",
+  "settings.pad.countdown": "Ta bieżnia po zatrzymaniu rusza dopiero po ok. {seconds} s. Wybierz „Tempo stopnia 1”, żeby taśma nie stawała i gałka działała od razu.",
   "@settings.pad.countdown": {
     "placeholders": {
-      "sekundy": {
+      "seconds": {
         "description": "liczby czasu"
       }
     }
   },
-  "settings.pad.gear": "Stopień {stopien} / od {procent}% wychylenia",
+  "settings.pad.gear": "Stopień {gear} / od {percent}% wychylenia",
   "@settings.pad.gear": {
     "placeholders": {
-      "stopien": {
+      "gear": {
         "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
       },
-      "procent": {
+      "percent": {
         "description": "liczba procent bez znaku %"
       }
     }
@@ -295,25 +295,25 @@
   "@settings.pad.gear-released": {
     "description": "Pierwszy wiersz listy prędkości."
   },
-  "settings.training.about": "Sterowanie bieżnią z komputera, bez gry. {klawisz_wlaczania} uruchamia i zatrzymuje taśmę, {klawisz_szybciej} i {klawisz_wolniej} zmieniają poziom. Poziom wybierzesz też kliknięciem na ekranie głównym.",
+  "settings.training.about": "Sterowanie bieżnią z komputera, bez gry. {toggle_key} uruchamia i zatrzymuje taśmę, {faster_key} i {slower_key} zmieniają poziom. Poziom wybierzesz też kliknięciem na ekranie głównym.",
   "@settings.training.about": {
     "placeholders": {
-      "klawisz_wlaczania": {
+      "toggle_key": {
         "description": "np. „F8”"
       },
-      "klawisz_szybciej": {
+      "faster_key": {
         "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
       },
-      "klawisz_wolniej": {
+      "slower_key": {
         "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
       }
     }
   },
-  "settings.training.level": "Poziom {poziom}",
+  "settings.training.level": "Poziom {level}",
   "@settings.training.level": {
     "description": "Pole z km/h.",
     "placeholders": {
-      "poziom": {
+      "level": {
         "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
       }
     }
@@ -329,11 +329,11 @@
   "settings.toggle.pad-waiting": "Naciśnij przycisk na padzie…",
   "settings.toggle.pad-hint": "Przycisk pada działa jak klawisz włączania, także w trakcie gry. Wybierz taki, którego gra nie używa, np. panel dotykowy, Create albo wciśnięcie gałki.",
   "settings.toggle.pad-remove": "Usuń",
-  "settings.toggle.pad-warning": "{przycisk_pada} w wielu grach to skok albo akcja. Lepiej wybierz inny przycisk.",
+  "settings.toggle.pad-warning": "{pad_button} w wielu grach to skok albo akcja. Lepiej wybierz inny przycisk.",
   "@settings.toggle.pad-warning": {
     "description": "Komunikat po przypisaniu Krzyżyka/Kółka/A/B.",
     "placeholders": {
-      "przycisk_pada": {
+      "pad_button": {
         "description": "np. „Panel dotykowy”"
       }
     }
@@ -354,7 +354,7 @@
   "settings.toggle.profile-switch": "Zmiana profilu gry na ekranie głównym",
   "settings.toggle.profile-switch-about": "Kliknięcie nazwy profilu otwiera listę profili. Działa, gdy profili jest więcej niż jeden.",
   "settings.treadmill.title": "Twoja bieżnia",
-  "settings.treadmill.about": "{model}\nTaśma {min_kmh}–{max_kmh} km/h · start ok. {sekundy} s · oprogramowanie {wersja_bt}",
+  "settings.treadmill.about": "{model}\nTaśma {min_kmh}–{max_kmh} km/h · start ok. {seconds} s · oprogramowanie {bt_version}",
   "@settings.treadmill.about": {
     "description": "Nazwę Bluetooth pokazać w podpowiedzi po najechaniu, nie w treści.",
     "placeholders": {
@@ -367,10 +367,10 @@
       "max_kmh": {
         "description": "prędkość, zakres prędkości"
       },
-      "sekundy": {
+      "seconds": {
         "description": "liczby czasu"
       },
-      "wersja_bt": {}
+      "bt_version": {}
     }
   },
   "settings.treadmill.simulator-about": "Symulator bieżni · {min_kmh}–{max_kmh} km/h",
@@ -385,10 +385,10 @@
     }
   },
   "settings.treadmill.none": "Nie wybrano bieżni. Kliknij Szukaj bieżni na ekranie głównym.",
-  "settings.treadmill.start-stop": "{klawisz_wlaczania} uruchamia i zatrzymuje taśmę",
+  "settings.treadmill.start-stop": "{toggle_key} uruchamia i zatrzymuje taśmę",
   "@settings.treadmill.start-stop": {
     "placeholders": {
-      "klawisz_wlaczania": {
+      "toggle_key": {
         "description": "np. „F8”"
       }
     }
@@ -396,14 +396,14 @@
   "settings.treadmill.start-stop-about": "Wyłącz, jeśli taśmę uruchamiasz tylko pilotem.",
   "settings.treadmill.start-stop-aria": "Start i stop taśmy",
   "settings.treadmill.simulator": "Symulator bieżni",
-  "settings.treadmill.simulator-switch-about": "Próba bez bieżni: {klawisz_szybciej} przyspiesza, {klawisz_wolniej} zwalnia. Sesje z symulatora nie dają XP i nie trafiają na konto online.",
+  "settings.treadmill.simulator-switch-about": "Próba bez bieżni: {faster_key} przyspiesza, {slower_key} zwalnia. Sesje z symulatora nie dają XP i nie trafiają na konto online.",
   "@settings.treadmill.simulator-switch-about": {
     "description": "Gracz nie wiedział, czemu nie rośnie poziom.",
     "placeholders": {
-      "klawisz_szybciej": {
+      "faster_key": {
         "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
       },
-      "klawisz_wolniej": {
+      "slower_key": {
         "description": "klawisze symulatora i treningu (np. „F7”, „F6”)"
       }
     }
@@ -466,14 +466,14 @@
   "settings.help.logs-folder": "Otwórz folder dziennika",
   "settings.help.updates-title": "Aktualizacje i informacje",
   "settings.help.check": "Sprawdź aktualizacje",
-  "settings.people.row-no-account": "{liczba} {liczba, plural, one {profil gry} few {profile gier} many {profili gier} other {profile gier}} · dziś {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
+  "settings.people.row-no-account": "{count} {count, plural, one {profil gry} few {profile gier} many {profili gier} other {profile gier}} · dziś {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
   "@settings.people.row-no-account": {
     "description": "Wiersz osoby bez konta online (`settings.people.row` bez części „· konto …”).",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       },
-      "kroki": {
+      "steps": {
         "description": "liczba kroków"
       }
     }
@@ -518,11 +518,11 @@
   "@settings.keys.none-stops": {
     "description": "Opis pola „Bez klawisza” przy „Taśma staje”, bieżnia z rozruchem poniżej 2 s."
   },
-  "settings.keys.none-stops-start-delay": "Puść klawisz, a taśma stanie. Wciśnij, a ruszy (rozruch ok. {sekundy} s).",
+  "settings.keys.none-stops-start-delay": "Puść klawisz, a taśma stanie. Wciśnij, a ruszy (rozruch ok. {seconds} s).",
   "@settings.keys.none-stops-start-delay": {
     "description": "Jw., rozruch bieżni od 2 s (`caps.startDelayS`).",
     "placeholders": {
-      "sekundy": {
+      "seconds": {
         "description": "liczby czasu"
       }
     }
@@ -535,11 +535,11 @@
   "@settings.keys.hold.immediately": {
     "description": "Bez opóźnienia (jak do 0.6.0)."
   },
-  "settings.keys.hold.seconds": "{sekundy} s",
+  "settings.keys.hold.seconds": "{seconds} s",
   "@settings.keys.hold.seconds": {
     "description": "1, 2 albo 3 s.",
     "placeholders": {
-      "sekundy": {
+      "seconds": {
         "description": "liczby czasu"
       }
     }

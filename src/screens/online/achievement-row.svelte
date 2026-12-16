@@ -12,7 +12,7 @@
   let { achievement: a, earnedAt }: { achievement: Achievement; earnedAt: number | null } = $props();
   const footer = $derived(
     [
-      earnedAt === null ? '' : t('leveling.achievement.earned', { kiedy: daysAgo(earnedAt) }),
+      earnedAt === null ? '' : t('leveling.achievement.earned', { when: daysAgo(earnedAt) }),
       t('leveling.achievement.xp', { xp: core.statics.definitions.rarityXp[a.rarity] }),
     ]
       .filter(Boolean)

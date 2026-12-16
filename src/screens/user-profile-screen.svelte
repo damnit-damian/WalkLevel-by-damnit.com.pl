@@ -47,7 +47,7 @@
     return list.every((x) => x.earnedAt !== null) ? result.sort((p, q) => (q.when ?? 0) - (p.when ?? 0)) : result;
   });
   const achievementsHeading = $derived(
-    splitTitle(t('leveling.achievements-title', { liczba: earned?.length ?? 0, razem: defs.achievements.length })),
+    splitTitle(t('leveling.achievements-title', { count: earned?.length ?? 0, total: defs.achievements.length })),
   );
 
   // Expanded list, invite and remove: local state of the one open profile
@@ -73,8 +73,8 @@
     if (result) removed = true;
   }
 
-  const totalsRow = (s: PeriodTotals) => t('online-profile.row', { kroki: s.steps, km: num(s.distanceKm, 2), czas: duration(s.activeS) });
-  const sessions = (s: PeriodTotals) => (s.sessions === null ? '' : t('online-profile.sessions', { liczba: s.sessions }));
+  const totalsRow = (s: PeriodTotals) => t('online-profile.row', { steps: s.steps, km: num(s.distanceKm, 2), duration: duration(s.activeS) });
+  const sessions = (s: PeriodTotals) => (s.sessions === null ? '' : t('online-profile.sessions', { count: s.sessions }));
   const games = $derived(splitTitle(t('online-profile.games')));
 </script>
 
@@ -99,7 +99,7 @@
             {/each}
           </ul>
           {#if !showAll && earned.length > INITIAL}
-            <Button wide text={t('leveling.show-all', { liczba: earned.length })} onclick={() => (showAll = true)} />
+            <Button wide text={t('leveling.show-all', { count: earned.length })} onclick={() => (showAll = true)} />
           {/if}
         {/if}
       </Card>
@@ -108,7 +108,7 @@
     <Card>
       <ul class="facts">
         {#if person.description}<li class="friend-about wrap-anywhere">{person.description}</li>{/if}
-        {#if person.since}<li>{t('online-profile.since', { data: utcDate(person.since) })}</li>{/if}
+        {#if person.since}<li>{t('online-profile.since', { date: utcDate(person.since) })}</li>{/if}
         {#if level === null && !person.me}<li>{t('online.level-hidden')}</li>{/if}
         {#if person.treadmillModel}<li class="wrap-anywhere">{t('online-profile.treadmill', { model: person.treadmillModel })}</li>{/if}
         {#if !person.me}<li>{isFriend ? t('online-profile.friend') : t('online-profile.stranger')}</li>{/if}

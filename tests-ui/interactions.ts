@@ -130,7 +130,7 @@ async function collapsedStrip(browser: Browser, address: string): Promise<Result
       if (strip.count !== String(walking)) problems.push(`counter "${strip.count}" instead of ${walking}`);
       for (const r of strip.rows) if (r.dot !== r.walking) problems.push(`status dot does not match "walking now": ${r.title}`);
       const ola = strip.rows.find((r) => r.title?.startsWith('OlaBiega'));
-      const expectedOla = `${text('panel.bar-walking', { pseudonim: 'OlaBiega' })} · ${text('panel.game', { gra: 'World of Warcraft', kmh: '3,4' })}`;
+      const expectedOla = `${text('panel.bar-walking', { nickname: 'OlaBiega' })} · ${text('panel.game', { game: 'World of Warcraft', kmh: '3,4' })}`;
       if (spaces(ola?.title ?? null) !== spaces(expectedOla)) problems.push(`tooltip "${ola?.title}" instead of "${expectedOla}"`);
       const ela = strip.rows.find((r) => r.title?.startsWith('ela_spaceruje'));
       if (ela?.initial !== 'E') problems.push(`initial with a hidden level: "${ela?.initial}" instead of "E"`);
@@ -182,7 +182,7 @@ async function failedCommand(browser: Browser, address: string): Promise<Result>
 async function thresholds(browser: Browser, address: string): Promise<Result> {
   const problems: string[] = [];
   const page = await browser.newPage({ viewport: { width: 740, height: 900 } });
-  const field = (name: string) => page.getByRole('textbox', { name: text('field.type', { nazwa: name }) });
+  const field = (name: string) => page.getByRole('textbox', { name: text('field.type', { name }) });
   const walk = text('settings.walking.walk-from');
   const run = text('settings.walking.run-from');
   /** Types like a person: the field selects its number a frame after it gets focus. */
@@ -213,7 +213,7 @@ async function thresholds(browser: Browser, address: string): Promise<Result> {
 
     await open(page, address, 'screen=settings&scenario=settings-treadmill&fail=thresholds_set');
     const stored = spaces(await field(walk).inputValue());
-    await page.getByRole('button', { name: text('field.more', { nazwa: walk }) }).click();
+    await page.getByRole('button', { name: text('field.more', { name: walk }) }).click();
     if (spaces(await field(walk).inputValue()) === stored) problems.push(`"${walk}": clicking "+" changed nothing`);
     const shown = await settled(walk, stored);
     if (shown !== stored) problems.push(`"${walk}" after a failed save: ${shown} instead of ${stored}`);
@@ -526,14 +526,14 @@ async function typingHotkey(browser: Browser, address: string): Promise<Result> 
   const page = await browser.newPage({ viewport: { width: 740, height: 900 } });
   const warnings = () => page.locator('[data-screen="settings"] .warning > span:last-child').allTextContents().then((all) => all.map(spaces));
   const role = text('settings.toggle.role');
-  const toggle = (key: string) => page.getByRole('button', { name: text('key.aria', { rola: role, klawisz: key }) });
+  const toggle = (key: string) => page.getByRole('button', { name: text('key.aria', { role, key }) });
   try {
     // saved "]" that types "ś" in another layout (the tester's case) and slower key "-"
     await open(page, address, 'screen=settings&scenario=settings-key-types');
-    const toggleWarning = `${text('key.types-char-other-layout', { znak: ']', inny_znak: 'ś' })} ${text('key.types-toggle')}`;
+    const toggleWarning = `${text('key.types-char-other-layout', { char: ']', other_char: 'ś' })} ${text('key.types-toggle')}`;
     const slowerWarning = text('key.button', {
-      rola: text('settings.pace.slower'),
-      klawisz: `${text('key.types-char', { znak: '-' })} ${text('key.types-speed')}`,
+      role: text('settings.pace.slower'),
+      key: `${text('key.types-char', { char: '-' })} ${text('key.types-speed')}`,
     });
     const saved = await warnings();
     if (!saved.includes(toggleWarning)) problems.push(`no warning at the toggle key "]": ${JSON.stringify(saved)}`);
@@ -547,7 +547,7 @@ async function typingHotkey(browser: Browser, address: string): Promise<Result> 
     await page.keyboard.press('BracketRight');
     await page.waitForTimeout(300);
     const chosen = await warnings();
-    const expected = `${text('key.types-char', { znak: ']' })} ${text('key.types-toggle')}`;
+    const expected = `${text('key.types-char', { char: ']' })} ${text('key.types-toggle')}`;
     if (!chosen.includes(expected)) problems.push(`no warning after choosing "]": ${JSON.stringify(chosen)}`);
     await toggle(']').click();
     await page.keyboard.press('F9');
@@ -577,18 +577,18 @@ async function sharedHotkey(browser: Browser, address: string): Promise<Result> 
   const blocks = () => page.locator('[data-screen="settings"] .warning').count();
   const lines = () => page.locator('[data-screen="settings"] .warning .text').allTextContents().then((all) => all.map(spaces));
   const role = text('settings.toggle.role');
-  const toggle = (key: string) => page.getByRole('button', { name: text('key.aria', { rola: role, klawisz: key }) });
+  const toggle = (key: string) => page.getByRole('button', { name: text('key.aria', { role, key }) });
   const effect = text('key.collides-effect');
-  const skyrimRun = `${icu('key.collides-run', { liczba: '1', profile: text('key.collides-profile', { profil: 'Skyrim' }) })} ${effect}`;
+  const skyrimRun = `${icu('key.collides-run', { count: '1', profiles: text('key.collides-profile', { profile: 'Skyrim' }) })} ${effect}`;
   try {
     // toggle "E": run key in "Skyrim" and it types "e"; slower on the walk key of Ola's "Minecraft"
     await open(page, address, 'screen=settings&scenario=settings-key-conflict');
     const minecraftWalk = icu('key.collides-walk', {
-      liczba: '1',
-      profile: text('key.collides-profile-person', { profil: 'Minecraft', osoba: 'Ola' }),
+      count: '1',
+      profiles: text('key.collides-profile-person', { profile: 'Minecraft', person: 'Ola' }),
     });
-    const slower = text('key.button', { rola: text('settings.pace.slower'), klawisz: `${minecraftWalk} ${effect}` });
-    const typing = `${text('key.types-char', { znak: 'e' })} ${text('key.types-toggle')}`;
+    const slower = text('key.button', { role: text('settings.pace.slower'), key: `${minecraftWalk} ${effect}` });
+    const typing = `${text('key.types-char', { char: 'e' })} ${text('key.types-toggle')}`;
     const saved = await lines();
     if (JSON.stringify(saved) !== JSON.stringify([typing, skyrimRun, slower])) {
       problems.push(`warnings at "E" and "Up arrow": ${JSON.stringify(saved)}`);

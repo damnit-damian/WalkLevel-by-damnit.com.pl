@@ -29,7 +29,7 @@
       <div class="actions">
         {#if onretry}<Button text={t('online.retry')} disabled={busy} onclick={onretry} />{/if}
         {#if retryIn !== null}
-          <span class="retry-in" aria-live="off">{t('online.next-retry', { sekundy: Math.max(1, Math.ceil(retryIn)) })}</span>
+          <span class="retry-in" aria-live="off">{t('online.next-retry', { seconds: Math.max(1, Math.ceil(retryIn)) })}</span>
         {/if}
       </div>
     {/if}

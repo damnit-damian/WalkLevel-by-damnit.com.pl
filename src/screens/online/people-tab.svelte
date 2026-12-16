@@ -46,7 +46,7 @@
 
   <Card
     title={t('online-people.title')}
-    subtitle={paged ? t('online-people.page', { liczba: page }) : ''}
+    subtitle={paged ? t('online-people.page', { count: page }) : ''}
     subtitleEnd
   >
     {#if online.people === null}
@@ -61,8 +61,8 @@
             {#snippet details()}
               <span class="line">
                 {o.place
-                  ? t('online-people.row', { kroki: o.weekSteps, liczba: o.place }).replace(/(\d)\. /, '$1.\u00a0')
-                  : t('online-people.row-no-place', { kroki: o.weekSteps })}
+                  ? t('online-people.row', { steps: o.weekSteps, count: o.place }).replace(/(\d)\. /, '$1.\u00a0')
+                  : t('online-people.row-no-place', { steps: o.weekSteps })}
               </span>
               {#if o.friend}<span class="line">{t('online-profile.friend')}</span>{/if}
             {/snippet}

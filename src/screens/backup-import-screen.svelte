@@ -82,10 +82,10 @@
   const fileDescription = $derived(
     preview
       ? t('backup.import.file-about', {
-          wersja: preview.appVersion,
-          liczba: preview.people.length,
-          profile: preview.people.reduce((s, o) => s + o.profiles, 0),
-          sesje: preview.people.reduce((s, o) => s + o.sessions, 0),
+          version: preview.appVersion,
+          count: preview.people.length,
+          profiles: preview.people.reduce((s, o) => s + o.profiles, 0),
+          sessions: preview.people.reduce((s, o) => s + o.sessions, 0),
         })
       : '',
   );
@@ -169,9 +169,9 @@
               checked={chosenPeople.includes(o.id) ? 'yes' : 'no'}
               title={o.name}
               description={t('backup.import.person-about', {
-                stan: t(o.exists ? 'backup.import.person-exists' : 'backup.import.person-new'),
-                profile: o.profiles,
-                sesje: o.sessions,
+                state: t(o.exists ? 'backup.import.person-exists' : 'backup.import.person-new'),
+                profiles: o.profiles,
+                sessions: o.sessions,
               })}
               onchange={(w) => togglePerson(o.id, w)}
             >
@@ -205,7 +205,7 @@
                 <SegmentedControl
                   options={modes}
                   value={asNew.includes(o.id) ? 'new' : 'merge'}
-                  label={t('backup.import.conflict-aria', { osoba: o.name })}
+                  label={t('backup.import.conflict-aria', { person: o.name })}
                   disabled={!chosen}
                   onchange={(w) => setMode(o.id, w)}
                 />

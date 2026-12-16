@@ -30,7 +30,7 @@
       ? selected
       : fromIcon === selected
         ? `${selected} ${t('color.from-icon')}`
-        : `${selected} ${t('color.manual', { kolor: fromIcon })}`,
+        : `${selected} ${t('color.manual', { color: fromIcon })}`,
   );
 
   function choose(i: number) {
@@ -64,7 +64,7 @@
         role="radio"
         class="swatch"
         aria-checked={i === index}
-        aria-label={t('color.swatch', { kolor: k.name })}
+        aria-label={t('color.swatch', { color: k.name })}
         title={k.name}
         tabindex={i === index ? 0 : -1}
         style:background={swatch(k.name, colors)}

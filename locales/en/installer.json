@@ -1,7 +1,7 @@
 {
   "@@locale": "en",
   "installer.title": "WalkLevel Setup",
-  "installer.done-1": "WalkLevel {wersja} will be installed on this computer.",
+  "installer.done-1": "WalkLevel {version} will be installed on this computer.",
   "installer.done-2": "Click Install. Administrator rights are not needed, and WalkLevel opens by itself after installation.",
   "installer.shortcut": "WalkLevel",
   "installer.languages": "Choose the languages of WalkLevel. English is built in. You can change the language later in Settings > Language.",

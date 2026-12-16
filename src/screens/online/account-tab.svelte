@@ -28,7 +28,7 @@
   // --- upload ---
   async function sendNow() {
     const count = await attempt(api.accountUploadNow());
-    if (count !== undefined) showToast(count > 0 ? t('my-account.sent', { liczba: count }) : t('my-account.sent-nothing'));
+    if (count !== undefined) showToast(count > 0 ? t('my-account.sent', { count }) : t('my-account.sent-nothing'));
   }
 
   // --- nickname (the field goes back to the account name when that changes) ---
@@ -66,7 +66,7 @@
   // --- account ---
   async function downloadData() {
     const file = await attempt(api.accountExportMyData());
-    if (file) showToast(t('my-account.account.downloaded', { plik: file }));
+    if (file) showToast(t('my-account.account.downloaded', { file }));
   }
   let removePassword = $state('');
   let removeError = $state('');
@@ -132,7 +132,7 @@
       <Button text={t('my-account.send-now')} disabled={busy('upload') || !account.upload} onclick={sendNow} />
       <Button text={t('friends.my-profile')} disabled={!account.userId || busy('person')} onclick={() => onopen(account.userId)} />
     </div>
-    {#if account.pendingUploads > 0}<p class="description">{t('my-account.pending', { liczba: account.pendingUploads })}</p>{/if}
+    {#if account.pendingUploads > 0}<p class="description">{t('my-account.pending', { count: account.pendingUploads })}</p>{/if}
   </Card>
 
   <Card title={t('my-account.profile.label')}>
@@ -190,7 +190,7 @@
 
   <Card title={t('my-account.password.title')}>
     <TextField label={t('my-account.password.current')} type="password" autocomplete="current-password" bind:value={current} error={passwordErrors.current} showLabel={t('online.show-password')} />
-    <TextField label={t('my-account.password.new')} type="password" autocomplete="new-password" bind:value={next} error={passwordErrors.next} description={t('account.password-rules', { liczba: rules.passwordMin })} showLabel={t('online.show-password')} />
+    <TextField label={t('my-account.password.new')} type="password" autocomplete="new-password" bind:value={next} error={passwordErrors.next} description={t('account.password-rules', { count: rules.passwordMin })} showLabel={t('online.show-password')} />
     <TextField label={t('my-account.password.new-2')} type="password" autocomplete="new-password" bind:value={repeat} error={passwordErrors.repeat} showLabel={t('online.show-password')} onenter={changePassword} />
     {#if passwordErrors.general}<p class="error" role="alert">{passwordErrors.general}</p>{/if}
     <div class="buttons">
@@ -223,7 +223,7 @@
       onchange={(on) => succeeded(api.accountSetRemember(on))}
     />
     <div class="terms">
-      {#if account.terms}<p class="description">{t('my-account.account.terms-version', { data: termsVersion(account.terms) })}</p>{/if}
+      {#if account.terms}<p class="description">{t('my-account.account.terms-version', { date: termsVersion(account.terms) })}</p>{/if}
       <Button variant="link" text={t('account.terms-read')} title={account.termsUrl || undefined} onclick={() => attempt(api.openLink('terms'))} />
     </div>
     <div class="buttons">

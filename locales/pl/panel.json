@@ -4,23 +4,23 @@
   "@panel.title": {
     "description": "Nagłówek panelu i jego nazwa dostępna."
   },
-  "panel.walking-count": "{liczba} z {razem} {liczba, plural, one {chodzi} few {chodzą} many {chodzi} other {chodzą}} teraz",
+  "panel.walking-count": "{count} z {total} {count, plural, one {chodzi} few {chodzą} many {chodzi} other {chodzą}} teraz",
   "@panel.walking-count": {
     "description": "Podpis nagłówka.",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       },
-      "razem": {
+      "total": {
         "description": "liczby ogólne"
       }
     }
   },
-  "panel.on-list": "Na liście: {liczba}",
+  "panel.on-list": "Na liście: {count}",
   "@panel.on-list": {
     "description": "Podpis nagłówka, gdy nikt nie chodzi.",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
@@ -50,19 +50,19 @@
   },
   "panel.field-aria": "Szukaj wśród znajomych albo zaproś po pseudonimie",
   "panel.field-about": "Filtruje listę. Pseudonim spoza listy możesz od razu zaprosić.",
-  "panel.invite": "Zaproś „{pseudonim}” do znajomych",
+  "panel.invite": "Zaproś „{nickname}” do znajomych",
   "@panel.invite": {
     "description": "Pseudonim spoza listy, co najmniej 3 znaki.",
     "placeholders": {
-      "pseudonim": {
+      "nickname": {
         "description": "dane konta online"
       }
     }
   },
-  "panel.nobody": "Nikt z listy nie pasuje do „{fraza}”.",
+  "panel.nobody": "Nikt z listy nie pasuje do „{phrase}”.",
   "@panel.nobody": {
     "placeholders": {
-      "fraza": {}
+      "phrase": {}
     }
   },
   "panel.empty": "Lista znajomych jest pusta. Kliknij plus i wpisz pseudonim.",
@@ -70,29 +70,29 @@
   "@panel.invites": {
     "description": "Wiersz zaproszenia do mnie."
   },
-  "panel.walking-now": "Chodzą teraz · {liczba}",
+  "panel.walking-now": "Chodzą teraz · {count}",
   "@panel.walking-now": {
     "description": "Nagłówek grupy.",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
   },
-  "panel.others": "Pozostali · {liczba}",
+  "panel.others": "Pozostali · {count}",
   "@panel.others": {
     "description": "Nagłówek grupy (sortowani po krokach tygodnia).",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
   },
-  "panel.game": "{gra} · {kmh} km/h",
+  "panel.game": "{game} · {kmh} km/h",
   "@panel.game": {
     "description": "Czynność: gra z włączonym „Pokazuj tę grę na koncie online”.",
     "placeholders": {
-      "gra": {},
+      "game": {},
       "kmh": {
         "description": "prędkość, zakres prędkości"
       }
@@ -124,10 +124,10 @@
       }
     }
   },
-  "panel.week": "w tym tygodniu {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
+  "panel.week": "w tym tygodniu {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
   "@panel.week": {
     "placeholders": {
-      "kroki": {
+      "steps": {
         "description": "liczba kroków"
       }
     }
@@ -141,47 +141,47 @@
       }
     }
   },
-  "panel.xp-percent": "{procent}%",
+  "panel.xp-percent": "{percent}%",
   "@panel.xp-percent": {
     "description": "Licznik przy pasku: postęp do następnego poziomu.",
     "placeholders": {
-      "procent": {
+      "percent": {
         "description": "liczba procent bez znaku %"
       }
     }
   },
-  "panel.xp-aria": "{xp} XP, {procent}% do poziomu {nastepny}",
+  "panel.xp-aria": "{xp} XP, {percent}% do poziomu {next}",
   "@panel.xp-aria": {
     "placeholders": {
       "xp": {
         "description": "punkty doświadczenia"
       },
-      "procent": {
+      "percent": {
         "description": "liczba procent bez znaku %"
       },
-      "nastepny": {}
+      "next": {}
     }
   },
-  "panel.person": "{pseudonim} · poziom {poziom} · {ranga}",
+  "panel.person": "{nickname} · poziom {level} · {rank}",
   "@panel.person": {
     "description": "Podpowiedź wiersza i komunikat awansu w panelu.",
     "placeholders": {
-      "pseudonim": {
+      "nickname": {
         "description": "dane konta online"
       },
-      "poziom": {
+      "level": {
         "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
       },
-      "ranga": {
+      "rank": {
         "description": "nazwa i opis rangi"
       }
     }
   },
-  "panel.started-walking": "{pseudonim} zaczyna chodzić.",
+  "panel.started-walking": "{nickname} zaczyna chodzić.",
   "@panel.started-walking": {
     "description": "Komunikat w oknie WalkLevel przy „Powiadom, gdy znajomy zacznie chodzić”.",
     "placeholders": {
-      "pseudonim": {
+      "nickname": {
         "description": "dane konta online"
       }
     }
@@ -196,11 +196,11 @@
   "panel.status.walking-about": "Tempo i kroki tak, nazwa gry nie.",
   "panel.status.invisible": "Niewidoczny",
   "panel.status.invisible-about": "Znajomi nie widzą, że teraz chodzisz. Wyniki tygodnia zostają.",
-  "panel.about": "Opis dla znajomych (do {liczba} znaków)",
+  "panel.about": "Opis dla znajomych (do {count} znaków)",
   "@panel.about": {
     "description": "Pole w menu statusu; Enter zapisuje.",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
@@ -211,50 +211,50 @@
     "description": "Menu prawego przycisku na znajomym."
   },
   "panel.menu.remove": "Usuń ze znajomych",
-  "panel.removed": "Usunięto {pseudonim} ze znajomych",
+  "panel.removed": "Usunięto {nickname} ze znajomych",
   "@panel.removed": {
     "description": "Usunięcie idzie na serwer dopiero po zniknięciu komunikatu.",
     "placeholders": {
-      "pseudonim": {
+      "nickname": {
         "description": "dane konta online"
       }
     }
   },
   "panel.undo": "Cofnij",
-  "panel.today-week": "dziś {dzis} {dzis, plural, one {krok} few {kroki} many {kroków} other {kroki}} · tydzień {tydzien}",
+  "panel.today-week": "dziś {today} {today, plural, one {krok} few {kroki} many {kroków} other {kroki}} · tydzień {week}",
   "@panel.today-week": {
     "description": "Panel znajomych, „Pozostali”, gdy dziś > 0 (inaczej `panel.week`).",
     "placeholders": {
-      "dzis": {},
-      "tydzien": {}
+      "today": {},
+      "week": {}
     }
   },
-  "panel.bar-walking": "{pseudonim} · idzie teraz",
+  "panel.bar-walking": "{nickname} · idzie teraz",
   "@panel.bar-walking": {
     "description": "Początek podpowiedzi awatara w pasku, gdy znajomy idzie: „Ola · idzie teraz · World of Warcraft · 3,4 km/h”.",
     "placeholders": {
-      "pseudonim": {
+      "nickname": {
         "description": "dane konta online"
       }
     }
   },
-  "panel.bar-week": "{pseudonim} · w tym tygodniu {kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
+  "panel.bar-week": "{nickname} · w tym tygodniu {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
   "@panel.bar-week": {
     "description": "Podpowiedź awatara w pasku, gdy znajomy nie idzie.",
     "placeholders": {
-      "pseudonim": {
+      "nickname": {
         "description": "dane konta online"
       },
-      "kroki": {
+      "steps": {
         "description": "liczba kroków"
       }
     }
   },
-  "panel.bar-count": "{liczba} {liczba, plural, one {osoba idzie} few {osoby idą} many {osób idzie} other {osoby idą}} teraz",
+  "panel.bar-count": "{count} {count, plural, one {osoba idzie} few {osoby idą} many {osób idzie} other {osoby idą}} teraz",
   "@panel.bar-count": {
     "description": "Licznik pod przyciskiem rozwijania (kropka + liczba); nazwa dostępna i podpowiedź. Bez licznika, gdy nikt nie idzie.",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }

@@ -1068,8 +1068,8 @@ impl App {
         let max_kmh = texts::kmh(self.caps.speed_max);
         let vars: [(&str, &str); 5] = [
             ("model", &model),
-            ("klawisz_wolniej", &slower),
-            ("klawisz_szybciej", &faster),
+            ("slower_key", &slower),
+            ("faster_key", &faster),
             ("min_kmh", &min_kmh),
             ("max_kmh", &max_kmh),
         ];
@@ -1147,14 +1147,14 @@ impl App {
         let parts: Vec<String> = second
             .split(" · ")
             .filter(|p| {
-                (!p.contains("{sekundy}") || caps.start_delay_s >= 1.0)
-                    && (!p.contains("{wersja_bt}") || !firmware.is_empty())
+                (!p.contains("{seconds}") || caps.start_delay_s >= 1.0)
+                    && (!p.contains("{bt_version}") || !firmware.is_empty())
             })
             .map(|p| {
                 p.replace("{min_kmh}", &min_kmh)
                     .replace("{max_kmh}", &max_kmh)
-                    .replace("{sekundy}", &seconds)
-                    .replace("{wersja_bt}", &firmware)
+                    .replace("{seconds}", &seconds)
+                    .replace("{bt_version}", &firmware)
             })
             .collect();
         format!("{model}\n{}", parts.join(" · "))

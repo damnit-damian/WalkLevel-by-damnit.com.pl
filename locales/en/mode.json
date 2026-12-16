@@ -3,12 +3,12 @@
   "mode.walking.name": "Walking",
   "mode.walking.about": "you walk, your character walks",
   "mode.keys.name": "Keys",
-  "mode.keys.about": "{klawisz_chodu} starts the belt",
+  "mode.keys.about": "{walk_key} starts the belt",
   "mode.pad.name": "Gamepad",
   "mode.pad.about": "the stick sets the pace",
   "mode.training.name": "Training",
   "mode.training.about": "4 fixed paces, no game",
-  "mode.aria": "{tryb} mode: {opis}",
-  "mode.selected": "{tryb}, selected. {opis}",
+  "mode.aria": "{mode} mode: {description}",
+  "mode.selected": "{mode}, selected. {description}",
   "mode.walking.about-trial": "trial mode, the character stands still"
 }

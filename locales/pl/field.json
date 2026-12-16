@@ -1,22 +1,22 @@
 {
   "@@locale": "pl",
-  "field.less": "{nazwa}: mniej",
+  "field.less": "{name}: mniej",
   "@field.less": {
     "description": "Dostępność.",
     "placeholders": {
-      "nazwa": {}
+      "name": {}
     }
   },
-  "field.more": "{nazwa}: więcej",
+  "field.more": "{name}: więcej",
   "@field.more": {
     "placeholders": {
-      "nazwa": {}
+      "name": {}
     }
   },
-  "field.type": "{nazwa}: wpisz wartość",
+  "field.type": "{name}: wpisz wartość",
   "@field.type": {
     "placeholders": {
-      "nazwa": {}
+      "name": {}
     }
   },
   "field.type-hint": "Kliknij i wpisz wartość, np. 2,3",

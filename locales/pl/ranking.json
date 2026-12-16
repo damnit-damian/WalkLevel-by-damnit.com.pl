@@ -9,10 +9,10 @@
   "ranking.title.steps-all-time": "Ranking kroków · od początku",
   "ranking.title.steps": "Ranking kroków",
   "ranking.empty": "W tym okresie nikt nie ma jeszcze wyników.",
-  "ranking.place": "{liczba}.",
+  "ranking.place": "{count}.",
   "@ranking.place": {
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
@@ -25,10 +25,10 @@
       }
     }
   },
-  "ranking.row.steps": "{kroki} {kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km",
+  "ranking.row.steps": "{steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} · {km} km",
   "@ranking.row.steps": {
     "placeholders": {
-      "kroki": {
+      "steps": {
         "description": "liczba kroków"
       },
       "km": {
@@ -45,11 +45,11 @@
   "@ranking.you": {
     "description": "Dopisek przy własnym pseudonimie w rankingu i na liście osób."
   },
-  "ranking.row.steps-word": "{kroki, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
+  "ranking.row.steps-word": "{steps, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
   "@ranking.row.steps-word": {
     "description": "Słowo pod liczbą kroków w kolumnie statystyk (liczba osobno, krojem liczb).",
     "placeholders": {
-      "kroki": {
+      "steps": {
         "description": "liczba kroków"
       }
     }

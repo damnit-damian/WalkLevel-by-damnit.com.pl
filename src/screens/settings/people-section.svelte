@@ -14,10 +14,10 @@
 
   const people = $derived(core.people.people);
   const active = $derived(people.find((o) => o.id === core.people.activePersonId));
-  const card = $derived(splitTitle(t('account.card.title', { osoba: active?.name ?? '' })));
+  const card = $derived(splitTitle(t('account.card.title', { person: active?.name ?? '' })));
 
   function describe(o: Person) {
-    const values = { liczba: o.profiles.length, kroki: o.todaySteps, pseudonim: o.accountName ?? '' };
+    const values = { count: o.profiles.length, steps: o.todaySteps, nickname: o.accountName ?? '' };
     return o.hasAccount && o.accountName ? t('settings.people.row', values) : t('settings.people.row-no-account', values);
   }
 </script>
@@ -29,7 +29,7 @@
       title={o.name}
       description={describe(o)}
       selected={o.id === core.people.activePersonId}
-      editLabel={t('settings.people.edit', { osoba: o.name })}
+      editLabel={t('settings.people.edit', { person: o.name })}
       onselect={() => o.id !== core.people.activePersonId && attempt(api.personSwitch(o.id))}
       onedit={() => go('person', { personId: o.id })}
     >

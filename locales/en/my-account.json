@@ -32,16 +32,16 @@
   "my-account.account.remember": "Remember sign-in",
   "my-account.account.remember-off": "When this is off, closing WalkLevel signs you out of the account.",
   "my-account.account.download": "Download my data from the server",
-  "my-account.account.downloading": "Downloading data to {plik}…",
-  "my-account.account.downloaded": "Your data from the server is saved in {plik}.",
+  "my-account.account.downloading": "Downloading data to {file}…",
+  "my-account.account.downloaded": "Your data from the server is saved in {file}.",
   "my-account.account.sign-out": "Sign out",
   "my-account.account.remove-about": "Deleting the account removes it from the server together with your results and friends. Results on this computer stay. Enter your password and hold the button.",
   "my-account.account.remove-password": "Password",
   "my-account.account.remove": "Delete account",
   "my-account.account.remove-no-password": "Enter your password to delete the account.",
-  "my-account.sent": "Sent {liczba} {liczba, plural, one {session} other {sessions}}.",
+  "my-account.sent": "Sent {count} {count, plural, one {session} other {sessions}}.",
   "my-account.sent-nothing": "All sessions are already on the server.",
-  "my-account.pending": "{liczba} {liczba, plural, one {session is} other {sessions are}} waiting to be sent.",
+  "my-account.pending": "{count} {count, plural, one {session is} other {sessions are}} waiting to be sent.",
   "my-account.account.address": "E-mail address: {email}",
-  "my-account.account.terms-version": "Accepted terms: version of {data}."
+  "my-account.account.terms-version": "Accepted terms: version of {date}."
 }

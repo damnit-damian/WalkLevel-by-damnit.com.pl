@@ -18,7 +18,7 @@
     {#if lines[1]}<span class="details">{lines[1]}</span>{/if}
   </p>
   <Switch
-    title={t('settings.treadmill.start-stop', { klawisz_wlaczania: core.settings.toggleKey.label })}
+    title={t('settings.treadmill.start-stop', { toggle_key: core.settings.toggleKey.label })}
     description={t('settings.treadmill.start-stop-about')}
     checked={core.settings.beltControl}
     onchange={(v) => succeeded(api.settingsSet('beltControl', v))}
@@ -26,8 +26,8 @@
   <Switch
     title={t('settings.treadmill.simulator')}
     description={t('settings.treadmill.simulator-switch-about', {
-      klawisz_szybciej: core.settings.fasterKey.label,
-      klawisz_wolniej: core.settings.slowerKey.label,
+      faster_key: core.settings.fasterKey.label,
+      slower_key: core.settings.slowerKey.label,
     })}
     checked={core.settings.simulator}
     onchange={(v) => succeeded(api.settingsSet('simulator', v))}

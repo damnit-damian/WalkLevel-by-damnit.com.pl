@@ -89,7 +89,7 @@
   const offline = $derived(mode === 'offline');
   const fraction = $derived(Math.max(0, Math.min(1, value / layout.vmax)));
   const valueColor = $derived(layout.zones[active]?.color ?? 'stop');
-  const description = $derived(t('main.gauge.about-aria', { kmh: num(offline ? 0 : speed, 1), podpis: caption }));
+  const description = $derived(t('main.gauge.about-aria', { kmh: num(offline ? 0 : speed, 1), caption }));
 </script>
 
 <svg class="gauge" class:offline viewBox="0 0 280 186" role="img" aria-label={description}>

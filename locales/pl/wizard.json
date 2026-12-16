@@ -1,9 +1,9 @@
 {
   "@@locale": "pl",
-  "wizard.step": "Krok {liczba} z 3",
+  "wizard.step": "Krok {count} z 3",
   "@wizard.step": {
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
@@ -39,10 +39,10 @@
     "description": "Placeholder."
   },
   "wizard.game.name-aria": "Nazwa profilu gry",
-  "wizard.game.color-from-icon": "Kolor {kolor} jest z ikony gry. Inny wybierzesz przyciskiem Kolor.",
+  "wizard.game.color-from-icon": "Kolor {color} jest z ikony gry. Inny wybierzesz przyciskiem Kolor.",
   "@wizard.game.color-from-icon": {
     "placeholders": {
-      "kolor": {}
+      "color": {}
     }
   },
   "wizard.game.keep": "Zostaw moje obecne ustawienia / Profil Domyślny z dotychczasowymi ustawieniami",
@@ -51,10 +51,10 @@
   },
   "wizard.game.default": "Profil Domyślny / Dla dowolnej gry. Nazwę i ikonę zmienisz później.",
   "wizard.game.copy": "Skopiuj moje profile gier",
-  "wizard.game.copy-from": "Skopiuj profile gier osoby {osoba}",
+  "wizard.game.copy-from": "Skopiuj profile gier osoby {person}",
   "@wizard.game.copy-from": {
     "placeholders": {
-      "osoba": {
+      "person": {
         "description": "nazwa osoby na tym komputerze"
       }
     }
@@ -62,10 +62,10 @@
   "wizard.game.copy-about": "Z ikonami i ustawieniami. Historia kroków nowej osoby zacznie się od zera.",
   "wizard.game.no-file": "Nie ma pliku gry w tym folderze. Wskaż folder z plikiem .exe gry.",
   "wizard.mode.title": "Jak chcesz sterować?",
-  "wizard.mode.about": "Dla profilu {profil}. Zmienisz to w Ustawienia > Gry i sterowanie.",
+  "wizard.mode.about": "Dla profilu {profile}. Zmienisz to w Ustawienia > Gry i sterowanie.",
   "@wizard.mode.about": {
     "placeholders": {
-      "profil": {
+      "profile": {
         "description": "nazwa profilu gry"
       }
     }
@@ -77,11 +77,11 @@
   "@wizard.mode.training": {
     "description": "Nowy (26.11): w 0.5 tryb Trening nie był do wyboru w kreatorze."
   },
-  "wizard.mode.selected": "{tryb}, wybrany",
+  "wizard.mode.selected": "{mode}, wybrany",
   "@wizard.mode.selected": {
     "description": "Dostępność.",
     "placeholders": {
-      "tryb": {
+      "mode": {
         "description": "nazwa trybu: Chodzenie, Klawisze, Pad, Trening"
       }
     }

@@ -4,11 +4,11 @@
   "@language.category.name": {
     "description": "Od 0.6.5: kategoria tuż po „Wygląd i okno”. Cel ścieżek „Ustawienia > Język”. Samo słowo, bez „Language”: poza angielskim interfejs sam dopisuje „ · Language” (docs/i18n.md, „Droga powrotu”)."
   },
-  "language.category.about": "{jezyk} · wybór i pobieranie języków",
+  "language.category.about": "{language} · wybór i pobieranie języków",
   "@language.category.about": {
-    "description": "Opis pod nazwą kategorii. `{jezyk}` to nazwa wybranego języka w nim samym („Polski”, „English”).",
+    "description": "Opis pod nazwą kategorii. `{language}` to nazwa wybranego języka w nim samym („Polski”, „English”).",
     "placeholders": {
-      "jezyk": {}
+      "language": {}
     }
   },
   "language.title": "Język aplikacji",
@@ -31,11 +31,11 @@
   "@language.download": {
     "description": "Podpis języka z repozytorium, którego nie ma na komputerze. Kliknięcie pobiera i włącza."
   },
-  "language.downloading": "Pobieranie… {procent}%",
+  "language.downloading": "Pobieranie… {percent}%",
   "@language.downloading": {
     "description": "Podpis w trakcie pobierania.",
     "placeholders": {
-      "procent": {
+      "percent": {
         "description": "liczba procent bez znaku %"
       }
     }
@@ -52,11 +52,11 @@
   "@language.shown-instead": {
     "description": "Pod listą, gdy wybranego języka nie ma na komputerze (np. bez internetu przy pierwszym starcie)."
   },
-  "language.downloaded": "Pobrano język: {jezyk}",
+  "language.downloaded": "Pobrano język: {language}",
   "@language.downloaded": {
     "description": "Komunikat po pobraniu.",
     "placeholders": {
-      "jezyk": {}
+      "language": {}
     }
   },
   "language.error.title": "Nie udało się pobrać języka",
@@ -65,20 +65,20 @@
   },
   "language.error.offline": "Brak połączenia z internetem. Sprawdź połączenie i spróbuj ponownie.",
   "language.error.not-published": "Tego języka nie ma jeszcze w repozytorium WalkLevel.",
-  "language.error.status": "Serwer odpowiedział kodem {kod}. Spróbuj ponownie później.",
+  "language.error.status": "Serwer odpowiedział kodem {code}. Spróbuj ponownie później.",
   "@language.error.status": {
     "placeholders": {
-      "kod": {
+      "code": {
         "description": "kod zaproszenia, numer zgłoszenia"
       }
     }
   },
   "language.error.address": "Pakiet języka może pochodzić tylko z repozytorium WalkLevel na GitHubie.",
   "language.error.format": "Pobrany pakiet języka jest uszkodzony. Spróbuj ponownie później.",
-  "language.error.write": "Nie da się zapisać pakietu języka. ({szczegoly})",
+  "language.error.write": "Nie da się zapisać pakietu języka. ({details})",
   "@language.error.write": {
     "placeholders": {
-      "szczegoly": {
+      "details": {
         "description": "techniczny dopisek z błędu (zawsze na końcu, w nawiasie)"
       }
     }

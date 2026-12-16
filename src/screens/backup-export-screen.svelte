@@ -73,7 +73,7 @@
   const footerText = $derived(
     error ??
       (summary
-        ? t('backup.export.summary', { liczba: summary.people, profile: summary.profiles, sesje: summary.sessions })
+        ? t('backup.export.summary', { count: summary.people, profiles: summary.profiles, sessions: summary.sessions })
         : ''),
   );
 
@@ -115,7 +115,7 @@
           <CheckboxRow
             checked={personState(o)}
             title={o.name}
-            description={t('backup.export.selected-profiles', { liczba: choice.people[o.id]?.length ?? 0, razem: o.profiles.length })}
+            description={t('backup.export.selected-profiles', { count: choice.people[o.id]?.length ?? 0, total: o.profiles.length })}
             onchange={(w) => togglePerson(o, w)}
           >
             {#snippet start()}<Avatar name={o.name} color={o.color} />{/snippet}

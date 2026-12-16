@@ -3,9 +3,9 @@
   "trail.title": "Your trail",
   "trail.km": "{km} km",
   "trail.title-km": "Your trail · {km} km",
-  "trail.total": "covered so far · {liczba} of {razem} stops",
+  "trail.total": "covered so far · {count} of {total} stops",
   "trail.you-are-here": "YOU ARE HERE",
-  "trail.next": "next stop in {km} km, about {dni} {dni, plural, one {day} other {days}} at 5 km a day",
+  "trail.next": "next stop in {km} km, about {days} {days, plural, one {day} other {days}} at 5 km a day",
   "trail.end": "You have finished the whole trail.",
   "trail.stops": "Trail stops"
 }

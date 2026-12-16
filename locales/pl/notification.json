@@ -1,42 +1,42 @@
 {
   "@@locale": "pl",
-  "notification.window-title": "{tytul} · WalkLevel",
+  "notification.window-title": "{title} · WalkLevel",
   "@notification.window-title": {
     "placeholders": {
-      "tytul": {}
+      "title": {}
     }
   },
   "notification.aria": "Powiadomienie o osiągnięciu",
-  "notification.achievement.kicker": "OSIĄGNIĘCIE · {rzadkosc}",
+  "notification.achievement.kicker": "OSIĄGNIĘCIE · {rarity}",
   "@notification.achievement.kicker": {
     "description": "Wersaliki przez CSS.",
     "placeholders": {
-      "rzadkosc": {}
+      "rarity": {}
     }
   },
-  "notification.achievement.line": "+{xp} XP · {warunek}",
+  "notification.achievement.line": "+{xp} XP · {condition}",
   "@notification.achievement.line": {
     "description": "Jedna spacja wokół kropki.",
     "placeholders": {
       "xp": {
         "description": "punkty doświadczenia"
       },
-      "warunek": {}
+      "condition": {}
     }
   },
-  "notification.level-up.kicker": "AWANS · POZIOM {poziom}",
+  "notification.level-up.kicker": "AWANS · POZIOM {level}",
   "@notification.level-up.kicker": {
     "placeholders": {
-      "poziom": {
+      "level": {
         "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
       }
     }
   },
-  "notification.level-up.title": "Poziom {poziom}",
+  "notification.level-up.title": "Poziom {level}",
   "@notification.level-up.title": {
-    "description": "Bez nowej rangi; z nową rangą tytułem jest `{ranga}`.",
+    "description": "Bez nowej rangi; z nową rangą tytułem jest `{rank}`.",
     "placeholders": {
-      "poziom": {
+      "level": {
         "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
       }
     }
@@ -58,11 +58,11 @@
     }
   },
   "notification.many.kicker": "OSIĄGNIĘCIA",
-  "notification.many.title": "I {liczba} {liczba, plural, one {kolejne} few {kolejne} many {kolejnych} other {kolejne}}",
+  "notification.many.title": "I {count} {count, plural, one {kolejne} few {kolejne} many {kolejnych} other {kolejne}}",
   "@notification.many.title": {
     "description": "„+1 kolejnych” było błędne.",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
@@ -75,21 +75,21 @@
   "@notification.history.kicker": {
     "description": "Po pierwszym przeliczeniu historii."
   },
-  "notification.history.title": "Poziom {poziom} · {ranga}",
+  "notification.history.title": "Poziom {level} · {rank}",
   "@notification.history.title": {
     "placeholders": {
-      "poziom": {
+      "level": {
         "description": "numer stopnia pada, numer poziomu treningu albo poziomu XP"
       },
-      "ranga": {
+      "rank": {
         "description": "nazwa i opis rangi"
       }
     }
   },
-  "notification.history.line": "{liczba} {liczba, plural, one {osiągnięcie} few {osiągnięcia} many {osiągnięć} other {osiągnięcia}} · {km} km za Tobą",
+  "notification.history.line": "{count} {count, plural, one {osiągnięcie} few {osiągnięcia} many {osiągnięć} other {osiągnięcia}} · {km} km za Tobą",
   "@notification.history.line": {
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       },
       "km": {

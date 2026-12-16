@@ -35,7 +35,7 @@
 
 <li class="row" class:me class:with-place={place !== undefined}>
   {#if place !== undefined}
-    <span class="place num">{t('ranking.place', { liczba: place })}</span>
+    <span class="place num">{t('ranking.place', { count: place })}</span>
   {/if}
   {#if level === null}
     <InitialAvatar {name} label={t('online.level-hidden')} title={t('online.level-hidden')} />
@@ -44,7 +44,7 @@
       {rarity}
       number={level}
       size={34}
-      label={t('leveling.rank-aria', { poziom: level, ranga: rank?.name ?? '' })}
+      label={t('leveling.rank-aria', { level, rank: rank?.name ?? '' })}
     />
   {/if}
   <span class="person">

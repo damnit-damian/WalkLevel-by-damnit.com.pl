@@ -1,8 +1,8 @@
 {
   "@@locale": "en",
   "color.button": "Colour",
-  "color.aria": "Profile colour: {kolor}",
-  "color.swatch": "Colour {kolor}",
+  "color.aria": "Profile colour: {color}",
+  "color.swatch": "Colour {color}",
   "color.from-icon": "· taken from the game icon",
-  "color.manual": "· chosen by hand (from the icon: {kolor})"
+  "color.manual": "· chosen by hand (from the icon: {color})"
 }

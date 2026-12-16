@@ -21,14 +21,14 @@
 
   const HIDDEN_GLYPH = '\ued1a'; // Segoe Fluent "Hide", crossed-out eye
 
-  const when = $derived({ dzien: dayLabel(session.start, now), godzina: clockTime(session.start) });
+  const when = $derived({ day: dayLabel(session.start, now), time: clockTime(session.start) });
   const texts = $derived(
     tl(everyone ? 'history.sessions.row' : 'history.sessions.row-mine', {
       ...when,
-      osoba: session.personName,
-      profil: session.profileName,
-      kroki: session.steps,
-      czas: duration(session.activeS),
+      person: session.personName,
+      profile: session.profileName,
+      steps: session.steps,
+      duration: duration(session.activeS),
       kmh: num(session.avgKmh, 1),
     }),
   );

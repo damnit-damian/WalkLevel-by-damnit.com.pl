@@ -36,14 +36,14 @@
     core.update.busy || core.update.installing
       ? core.update.status
       : update
-        ? core.update.status || t('update.available-short', { nowa_wersja: update })
+        ? core.update.status || t('update.available-short', { new_version: update })
         : '',
   );
   const subtitle = $derived(
     updateStatus ||
       (severalPeople && person
-        ? t('app.person-and-version', { osoba: person.name, wersja: core.app.version })
-        : t('app.version', { wersja: core.app.version })),
+        ? t('app.person-and-version', { person: person.name, version: core.app.version })
+        : t('app.version', { version: core.app.version })),
   );
   const personSwitch = $derived(severalPeople && !!person && core.settings.showPersonSwitch);
   const showUpdate = $derived(!!update || core.update.busy);
@@ -56,7 +56,7 @@
     core.people.people.map((o) => ({
       id: o.id,
       title: o.name,
-      description: t('main.people.today', { kroki: o.todaySteps }),
+      description: t('main.people.today', { steps: o.todaySteps }),
       active: o.id === core.people.activePersonId,
     })),
   );
@@ -103,7 +103,7 @@
         <Button
           variant="icon"
           icon="download"
-          label={update ? t('main.bar.update-to', { nowa_wersja: update }) : t('main.bar.update')}
+          label={update ? t('main.bar.update-to', { new_version: update }) : t('main.bar.update')}
           disabled={core.update.busy}
           onclick={() => attempt(api.updateCheck(true))}
         />

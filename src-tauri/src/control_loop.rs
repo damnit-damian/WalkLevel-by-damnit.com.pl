@@ -173,7 +173,7 @@ impl App {
                 self.hint_override = Some(if delay >= 2.0 {
                     texts::t(
                         "belt.starting-countdown",
-                        &[("sekundy", &format!("{delay:.0}"))],
+                        &[("seconds", &format!("{delay:.0}"))],
                     )
                 } else {
                     texts::t("belt.starting", &[])
@@ -308,8 +308,8 @@ impl App {
                     texts::t(
                         "treadmill.list.found",
                         &[
-                            ("liczba", &treadmills.len().to_string()),
-                            ("razem", &others.to_string()),
+                            ("count", &treadmills.len().to_string()),
+                            ("total", &others.to_string()),
                         ],
                     )
                 };
@@ -461,7 +461,7 @@ impl App {
         if button == "south" || button == "east" {
             self.toast(texts::t(
                 "settings.toggle.pad-warning",
-                &[("przycisk_pada", &label)],
+                &[("pad_button", &label)],
             ));
         }
         self.mark(&[SliceName::Control]);
@@ -543,7 +543,7 @@ impl App {
         let off = texts::t(
             "main.gauge.disabled",
             &[(
-                "klawisz_wlaczania",
+                "toggle_key",
                 &walklevel_core::input::layout::shown_label(&self.toggle_key),
             )],
         );
@@ -564,8 +564,8 @@ impl App {
             let (w, r) = (self.walk_key.name.as_str(), self.run_key.name.as_str());
             let vars = [
                 ("kmh", kmh.as_str()),
-                ("klawisz_chodu", w),
-                ("klawisz_biegu", r),
+                ("walk_key", w),
+                ("run_key", r),
             ];
             match direction.as_str() {
                 "gamepad" => {
@@ -577,13 +577,13 @@ impl App {
                         texts::t("main.gauge.belt-kmh", &vars)
                     };
                     let caption = match &self.pad_state {
-                        None => texts::t("main.gauge.pad.none", &[("tasma", &belt)]),
+                        None => texts::t("main.gauge.pad.none", &[("belt", &belt)]),
                         Some(_) => texts::t(
                             "main.gauge.pad.state",
                             &[
-                                ("procent", &format!("{}", (deflection * 100.0).round())),
-                                ("stopien", &(frame.pad_step + 1).to_string()),
-                                ("tasma", &belt),
+                                ("percent", &format!("{}", (deflection * 100.0).round())),
+                                ("gear", &(frame.pad_step + 1).to_string()),
+                                ("belt", &belt),
                             ],
                         ),
                     };
@@ -595,7 +595,7 @@ impl App {
                     texts::t(
                         "main.gauge.training",
                         &[
-                            ("poziom", &(settings.training_level + 1).to_string()),
+                            ("level", &(settings.training_level + 1).to_string()),
                             ("kmh", &kmh),
                         ],
                     ),
@@ -752,7 +752,7 @@ mod tests {
 
     #[test]
     fn treadmill_caption_trial_mode_says_game_gets_nothing() {
-        let vars = [("klawisz_chodu", "W"), ("klawisz_biegu", "Shift")];
+        let vars = [("walk_key", "W"), ("run_key", "Shift")];
         let text = |run, walk, dry| texts::t(treadmill_caption(run, walk, dry).2, &vars);
         assert_eq!(
             text(false, true, true),

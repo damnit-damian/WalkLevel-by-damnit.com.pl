@@ -73,7 +73,7 @@ function notifyNewWalkers(list: Friend[] | null) {
   const now = new Set(list.filter((f) => f.live).map((f) => f.id));
   if (walking && core.settings.friendsNotify) {
     const started = list.filter((f) => f.live && !walking?.has(f.id));
-    if (started.length) showToast(started.map((f) => t('panel.started-walking', { pseudonim: f.name })).join(' '));
+    if (started.length) showToast(started.map((f) => t('panel.started-walking', { nickname: f.name })).join(' '));
   }
   walking = now;
 }

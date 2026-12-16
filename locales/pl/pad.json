@@ -21,20 +21,20 @@
   "pad.xbox.lb": "LB",
   "pad.xbox.rb": "RB",
   "pad.arrows": "Strzałka w górę / w dół / w lewo / w prawo",
-  "pad.button-number": "Przycisk {liczba}",
+  "pad.button-number": "Przycisk {count}",
   "@pad.button-number": {
     "description": "Nieznany pad.",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
   },
-  "pad.name.xbox": "Pad Xbox {liczba}",
+  "pad.name.xbox": "Pad Xbox {count}",
   "@pad.name.xbox": {
     "description": "Bez „XInput”.",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
@@ -49,10 +49,10 @@
       }
     }
   },
-  "pad.name.generic": "Pad {liczba}",
+  "pad.name.generic": "Pad {count}",
   "@pad.name.generic": {
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }

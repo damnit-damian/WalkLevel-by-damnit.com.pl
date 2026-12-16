@@ -20,18 +20,18 @@
     }
   },
   "models.brand-others": "pozostałe modele marki",
-  "models.start-delay": "start ok. {sekundy} s",
+  "models.start-delay": "start ok. {seconds} s",
   "@models.start-delay": {
     "placeholders": {
-      "sekundy": {
+      "seconds": {
         "description": "liczby czasu"
       }
     }
   },
-  "models.names": "nazwy Bluetooth: {lista}",
+  "models.names": "nazwy Bluetooth: {list}",
   "@models.names": {
     "placeholders": {
-      "lista": {}
+      "list": {}
     }
   },
   "models.yours": "{model} · Twoja bieżnia",
@@ -60,29 +60,29 @@
   "models.add-filter": "Profil bieżni (*.json)",
   "models.check": "Sprawdź nowe modele",
   "models.checking": "Sprawdzam listę modeli…",
-  "models.error": "Nie udało się pobrać listy modeli. {powod}",
+  "models.error": "Nie udało się pobrać listy modeli. {reason}",
   "@models.error": {
-    "description": "`{powod}` z `models.reason.*`.",
+    "description": "`{reason}` z `models.reason.*`.",
     "placeholders": {
-      "powod": {}
+      "reason": {}
     }
   },
-  "models.new": "Nowe modele: {lista}.",
+  "models.new": "Nowe modele: {list}.",
   "@models.new": {
     "placeholders": {
-      "lista": {}
+      "list": {}
     }
   },
-  "models.updated": "Zaktualizowane: {lista}.",
+  "models.updated": "Zaktualizowane: {list}.",
   "@models.updated": {
     "placeholders": {
-      "lista": {}
+      "list": {}
     }
   },
-  "models.rejected": "Pominięte, bo plik był uszkodzony: {liczba}.",
+  "models.rejected": "Pominięte, bo plik był uszkodzony: {count}.",
   "@models.rejected": {
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
@@ -103,10 +103,10 @@
     "description": "Jeden tekst dla obu przypadków."
   },
   "models.reason.no-list": "Lista modeli jest jeszcze niedostępna. Spróbuj po aktualizacji WalkLevel.",
-  "models.reason.code": "Serwer nie odpowiada poprawnie. Spróbuj później. (kod {kod})",
+  "models.reason.code": "Serwer nie odpowiada poprawnie. Spróbuj później. (kod {code})",
   "@models.reason.code": {
     "placeholders": {
-      "kod": {
+      "code": {
         "description": "kod zaproszenia, numer zgłoszenia"
       }
     }
@@ -120,11 +120,11 @@
     "description": "Dodawanie z pliku."
   },
   "models.file.too-large": "To nie jest profil bieżni: plik jest za duży.",
-  "models.file.wrong": "To nie jest poprawny profil bieżni. ({szczegoly})",
+  "models.file.wrong": "To nie jest poprawny profil bieżni. ({details})",
   "@models.file.wrong": {
     "description": "Szczegóły z walidacji (`sterowniki/profile.py`) zostają techniczne, w nawiasie.",
     "placeholders": {
-      "szczegoly": {
+      "details": {
         "description": "techniczny dopisek z błędu (zawsze na końcu, w nawiasie)"
       }
     }
@@ -134,10 +134,10 @@
     "description": "Profil bieżni spoza aplikacji (pobrany albo dodany z pliku), można go usunąć."
   },
   "models.folder-error": "Nie da się zapisać profilu bieżni: brak folderu danych.",
-  "models.save-error": "Nie da się zapisać profilu bieżni. ({szczegoly})",
+  "models.save-error": "Nie da się zapisać profilu bieżni. ({details})",
   "@models.save-error": {
     "placeholders": {
-      "szczegoly": {
+      "details": {
         "description": "techniczny dopisek z błędu (zawsze na końcu, w nawiasie)"
       }
     }

@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "online.title": "Online account · {pseudonim}",
+  "online.title": "Online account · {nickname}",
   "online.title-generic": "Online account",
   "online.tab.friends": "Friends",
   "online.tab.ranking": "Ranking",
@@ -14,5 +14,5 @@
   "online.error.friends": "Could not load friends",
   "online.error.ranking": "Could not load the ranking",
   "online.error.people": "Could not load the list of people with an account",
-  "online.next-retry": "Next try in {sekundy} s"
+  "online.next-retry": "Next try in {seconds} s"
 }

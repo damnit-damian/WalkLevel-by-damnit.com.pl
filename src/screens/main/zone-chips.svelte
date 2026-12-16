@@ -20,10 +20,10 @@
   const levels = $derived(
     LEVELS.map((i) => {
       const kmh = num(core.settings.trainingLevels[i], 1);
-      const [label, speed = ''] = t('main.training.level', { poziom: i + 1, kmh }).split('\n');
+      const [label, speed = ''] = t('main.training.level', { level: i + 1, kmh }).split('\n');
       // the unit separately: in a narrow bar only the number stays (km/h is under the gauge number)
       const cut = speed.indexOf(kmh) + kmh.length;
-      return { i, label, number: speed.slice(0, cut), unit: speed.slice(cut), description: t('main.training.level-aria', { poziom: i + 1, kmh }) };
+      return { i, label, number: speed.slice(0, cut), unit: speed.slice(cut), description: t('main.training.level-aria', { level: i + 1, kmh }) };
     }),
   );
   const selected = $derived(core.control.enabled ? core.settings.trainingLevel : -1);

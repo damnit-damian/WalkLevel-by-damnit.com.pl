@@ -16,7 +16,7 @@
   const person = $derived(core.people.people.find((o) => o.id === core.people.activePersonId));
   const profile = $derived(person?.profiles.find((p) => p.id === core.people.activeProfileId));
   const several = $derived(!!person && person.profiles.length > 1 && core.settings.showProfileSwitch);
-  const name = $derived(profile ? t('main.control.profile', { profil: profile.name }) : t('main.control.no-profile'));
+  const name = $derived(profile ? t('main.control.profile', { profile: profile.name }) : t('main.control.no-profile'));
   const icon = $derived(profile?.icon ?? { color: core.statics.defaultColor, glyph: core.statics.defaultGlyph, url: null });
   const items = $derived(
     (person?.profiles ?? []).map((p) => ({ id: p.id, title: p.name, active: p.id === core.people.activeProfileId })),
@@ -41,7 +41,7 @@
           bind:this={trigger}
           aria-haspopup="dialog"
           aria-expanded={listOpen}
-          aria-label={t('main.control.profile-aria', { profil: name })}
+          aria-label={t('main.control.profile-aria', { profile: name })}
           title={name}
           onclick={(e) => {
             fromKeyboard = e.detail === 0;
@@ -58,7 +58,7 @@
         <button
           type="button"
           class="keycap"
-          aria-label={t('main.control.key-aria', { klawisz_wlaczania: core.control.toggleLabel })}
+          aria-label={t('main.control.key-aria', { toggle_key: core.control.toggleLabel })}
           title={t('main.control.key-hint')}
           onclick={() => go('settings', { category: 'control' })}
         >{core.control.toggleLabel}</button>

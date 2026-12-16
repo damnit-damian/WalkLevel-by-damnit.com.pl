@@ -18,11 +18,11 @@
   "@log.report-no-treadmill": {
     "description": "Ostatni wiersz raportu widoczny jako stan."
   },
-  "log.caption": "Na żywo · {liczba} {liczba, plural, one {wpis} few {wpisy} many {wpisów} other {wpisy}}",
+  "log.caption": "Na żywo · {count} {count, plural, one {wpis} few {wpisy} many {wpisów} other {wpisy}}",
   "@log.caption": {
     "description": "Podpis tytułu strony; najwyżej 500 ostatnich wpisów.",
     "placeholders": {
-      "liczba": {
+      "count": {
         "description": "liczby ogólne"
       }
     }
