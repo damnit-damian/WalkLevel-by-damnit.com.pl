@@ -207,6 +207,7 @@ export interface KeyBinding {
   mods: Array<'ctrl' | 'alt' | 'shift' | 'win'>;
   label: string;       // tylko do odczytu (rdzeń liczy), nie zapisywane; skróty w bieżącym układzie klawiatury
   typingWarning: string; // skrót, który pisze znak (włączanie, szybciej, wolniej): ostrzeżenie, inaczej ''
+  collisionWarning: string; // skrót na klawiszu innego skrótu albo chodu/biegu któregoś profilu gry: ostrzeżenie, inaczej ''
 }
 
 /** To, co UI przekazuje po wciśnięciu klawisza w trybie przypisywania (KeyboardEvent). */
@@ -1046,7 +1047,7 @@ pub enum Link { Idle, Searching, Connecting, Connected, Streaming, Retrying, Blu
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)] #[serde(rename_all = "camelCase")]
-pub struct KeyBinding { pub scan: u16, pub extended: bool, pub name: String, pub vk: u16, pub mods: Vec<String>, #[serde(default)] pub label: String, #[serde(default)] pub typing_warning: String }
+pub struct KeyBinding { pub scan: u16, pub extended: bool, pub name: String, pub vk: u16, pub mods: Vec<String>, #[serde(default)] pub label: String, #[serde(default)] pub typing_warning: String, #[serde(default)] pub collision_warning: String }
 #[derive(Debug, Clone, Deserialize)] #[serde(rename_all = "camelCase")]
 pub struct KeyCapture { pub code: String, pub key: String, pub ctrl: bool, pub alt: bool, pub shift: bool, pub meta: bool, pub location: u8 }
 pub type PadStep = (u8, f64); // serializuje się jako [at, kmh] - tak samo jak w osoby.json
@@ -1322,7 +1323,7 @@ Poniżej `T` to typ wyniku; `()` = `void`.
 |---|---|---|---|
 | `app_snapshot` | - | `AppSnapshot` | pełny stan + `statics` + `logTail` |
 | `ui_ready` | `window: String` (`"main"`/`"popup"`/`"przycisk"`) | `()` | `main`: pokazuje okno główne w zapamiętanym miejscu (`window_geometry`), potem rusza połączenie z bieżnią/skan; przy `firstRun` wysyła `wl:nawigacja {to:'wizard', reason:'firstRun'}` |
-| `app_quit` | - | `()` | zamykanie jak `App.quit()`: chowa okno, puszcza klawisze, **zatrzymuje taśmę** (`stop_belt_now`, do 8 s), zapisuje geometrię, zamyka historię, `WindowRequest::Quit` |
+| `app_quit` | - | `()` | zamykanie jak `App.quit()`: chowa okno, puszcza klawisze, **zatrzymuje taśmę** (`stop_belt_now`, do 8 s; gdy stop nie wyszedł, a taśma mogła jechać: okno systemowe `ble.stop_nie_zdazyl`, czeka na OK), zapisuje geometrię, zamyka historię, `WindowRequest::Quit` |
 | `window_show_main` | - | `()` | z przycisku (prawy klik) albo z popupu - `showNormal` + raise + focus |
 | `window_theme` | `dark: bool` | `()` | 0.6.2: tło okna głównego i WebView2 = `--bg` motywu (`WindowRequest::MainBackground`); UI woła przy starcie i każdej zmianie motywu |
 | `open_folder` | `kind: FolderKind` | `()` | `dane` / `logi` / `zgloszenia` / `nagrania` w folderze danych (tworzy, jeśli brak) |

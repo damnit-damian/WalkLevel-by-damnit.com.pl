@@ -38,6 +38,8 @@ interface Scenariusz {
   klawiszStop: boolean;
   /** klawisz włączania „]” („ś” w drugim układzie) i wolniej „-”: piszą znak (0.6.6) */
   klawiszPisze: boolean;
+  /** klawisz włączania „E” (bieg w profilu „Skyrim”) i wolniej „Strzałka w górę” (chód w „Minecraft” Oli) (0.6.7) */
+  klawiszKoliduje: boolean;
   /** taśma jedzie mimo wyłączonego sterowania (pilot) */
   jedzie: boolean;
   /** wczytywanie danych online kończy się błędem sieci */
@@ -54,7 +56,7 @@ interface Scenariusz {
 
 const BAZA: Scenariusz = {
   tryb: 'keyboard', bieznia: 'strumien', wlaczone: false, wyjscie: 'keys',
-  konto: true, historia: true, pierwsze: false, dlugie: false, klawiszStop: false, klawiszPisze: false, jedzie: false,
+  konto: true, historia: true, pierwsze: false, dlugie: false, klawiszStop: false, klawiszPisze: false, klawiszKoliduje: false, jedzie: false,
   panel: 'pelny', strona: 'prawa', duzyTekst: false, bladOnline: false, niktNieIdzie: false, tekstHtml: false,
 };
 
@@ -85,6 +87,8 @@ export const SCENARIUSZE: Record<string, Partial<Scenariusz>> = {
   'ustawienia-klawisze-stop': { klawiszStop: true },
   // klawisze włączania i wolniej, które piszą znak: ostrzeżenie pod przyciskami (0.6.6)
   'ustawienia-klawisz-pisze': { klawiszPisze: true },
+  // klawisze włączania i wolniej na klawiszu biegu albo chodu innego profilu gry (0.6.7)
+  'ustawienia-klawisz-koliduje': { klawiszKoliduje: true },
   // Ustawienia z otwartą tylko kategorią Język (0.6.5; settings-screen.svelte: stan=kategoria-<klucz>)
   'kategoria-jezyk': {},
   // Klawisze przy „Taśma staje” na ekranie głównym; przycisk na ekranie z jadącą taśmą
@@ -214,7 +218,7 @@ const id10 = (r: () => number) => Array.from({ length: 10 }, () => Math.floor(r(
 
 function klawisz(name: string, scan: number, vk: number, mods: KeyBindingMods = [], typingWarning = ''): K.KeyBinding {
   const nazwy = { ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift', win: 'Win' };
-  return { scan, extended: false, name, vk, mods, label: [...mods.map((m) => nazwy[m]), name].join('+'), typingWarning };
+  return { scan, extended: false, name, vk, mods, label: [...mods.map((m) => nazwy[m]), name].join('+'), typingWarning, collisionWarning: '' };
 }
 type KeyBindingMods = K.KeyBinding['mods'];
 
@@ -288,9 +292,13 @@ export function utworzAtrape(): Silnik {
     deviceAddress: 'C8:47:8C:12:34:56',
     deviceName: dlugie ? 'KS-ST-X21C' : 'KS-NACH-MXG',
     beltControl: true, quickStop: true,
-    toggleKey: sc.klawiszPisze ? klawisz(']', 0x1b, 0xdd, [], ostrzezeniePisania([']', 'ś'], false)) : klawisz('F8', 0x42, 0x77),
+    toggleKey: sc.klawiszPisze
+      ? klawisz(']', 0x1b, 0xdd, [], ostrzezeniePisania([']', 'ś'], false))
+      : sc.klawiszKoliduje ? klawisz('E', 0x12, 0x45, [], ostrzezeniePisania(['e'], false)) : klawisz('F8', 0x42, 0x77),
     fasterKey: klawisz('F7', 0x41, 0x76),
-    slowerKey: sc.klawiszPisze ? klawisz('-', 0x0c, 0xbd, [], ostrzezeniePisania(['-'], true)) : klawisz('F6', 0x40, 0x75),
+    slowerKey: sc.klawiszPisze
+      ? klawisz('-', 0x0c, 0xbd, [], ostrzezeniePisania(['-'], true))
+      : sc.klawiszKoliduje ? klawisz('Strzałka w górę', 0x48, 0x26) : klawisz('F6', 0x40, 0x75),
     togglePad: '',
     simulator: sc.bieznia === 'symulator', record: false, detailedLogs: false,
     theme: motyw === 'jasny' ? 'light' : motyw === 'ciemny' ? 'dark' : 'system',
@@ -312,6 +320,41 @@ export function utworzAtrape(): Silnik {
     profileColor: aktywnyProfil()?.color ?? 'Mięta',
     personColor: aktywnaOsoba()?.color ?? 'Mięta',
   };
+  // Klawisze chodu i biegu profili innych niż aktywny (rdzeń czyta je z osoby.json); reszta: W i Shift
+  const klawiszeProfili: Record<string, [string, string]> = { Skyrim: ['W', 'E'], 'Ola/Minecraft': ['Strzałka w górę', 'Shift'] };
+  /** Like the core (input::collisions::collision_warning): other hotkeys and profiles on the same key. */
+  function ostrzezenieKolizji(kto: 'toggle' | 'faster' | 'slower'): string {
+    const skroty = { toggle: settings.toggleKey, faster: settings.fasterKey, slower: settings.slowerKey };
+    const k = skroty[kto];
+    const zawiera = (a: K.KeyBinding, b: K.KeyBinding) => a.mods.every((m) => b.mods.includes(m));
+    const czesci = (['toggle', 'faster', 'slower'] as const)
+      .filter((inny) => inny !== kto && skroty[inny].name === k.name && (zawiera(k, skroty[inny]) || zawiera(skroty[inny], k)))
+      .map((rola) => t('klawisz.collides-hotkey', { rola }));
+    const chod: string[] = [];
+    const bieg: string[] = [];
+    const osoby = [...people.people].sort((a, b) => Number(b.id === people.activePersonId) - Number(a.id === people.activePersonId));
+    for (const o of osoby) {
+      const moja = o.id === people.activePersonId;
+      for (const pr of o.profiles) {
+        const [w, r] = moja && pr.id === people.activeProfileId
+          ? [settings.walkKey.name, settings.runKey.name]
+          : klawiszeProfili[moja ? pr.name : `${o.name}/${pr.name}`] ?? ['W', 'Shift'];
+        const nazwa = moja ? t('klawisz.collides-profile', { profil: pr.name }) : t('klawisz.collides-profile-person', { profil: pr.name, osoba: o.name });
+        if (w === k.name && !chod.includes(nazwa)) chod.push(nazwa);
+        if (r === k.name && !bieg.includes(nazwa)) bieg.push(nazwa);
+      }
+    }
+    if (chod.length) czesci.push(t('klawisz.collides-walk', { liczba: chod.length, profile: chod.join(', ') }));
+    if (bieg.length) czesci.push(t('klawisz.collides-run', { liczba: bieg.length, profile: bieg.join(', ') }));
+    return czesci.length ? [...czesci, t('klawisz.collides-effect')].join(' ') : '';
+  }
+  const przeliczKolizje = () => {
+    settings.toggleKey.collisionWarning = ostrzezenieKolizji('toggle');
+    settings.fasterKey.collisionWarning = ostrzezenieKolizji('faster');
+    settings.slowerKey.collisionWarning = ostrzezenieKolizji('slower');
+  };
+  przeliczKolizje();
+
   // ?poziom=1..4 - poziom Treningu na starcie (np. podgląd przycisku na ekranie w kolorze biegu)
   const poziomStartowy = Number(p.get('poziom'));
   if (poziomStartowy >= 1 && poziomStartowy <= 4) settings.trainingLevel = (poziomStartowy - 1) as 0 | 1 | 2 | 3;
@@ -1021,6 +1064,7 @@ export function utworzAtrape(): Silnik {
       else if (role === 'slower') settings.slowerKey = kb;
       else settings.toggleKey = kb;
       Object.assign(bubble, { fasterLabel: settings.fasterKey.label, slowerLabel: settings.slowerKey.label });
+      przeliczKolizje();
       przeliczSterowanie();
       przeliczBieznie();
       wyslij('settings', 'control', 'device', 'bubble');
@@ -1190,6 +1234,7 @@ export function utworzAtrape(): Silnik {
       settings.direction = aktywnyProfil()!.summary.direction;
       bubble.accent = settings.profileColor;
       bubble.training = settings.direction === 'training';
+      przeliczKolizje();
       przeliczSterowanie();
       wyslij('people', 'settings', 'control', 'bubble');
     },

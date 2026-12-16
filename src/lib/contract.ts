@@ -56,6 +56,7 @@ export interface KeyBinding {
   mods: Array<'ctrl' | 'alt' | 'shift' | 'win'>;
   label: string;       // tylko do odczytu (rdzeń liczy), nie zapisywane; skróty w bieżącym układzie klawiatury
   typingWarning: string; // skrót, który pisze znak (włączanie, szybciej, wolniej): ostrzeżenie, inaczej ''
+  collisionWarning: string; // skrót na klawiszu innego skrótu albo chodu/biegu któregoś profilu gry: ostrzeżenie, inaczej ''
 }
 
 /** To, co UI przekazuje po wciśnięciu klawisza w trybie przypisywania (KeyboardEvent). */

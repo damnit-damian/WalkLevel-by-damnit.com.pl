@@ -13,6 +13,7 @@ use serde_json::{Map, Value, json};
 use walklevel_core::account::{AccountState, AccountTimers};
 use walklevel_core::config::Config;
 use walklevel_core::history::{History, SessionSource, SessionTracker};
+use walklevel_core::input::collisions::{self, Hotkey, HotkeySet, ProfileKeys};
 use walklevel_core::input::layout::{self, HotkeyRole};
 use walklevel_core::input::{Hotkeys, Key, PadReader, PadState};
 use walklevel_core::levels::{Definitions, Status};
@@ -472,6 +473,10 @@ impl App {
             self.history_rev += 1;
         }
         self.dirty.extend(slices.iter().copied());
+        // hotkey warnings name game profiles and use their walk and run keys
+        if slices.contains(&SliceName::People) {
+            self.dirty.insert(SliceName::Settings);
+        }
     }
 
     pub fn toast(&mut self, text: impl Into<String>) {
@@ -798,7 +803,71 @@ impl App {
             typing_warning: role
                 .and_then(|r| layout::typing_warning(key, r))
                 .unwrap_or_default(),
+            collision_warning: String::new(),
         }
+    }
+
+    /// Toggle, faster or slower key for the slice: [`Self::key_binding`] plus the warning when
+    /// its physical key is another hotkey or the walk or run key of a game profile.
+    pub fn hotkey_binding(&self, which: Hotkey) -> KeyBinding {
+        let hotkeys = HotkeySet {
+            toggle: &self.toggle_key,
+            faster: &self.faster_key,
+            slower: &self.slower_key,
+        };
+        let role = match which {
+            Hotkey::Toggle => HotkeyRole::Toggle,
+            Hotkey::Faster | Hotkey::Slower => HotkeyRole::Speed,
+        };
+        KeyBinding {
+            collision_warning: collisions::collision_warning(
+                which,
+                &hotkeys,
+                &self.all_profile_keys(),
+            )
+            .unwrap_or_default(),
+            ..Self::key_binding(hotkeys.get(which), Some(role))
+        }
+    }
+
+    /// Walk and run keys of every game profile of every person, the active person first. The
+    /// active profile uses the keys in effect; the others their saved keys or the defaults.
+    pub fn all_profile_keys(&self) -> Vec<ProfileKeys> {
+        let Some(store) = self.store.as_ref() else {
+            return Vec::new();
+        };
+        let active_person = store.person().id.as_str();
+        let saved = |profile: &walklevel_core::store::Profile, name: &str, default: Key| {
+            let value = profile
+                .settings
+                .get(name)
+                .or_else(|| self.defaults.get(name))
+                .unwrap_or(&Value::Null);
+            Key::from_value(value, &default)
+        };
+        let mut people: Vec<_> = store.people().iter().collect();
+        people.sort_by_key(|p| p.id != active_person);
+        let mut out = Vec::new();
+        for person in people {
+            let mine = person.id == active_person;
+            for profile in person.profiles() {
+                let (walk, run) = if mine && profile.id == person.profile().id {
+                    (self.walk_key.clone(), self.run_key.clone())
+                } else {
+                    (
+                        saved(profile, "walk_key", Key::walk_default()),
+                        saved(profile, "run_key", Key::run_default()),
+                    )
+                };
+                out.push(ProfileKeys {
+                    profile: profile.name.clone(),
+                    person: (!mine).then(|| person.name.clone()),
+                    walk,
+                    run,
+                });
+            }
+        }
+        out
     }
 
     pub fn settings_view(&self) -> Settings {
@@ -821,9 +890,9 @@ impl App {
             device_name: self.s("device_name"),
             belt_control: self.b("belt_control"),
             quick_stop: self.b("quick_stop"),
-            toggle_key: Self::key_binding(&self.toggle_key, Some(HotkeyRole::Toggle)),
-            faster_key: Self::key_binding(&self.faster_key, Some(HotkeyRole::Speed)),
-            slower_key: Self::key_binding(&self.slower_key, Some(HotkeyRole::Speed)),
+            toggle_key: self.hotkey_binding(Hotkey::Toggle),
+            faster_key: self.hotkey_binding(Hotkey::Faster),
+            slower_key: self.hotkey_binding(Hotkey::Slower),
             toggle_pad: self.s("toggle_pad"),
             simulator: self.b("simulator"),
             record: self.b("record"),

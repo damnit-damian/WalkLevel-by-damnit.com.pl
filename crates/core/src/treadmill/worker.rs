@@ -128,8 +128,8 @@ pub fn stop_not_confirmed() -> String {
     t("ble.stop_niepotwierdzony", &[])
 }
 
-/// Komunikat: stop przy zamykaniu aplikacji nie zdążył się wysłać ([`BleWorker::stop_belt_now`]
-/// zwróciło `false` przy jadącej taśmie) - powiadomienie systemowe.
+/// Message: the stop on quit did not go out ([`StopNow::NotSent`]); shown in a system dialog,
+/// because the window is closing.
 pub fn stop_not_sent() -> String {
     t("ble.stop_nie_zdazyl", &[])
 }
@@ -275,6 +275,8 @@ struct Ctx {
     requests: Mutex<Requests>,
     /// dane płyną, polecenia taśmy mają dokąd iść
     streaming: Mutex<bool>,
+    /// data has flowed since the session started, so the belt may be moving when it stops flowing
+    streamed: Mutex<bool>,
 }
 
 impl Ctx {
@@ -305,12 +307,26 @@ impl Ctx {
     }
 }
 
+/// Result of the stop on quit ([`BleWorker::stop_belt_now`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StopNow {
+    /// the stop went out to the treadmill
+    Sent,
+    /// the belt stands, nothing to send
+    NotNeeded,
+    /// no connection at all (never connected, or disconnected on purpose)
+    NotConnected,
+    /// the belt may be moving and the stop did not go out: the write failed, the worker did not
+    /// answer in time, or the connection is being re-established
+    NotSent,
+}
+
 /// Polecenia dla trwającego połączenia.
 enum SessionCmd {
     Belt(BeltCommand),
     Speed,
     SpeedDue,
-    StopNow(oneshot::Sender<bool>),
+    StopNow(oneshot::Sender<StopNow>),
     SimRemote(i32),
     /// wynik zadania taśmy (id zadania, wynik)
     Started(u64, Result<StartResult, String>),
@@ -366,6 +382,7 @@ impl BleWorker {
             timing,
             requests: Mutex::new(Requests::default()),
             streaming: Mutex::new(false),
+            streamed: Mutex::new(false),
         });
         let worker = Worker {
             backend,
@@ -426,16 +443,15 @@ impl BleWorker {
         });
     }
 
-    /// Stop taśmy z czekaniem (zamykanie aplikacji). False, gdy nie było połączenia, taśma
-    /// stała albo stop nie zdążył się wysłać.
-    pub async fn stop_belt_now(&self, timeout: Duration) -> bool {
+    /// Stop taśmy z czekaniem (zamykanie aplikacji), najwyżej `timeout`.
+    pub async fn stop_belt_now(&self, timeout: Duration) -> StopNow {
         let (reply, answer) = oneshot::channel();
         self.send(Cmd::Session(SessionCmd::StopNow(reply)));
         match tokio::time::timeout(timeout, answer).await {
-            Ok(Ok(sent)) => sent,
+            Ok(Ok(result)) => result,
             _ => {
                 log::warn!("Stop taśmy nie zdążył się wysłać");
-                false
+                StopNow::NotSent
             }
         }
     }
@@ -550,7 +566,14 @@ impl Worker {
         match cmd {
             SessionCmd::Belt(_) => self.ctx.emit(WorkerEvent::Belt(BeltOutcome::NotConnected)),
             SessionCmd::StopNow(reply) => {
-                let _ = reply.send(false);
+                // a connection being re-established may have left the belt moving
+                let result = if self.session.is_some() && *lock(&self.ctx.streamed) {
+                    log::warn!("Stop taśmy przy zamykaniu: brak połączenia z bieżnią");
+                    StopNow::NotSent
+                } else {
+                    StopNow::NotConnected
+                };
+                let _ = reply.send(result);
             }
             _ => {}
         }
@@ -558,6 +581,7 @@ impl Worker {
 
     async fn stop_session(&mut self, forget: bool) {
         self.ctx.clear_requests();
+        *lock(&self.ctx.streamed) = false;
         if forget {
             self.target = None;
             self.simulator = false;
@@ -1039,6 +1063,7 @@ async fn drive(
     rx.drain();
     ctx.clear_requests();
     *lock(&ctx.streaming) = true;
+    *lock(&ctx.streamed) = true;
     let result = stream.run(address, rx, closed, lost).await;
     *lock(&ctx.streaming) = false;
     stream.finish();
@@ -1305,13 +1330,19 @@ impl Stream {
                 self.cancel_belt();
                 self.cancel_speed();
                 self.resume_pending = None;
-                let sent = if !starting && self.driver.belt_running() == Some(false) {
-                    false // taśma stoi - nic nie wysyłamy
+                let result = if !starting && self.driver.belt_running() == Some(false) {
+                    StopNow::NotNeeded // taśma stoi - nic nie wysyłamy
                 } else {
                     // zamykanie: pełny stop bez czekania na potwierdzenie
-                    self.driver.stop_belt(false).await.is_ok()
+                    match self.driver.stop_belt(false).await {
+                        Ok(_) => StopNow::Sent,
+                        Err(e) => {
+                            log::error!("Stop taśmy przy zamykaniu: {e}");
+                            StopNow::NotSent
+                        }
+                    }
                 };
-                let _ = reply.send(sent);
+                let _ = reply.send(result);
             }
             SessionCmd::SimRemote(steps) => {
                 if let Some(sim) = &self.sim {

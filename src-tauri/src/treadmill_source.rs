@@ -6,7 +6,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tokio::sync::mpsc;
-use walklevel_core::treadmill::{BleWorker, BtleplugBackend, Clock, ProfileRegistry, WorkerEvent};
+use walklevel_core::treadmill::{
+    BleWorker, BtleplugBackend, Clock, ProfileRegistry, StopNow, WorkerEvent,
+};
 
 pub struct Bieznia {
     worker: BleWorker,
@@ -40,8 +42,8 @@ impl Bieznia {
         out
     }
 
-    /// Stop taśmy przy zamykaniu (blokuje najwyżej `timeout`); `true` - stop wysłany.
-    pub fn stop_belt_now(&self, timeout: Duration) -> bool {
+    /// Stop taśmy przy zamykaniu (blokuje najwyżej `timeout`).
+    pub fn stop_belt_now(&self, timeout: Duration) -> StopNow {
         let worker = self.worker.clone();
         tauri::async_runtime::block_on(async move { worker.stop_belt_now(timeout).await })
     }

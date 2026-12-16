@@ -1,8 +1,9 @@
 <script lang="ts">
   // Ustawienia > Gry i sterowanie: profile gier, sterowanie (przełącznik trybów + ustawienia
   // wybranego trybu), klawisz włączania, klawisze szybciej/wolniej (docs/texts.md 11-13). Zmiana podglądanego trybu zmienia
-  // tylko kartę sterowania; to, co pod nią, zjeżdża FLIP-em (bez skoku). Skrót, który pisze znak, ma
-  // pod przyciskiem ostrzeżenie z rdzenia (typingWarning, docs/design.md 8.14).
+  // tylko kartę sterowania; to, co pod nią, zjeżdża FLIP-em (bez skoku). Skrót, który pisze znak albo
+  // dzieli klawisz z innym skrótem lub z chodem/biegiem profilu gry, ma pod przyciskiem ostrzeżenia z
+  // rdzenia (typingWarning, collisionWarning, docs/design.md 8.14) w jednym bloku.
   import { untrack } from 'svelte';
   import Karta from '../../lib/ui/card.svelte';
   import Przycisk from '../../lib/ui/button.svelte';
@@ -20,7 +21,7 @@
   import { liczba } from '../../lib/format';
   import { stan, idz, wykonaj, succeeded } from '../../lib/state.svelte';
   import * as api from '../../lib/api';
-  import type { Direction, GameProfile } from '../../lib/contract';
+  import type { Direction, GameProfile, KeyBinding } from '../../lib/contract';
 
   const TRYBY: Direction[] = ['keyboard', 'gamepad', 'treadmill', 'training'];
   const kmh = (x: number) => liczba(x, 1);
@@ -70,11 +71,18 @@
   ]);
 </script>
 
-{#snippet ostrzezenie(tekst: string)}
-  <p class="ostrzezenie" role="status">
-    <span class="ikona"><Ikona nazwa="ostrzezenie" rozmiar={16} /></span>
-    <span>{tekst}</span>
-  </p>
+{#snippet ostrzezenie(k: KeyBinding, rola?: string)}
+  {@const teksty = [k.typingWarning, k.collisionWarning].filter(Boolean)}
+  {#if teksty.length}
+    <p class="ostrzezenie" role="status">
+      <span class="ikona"><Ikona nazwa="ostrzezenie" rozmiar={16} /></span>
+      <span class="teksty">
+        {#each teksty as tekst, i (i)}
+          <span class="tekst">{i === 0 && rola ? t('klawisz.przycisk', { rola, klawisz: tekst }) : tekst}</span>
+        {/each}
+      </span>
+    </p>
+  {/if}
 {/snippet}
 
 <Karta tytul={kartaProfili.tytul} podpis={kartaProfili.podpis}>
@@ -126,7 +134,7 @@
 <Karta tytul={t('ustawienia.wlaczanie.tytul')}>
   <p class="opis">{t('ustawienia.wlaczanie.opis')}</p>
   <PrzyciskKlawisza rola="toggle" nazwaRoli={t('ustawienia.wlaczanie.rola')} klawisz={stan.settings.toggleKey.label} kombinacje />
-  {#if stan.settings.toggleKey.typingWarning}{@render ostrzezenie(stan.settings.toggleKey.typingWarning)}{/if}
+  {@render ostrzezenie(stan.settings.toggleKey)}
   <p class="opis">{t('ustawienia.wlaczanie.pad_naglowek')}</p>
   <Rzad>
     <Przycisk
@@ -156,7 +164,7 @@
     <PrzyciskKlawisza rola="slower" nazwaRoli={t('ustawienia.tempo.wolniej')} klawisz={stan.settings.slowerKey.label} kombinacje />
   </Rzad>
   {#each [[t('ustawienia.tempo.szybciej'), stan.settings.fasterKey], [t('ustawienia.tempo.wolniej'), stan.settings.slowerKey]] as const as [rola, k] (rola)}
-    {#if k.typingWarning}{@render ostrzezenie(t('klawisz.przycisk', { rola, klawisz: k.typingWarning }))}{/if}
+    {@render ostrzezenie(k, rola)}
   {/each}
 </Karta>
 
@@ -172,6 +180,7 @@
     overflow-wrap: anywhere;
   }
   .ostrzezenie .ikona { padding-top: 2px; color: var(--danger); }
+  .ostrzezenie .teksty { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
   .cialo { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
   /* Ta sama wysokość z przyciskiem „Przełącz na …” i bez niego; przycisk schodzi pod tekst */
   .stan-trybu {
