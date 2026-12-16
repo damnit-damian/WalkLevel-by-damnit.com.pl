@@ -33,7 +33,7 @@ pub use profiles::{DownloadError, DownloadResult, ModelProfile, ProfileError, Pr
 pub use simulator::SimulatorDriver;
 pub use telemetry::{CounterSpec, FrameKind, Meter, MeterTotals, TelemetryFrame, TelemetrySpec};
 pub use watchdog::{BrakeWatch, Braking, ResumeSpeed, SpeedGuard, SpeedStats};
-pub use worker::{BeltCommand, BeltOutcome, BleWorker, FoundDevice, Link, WorkerEvent};
+pub use worker::{BeltCommand, BeltOutcome, BleWorker, FoundDevice, Link, StopNow, WorkerEvent};
 
 /// Sterownik dla połączonej bieżni: moduł po usługach GATT, profil po nazwie (jak
 /// `make_driver` w Pythonie). Urządzenie bez usług bieżni: [`DriverError::UnsupportedDevice`].

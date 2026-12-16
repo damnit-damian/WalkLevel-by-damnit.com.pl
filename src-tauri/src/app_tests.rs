@@ -222,3 +222,15 @@ fn hotkey_on_the_walk_key_of_another_profile_is_warned_about() {
     t.app.mark(&[SliceName::People]);
     assert!(t.app.dirty.contains(&SliceName::Settings));
 }
+
+#[test]
+fn quit_warns_only_when_the_stop_did_not_go_out() {
+    use crate::actions::quit_stop_warning;
+    use walklevel_core::treadmill::StopNow;
+    let text = quit_stop_warning(StopNow::NotSent).expect("warning");
+    assert_eq!(text, treadmill::worker::stop_not_sent());
+    assert!(!text.is_empty() && !text.starts_with("ble."), "{text}");
+    for quiet in [StopNow::Sent, StopNow::NotNeeded, StopNow::NotConnected] {
+        assert_eq!(quit_stop_warning(quiet), None, "{quiet:?}");
+    }
+}

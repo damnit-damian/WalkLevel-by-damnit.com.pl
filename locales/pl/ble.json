@@ -25,9 +25,9 @@
   "@ble.wybierz_z_listy": {
     "description": "Po skanowaniu bez zapamiętanej bieżni."
   },
-  "ble.stop_nie_zdazyl": "Nie udało się zatrzymać taśmy. Zatrzymaj ją pilotem.",
+  "ble.stop_nie_zdazyl": "Przy zamykaniu aplikacji nie udało się wysłać bieżni polecenia zatrzymania. Jeśli taśma nadal jedzie, zatrzymaj ją pilotem albo wyjmij klucz bezpieczeństwa.",
   "@ble.stop_nie_zdazyl": {
-    "description": "Dziś tylko w logu; przy zamykaniu aplikacji gracz musi to zobaczyć (powiadomienie systemowe)."
+    "description": "Okno systemowe przy zamykaniu aplikacji (0.6.7), gdy taśma mogła jechać, a stop nie wyszedł (błąd zapisu, brak odpowiedzi w 8 s albo ponowne łączenie). Okno aplikacji już się zamyka, więc nie komunikat w oknie."
   },
   "ble.stop_niepotwierdzony": "Bieżnia nie potwierdziła zatrzymania. Zatrzymaj taśmę pilotem albo wyjmij klucz bezpieczeństwa.",
   "@ble.stop_niepotwierdzony": {

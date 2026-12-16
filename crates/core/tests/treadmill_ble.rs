@@ -14,8 +14,8 @@ use walklevel_core::treadmill::worker::WorkerTiming;
 use walklevel_core::treadmill::{
     Advertisement, BeltCommand, BeltOutcome, BleBackend, BleError, BleLink, BleWorker, Clock,
     DeviceInfo, Driver, DriverError, DriverKind, FrameCallback, FtmsDriver, GattCharacteristic,
-    GattClient, GattService, Link, Notification, ProfileRegistry, StartResult, TelemetryFrame,
-    WorkerEvent, ftms_proto as ftms, make_driver, monotonic_clock,
+    GattClient, GattService, Link, Notification, ProfileRegistry, StartResult, StopNow,
+    TelemetryFrame, WorkerEvent, ftms_proto as ftms, make_driver, monotonic_clock,
 };
 
 const BASE: &str = "-0000-1000-8000-00805f9b34fb";
@@ -1036,7 +1036,10 @@ async fn worker_scans_connects_streams_and_reconnects() {
         *e == WorkerEvent::Belt(BeltOutcome::NotConnected)
     })
     .await;
-    assert!(!worker.stop_belt_now(Duration::from_secs(1)).await);
+    assert_eq!(
+        worker.stop_belt_now(Duration::from_secs(1)).await,
+        StopNow::NotConnected
+    );
     worker.scan();
     let WorkerEvent::Devices(devices) = wait_for(&mut events, &mut seen, |e| {
         matches!(e, WorkerEvent::Devices(_))
@@ -1091,7 +1094,10 @@ async fn worker_scans_connects_streams_and_reconnects() {
     wait_for(&mut events, &mut seen, is_link(Link::Streaming)).await;
     assert!(backend.connects.load(Ordering::SeqCst) >= 2);
     // stop przy zamykaniu
-    assert!(worker.stop_belt_now(Duration::from_secs(5)).await);
+    assert_eq!(
+        worker.stop_belt_now(Duration::from_secs(5)).await,
+        StopNow::Sent
+    );
     assert!(!fake.running());
     worker.disconnect();
     wait_for(&mut events, &mut seen, is_link(Link::Idle)).await;
@@ -1280,6 +1286,49 @@ async fn worker_reconnects_when_polling_keeps_failing() {
     worker.shutdown(Duration::from_secs(2)).await;
 }
 
+/// Stop on quit that cannot be written while the belt runs is reported as not sent (the app then
+/// tells the player to stop the belt), while no connection at all is not.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn stop_now_that_cannot_be_written_is_reported() {
+    let fake = FakeKs::new(KsConfig::default());
+    let backend = Arc::new(FakeBackend::new(
+        vec![ad("AA:BB:CC:DD:EE:FF", Some("KS-HDSY-X21C"), -60)],
+        fake.clone(),
+    ));
+    let (worker, mut events) = BleWorker::spawn_with(
+        &tokio::runtime::Handle::current(),
+        backend.clone(),
+        ProfileRegistry::builtin(),
+        monotonic_clock(),
+        fast_worker(),
+    );
+    let mut seen = Vec::new();
+    worker.connect("AA:BB:CC:DD:EE:FF", "KS-HDSY-X21C");
+    wait_for(&mut events, &mut seen, is_link(Link::Streaming)).await;
+    wait_for(&mut events, &mut seen, |e| matches!(e, WorkerEvent::Frame(_))).await;
+    assert!(fake.running());
+    fake.fail_writes(true);
+    assert_eq!(
+        worker.stop_belt_now(Duration::from_secs(2)).await,
+        StopNow::NotSent
+    );
+    // while the connection is being re-established the belt may still be moving
+    wait_for(&mut events, &mut seen, is_link(Link::Retrying)).await;
+    assert_eq!(
+        worker.stop_belt_now(Duration::from_secs(2)).await,
+        StopNow::NotSent
+    );
+    assert!(fake.running());
+    fake.fail_writes(false);
+    worker.disconnect();
+    wait_for(&mut events, &mut seen, is_link(Link::Idle)).await;
+    assert_eq!(
+        worker.stop_belt_now(Duration::from_secs(1)).await,
+        StopNow::NotConnected
+    );
+    worker.shutdown(Duration::from_secs(2)).await;
+}
+
 /// Nieudany skan nie zostawia zapamiętanej bieżni rozłączonej.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn failed_scan_resumes_the_paused_connection() {
@@ -1357,7 +1406,11 @@ async fn stop_cancels_wake_so_belt_stays_stopped() {
     })
     .await;
     assert!(quiet.is_err(), "nieoczekiwane polecenie taśmy: {quiet:?}");
-    assert!(!worker.stop_belt_now(Duration::from_secs(1)).await); // taśma już stoi
+    // taśma już stoi
+    assert_eq!(
+        worker.stop_belt_now(Duration::from_secs(1)).await,
+        StopNow::NotNeeded
+    );
     worker.shutdown(Duration::from_secs(2)).await;
 }
 
@@ -1559,7 +1612,10 @@ async fn stop_now_on_quit_is_not_delayed_by_unanswered_speed() {
     fake.state.lock().expect("stan").silent = 1;
     worker.set_speed(3.0, false);
     tokio::time::sleep(Duration::from_millis(50)).await;
-    assert!(worker.stop_belt_now(Duration::from_secs(1)).await);
+    assert_eq!(
+        worker.stop_belt_now(Duration::from_secs(1)).await,
+        StopNow::Sent
+    );
     assert!(!fake.state.lock().expect("stan").running);
     worker.shutdown(Duration::from_secs(2)).await;
 }
@@ -1579,7 +1635,10 @@ async fn stop_now_during_start_sends_stop() {
     worker.belt(BeltCommand::Start);
     time_until_op(&fake, before, ftms::OP_START, Duration::from_secs(2)).await;
     let before = ftms_ops(&fake).len();
-    assert!(worker.stop_belt_now(Duration::from_secs(2)).await);
+    assert_eq!(
+        worker.stop_belt_now(Duration::from_secs(2)).await,
+        StopNow::Sent
+    );
     assert!(
         ftms_ops(&fake)
             .iter()

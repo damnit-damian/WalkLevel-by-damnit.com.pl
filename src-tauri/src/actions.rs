@@ -1115,11 +1115,32 @@ pub fn quit_prepare(core: &Core) {
         }
     }
     // zamknięcie zawsze zatrzymuje jadącą taśmę (worker sprawdza, czy w ogóle jedzie)
-    let app = lock(&core.0.app);
-    if app.bieznia.stop_belt_now(Duration::from_secs(8)) {
+    let stop = {
+        let app = lock(&core.0.app);
+        let stop = app.bieznia.stop_belt_now(Duration::from_secs(8));
+        app.bieznia.shutdown();
+        stop
+    };
+    if stop == treadmill::StopNow::Sent {
         log::info!("Zamykanie: zatrzymano taśmę");
     }
-    app.bieznia.shutdown();
+    // the window is closing, so a system dialog; it waits for OK before the app ends
+    if let Some(text) = quit_stop_warning(stop) {
+        use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+        log::error!("Zamykanie: stop taśmy nie został wysłany");
+        core.0
+            .handle
+            .dialog()
+            .message(text)
+            .title(crate::texts::t("app.nazwa", &[]))
+            .kind(MessageDialogKind::Warning)
+            .blocking_show();
+    }
+}
+
+/// Warning for the player when the stop on quit did not go out and the belt may be moving.
+pub fn quit_stop_warning(stop: treadmill::StopNow) -> Option<String> {
+    (stop == treadmill::StopNow::NotSent).then(treadmill::worker::stop_not_sent)
 }
 
 /// `reason` - what closed the app (window, command from the window).

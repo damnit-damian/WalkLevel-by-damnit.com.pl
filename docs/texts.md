@@ -215,7 +215,7 @@ techniczny opis sterownika (np. „KS-NACH-MXG (KingSmith, usługa fed7, tablica
 | `ble.powod.nieobslugiwane` | To urządzenie nie wygląda na bieżnię (brak usługi KingSmith ani FTMS). Zapisz raport diagnostyczny i wyślij go. | To urządzenie nie wygląda na bieżnię. Jeśli to bieżnia, zgłoś ją w Ustawienia > Pomoc i diagnostyka > Zgłoś problem. | Bez nazw usług. |
 | `ble.rozlaczono` | Rozłączono | Rozłączono | |
 | `ble.wybierz_z_listy` | Wybierz bieżnię z listy | Wybierz bieżnię z listy. | Po skanowaniu bez zapamiętanej bieżni. |
-| `ble.stop_nie_zdazyl` | Stop taśmy nie zdążył się wysłać | Nie udało się zatrzymać taśmy. Zatrzymaj ją pilotem. | Dziś tylko w logu; przy zamykaniu aplikacji gracz musi to zobaczyć (powiadomienie systemowe). |
+| `ble.stop_nie_zdazyl` | Stop taśmy nie zdążył się wysłać | Przy zamykaniu aplikacji nie udało się wysłać bieżni polecenia zatrzymania. Jeśli taśma nadal jedzie, zatrzymaj ją pilotem albo wyjmij klucz bezpieczeństwa. | Okno systemowe przy zamykaniu aplikacji (0.6.7), gdy taśma mogła jechać, a stop nie wyszedł (błąd zapisu, brak odpowiedzi w 8 s albo ponowne łączenie). Okno aplikacji już się zamyka, więc nie komunikat w oknie. |
 | `ble.stop_niepotwierdzony` | Bieżnia nie potwierdziła stopu - zatrzymaj ją pilotem albo kluczem | Bieżnia nie potwierdziła zatrzymania. Zatrzymaj taśmę pilotem albo wyjmij klucz bezpieczeństwa. | Pokazać jako komunikat, nie tylko w logu. |
 | `ble.predkosc_nieprzyjeta` | Bieżnia nie przyjęła {kmh} km/h po {liczba} próbach | Bieżnia nie przyjmuje prędkości {kmh} km/h. Sprawdź, czy taśma jedzie, i spróbuj jeszcze raz. | Dziś tylko w logu. Pokazać jako komunikat. |
 
