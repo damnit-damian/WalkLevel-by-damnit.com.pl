@@ -1,111 +1,112 @@
 <script lang="ts">
-  // Karta sterowania (docs/design.md 9.2, docs/texts.md 8): profil gry z listą profili, klawisz
-  // włączania z opisem (control.subtitle), przełącznik sterowania, kafelki trybu i podpowiedź
-  // trybu (control.hint). Podtytuł jednoliniowy, podpowiedź zawsze na dwie linie - zmiana trybu
-  // nie zmienia wysokości karty.
-  import Karta from '../../lib/ui/card.svelte';
-  import Ikona from '../../lib/ui/icon.svelte';
-  import Przelacznik from '../../lib/ui/switch.svelte';
+  // Control card (docs/design.md 9.2, docs/texts.md 8): the game profile with the profile list,
+  // the toggle key with its description (control.subtitle), the control switch, the mode tiles
+  // and the mode hint (control.hint). The subtitle is one line and the hint always two lines, so
+  // a mode change does not change the card height.
+  import Card from '../../lib/ui/card.svelte';
+  import Icon from '../../lib/ui/icon.svelte';
+  import Switch from '../../lib/ui/switch.svelte';
   import * as api from '../../lib/api';
-  import { stan, idz, wykonaj, succeeded } from '../../lib/state.svelte';
+  import { core, go, attempt, succeeded } from '../../lib/state.svelte';
   import { t } from '../../lib/texts';
-  import IkonaProfilu from './profile-icon.svelte';
-  import KafelkiTrybu from './direction-tiles.svelte';
-  import ListaRozwijana from './dropdown.svelte';
+  import ProfileIcon from './profile-icon.svelte';
+  import DirectionTiles from './direction-tiles.svelte';
+  import Dropdown from './dropdown.svelte';
 
-  const osoba = $derived(stan.people.people.find((o) => o.id === stan.people.activePersonId));
-  const profil = $derived(osoba?.profiles.find((p) => p.id === stan.people.activeProfileId));
-  const wiele = $derived(!!osoba && osoba.profiles.length > 1 && stan.settings.showProfileSwitch);
-  const nazwa = $derived(profil ? t('main.control.profile', { profil: profil.name }) : t('main.control.no-profile'));
-  const ikona = $derived(profil?.icon ?? { color: stan.statics.defaultColor, glyph: stan.statics.defaultGlyph, url: null });
-  const pozycje = $derived(
-    (osoba?.profiles ?? []).map((p) => ({ id: p.id, tytul: p.name, aktywna: p.id === stan.people.activeProfileId })),
+  const person = $derived(core.people.people.find((o) => o.id === core.people.activePersonId));
+  const profile = $derived(person?.profiles.find((p) => p.id === core.people.activeProfileId));
+  const several = $derived(!!person && person.profiles.length > 1 && core.settings.showProfileSwitch);
+  const name = $derived(profile ? t('main.control.profile', { profil: profile.name }) : t('main.control.no-profile'));
+  const icon = $derived(profile?.icon ?? { color: core.statics.defaultColor, glyph: core.statics.defaultGlyph, url: null });
+  const items = $derived(
+    (person?.profiles ?? []).map((p) => ({ id: p.id, title: p.name, active: p.id === core.people.activeProfileId })),
   );
 
-  let listaOtwarta = $state(false);
-  let wyzwalacz = $state<HTMLButtonElement>();
-  // lista otwarta myszą zamyka się bez fokusu na wyzwalaczu (zgłoszenie: strzałki i Enter od
-  // programu do pada zmieniały profil w oknie WalkLevel); z klawiatury fokus wraca jak zwykle
-  let zKlawiatury = $state(false);
+  let listOpen = $state(false);
+  let trigger = $state<HTMLButtonElement>();
+  // a list opened with the mouse closes without focusing the trigger (report: arrows and Enter
+  // from a gamepad mapping program changed the profile in the WalkLevel window); from the
+  // keyboard focus returns as usual
+  let fromKeyboard = $state(false);
 </script>
 
-<Karta>
-  <div class="naglowek">
-    <IkonaProfilu {ikona} />
-    <div class="nazwy">
-      {#if wiele}
+<Card>
+  <div class="header">
+    <ProfileIcon {icon} />
+    <div class="names">
+      {#if several}
         <button
           type="button"
-          class="profil"
-          bind:this={wyzwalacz}
+          class="profile"
+          bind:this={trigger}
           aria-haspopup="dialog"
-          aria-expanded={listaOtwarta}
-          aria-label={t('main.control.profile-aria', { profil: nazwa })}
-          title={nazwa}
+          aria-expanded={listOpen}
+          aria-label={t('main.control.profile-aria', { profil: name })}
+          title={name}
           onclick={(e) => {
-            zKlawiatury = e.detail === 0;
-            listaOtwarta = !listaOtwarta;
+            fromKeyboard = e.detail === 0;
+            listOpen = !listOpen;
           }}
         >
-          <span class="nazwa jedna-linia dane">{nazwa}</span>
-          <Ikona nazwa="w_dol" rozmiar={12} />
+          <span class="name one-line wrap-anywhere">{name}</span>
+          <Icon name="down" size={12} />
         </button>
       {:else}
-        <h2 class="nazwa jedna-linia dane" title={nazwa}>{nazwa}</h2>
+        <h2 class="name one-line wrap-anywhere" title={name}>{name}</h2>
       {/if}
-      <div class="klawisz">
+      <div class="key">
         <button
           type="button"
-          class="klawisz-kapsel"
-          aria-label={t('main.control.key-aria', { klawisz_wlaczania: stan.control.toggleLabel })}
+          class="keycap"
+          aria-label={t('main.control.key-aria', { klawisz_wlaczania: core.control.toggleLabel })}
           title={t('main.control.key-hint')}
-          onclick={() => idz('settings', { kategoria: 'sterowanie' })}
-        >{stan.control.toggleLabel}</button>
-        <span class="podtytul jedna-linia" title={stan.control.subtitle}>{stan.control.subtitle}</span>
+          onclick={() => go('settings', { category: 'control' })}
+        >{core.control.toggleLabel}</button>
+        <span class="subtitle one-line" title={core.control.subtitle}>{core.control.subtitle}</span>
       </div>
     </div>
-    <Przelacznik
-      wlaczony={stan.control.enabled}
-      etykieta={t('main.control.switch')}
-      bezFokusuPoKliknieciu
-      onzmiana={(on, zKlawiatury) => succeeded(api.controlSet(on, zKlawiatury))}
+    <Switch
+      checked={core.control.enabled}
+      label={t('main.control.switch')}
+      blurOnClick
+      onchange={(on, fromKeyboard) => succeeded(api.controlSet(on, fromKeyboard))}
     />
   </div>
 
-  <KafelkiTrybu />
+  <DirectionTiles />
 
-  <div class="miejsce-podpowiedzi">
-    <p class="podpowiedz" title={stan.control.hint}>{stan.control.hint}</p>
+  <div class="hint-slot">
+    <p class="hint" title={core.control.hint}>{core.control.hint}</p>
   </div>
-</Karta>
+</Card>
 
-{#if wiele}
-  <ListaRozwijana
-    bind:otwarta={listaOtwarta}
-    {wyzwalacz}
-    etykieta={t('main.control.list')}
-    {pozycje}
-    linki={[{ tytul: t('main.control.manage'), ikona: 'ustawienia', onclick: () => idz('settings', { kategoria: 'sterowanie' }) }]}
-    fokusPoZamknieciu={zKlawiatury}
-    onwybierz={(id, klawiatura) => id !== stan.people.activeProfileId && wykonaj(api.profileSwitch(id, 'main', klawiatura))}
+{#if several}
+  <Dropdown
+    bind:open={listOpen}
+    {trigger}
+    label={t('main.control.list')}
+    {items}
+    links={[{ title: t('main.control.manage'), icon: 'settings', onclick: () => go('settings', { category: 'control' }) }]}
+    focusOnClose={fromKeyboard}
+    onselect={(id, keyboard) => id !== core.people.activeProfileId && attempt(api.profileSwitch(id, 'main', keyboard))}
   >
-    {#snippet poczatek(id)}
-      {@const p = osoba?.profiles.find((x) => x.id === id)}
-      {#if p}<IkonaProfilu ikona={p.icon} rozmiar={28} />{/if}
+    {#snippet start(id)}
+      {@const p = person?.profiles.find((x) => x.id === id)}
+      {#if p}<ProfileIcon icon={p.icon} size={28} />{/if}
     {/snippet}
-  </ListaRozwijana>
+  </Dropdown>
 {/if}
 
 <style>
-  .naglowek {
+  .header {
     display: grid;
     grid-template-columns: 40px minmax(0, 1fr) auto;
     align-items: center;
     gap: 10px;
     min-width: 0;
   }
-  .nazwy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .profil {
+  .names { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .profile {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -117,11 +118,11 @@
     color: var(--text);
     transition: background-color var(--t-color) linear;
   }
-  .profil:hover { background: var(--surface-2); }
-  .profil :global(.ikona) { color: var(--text-2); }
-  .nazwa { font-size: var(--fs-lg); font-weight: var(--fw-bold); line-height: var(--lh-tight); overflow-wrap: normal; }
-  .klawisz { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .klawisz-kapsel {
+  .profile:hover { background: var(--surface-2); }
+  .profile :global(.icon-glyph) { color: var(--text-2); }
+  .name { font-size: var(--fs-lg); font-weight: var(--fw-bold); line-height: var(--lh-tight); overflow-wrap: normal; }
+  .key { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .keycap {
     flex: none;
     padding: 1px 8px;
     border: 1px solid var(--control);
@@ -135,21 +136,21 @@
     white-space: nowrap;
     transition: background-color var(--t-color) linear;
   }
-  .klawisz-kapsel:hover { background: var(--surface-2); }
-  .podtytul { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); }
-  /* Podpowiedź ma stałą liczbę linii (2, w wąskiej karcie 3 - tyle zajmuje najdłuższa,
-     o trybie próbnym), więc zmiana trybu nie zmienia wysokości karty. */
-  .miejsce-podpowiedzi { container-type: inline-size; min-width: 0; --linie: 2; }
+  .keycap:hover { background: var(--surface-2); }
+  .subtitle { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); }
+  /* The hint has a fixed number of lines (2, or 3 in a narrow card: as many as the longest one,
+     about dry-run mode, takes), so a mode change does not change the card height. */
+  .hint-slot { container-type: inline-size; min-width: 0; --lines: 2; }
   @container (max-width: 459px) {
-    .podpowiedz { --linie: 3; }
+    .hint { --lines: 3; }
   }
-  .podpowiedz {
+  .hint {
     display: -webkit-box;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: var(--linie);
-    line-clamp: var(--linie);
+    -webkit-line-clamp: var(--lines);
+    line-clamp: var(--lines);
     overflow: hidden;
-    height: calc(var(--linie) * var(--lh-body) * var(--fs-sm));
+    height: calc(var(--lines) * var(--lh-body) * var(--fs-sm));
     font-size: var(--fs-sm);
     color: var(--text-2);
     line-height: var(--lh-body);

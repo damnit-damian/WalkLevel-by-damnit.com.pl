@@ -1,19 +1,19 @@
 <script lang="ts">
-  // Awatar osoby: koło w kolorze próbki osoby (kolor danych, design.md 3) z pierwszą literą.
-  // Napis na próbce: #0f1f1a jak znacznik na próbce palety (design.md 2.4, 8.14).
+  // Person avatar: a circle in the person's swatch color (a data color, design.md 3) with the first letter.
+  // Text on the swatch: #0f1f1a like the mark on a palette swatch (design.md 2.4, 8.14).
   import type { ColorName } from '../../lib/contract';
-  import { stan } from '../../lib/state.svelte';
-  import { probka } from '../../lib/theme';
+  import { core } from '../../lib/state.svelte';
+  import { swatch } from '../../lib/theme';
 
-  let { nazwa, kolor, rozmiar = 32 }: { nazwa: string; kolor: ColorName; rozmiar?: number } = $props();
-  const litera = $derived(nazwa.trim().charAt(0).toUpperCase() || '?');
-  const tlo = $derived(probka(kolor, stan.statics?.palette ?? []));
+  let { name, color, size = 32 }: { name: string; color: ColorName; size?: number } = $props();
+  const letter = $derived(name.trim().charAt(0).toUpperCase() || '?');
+  const background = $derived(swatch(color, core.statics?.palette ?? []));
 </script>
 
-<span class="awatar" style:width="{rozmiar}px" style:height="{rozmiar}px" style:background={tlo} aria-hidden="true">{litera}</span>
+<span class="avatar" style:width="{size}px" style:height="{size}px" style:background={background} aria-hidden="true">{letter}</span>
 
 <style>
-  .awatar {
+  .avatar {
     display: grid;
     place-items: center;
     flex: none;

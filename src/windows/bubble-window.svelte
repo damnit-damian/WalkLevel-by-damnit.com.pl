@@ -1,302 +1,302 @@
 <script lang="ts">
-  // Przycisk na ekranie (bańka 56 × 56, docs/design.md 9.7, kontrakt 7.3): koło; wyłączone -
-  // tło powierzchni i ramka kontrolki; włączone - wypełnienie akcentem (bieg: kolor biegu),
-  // ikona postaci i pod nią prędkość taśmy, gdy taśma jedzie (także przy wyłączonym sterowaniu).
-  // Jedyny element widoku = jedyny akcent.
-  // Tryb Trening: obok kółka kolumna + / numer poziomu / − i pod spodem Stop (okno 88 × 84,
-  // rozmiar ustawia rdzeń - window.rs BUBBLE_TRAINING_*); małe przyciski neutralne, Stop jak 8.1 „stop”.
-  // Poza Treningiem, gdy taśma jedzie (bubble.stop, histereza w rdzeniu): pod kółkiem ten sam
-  // Stop (okno 56 × 84, window.rs BUBBLE_STOP_H) - device_belt_stop.
-  // Dane: wl:telemetry (enabled, mode, speedKmh, live) i wycinek „bubble” (motyw, kolor profilu,
-  // tryb Trening i poziom).
+  // On-screen button (a 56 × 56 bubble, docs/design.md 9.7, contract 7.3): a circle. Off: surface
+  // background and control border. On: filled with the accent (running: the run color), the figure
+  // icon with the belt speed under it while the belt moves (also when control is off).
+  // The only element in the view is the only accent.
+  // Training mode: next to the circle a column with + / level number / − and Stop underneath
+  // (window 88 × 84, sized by the core in window.rs BUBBLE_TRAINING_*); small neutral buttons, Stop as 8.1 "stop".
+  // Outside Training, while the belt moves (bubble.stop, hysteresis in the core): the same Stop under
+  // the circle (window 56 × 84, window.rs BUBBLE_STOP_H) - device_belt_stop.
+  // Data: wl:telemetry (enabled, mode, speedKmh, live) and the "bubble" slice (theme, profile color,
+  // Training mode and level).
   import { onMount } from 'svelte';
   import type { BubbleView, GaugeMode, PaletteColor } from '../lib/contract';
   import * as api from '../lib/api';
   import { t } from '../lib/texts';
-  import { liczba } from '../lib/format';
-  import { ustawAkcent, ustawMotyw } from '../lib/theme';
-  import { IKONY } from '../lib/ui/icon.svelte';
+  import { num } from '../lib/format';
+  import { applyAccent, applyTheme } from '../lib/theme';
+  import { ICONS } from '../lib/ui/icon.svelte';
 
   interface Props {
-    /** Przesunięcie okna przez system (w Tauri; w podglądzie nic nie robi). */
-    przeciagnijOkno: () => Promise<void>;
+    /** The system moves the window (in Tauri; does nothing in the preview). */
+    dragWindow: () => Promise<void>;
   }
-  let { przeciagnijOkno }: Props = $props();
+  let { dragWindow }: Props = $props();
 
-  let wlaczone = $state(false);
-  let tryb = $state<GaugeMode>('offline');
-  let predkosc = $state(0);
-  let naZywo = $state(false);
-  let wyglad = $state<BubbleView | null>(null);
-  let paleta = $state.raw<PaletteColor[]>([]);
-  let ciemnySystem = $state(matchMedia('(prefers-color-scheme: dark)').matches);
-  let uruchomione = $state(false);
+  let enabled = $state(false);
+  let mode = $state<GaugeMode>('offline');
+  let speed = $state(0);
+  let live = $state(false);
+  let view = $state<BubbleView | null>(null);
+  let palette = $state.raw<PaletteColor[]>([]);
+  let systemDark = $state(matchMedia('(prefers-color-scheme: dark)').matches);
+  let started = $state(false);
 
-  const pokazPredkosc = $derived(naZywo && predkosc > 0.05);
-  const tekstPredkosci = $derived(liczba(predkosc, 1));
-  const stanSlowo = $derived(t(wlaczone ? 'bubble.state.on' : 'bubble.state.off'));
-  const trening = $derived(wyglad?.training ?? false);
-  const zeStopem = $derived(!trening && (wyglad?.stop ?? false));
-  const poziom = $derived(wyglad?.trainingLevel ?? 0);
-  const POZIOMY = 4;
-  const tekstWyzej = $derived(t('bubble.training.higher', { klawisz_szybciej: wyglad?.fasterLabel ?? '' }));
-  const tekstNizej = $derived(t('bubble.training.lower', { klawisz_wolniej: wyglad?.slowerLabel ?? '' }));
-  const tekstPoziomu = $derived(t('bubble.training.level', { poziom: String(poziom + 1), liczba: String(POZIOMY) }));
+  const showSpeed = $derived(live && speed > 0.05);
+  const speedText = $derived(num(speed, 1));
+  const stateWord = $derived(t(enabled ? 'bubble.state.on' : 'bubble.state.off'));
+  const training = $derived(view?.training ?? false);
+  const withStop = $derived(!training && (view?.stop ?? false));
+  const level = $derived(view?.trainingLevel ?? 0);
+  const LEVELS = 4;
+  const higherText = $derived(t('bubble.training.higher', { klawisz_szybciej: view?.fasterLabel ?? '' }));
+  const lowerText = $derived(t('bubble.training.lower', { klawisz_wolniej: view?.slowerLabel ?? '' }));
+  const levelText = $derived(t('bubble.training.level', { poziom: String(level + 1), liczba: String(LEVELS) }));
 
-  /** Błąd komendy z przycisku nie ma gdzie się pokazać - tylko do konsoli (dziennik okna). */
-  const wyslij = (obietnica: Promise<unknown>) =>
-    void obietnica.catch((e: unknown) => console.error('Przycisk na ekranie', e));
+  /** A command error from the button has nowhere to show, so it only goes to the console (window log). */
+  const send = (promise: Promise<unknown>) =>
+    void promise.catch((e: unknown) => console.error('On-screen button', e));
 
-  function ustawWyglad(b: BubbleView) {
-    wyglad = b;
-    wlaczone = b.enabled;
+  function applyView(b: BubbleView) {
+    view = b;
+    enabled = b.enabled;
   }
 
   onMount(() => {
     const media = matchMedia('(prefers-color-scheme: dark)');
-    const zmianaMotywu = () => (ciemnySystem = media.matches);
-    media.addEventListener('change', zmianaMotywu);
-    const konce: Array<() => void> = [];
-    let zamkniete = false;
-    let revWygladu = -1;
+    const onSchemeChange = () => (systemDark = media.matches);
+    media.addEventListener('change', onSchemeChange);
+    const stops: Array<() => void> = [];
+    let closed = false;
+    let viewRev = -1;
     (async () => {
-      konce.push(
-        await api.sluchaj('wl:telemetry', (tel) => {
-          wlaczone = tel.enabled;
-          tryb = tel.mode;
-          predkosc = tel.speedKmh;
-          naZywo = tel.live;
+      stops.push(
+        await api.subscribe('wl:telemetry', (tel) => {
+          enabled = tel.enabled;
+          mode = tel.mode;
+          speed = tel.speedKmh;
+          live = tel.live;
         }),
-        await api.sluchaj('wl:state', (ev) => {
-          if (ev.slice !== 'bubble' || ev.rev <= revWygladu) return;
-          revWygladu = ev.rev;
-          ustawWyglad(ev.value as BubbleView);
+        await api.subscribe('wl:state', (ev) => {
+          if (ev.slice !== 'bubble' || ev.rev <= viewRev) return;
+          viewRev = ev.rev;
+          applyView(ev.value as BubbleView);
         }),
       );
-      if (zamkniete) return;
-      // Stan startowy (kolor profilu potrzebuje palety); zdarzenia nowsze niż migawka wygrywają.
-      const migawka = await api.appSnapshot();
-      paleta = migawka.statics.palette;
-      if (migawka.rev > revWygladu) {
-        revWygladu = migawka.rev;
-        ustawWyglad(migawka.bubble);
+      if (closed) return;
+      // Start state (the profile color needs the palette); events newer than the snapshot win.
+      const snapshot = await api.appSnapshot();
+      palette = snapshot.statics.palette;
+      if (snapshot.rev > viewRev) {
+        viewRev = snapshot.rev;
+        applyView(snapshot.bubble);
       }
       await api.uiReady('bubble');
     })()
-      .catch((e) => console.error('Start przycisku na ekranie nie powiódł się', e))
-      .finally(() => (uruchomione = true));
+      .catch((e) => console.error('On-screen button start failed', e))
+      .finally(() => (started = true));
     return () => {
-      zamkniete = true;
-      media.removeEventListener('change', zmianaMotywu);
-      for (const f of konce) f();
+      closed = true;
+      media.removeEventListener('change', onSchemeChange);
+      for (const f of stops) f();
     };
   });
 
-  // Motyw i kolor profilu: tylko zmienne CSS na <html>
+  // Theme and profile color: only CSS variables on <html>
   $effect(() => {
-    const motyw = wyglad?.theme ?? 'system';
-    ustawMotyw(motyw === 'system' ? (ciemnySystem ? 'dark' : 'light') : motyw);
-    if (wyglad && paleta.length) ustawAkcent(wyglad.accent, paleta);
-    if (uruchomione) document.documentElement.dataset.gotowe = '1';
+    const theme = view?.theme ?? 'system';
+    applyTheme(theme === 'system' ? (systemDark ? 'dark' : 'light') : theme);
+    if (view && palette.length) applyAccent(view.accent, palette);
+    if (started) document.documentElement.dataset.ready = '1';
   });
-  // Podgląd w przeglądarce: prostokąt okna jak w Tauri (56 × 56, 56 × 84 ze Stopem albo 88 × 84
-  // w Treningu)
+  // Browser preview: the window rectangle as in Tauri (56 × 56, 56 × 84 with Stop or 88 × 84
+  // in Training)
   $effect(() => {
-    document.documentElement.classList.toggle('trening', trening);
-    document.documentElement.classList.toggle('ze-stopem', zeStopem);
+    document.documentElement.classList.toggle('training', training);
+    document.documentElement.classList.toggle('with-stop', withStop);
   });
 
-  // ---------------- klik, prawy klik, przeciąganie ----------------
-  // Przesunięcie o > 4 px przy wciśniętym lewym przycisku = przeciąganie (jak FloatingToggle);
-  // puszczenie bez przesunięcia = klik. W Tauri okno przesuwa system, więc puszczenia przycisku
-  // strona może nie dostać - koniec przeciągania to też pierwszy ruch myszy bez wciśniętego przycisku.
-  let nacisk: { x: number; y: number } | null = null;
-  let przeciaga = $state(false);
-  // Podgląd w przeglądarce: przycisk przesuwa się po stronie (w Tauri przesuwa się okno).
-  let podgladX = $state(0);
-  let podgladY = $state(0);
+  // ---------------- click, right click, dragging ----------------
+  // Moving more than 4 px with the left button down = dragging (as in FloatingToggle); release
+  // without moving = click. In Tauri the system moves the window, so the page may not get the
+  // button release; the drag also ends on the first mouse move with no button pressed.
+  let press: { x: number; y: number } | null = null;
+  let dragging = $state(false);
+  // Browser preview: the button moves on the page (in Tauri the window moves).
+  let previewX = $state(0);
+  let previewY = $state(0);
   let start = { x: 0, y: 0 };
 
-  function nacisnij(e: PointerEvent) {
+  function onPointerDown(e: PointerEvent) {
     if (e.button !== 0) return;
-    // Poprzednie przeciąganie w Tauri mogło się skończyć bez żadnego zdarzenia (puszczenie
-    // i ponowny klik bez ruchu myszy) - zamknij je, zanim zacznie się nowy klik.
-    zakonczPrzeciaganie();
-    nacisk = { x: e.screenX, y: e.screenY };
-    start = { x: podgladX, y: podgladY };
+    // In Tauri the previous drag may have ended without any event (release and another click
+    // without moving the mouse), so end it before a new click starts.
+    endDrag();
+    press = { x: e.screenX, y: e.screenY };
+    start = { x: previewX, y: previewY };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   }
 
-  function rusz(e: PointerEvent) {
-    if (!nacisk) return;
-    const dx = e.screenX - nacisk.x;
-    const dy = e.screenY - nacisk.y;
-    if (przeciaga) {
-      if (api.wTauri) {
-        if (e.buttons === 0) zakonczPrzeciaganie();
+  function onPointerMove(e: PointerEvent) {
+    if (!press) return;
+    const dx = e.screenX - press.x;
+    const dy = e.screenY - press.y;
+    if (dragging) {
+      if (api.inTauri) {
+        if (e.buttons === 0) endDrag();
       } else {
-        podgladX = start.x + dx;
-        podgladY = start.y + dy;
+        previewX = start.x + dx;
+        previewY = start.y + dy;
       }
       return;
     }
     if (Math.abs(dx) + Math.abs(dy) <= 4) return;
-    przeciaga = true;
-    wyslij(api.bubbleDragStart());
-    wyslij(przeciagnijOkno());
+    dragging = true;
+    send(api.bubbleDragStart());
+    send(dragWindow());
   }
 
-  function pusc(e: PointerEvent) {
-    if (e.button !== 0 || !nacisk) return;
-    if (przeciaga) return zakonczPrzeciaganie();
-    nacisk = null;
-    wyslij(api.bubbleClick());
+  function onPointerUp(e: PointerEvent) {
+    if (e.button !== 0 || !press) return;
+    if (dragging) return endDrag();
+    press = null;
+    send(api.bubbleClick());
   }
 
-  function zakonczPrzeciaganie() {
-    nacisk = null;
-    if (!przeciaga) return;
-    przeciaga = false;
-    wyslij(api.bubbleDragEnd());
+  function endDrag() {
+    press = null;
+    if (!dragging) return;
+    dragging = false;
+    send(api.bubbleDragEnd());
   }
 
-  function menu(e: MouseEvent) {
+  function onContextMenu(e: MouseEvent) {
     e.preventDefault();
-    wyslij(api.bubbleOpen());
+    send(api.bubbleOpen());
   }
 
-  // Klawiatura (Enter/Spacja) daje click bez wskaźnika (detail 0); klik myszą obsługuje pusc().
-  function klik(e: MouseEvent) {
-    if (e.detail === 0) wyslij(api.bubbleClick());
+  // The keyboard (Enter/Space) gives a click without a pointer (detail 0); onPointerUp() handles mouse clicks.
+  function onClick(e: MouseEvent) {
+    if (e.detail === 0) send(api.bubbleClick());
   }
 </script>
 
-<div class="uklad" class:trening class:ze-stopem={zeStopem} style:transform={podgladX || podgladY ? `translate(${podgladX}px, ${podgladY}px)` : undefined}>
+<div class="layout" class:training class:with-stop={withStop} style:transform={previewX || previewY ? `translate(${previewX}px, ${previewY}px)` : undefined}>
 <button
   type="button"
-  class="przycisk"
-  class:wlaczone
-  class:bieg={wlaczone && tryb === 'run'}
-  class:przeciaga
-  aria-pressed={wlaczone}
-  aria-label={t('bubble.aria', { stan: stanSlowo })}
-  title={t(wlaczone ? 'bubble.hint-on' : 'bubble.hint-off')}
-  onpointerdown={nacisnij}
-  onpointermove={rusz}
-  onpointerup={pusc}
-  onpointercancel={zakonczPrzeciaganie}
-  oncontextmenu={menu}
-  onclick={klik}
+  class="bubble"
+  class:enabled
+  class:running={enabled && mode === 'run'}
+  class:dragging
+  aria-pressed={enabled}
+  aria-label={t('bubble.aria', { stan: stateWord })}
+  title={t(enabled ? 'bubble.hint-on' : 'bubble.hint-off')}
+  onpointerdown={onPointerDown}
+  onpointermove={onPointerMove}
+  onpointerup={onPointerUp}
+  onpointercancel={endDrag}
+  oncontextmenu={onContextMenu}
+  onclick={onClick}
 >
   <svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="true">
-    <circle class="kolo" cx="28" cy="28" r="25" />
-    <g class="srodek" class:wyzej={pokazPredkosc}>
-      <text class="ikona" x="28" y="28" text-anchor="middle" dominant-baseline="central">{IKONY.chod}</text>
+    <circle class="circle" cx="28" cy="28" r="25" />
+    <g class="middle" class:raised={showSpeed}>
+      <text class="icon" x="28" y="28" text-anchor="middle" dominant-baseline="central">{ICONS.walk}</text>
     </g>
-    <text class="predkosc" class:widoczna={pokazPredkosc} x="28" y="41" text-anchor="middle" dominant-baseline="central"
-      >{tekstPredkosci}</text
+    <text class="speed" class:visible={showSpeed} x="28" y="41" text-anchor="middle" dominant-baseline="central"
+      >{speedText}</text
     >
   </svg>
 </button>
-{#if trening}
-  <div class="kolumna">
+{#if training}
+  <div class="column">
     <button
       type="button"
-      class="maly"
-      disabled={poziom >= POZIOMY - 1}
-      aria-label={tekstWyzej}
-      title={tekstWyzej}
-      onclick={() => wyslij(api.trainingLevelStep(1))}
-    ><span class="glif" aria-hidden="true">{IKONY.dodaj}</span></button>
-    <span class="poziom" aria-label={tekstPoziomu} title={tekstPoziomu}>{poziom + 1}</span>
+      class="small"
+      disabled={level >= LEVELS - 1}
+      aria-label={higherText}
+      title={higherText}
+      onclick={() => send(api.trainingLevelStep(1))}
+    ><span class="glyph" aria-hidden="true">{ICONS.add}</span></button>
+    <span class="level" aria-label={levelText} title={levelText}>{level + 1}</span>
     <button
       type="button"
-      class="maly"
-      disabled={poziom <= 0}
-      aria-label={tekstNizej}
-      title={tekstNizej}
-      onclick={() => wyslij(api.trainingLevelStep(-1))}
-    ><span class="glif" aria-hidden="true">{IKONY.minus}</span></button>
+      class="small"
+      disabled={level <= 0}
+      aria-label={lowerText}
+      title={lowerText}
+      onclick={() => send(api.trainingLevelStep(-1))}
+    ><span class="glyph" aria-hidden="true">{ICONS.minus}</span></button>
   </div>
   <button
     type="button"
     class="stop"
     aria-label={t('bubble.training.stop-aria')}
     title={t('bubble.training.stop-aria')}
-    onclick={() => wyslij(api.trainingStop())}
+    onclick={() => send(api.trainingStop())}
   >{t('bubble.training.stop')}</button>
-{:else if zeStopem}
+{:else if withStop}
   <button
     type="button"
     class="stop"
     aria-label={t('bubble.stop-aria')}
     title={t('bubble.stop-aria')}
-    onclick={() => wyslij(api.deviceBeltStop())}
+    onclick={() => send(api.deviceBeltStop())}
   >{t('bubble.training.stop')}</button>
 {/if}
 </div>
 
 <style>
-  /* Okno przezroczyste: widać tylko koło */
-  :global(html.okno-przezroczyste),
-  :global(html.okno-przezroczyste body) { background: transparent; }
+  /* Transparent window: only the circle is visible */
+  :global(html.transparent-window),
+  :global(html.transparent-window body) { background: transparent; }
 
-  /* Podgląd w przeglądarce (?demo=1): przycisk na środku strony, tło okna motywu (na tle
-     --control znikała ramka wyłączonego przycisku) */
-  :global(html.podglad-okna body) {
+  /* Browser preview (?demo=1): the button in the middle of the page on the theme window
+     background (on --control the border of the off button disappeared) */
+  :global(html.window-preview body) {
     display: grid;
     place-items: center;
     background: var(--bg);
   }
-  :global(html.podglad-okna #app) { width: 56px; height: 56px; }
-  :global(html.podglad-okna.trening #app) { width: 88px; height: 84px; }
-  :global(html.podglad-okna.ze-stopem #app) { width: 56px; height: 84px; }
+  :global(html.window-preview #app) { width: 56px; height: 56px; }
+  :global(html.window-preview.training #app) { width: 88px; height: 84px; }
+  :global(html.window-preview.with-stop #app) { width: 56px; height: 84px; }
 
-  /* Trening: kółko 56 + kolumna 28 (+, poziom, −), pod spodem Stop 24; odstępy 4 px */
-  .uklad { display: grid; grid-template-columns: 56px; gap: 4px; width: max-content; }
-  .uklad.trening { grid-template-columns: 56px 28px; grid-template-rows: 56px 24px; }
-  .uklad.ze-stopem { grid-template-rows: 56px 24px; }
+  /* Training: circle 56 + column 28 (+, level, −), Stop 24 underneath; 4 px gaps */
+  .layout { display: grid; grid-template-columns: 56px; gap: 4px; width: max-content; }
+  .layout.training { grid-template-columns: 56px 28px; grid-template-rows: 56px 24px; }
+  .layout.with-stop { grid-template-rows: 56px 24px; }
 
-  .przycisk {
+  .bubble {
     display: block;
     width: 56px;
     height: 56px;
     border-radius: var(--r-round);
     touch-action: none;
     user-select: none;
-    --wyp: var(--surface);
-    --obrys: var(--control);
-    --atrament: var(--text-2);
+    --bubble-fill: var(--surface);
+    --bubble-stroke: var(--control);
+    --bubble-ink: var(--text-2);
   }
-  .przycisk:hover { --wyp: var(--surface-2); }
-  .przycisk.wlaczone { --wyp: var(--accent); --obrys: var(--accent); --atrament: var(--on-accent); }
-  .przycisk.bieg { --wyp: var(--run); --obrys: var(--run); }
-  .przycisk.wlaczone:hover { --obrys: var(--text); }
-  .przycisk.przeciaga { cursor: grabbing; }
-  :global([data-keyboard-nav]) .przycisk:focus-visible { outline: none; }
-  :global([data-keyboard-nav]) .przycisk:focus-visible .kolo { stroke: var(--focus); }
+  .bubble:hover { --bubble-fill: var(--surface-2); }
+  .bubble.enabled { --bubble-fill: var(--accent); --bubble-stroke: var(--accent); --bubble-ink: var(--on-accent); }
+  .bubble.running { --bubble-fill: var(--run); --bubble-stroke: var(--run); }
+  .bubble.enabled:hover { --bubble-stroke: var(--text); }
+  .bubble.dragging { cursor: grabbing; }
+  :global([data-keyboard-nav]) .bubble:focus-visible { outline: none; }
+  :global([data-keyboard-nav]) .bubble:focus-visible .circle { stroke: var(--focus); }
 
-  /* Własna warstwa: napisy wygładzane w odcieniach szarości (bez kolorowych obwódek ClearType
-     na przezroczystym oknie - w 0.5.x dlatego rysowano je jako ścieżki). */
+  /* Own layer: text is antialiased in grayscale (no colored ClearType fringes on the transparent
+     window; that is why 0.5.x drew it as paths). */
   svg { will-change: transform; }
-  .kolo {
-    fill: var(--wyp);
-    stroke: var(--obrys);
+  .circle {
+    fill: var(--bubble-fill);
+    stroke: var(--bubble-stroke);
     stroke-width: 2;
     transition: fill var(--t-color) linear, stroke var(--t-color) linear;
   }
-  .srodek {
+  .middle {
     transition: transform var(--t-switch) var(--ease-smooth);
   }
-  .srodek.wyzej { transform: translateY(-6px); }
-  .ikona {
-    fill: var(--atrament);
+  .middle.raised { transform: translateY(-6px); }
+  .icon {
+    fill: var(--bubble-ink);
     font-family: var(--font-icon);
     font-size: 22px;
     transition: fill var(--t-color) linear;
   }
-  .predkosc {
-    fill: var(--atrament);
+  .speed {
+    fill: var(--bubble-ink);
     font-family: var(--font-num);
     font-size: 12px;
     font-weight: var(--fw-semibold);
@@ -304,11 +304,11 @@
     opacity: 0;
     transition: opacity var(--t-switch) var(--ease-smooth);
   }
-  .predkosc.widoczna { opacity: 1; }
+  .speed.visible { opacity: 1; }
 
-  /* Kolumna jak krokownik: jedna ramka, + i − bez własnych ramek, numer poziomu pośrodku
-     (tło powierzchni - czytelne nad każdą grą) */
-  .kolumna {
+  /* Column like a stepper: one border, + and − without their own borders, the level number in the
+     middle (surface background, readable over any game) */
+  .column {
     display: grid;
     grid-template-rows: 20px 1fr 20px;
     min-width: 0;
@@ -317,7 +317,7 @@
     background: var(--surface);
     overflow: hidden;
   }
-  .maly,
+  .small,
   .stop {
     display: grid;
     place-items: center;
@@ -325,11 +325,11 @@
     user-select: none;
     transition: background-color var(--t-color) linear, color var(--t-color) linear;
   }
-  .maly:hover:not(:disabled) { background: var(--surface-2); }
-  .maly:active:not(:disabled) { background: var(--surface-3); transition-duration: var(--t-press); }
-  .maly:disabled { color: var(--text-2); }
-  .glif { font-family: var(--font-icon); font-size: 12px; line-height: 1; }
-  .poziom {
+  .small:hover:not(:disabled) { background: var(--surface-2); }
+  .small:active:not(:disabled) { background: var(--surface-3); transition-duration: var(--t-press); }
+  .small:disabled { color: var(--text-2); }
+  .glyph { font-family: var(--font-icon); font-size: 12px; line-height: 1; }
+  .level {
     display: grid;
     place-items: center;
     font-family: var(--font-num);
@@ -349,6 +349,6 @@
     font-weight: var(--fw-bold);
   }
   .stop:hover { background: var(--danger); color: var(--bg); }
-  .maly,
+  .small,
   .stop { --focus-offset: -2px; }
 </style>

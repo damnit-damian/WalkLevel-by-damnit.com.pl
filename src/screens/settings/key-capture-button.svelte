@@ -1,116 +1,116 @@
 <script lang="ts">
-  // Przycisk przypisywania klawisza (docs/design.md 8.14 „Przycisk z klawiszem”): „Klawisz chodu: W”.
-  // Klik -> „…: naciśnij klawisz…”, następny klawisz trafia do rdzenia (key_set), Esc, klik obok
-  // albo drugi klik anuluje. `kombinacje` (włączanie, szybciej, wolniej): trzymane Ctrl/Alt/Shift czekają na
-  // klawisz właściwy. Szerokość = najdłuższy z napisów, więc przycisk nie skacze.
-  import Przycisk from '../../lib/ui/button.svelte';
+  // Key assignment button (docs/design.md 8.14 "Button with a key"): "Walk key: W".
+  // Click -> "…: press a key…", the next key goes to the core (key_set); Esc, a click outside or
+  // a second click cancels. `combinations` (toggle, faster, slower): held Ctrl/Alt/Shift wait for
+  // the actual key. Width = the longest of the labels, so the button does not jump.
+  import Button from '../../lib/ui/button.svelte';
   import { t } from '../../lib/texts';
-  import { wykonaj } from '../../lib/state.svelte';
+  import { attempt } from '../../lib/state.svelte';
   import * as api from '../../lib/api';
   import type { KeyCapture, KeyRole } from '../../lib/contract';
 
   interface Props {
-    rola: KeyRole;
-    nazwaRoli: string;
-    klawisz: string;
-    kombinacje?: boolean;
+    role: KeyRole;
+    roleName: string;
+    keyName: string;
+    combinations?: boolean;
   }
-  let { rola, nazwaRoli, klawisz, kombinacje = false }: Props = $props();
+  let { role, roleName, keyName, combinations = false }: Props = $props();
 
-  const MODYFIKATORY: Record<string, string> = {
+  const MODIFIERS: Record<string, string> = {
     ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt', ShiftLeft: 'Shift', ShiftRight: 'Shift',
   };
 
-  let czeka = $state(false);
-  let wcisniete = $state('');
-  let korzen: HTMLElement;
+  let waiting = $state(false);
+  let pressed = $state('');
+  let root: HTMLElement;
 
-  const napis = $derived(
-    !czeka
-      ? t('key.button', { rola: nazwaRoli, klawisz })
-      : wcisniete
-        ? t('key.waiting-combination', { rola: nazwaRoli, wcisniete })
-        : t('key.waiting', { rola: nazwaRoli }),
+  const text = $derived(
+    !waiting
+      ? t('key.button', { rola: roleName, klawisz: keyName })
+      : pressed
+        ? t('key.waiting-combination', { rola: roleName, wcisniete: pressed })
+        : t('key.waiting', { rola: roleName }),
   );
-  const napisy = $derived([
+  const texts = $derived([
     ...new Set([
-      napis,
-      t('key.button', { rola: nazwaRoli, klawisz }),
-      t('key.waiting', { rola: nazwaRoli }),
-      t('key.button', { rola: nazwaRoli, klawisz: kombinacje ? 'Ctrl+Shift+F10' : 'Shift' }),
+      text,
+      t('key.button', { rola: roleName, klawisz: keyName }),
+      t('key.waiting', { rola: roleName }),
+      t('key.button', { rola: roleName, klawisz: combinations ? 'Ctrl+Shift+F10' : 'Shift' }),
     ]),
   ]);
 
-  function trzymane(e: KeyboardEvent) {
+  function held(e: KeyboardEvent) {
     return [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean).join('+');
   }
 
-  function zakoncz(anuluj: boolean) {
-    if (!czeka) return;
-    czeka = false;
-    wcisniete = '';
-    if (anuluj) void wykonaj(api.keyCapture(null));
+  function finish(cancel: boolean) {
+    if (!waiting) return;
+    waiting = false;
+    pressed = '';
+    if (cancel) void attempt(api.keyCapture(null));
   }
 
-  function zacznij() {
-    if (czeka) return zakoncz(true);
-    czeka = true;
-    wcisniete = '';
-    void wykonaj(api.keyCapture(rola));
+  function begin() {
+    if (waiting) return finish(true);
+    waiting = true;
+    pressed = '';
+    void attempt(api.keyCapture(role));
   }
 
   $effect(() => {
-    if (!czeka) return;
-    const wcisnij = (e: KeyboardEvent) => {
+    if (!waiting) return;
+    const onKeyDown = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
       if (e.repeat) return;
-      if (e.code === 'Escape') return zakoncz(true);
-      if (kombinacje && (e.code in MODYFIKATORY || e.key === 'Meta')) {
-        wcisniete = trzymane(e);
+      if (e.code === 'Escape') return finish(true);
+      if (combinations && (e.code in MODIFIERS || e.key === 'Meta')) {
+        pressed = held(e);
         return;
       }
       const k: KeyCapture = {
         code: e.code, key: e.key, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, meta: e.metaKey, location: e.location,
       };
-      zakoncz(false);
-      void wykonaj(api.keySet(rola, k));
+      finish(false);
+      void attempt(api.keySet(role, k));
     };
-    const pusc = (e: KeyboardEvent) => {
+    const onKeyUp = (e: KeyboardEvent) => {
       e.preventDefault();
-      if (kombinacje) wcisniete = trzymane(e);
+      if (combinations) pressed = held(e);
     };
-    const obok = (e: PointerEvent) => {
-      if (!korzen.contains(e.target as Node)) zakoncz(true);
+    const outside = (e: PointerEvent) => {
+      if (!root.contains(e.target as Node)) finish(true);
     };
-    const utrata = () => zakoncz(true);
-    window.addEventListener('keydown', wcisnij, true);
-    window.addEventListener('keyup', pusc, true);
-    window.addEventListener('pointerdown', obok, true);
-    window.addEventListener('blur', utrata);
+    const onBlur = () => finish(true);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
+    window.addEventListener('pointerdown', outside, true);
+    window.addEventListener('blur', onBlur);
     return () => {
-      window.removeEventListener('keydown', wcisnij, true);
-      window.removeEventListener('keyup', pusc, true);
-      window.removeEventListener('pointerdown', obok, true);
-      window.removeEventListener('blur', utrata);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+      window.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('blur', onBlur);
     };
   });
 
-  // Zwinięcie kategorii w trakcie przypisywania: rdzeń wraca do zwykłego skrótu
-  $effect(() => () => zakoncz(true));
+  // Collapsing the category during assignment: the core goes back to the normal shortcut
+  $effect(() => () => finish(true));
 </script>
 
-<div class="klawisz" bind:this={korzen}>
-  <Przycisk
-    szeroki
-    {napis}
-    {napisy}
-    etykieta={czeka ? napis : t('key.aria', { rola: nazwaRoli, klawisz })}
+<div class="key" bind:this={root}>
+  <Button
+    wide
+    {text}
+    {texts}
+    label={waiting ? text : t('key.aria', { rola: roleName, klawisz: keyName })}
     title={t('key.hint')}
-    onclick={zacznij}
+    onclick={begin}
   />
 </div>
 
 <style>
-  .klawisz { min-width: 0; }
+  .key { min-width: 0; }
 </style>

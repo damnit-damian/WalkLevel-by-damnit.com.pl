@@ -1,75 +1,76 @@
 <script lang="ts">
-  // Kafelki trybu (docs/design.md 8.14, docs/texts.md 8.1): Klawisze, Pad, Chodzenie, Trening.
-  // Wysokość 78, wybrany neutralnie (tło --sel-bg, ramka 2 px --ink). 4 w rzędzie od 440 px
-  // kontenera, węziej 2 x 2. Grupa radiowa: strzałki zmieniają wybór, Tab wchodzi na wybrany.
-  import Ikona, { type NazwaIkony } from '../../lib/ui/icon.svelte';
+  // Mode tiles (docs/design.md 8.14, docs/texts.md 8.1): Keyboard, Gamepad, Treadmill, Training.
+  // Height 78, the selected one neutral (--sel-bg background, 2 px --ink border). 4 in a row from
+  // a 440 px container, 2 x 2 when narrower. A radio group: arrows change the choice, Tab enters
+  // on the selected tile.
+  import Icon, { type IconName } from '../../lib/ui/icon.svelte';
   import type { Direction } from '../../lib/contract';
   import * as api from '../../lib/api';
-  import { stan, wykonaj } from '../../lib/state.svelte';
-  import { t, type Klucz } from '../../lib/texts';
+  import { core, attempt } from '../../lib/state.svelte';
+  import { t, type TextKey } from '../../lib/texts';
 
-  const TRYBY: Array<{ tryb: Direction; ikona: NazwaIkony; nazwa: Klucz; opis: Klucz }> = [
-    { tryb: 'keyboard', ikona: 'klawiatura', nazwa: 'mode.keys.name', opis: 'mode.keys.about' },
-    { tryb: 'gamepad', ikona: 'pad', nazwa: 'mode.pad.name', opis: 'mode.pad.about' },
-    { tryb: 'treadmill', ikona: 'chod', nazwa: 'mode.walking.name', opis: 'mode.walking.about' },
-    { tryb: 'training', ikona: 'trening', nazwa: 'mode.training.name', opis: 'mode.training.about' },
+  const MODES: Array<{ mode: Direction; icon: IconName; name: TextKey; about: TextKey }> = [
+    { mode: 'keyboard', icon: 'keyboard', name: 'mode.keys.name', about: 'mode.keys.about' },
+    { mode: 'gamepad', icon: 'pad', name: 'mode.pad.name', about: 'mode.pad.about' },
+    { mode: 'treadmill', icon: 'walk', name: 'mode.walking.name', about: 'mode.walking.about' },
+    { mode: 'training', icon: 'training', name: 'mode.training.name', about: 'mode.training.about' },
   ];
 
-  const wybrany = $derived(stan.settings.direction);
-  const kafelki = $derived(
-    TRYBY.map((k) => {
-      const proba = k.tryb === 'treadmill' && stan.settings.output === 'dry';
-      const nazwa = t(k.nazwa);
-      const opis = t(proba ? 'mode.walking.about-trial' : k.opis, { klawisz_chodu: stan.settings.walkKey.name });
-      return { ...k, nazwaTekst: nazwa, opisTekst: opis, dostepnosc: t('mode.aria', { tryb: nazwa, opis }) };
+  const selected = $derived(core.settings.direction);
+  const tiles = $derived(
+    MODES.map((k) => {
+      const dryRun = k.mode === 'treadmill' && core.settings.output === 'dry';
+      const name = t(k.name);
+      const about = t(dryRun ? 'mode.walking.about-trial' : k.about, { klawisz_chodu: core.settings.walkKey.name });
+      return { ...k, nameText: name, aboutText: about, ariaLabel: t('mode.aria', { tryb: name, opis: about }) };
     }),
   );
 
-  let grupa = $state<HTMLElement>();
+  let group = $state<HTMLElement>();
 
-  function wybierz(tryb: Direction) {
-    if (tryb !== wybrany) wykonaj(api.settingsSet('direction', tryb));
+  function choose(mode: Direction) {
+    if (mode !== selected) attempt(api.settingsSet('direction', mode));
   }
 
-  function klawisz(e: KeyboardEvent) {
-    const krok = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (!krok) return;
+  function onKey(e: KeyboardEvent) {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
     e.preventDefault();
-    const i = TRYBY.findIndex((k) => k.tryb === wybrany);
-    const nowy = (i + krok + TRYBY.length) % TRYBY.length;
-    wybierz(TRYBY[nowy].tryb);
-    grupa?.querySelectorAll<HTMLButtonElement>('button')[nowy]?.focus();
+    const i = MODES.findIndex((k) => k.mode === selected);
+    const next = (i + step + MODES.length) % MODES.length;
+    choose(MODES[next].mode);
+    group?.querySelectorAll<HTMLButtonElement>('button')[next]?.focus();
   }
 </script>
 
-<div class="kontener">
-  <div class="kafelki" role="radiogroup" aria-label={t('main.control.modes')} bind:this={grupa} onkeydown={klawisz} tabindex="-1">
-    {#each kafelki as k (k.tryb)}
+<div class="container">
+  <div class="tiles" role="radiogroup" aria-label={t('main.control.modes')} bind:this={group} onkeydown={onKey} tabindex="-1">
+    {#each tiles as k (k.mode)}
       <button
         type="button"
-        class="kafelek"
+        class="tile"
         role="radio"
-        aria-checked={k.tryb === wybrany}
-        aria-label={k.dostepnosc}
-        tabindex={k.tryb === wybrany ? 0 : -1}
-        title={k.opisTekst}
-        onclick={() => wybierz(k.tryb)}
+        aria-checked={k.mode === selected}
+        aria-label={k.ariaLabel}
+        tabindex={k.mode === selected ? 0 : -1}
+        title={k.aboutText}
+        onclick={() => choose(k.mode)}
       >
-        <Ikona nazwa={k.ikona} rozmiar={20} />
-        <span class="nazwa jedna-linia">{k.nazwaTekst}</span>
-        <span class="opis jedna-linia">{k.opisTekst}</span>
+        <Icon name={k.icon} size={20} />
+        <span class="name one-line">{k.nameText}</span>
+        <span class="about one-line">{k.aboutText}</span>
       </button>
     {/each}
   </div>
 </div>
 
 <style>
-  .kontener { container-type: inline-size; min-width: 0; }
-  .kafelki { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+  .container { container-type: inline-size; min-width: 0; }
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
   @container (min-width: 440px) {
-    .kafelki { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
-  .kafelek {
+  .tile {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -87,12 +88,12 @@
       background-color var(--t-color) linear,
       border-color var(--t-color) linear;
   }
-  .kafelek:hover { background: var(--surface-2); }
-  .kafelek[aria-checked='true'] {
+  .tile:hover { background: var(--surface-2); }
+  .tile[aria-checked='true'] {
     background: var(--sel-bg);
     border-color: var(--ink);
-    box-shadow: inset 0 0 0 1px var(--ink); /* ramka 2 px bez przesunięcia treści */
+    box-shadow: inset 0 0 0 1px var(--ink); /* a 2 px border without moving the content */
   }
-  .nazwa { max-width: 100%; margin-top: 2px; font-size: 0.9375rem; font-weight: var(--fw-bold); line-height: var(--lh-tight); }
-  .opis { max-width: 100%; font-size: var(--fs-cap); color: var(--text-2); line-height: var(--lh-tight); }
+  .name { max-width: 100%; margin-top: 2px; font-size: 0.9375rem; font-weight: var(--fw-bold); line-height: var(--lh-tight); }
+  .about { max-width: 100%; font-size: var(--fs-cap); color: var(--text-2); line-height: var(--lh-tight); }
 </style>

@@ -1,123 +1,123 @@
 <script lang="ts" module>
-  export interface Opcja<W> {
-    wartosc: W;
-    napis: string;
-    /** Kropka „aktywny tryb” przed napisem. */
-    aktywny?: boolean;
+  export interface SegmentOption<W> {
+    value: W;
+    label: string;
+    /** "Active mode" dot before the label. */
+    active?: boolean;
     title?: string;
   }
 </script>
 
 <script lang="ts" generics="T extends string | number">
-  // Przełącznik segmentowany (docs/design.md 8.3): segmenty równej szerokości, neutralny
-  // wskaźnik przesuwany transformem. Za wąsko na rząd: 4 opcje -> 2 x 2, 3+ -> kolumna,
-  // 2 opcje zawsze w rzędzie. Wysokość nie zależy od wybranej wartości.
+  // Segmented control (docs/design.md 8.3): equal-width segments, a neutral indicator moved with
+  // a transform. Too narrow for one row: 4 options -> 2 x 2, 3+ -> a column, 2 options always in
+  // a row. The height does not depend on the selected value.
   import { onMount } from 'svelte';
   import { revertOnFailure } from './control-result';
 
   interface Props {
-    opcje: Opcja<T>[];
-    wartosc: T;
-    /** Nazwa grupy dla czytnika ekranu. */
-    etykieta: string;
+    options: SegmentOption<T>[];
+    value: T;
+    /** Group name for screen readers. */
+    label: string;
     disabled?: boolean;
     /** Returning a promise that resolves to `false` (failed command) selects the previous value again. */
-    onzmiana?: (wartosc: T) => unknown;
+    onchange?: (value: T) => unknown;
   }
-  let { opcje, wartosc = $bindable(), etykieta, disabled = false, onzmiana }: Props = $props();
+  let { options, value = $bindable(), label, disabled = false, onchange }: Props = $props();
 
-  let tor: HTMLDivElement;
-  let kolumny = $state(0);
-  const ile = $derived(opcje.length);
-  const k = $derived(kolumny || ile);
-  const indeks = $derived(Math.max(0, opcje.findIndex((o) => o.wartosc === wartosc)));
+  let track: HTMLDivElement;
+  let columns = $state(0);
+  const count = $derived(options.length);
+  const k = $derived(columns || count);
+  const index = $derived(Math.max(0, options.findIndex((o) => o.value === value)));
 
-  // Wskaźnik jedzie tylko po wyborze użytkownika. Zmiana układu (ukryta zakładka ma szerokość 0,
-  // przeliczenie kolumn, pierwsze wyświetlenie) ustawia go od razu - wcześniej „przypływał” z boku.
-  let ruch = $state(false);
+  // The indicator slides only after the user picks a value. A layout change (a hidden tab has
+  // zero width, columns recalculated, first render) places it at once; before, it "floated in" from the side.
+  let moving = $state(false);
 
-  function dopasuj() {
-    if (!tor || tor.clientWidth === 0) return;
-    const napisy = [...tor.querySelectorAll<HTMLElement>('.napis')];
-    const potrzeba = Math.max(0, ...napisy.map((n) => n.scrollWidth)) + 20 + (opcje.some((o) => o.aktywny) ? 12 : 0);
-    const szer = tor.clientWidth - 6;
-    const komorka = (szer - (ile - 1) * 2) / ile;
-    kolumny = komorka >= potrzeba || ile <= 2 ? ile : ile === 4 ? 2 : 1;
+  function fit() {
+    if (!track || track.clientWidth === 0) return;
+    const labels = [...track.querySelectorAll<HTMLElement>('.label')];
+    const needed = Math.max(0, ...labels.map((n) => n.scrollWidth)) + 20 + (options.some((o) => o.active) ? 12 : 0);
+    const width = track.clientWidth - 6;
+    const cell = (width - (count - 1) * 2) / count;
+    columns = cell >= needed || count <= 2 ? count : count === 4 ? 2 : 1;
   }
 
   onMount(() => {
-    // w następnej klatce: zmiana liczby kolumn zmienia rozmiar toru, a zmiana w tej samej
-    // klatce kończyła się błędem „ResizeObserver loop completed with undelivered notifications”
-    const ro = new ResizeObserver(() => requestAnimationFrame(dopasuj));
-    ro.observe(tor);
-    document.fonts?.ready.then(dopasuj);
+    // in the next frame: changing the column count resizes the track, and doing it in the same
+    // frame ended in "ResizeObserver loop completed with undelivered notifications"
+    const ro = new ResizeObserver(() => requestAnimationFrame(fit));
+    ro.observe(track);
+    document.fonts?.ready.then(fit);
     return () => ro.disconnect();
   });
   $effect(() => {
-    void opcje.map((o) => o.napis).join();
-    dopasuj();
+    void options.map((o) => o.label).join();
+    fit();
   });
 
-  function wybierz(i: number) {
+  function select(i: number) {
     if (disabled) return;
-    const o = opcje[i];
-    if (!o || o.wartosc === wartosc) return;
-    ruch = true;
-    const before = wartosc;
-    wartosc = o.wartosc;
-    revertOnFailure(onzmiana?.(o.wartosc), () => {
-      if (wartosc === o.wartosc) wartosc = before;
+    const o = options[i];
+    if (!o || o.value === value) return;
+    moving = true;
+    const before = value;
+    value = o.value;
+    revertOnFailure(onchange?.(o.value), () => {
+      if (value === o.value) value = before;
     });
   }
 
-  function klawisz(e: KeyboardEvent) {
-    const krok = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (!krok) return;
+  function onKey(e: KeyboardEvent) {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
     e.preventDefault();
-    const nowy = (indeks + krok + ile) % ile;
-    wybierz(nowy);
-    tor.querySelectorAll<HTMLElement>('[role="radio"]')[nowy]?.focus();
+    const next = (index + step + count) % count;
+    select(next);
+    track.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
   }
 </script>
 
 <div
-  class="tor"
+  class="track"
   role="radiogroup"
-  aria-label={etykieta}
+  aria-label={label}
   aria-disabled={disabled || undefined}
-  bind:this={tor}
-  style:--kolumny={k}
+  bind:this={track}
+  style:--columns={k}
 >
   <span
-    class="wskaznik"
-    class:ruch
+    class="indicator"
+    class:moving
     aria-hidden="true"
-    ontransitionend={() => (ruch = false)}
-    style:transform="translate(calc({indeks % k} * (100% + 2px)), calc({Math.floor(indeks / k)} * (100% + 2px)))"
+    ontransitionend={() => (moving = false)}
+    style:transform="translate(calc({index % k} * (100% + 2px)), calc({Math.floor(index / k)} * (100% + 2px)))"
   ></span>
-  {#each opcje as o, i (o.wartosc)}
+  {#each options as o, i (o.value)}
     <button
       type="button"
       role="radio"
       class="segment"
-      aria-checked={i === indeks}
-      tabindex={i === indeks ? 0 : -1}
-      title={o.title ?? o.napis}
+      aria-checked={i === index}
+      tabindex={i === index ? 0 : -1}
+      title={o.title ?? o.label}
       {disabled}
-      onclick={() => wybierz(i)}
-      onkeydown={klawisz}
+      onclick={() => select(i)}
+      onkeydown={onKey}
     >
-      {#if o.aktywny}<span class="kropka" aria-hidden="true"></span>{/if}
-      <span class="napis jedna-linia">{o.napis}</span>
+      {#if o.active}<span class="dot" aria-hidden="true"></span>{/if}
+      <span class="label one-line">{o.label}</span>
     </button>
   {/each}
 </div>
 
 <style>
-  .tor {
+  .track {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(var(--kolumny), minmax(0, 1fr));
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
     gap: 2px;
     min-height: var(--control-h);
     padding: 3px;
@@ -125,18 +125,18 @@
     border-radius: var(--r-md);
     background: var(--bg);
   }
-  .wskaznik {
+  .indicator {
     position: absolute;
     top: 3px;
     left: 3px;
-    width: calc((100% - 6px - (var(--kolumny) - 1) * 2px) / var(--kolumny));
+    width: calc((100% - 6px - (var(--columns) - 1) * 2px) / var(--columns));
     height: var(--segment-h);
     border: 1px solid var(--sel-border);
     border-radius: var(--r-seg);
     background: var(--sel-bg);
     pointer-events: none;
   }
-  .wskaznik.ruch { transition: transform var(--t-slide) var(--ease-smooth); }
+  .indicator.moving { transition: transform var(--t-slide) var(--ease-smooth); }
   .segment {
     position: relative;
     display: flex;
@@ -155,7 +155,7 @@
   .segment:hover:not(:disabled),
   .segment[aria-checked='true'] { color: var(--text); }
   .segment:disabled { cursor: default; }
-  .kropka {
+  .dot {
     width: 6px;
     height: 6px;
     flex: none;

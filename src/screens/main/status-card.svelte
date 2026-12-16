@@ -1,15 +1,15 @@
 <script lang="ts">
-  // Karta stanu połączenia z bieżnią (docs/design.md 8.14, docs/texts.md 3): stała wysokość 62,
-  // kropka stanu (neutralna, „szukam” pulsuje), tytuł i podtytuł po jednej linii, przycisk akcji
-  // o szerokości najdłuższego z możliwych napisów - zmiana stanu nie przesuwa niczego.
-  // Teksty składa rdzeń (device.status, kontrakt 9.1) z kluczy main.status.*.
-  import Przycisk from '../../lib/ui/button.svelte';
+  // Treadmill connection status card (docs/design.md 8.14, docs/texts.md 3): fixed height 62,
+  // a status dot (neutral, "searching" pulses), title and subtitle on one line each, an action
+  // button as wide as the longest possible label, so a status change moves nothing.
+  // The core builds the texts (device.status, contract 9.1) from the main.status.* keys.
+  import Button from '../../lib/ui/button.svelte';
   import * as api from '../../lib/api';
-  import { stan, wykonaj } from '../../lib/state.svelte';
+  import { core, attempt } from '../../lib/state.svelte';
   import { t } from '../../lib/texts';
 
-  const status = $derived(stan.device.status);
-  const NAPISY = [
+  const status = $derived(core.device.status);
+  const LABELS = [
     ...new Set([
       t('main.status.none.action'),
       t('main.status.disconnected.action'),
@@ -21,29 +21,29 @@
       t('main.status.simulator.action'),
     ]),
   ];
-  const kropka = $derived(
-    status.tone === 'danger' ? 'blad' : status.tone === 'run' ? 'uwaga' : status.busy ? 'trwa' : status.tone === 'muted' ? 'brak' : 'ok',
+  const dot = $derived(
+    status.tone === 'danger' ? 'error' : status.tone === 'run' ? 'warn' : status.busy ? 'busy' : status.tone === 'muted' ? 'none' : 'ok',
   );
-  // napis spoza listy (np. inny tekst z rdzenia) też musi się zmieścić
-  const napisy = $derived(NAPISY.includes(status.actionLabel) ? NAPISY : [...NAPISY, status.actionLabel]);
+  // a label outside the list (another text from the core) has to fit too
+  const labels = $derived(LABELS.includes(status.actionLabel) ? LABELS : [...LABELS, status.actionLabel]);
 </script>
 
-<section class="kontener"><div class="stan">
-  <span class="kropka {kropka}" class:pulsuje={status.busy} aria-hidden="true"></span>
-  <span class="teksty" aria-live="polite">
-    <span class="tytul jedna-linia" title={status.title}>{status.title}</span>
-    <span class="podtytul jedna-linia" title={status.sub}>{status.sub}</span>
+<section class="container"><div class="status">
+  <span class="dot {dot}" class:pulsing={status.busy} aria-hidden="true"></span>
+  <span class="texts" aria-live="polite">
+    <span class="title one-line" title={status.title}>{status.title}</span>
+    <span class="subtitle one-line" title={status.sub}>{status.sub}</span>
   </span>
-  <Przycisk
-    wariant={status.primary ? 'glowny' : 'zwykly'}
-    napis={status.actionLabel}
-    {napisy}
-    onclick={() => wykonaj(api.deviceStatusAction())}
+  <Button
+    variant={status.primary ? 'primary' : 'plain'}
+    text={status.actionLabel}
+    texts={labels}
+    onclick={() => attempt(api.deviceStatusAction())}
   />
 </div></section>
 
 <style>
-  .kontener {
+  .container {
     container-type: inline-size;
     min-width: 0;
     border: 1px solid var(--line);
@@ -51,7 +51,7 @@
     background: var(--surface);
     contain: layout paint;
   }
-  .stan {
+  .status {
     display: grid;
     grid-template-columns: 10px minmax(0, 1fr) auto;
     align-items: center;
@@ -59,29 +59,29 @@
     height: 60px;
     padding: 0 8px 0 14px;
   }
-  /* wąsko: tytuł i podtytuł na całą szerokość, przycisk pod nimi - wysokość zależy tylko od
-     szerokości okna, nie od stanu */
+  /* narrow: title and subtitle across the full width, the button under them; the height depends
+     only on the window width, not on the status */
   @container (max-width: 459px) {
-    .stan {
+    .status {
       grid-template-columns: 10px minmax(0, 1fr);
       row-gap: 8px;
       height: auto;
       padding: 10px 12px 12px;
     }
-    .stan > :global(.przycisk) { grid-column: 1 / -1; width: 100%; }
+    .status > :global(.button) { grid-column: 1 / -1; width: 100%; }
   }
-  .kropka {
+  .dot {
     width: 10px;
     height: 10px;
     border-radius: var(--r-round);
     background: var(--status-ok);
   }
-  .trwa,
-  .brak { background: var(--status-busy); }
-  .uwaga { background: var(--status-warn); }
-  .blad { background: var(--status-error); }
-  .pulsuje { animation: wl-puls 1000ms var(--ease-smooth) infinite; }
-  .teksty { display: flex; flex-direction: column; min-width: 0; }
-  .tytul { font-size: var(--fs-base); font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
-  .podtytul { font-size: var(--fs-md); color: var(--text-2); line-height: var(--lh-tight); }
+  .busy,
+  .none { background: var(--status-busy); }
+  .warn { background: var(--status-warn); }
+  .error { background: var(--status-error); }
+  .pulsing { animation: wl-pulse 1000ms var(--ease-smooth) infinite; }
+  .texts { display: flex; flex-direction: column; min-width: 0; }
+  .title { font-size: var(--fs-base); font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
+  .subtitle { font-size: var(--fs-md); color: var(--text-2); line-height: var(--lh-tight); }
 </style>

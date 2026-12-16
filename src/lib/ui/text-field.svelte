@@ -1,100 +1,100 @@
 <script lang="ts">
-  // Pole tekstowe (docs/design.md 8.6): wysokość 44, błąd tuż pod polem, hasło z przyciskiem
-  // „pokaż”, wariant wielowierszowy (min. 120) i dziennik (krój o stałej szerokości).
-  import Ikona from './icon.svelte';
+  // Text field (docs/design.md 8.6): height 44, the error right below the field, a password with a
+  // "show" button, a multiline variant (min. 120) and the log (monospace font).
+  import Icon from './icon.svelte';
 
   interface Props {
-    wartosc?: string;
-    /** Etykieta nad polem (widoczna); bez niej podaj `etykietaDostepna`. */
-    etykieta?: string;
-    etykietaDostepna?: string;
-    podpowiedz?: string;
-    /** Komunikat błędu pod polem (pusty - brak błędu). */
-    blad?: string;
-    opis?: string;
-    typ?: 'text' | 'email' | 'password' | 'search' | 'wielowierszowe';
+    value?: string;
+    /** Visible label above the field; without it pass `ariaLabel`. */
+    label?: string;
+    ariaLabel?: string;
+    placeholder?: string;
+    /** Error message under the field (empty: no error). */
+    error?: string;
+    description?: string;
+    type?: 'text' | 'email' | 'password' | 'search' | 'multiline';
     mono?: boolean;
     disabled?: boolean;
     readonly?: boolean;
     maxlength?: number;
     autocomplete?: HTMLInputElement['autocomplete'];
-    oninput?: (wartosc: string) => void;
+    oninput?: (value: string) => void;
     onblur?: () => void;
     onenter?: () => void;
-    /** Nazwa przycisku „pokaż hasło” (typ password). Brak klucza w docs/texts.md - podaje ekran. */
-    etykietaPokaz?: string;
+    /** Name of the "show password" button (type password). There is no key in docs/texts.md, the screen passes it. */
+    showLabel?: string;
   }
   let {
-    wartosc = $bindable(''), etykieta, etykietaDostepna, podpowiedz, blad, opis, typ = 'text', mono = false,
-    disabled = false, readonly = false, maxlength, autocomplete, oninput, onblur, onenter, etykietaPokaz,
+    value = $bindable(''), label, ariaLabel, placeholder, error, description, type = 'text', mono = false,
+    disabled = false, readonly = false, maxlength, autocomplete, oninput, onblur, onenter, showLabel,
   }: Props = $props();
   const id = $props.id();
-  let widoczneHaslo = $state(false);
-  const opisId = $derived([blad ? `${id}-blad` : '', opis ? `${id}-opis` : ''].filter(Boolean).join(' ') || undefined);
+  let passwordVisible = $state(false);
+  const describedBy = $derived([error ? `${id}-error` : '', description ? `${id}-description` : ''].filter(Boolean).join(' ') || undefined);
 </script>
 
-<div class="pole" class:z-bledem={!!blad}>
-  {#if etykieta}<label class="etykieta" for={id}>{etykieta}</label>{/if}
-  {#if typ === 'wielowierszowe'}
+<div class="field" class:has-error={!!error}>
+  {#if label}<label class="label" for={id}>{label}</label>{/if}
+  {#if type === 'multiline'}
     <textarea
       {id}
-      class="wejscie wielowierszowe"
+      class="input multiline"
       class:mono
-      bind:value={wartosc}
-      placeholder={podpowiedz}
-      aria-label={etykieta ? undefined : etykietaDostepna}
-      aria-invalid={blad ? true : undefined}
-      aria-describedby={opisId}
+      bind:value={value}
+      placeholder={placeholder}
+      aria-label={label ? undefined : ariaLabel}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={describedBy}
       {disabled}
       {readonly}
       {maxlength}
-      oninput={() => oninput?.(wartosc)}
+      oninput={() => oninput?.(value)}
       {onblur}
     ></textarea>
   {:else}
-    <div class="ramka">
+    <div class="frame">
       <input
         {id}
-        class="wejscie"
+        class="input"
         class:mono
-        type={typ === 'password' && widoczneHaslo ? 'text' : typ}
-        bind:value={wartosc}
-        placeholder={podpowiedz}
-        aria-label={etykieta ? undefined : etykietaDostepna}
-        aria-invalid={blad ? true : undefined}
-        aria-describedby={opisId}
+        type={type === 'password' && passwordVisible ? 'text' : type}
+        bind:value={value}
+        placeholder={placeholder}
+        aria-label={label ? undefined : ariaLabel}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
         {disabled}
         {readonly}
         {maxlength}
         {autocomplete}
-        spellcheck={typ === 'text' ? undefined : false}
-        oninput={() => oninput?.(wartosc)}
+        spellcheck={type === 'text' ? undefined : false}
+        oninput={() => oninput?.(value)}
         {onblur}
         onkeydown={(e) => e.key === 'Enter' && onenter?.()}
       />
-      {#if typ === 'password'}
+      {#if type === 'password'}
         <button
           type="button"
-          class="pokaz"
-          aria-pressed={widoczneHaslo}
-          aria-label={etykietaPokaz}
-          title={etykietaPokaz}
-          onclick={() => (widoczneHaslo = !widoczneHaslo)}
+          class="show"
+          aria-pressed={passwordVisible}
+          aria-label={showLabel}
+          title={showLabel}
+          onclick={() => (passwordVisible = !passwordVisible)}
         >
-          <Ikona nazwa="oko" />
+          <Icon name="eye" />
         </button>
       {/if}
     </div>
   {/if}
-  {#if blad}<p class="blad" id="{id}-blad" role="alert">{blad}</p>{/if}
-  {#if opis}<p class="opis" id="{id}-opis">{opis}</p>{/if}
+  {#if error}<p class="error" id="{id}-error" role="alert">{error}</p>{/if}
+  {#if description}<p class="description" id="{id}-description">{description}</p>{/if}
 </div>
 
 <style>
-  .pole { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .etykieta { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
-  .ramka { position: relative; display: flex; min-width: 0; }
-  .wejscie {
+  .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .label { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
+  .frame { position: relative; display: flex; min-width: 0; }
+  .input {
     width: 100%;
     min-width: 0;
     height: var(--control-h);
@@ -106,12 +106,12 @@
     font-size: var(--fs-base);
     transition: border-color var(--t-color) linear;
   }
-  .wejscie::placeholder { color: var(--text-2); opacity: 1; }
-  .wejscie:focus { outline: none; border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
-  .wejscie:disabled { color: var(--text-2); border-color: var(--line); }
+  .input::placeholder { color: var(--text-2); opacity: 1; }
+  .input:focus { outline: none; border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+  .input:disabled { color: var(--text-2); border-color: var(--line); }
   input[type='password'],
-  .ramka:has(.pokaz) .wejscie { padding-inline-end: var(--control-h); }
-  .wielowierszowe {
+  .frame:has(.show) .input { padding-inline-end: var(--control-h); }
+  .multiline {
     height: auto;
     min-height: 120px;
     padding: 8px;
@@ -120,9 +120,9 @@
     resize: vertical;
   }
   .mono { font-family: var(--font-mono); font-size: var(--fs-sm); }
-  .z-bledem .wejscie { border-color: var(--danger); }
-  .z-bledem .wejscie:focus { box-shadow: 0 0 0 1px var(--danger); }
-  .pokaz {
+  .has-error .input { border-color: var(--danger); }
+  .has-error .input:focus { box-shadow: 0 0 0 1px var(--danger); }
+  .show {
     position: absolute;
     inset-block: 0;
     inset-inline-end: 0;
@@ -132,7 +132,7 @@
     color: var(--text-2);
     border-radius: var(--r-md);
   }
-  .pokaz[aria-pressed='true'] { color: var(--text); }
-  .blad { font-size: var(--fs-sm); color: var(--danger); }
-  .opis { font-size: var(--fs-sm); color: var(--text-2); }
+  .show[aria-pressed='true'] { color: var(--text); }
+  .error { font-size: var(--fs-sm); color: var(--danger); }
+  .description { font-size: var(--fs-sm); color: var(--text-2); }
 </style>

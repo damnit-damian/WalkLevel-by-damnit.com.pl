@@ -1,73 +1,73 @@
 <script lang="ts">
-  // Ekran: Szczegóły sesji (trasa 'session'), docs/texts.md 20.1. Dane z history_session -
-  // przy wejściu i ponownie po zmianie history.stamp (np. ukrycie online). Tytuł „Sesja”, data
-  // i godziny jako podpis. Usunięcie dwoma kliknięciami, potem powrót do Historii (toast wysyła rdzeń).
-  // Akcentu brak: jedyna mocna akcja (usuń) ma kolor ostrzeżenia, nie akcent.
+  // Screen: Session details (route 'session'), docs/texts.md 20.1. Data from history_session, on
+  // entry and again after history.stamp changes (e.g. hiding online). Title "Session", the date and
+  // times as the subtitle. Removal takes two clicks, then back to History (the core sends the toast).
+  // No accent: the only strong action (remove) uses the warning color, not the accent.
   import { untrack } from 'svelte';
-  import Strona from '../lib/ui/page.svelte';
-  import Karta from '../lib/ui/card.svelte';
-  import Przycisk from '../lib/ui/button.svelte';
-  import Przelacznik from '../lib/ui/switch.svelte';
-  import KafelekStatystyki from '../lib/ui/stat-tile.svelte';
-  import IkonaProfilu from './history/profile-icon.svelte';
-  import { czas, t } from '../lib/texts';
-  import { liczba, zJednostka } from '../lib/format';
-  import { stan, succeeded, wroc, wykonaj, type PropsEkranu } from '../lib/state.svelte';
+  import Page from '../lib/ui/page.svelte';
+  import Card from '../lib/ui/card.svelte';
+  import Button from '../lib/ui/button.svelte';
+  import Switch from '../lib/ui/switch.svelte';
+  import StatTile from '../lib/ui/stat-tile.svelte';
+  import ProfileIcon from './history/profile-icon.svelte';
+  import { duration, t } from '../lib/texts';
+  import { num, withUnit } from '../lib/format';
+  import { core, succeeded, back, attempt, type ScreenProps } from '../lib/state.svelte';
   import * as api from '../lib/api';
   import type * as K from '../lib/contract';
-  import { data, godzina } from './history/dates';
+  import { fullDate, clockTime } from './history/dates';
 
-  let { parametry, aktywny }: PropsEkranu = $props();
+  let { params, active }: ScreenProps = $props();
 
-  let sesja = $state.raw<K.SessionDetail | null>(null);
-  let wczytana = $state(false);
+  let session = $state.raw<K.SessionDetail | null>(null);
+  let loaded = $state(false);
 
-  /** Id sesji z wejścia; w podglądzie bez parametru (?ekran=session) - najnowsza sesja z atrapy. */
-  async function ktora(): Promise<string | undefined> {
-    if (parametry.sessionId || api.wTauri) return parametry.sessionId;
+  /** Session id from the entry; in the preview without the parameter (?screen=session) the newest mock session. */
+  async function whichSession(): Promise<string | undefined> {
+    if (params.sessionId || api.inTauri) return params.sessionId;
     const v = await api.historyQuery({ scope: 'me', range: 'all' });
     return v.recent[0]?.id;
   }
 
-  let numer = 0;
-  /** Właśnie usunięta sesja - przy wyjściu nie pokazujemy „Tej sesji już nie ma”. */
-  let usunieta = '';
+  let requestNo = 0;
+  /** The session just removed: on the way out we do not show "This session is gone". */
+  let removed = '';
   $effect(() => {
-    if (!aktywny) return;
-    const wejscie = parametry.sessionId;
-    void stan.history.stamp;
-    // inna sesja niż ostatnio pokazana - bez pokazywania starej do czasu odpowiedzi
+    if (!active) return;
+    const entry = params.sessionId;
+    void core.history.stamp;
+    // a different session than the one shown last time: do not show the old one until the reply
     untrack(() => {
-      if (wejscie && sesja && sesja.id !== wejscie) {
-        sesja = null;
-        wczytana = false;
+      if (entry && session && session.id !== entry) {
+        session = null;
+        loaded = false;
       }
     });
-    const moj = ++numer;
+    const mine = ++requestNo;
     (async () => {
-      const id = await ktora();
-      const s = id ? await wykonaj(api.historySession(id)) : null;
-      if (moj !== numer || s === undefined || (s === null && id === usunieta)) return;
-      sesja = s;
-      wczytana = true;
+      const id = await whichSession();
+      const s = id ? await attempt(api.historySession(id)) : null;
+      if (mine !== requestNo || s === undefined || (s === null && id === removed)) return;
+      session = s;
+      loaded = true;
     })();
   });
 
-  const kiedy = $derived(
-    sesja ? t('session.when', { data: data(sesja.start), godzina: godzina(sesja.start), godzina_koniec: godzina(sesja.end) }) : '',
+  const when = $derived(
+    session ? t('session.when', { data: fullDate(session.start), godzina: clockTime(session.start), godzina_koniec: clockTime(session.end) }) : '',
   );
 
-  const zrodlo = $derived.by(() => {
-    if (!sesja) return '';
-    if (sesja.source === 'symulator') return t('session.source.simulator');
-    const czesci = [sesja.deviceModel || t('session.source.treadmill')];
-    if (sesja.firmware) czesci.push(t('session.source.firmware', { wersja_bt: sesja.firmware }));
-    if (sesja.appVersion) czesci.push(t('session.source.app', { wersja: sesja.appVersion }));
-    return czesci.join(' · ');
+  const source = $derived.by(() => {
+    if (!session) return '';
+    if (session.source === 'symulator') return t('session.source.simulator');
+    const parts = [session.deviceModel || t('session.source.treadmill')];
+    if (session.firmware) parts.push(t('session.source.firmware', { wersja_bt: session.firmware }));
+    if (session.appVersion) parts.push(t('session.source.app', { wersja: session.appVersion }));
+    return parts.join(' · ');
   });
 
-  const stanOnline = $derived.by(() => {
-    const o = sesja?.online;
+  const onlineState = $derived.by(() => {
+    const o = session?.online;
     if (!o) return '';
     const s = o.hidden
       ? t('session.online.hidden')
@@ -77,93 +77,93 @@
     return t('session.online.label', { stan: s });
   });
 
-  /** Kto widzi sesję - ustawienie konta, gdy sesja należy do wybranej osoby z kontem. */
-  const kto = $derived.by(() => {
-    const a = stan.account;
-    if (!sesja?.online || sesja.online.hidden || !a.loggedIn || a.personId !== sesja.personId) return '';
-    const nazwa = { prywatna: 'my-account.visibility.me', znajomi: 'my-account.visibility.friends', publiczna: 'my-account.visibility.everyone' } as const;
-    return t('session.online.who', { kto: t(nazwa[a.visibility]) });
+  /** Who sees the session: the account setting, when the session belongs to the selected person with an account. */
+  const audience = $derived.by(() => {
+    const a = core.account;
+    if (!session?.online || session.online.hidden || !a.loggedIn || a.personId !== session.personId) return '';
+    const key = { prywatna: 'my-account.visibility.me', znajomi: 'my-account.visibility.friends', publiczna: 'my-account.visibility.everyone' } as const;
+    return t('session.online.who', { kto: t(key[a.visibility]) });
   });
 
-  function ukryj(ukryta: boolean) {
-    return sesja ? succeeded(api.historySessionHideOnline(sesja.id, ukryta)) : false;
+  function hide(hidden: boolean) {
+    return session ? succeeded(api.historySessionHideOnline(session.id, hidden)) : false;
   }
 
-  async function usun() {
-    if (!sesja) return;
-    const id = sesja.id;
-    usunieta = id;
-    const ok = await wykonaj(api.historySessionDelete(id).then(() => true));
-    if (ok) wroc();
-    else usunieta = '';
+  async function remove() {
+    if (!session) return;
+    const id = session.id;
+    removed = id;
+    const ok = await attempt(api.historySessionDelete(id).then(() => true));
+    if (ok) back();
+    else removed = '';
   }
 </script>
 
-<Strona tytul={t('session.title')} podpis={kiedy}>
-  {#if sesja}
-    <div class="kto">
-      <IkonaProfilu ikona={sesja.icon} rozmiar={38} />
-      <div class="kto-tekst">
-        <span class="profil jedna-linia dane" title={sesja.profileName}>{sesja.profileName}</span>
-        <span class="osoba jedna-linia dane" title={sesja.personName}>{sesja.personName}</span>
+<Page title={t('session.title')} subtitle={when}>
+  {#if session}
+    <div class="owner">
+      <ProfileIcon icon={session.icon} size={38} />
+      <div class="owner-text">
+        <span class="profile one-line wrap-anywhere" title={session.profileName}>{session.profileName}</span>
+        <span class="person one-line wrap-anywhere" title={session.personName}>{session.personName}</span>
       </div>
     </div>
 
-    <div class="kafelki">
-      <div class="siatka">
-        <KafelekStatystyki tytul={t('session.steps')} wartosc={liczba(sesja.steps)} />
-        <KafelekStatystyki tytul={t('session.distance')} wartosc={zJednostka(sesja.distanceKm, 'km', 2)} />
-        <KafelekStatystyki tytul={t('session.time')} wartosc={czas(sesja.activeS)} />
-        <KafelekStatystyki tytul={t('session.average')} wartosc={zJednostka(sesja.avgKmh, 'km/h', 1)} />
-        <KafelekStatystyki
-          tytul={t('session.cadence')}
-          etykieta={t('main.counter.cadence')}
-          wartosc={sesja.cadence === null ? null : liczba(sesja.cadence)}
+    <div class="tiles">
+      <div class="grid">
+        <StatTile title={t('session.steps')} value={num(session.steps)} />
+        <StatTile title={t('session.distance')} value={withUnit(session.distanceKm, 'km', 2)} />
+        <StatTile title={t('session.time')} value={duration(session.activeS)} />
+        <StatTile title={t('session.average')} value={withUnit(session.avgKmh, 'km/h', 1)} />
+        <StatTile
+          title={t('session.cadence')}
+          label={t('main.counter.cadence')}
+          value={session.cadence === null ? null : num(session.cadence)}
         />
-        <KafelekStatystyki tytul={t('session.chart')} wartosc={czas(sesja.wholeS)} />
+        <StatTile title={t('session.chart')} value={duration(session.wholeS)} />
       </div>
     </div>
 
-    <Karta tytul={t('session.source')}>
-      <p class="opis dane">{zrodlo}</p>
-      {#if sesja.source === 'symulator'}
-        <p class="opis">{t('session.online.simulator')}</p>
+    <Card title={t('session.source')}>
+      <p class="description wrap-anywhere">{source}</p>
+      {#if session.source === 'symulator'}
+        <p class="description">{t('session.online.simulator')}</p>
       {/if}
-    </Karta>
+    </Card>
 
-    {#if sesja.online}
-      <Karta>
-        <Przelacznik
-          wlaczony={sesja.online.hidden}
-          tytul={t('session.online.hide')}
-          opis={stanOnline}
-          onzmiana={ukryj}
+    {#if session.online}
+      <Card>
+        <Switch
+          checked={session.online.hidden}
+          title={t('session.online.hide')}
+          description={onlineState}
+          onchange={hide}
         />
-        {#if (sesja.online.rejected && !sesja.online.hidden) || kto}
-          <div class="dopiski">
-            {#if sesja.online.rejected && !sesja.online.hidden}
-              <p class="opis dane">{sesja.online.rejected}</p>
+        {#if (session.online.rejected && !session.online.hidden) || audience}
+          <div class="notes">
+            {#if session.online.rejected && !session.online.hidden}
+              <p class="description wrap-anywhere">{session.online.rejected}</p>
             {/if}
-            {#if kto}<p class="opis">{kto}</p>{/if}
+            {#if audience}<p class="description">{audience}</p>{/if}
           </div>
         {/if}
-      </Karta>
+      </Card>
     {/if}
 
-    <Karta tytul={t('session.remove.title')}>
-      <p class="opis">{t(sesja.linked && sesja.source === 'bieznia' ? 'session.remove.about' : 'session.remove.about-local')}</p>
-      <div class="akcja">
-        <Przycisk wariant="potwierdz" napis={t('session.remove.button')} onclick={usun} />
+    <Card title={t('session.remove.title')}>
+      <p class="description">{t(session.linked && session.source === 'bieznia' ? 'session.remove.about' : 'session.remove.about-local')}</p>
+      <div class="action">
+        <Button variant="confirm" text={t('session.remove.button')} onclick={remove} />
       </div>
-    </Karta>
-  {:else if wczytana}
+    </Card>
+  {:else if loaded}
     <p class="info">{t('session.none')}</p>
   {/if}
-</Strona>
+</Page>
 
 <style>
   .info { color: var(--text-2); font-size: var(--fs-md); }
-  .kto {
+  .owner {
     display: grid;
     grid-template-columns: 38px minmax(0, 1fr);
     gap: var(--sp-3);
@@ -171,22 +171,22 @@
     min-width: 0;
     padding-block: var(--sp-1);
   }
-  .kto-tekst { display: flex; flex-direction: column; min-width: 0; }
-  .profil { font-size: var(--fs-lg); font-weight: var(--fw-bold); line-height: var(--lh-tight); }
-  .osoba { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); }
+  .owner-text { display: flex; flex-direction: column; min-width: 0; }
+  .profile { font-size: var(--fs-lg); font-weight: var(--fw-bold); line-height: var(--lh-tight); }
+  .person { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); }
 
-  /* 6 kafelków: 3 × 2, gdy „1 h 05 min” mieści się w trzeciej części (próg w rem - rośnie z
-     „Dużym tekstem”), węziej 2 × 3; wysokość kafelka bez zmian */
-  .kafelki { container-type: inline-size; min-width: 0; }
-  .siatka { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+  /* 6 tiles: 3 × 2 when "1 h 05 min" fits in a third (the threshold is in rem, so it grows with
+     "Large text"), narrower 2 × 3; the tile height does not change */
+  .tiles { container-type: inline-size; min-width: 0; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
   @container (min-width: 25rem) {
-    .siatka { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
 
-  .opis { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
-  .akcja { display: flex; flex-wrap: wrap; }
-  /* dopiski pod opisem przełącznika: odstęp jak między liniami opisu (wiersz ma 10 px dołu) */
-  .dopiski {
+  .description { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
+  .action { display: flex; flex-wrap: wrap; }
+  /* notes under the switch description: the same gap as between description lines (the row has 10 px at the bottom) */
+  .notes {
     display: flex;
     flex-direction: column;
     gap: var(--sp-1);

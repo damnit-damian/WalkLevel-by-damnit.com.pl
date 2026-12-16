@@ -1,72 +1,72 @@
 <script lang="ts">
-  // Wiersz osoby z kontem (docs/design.md 8.11): [miejsce] | odznaka poziomu 34 | pseudonim jako
-  // link (podkreślenie przy najechaniu, bez tła) + ranga wersalikami + dodatkowe linie | koniec
-  // (statystyki albo przycisk). Cały wiersz nie jest przyciskiem - klik tylko w pseudonim.
-  // Bez poziomu (serwer nie podaje go bez zgody tej osoby) - inicjał pseudonimu w kółku
-  // z podpowiedzią „Poziom ukryty” zamiast pustej odznaki.
+  // Row of a person with an account (docs/design.md 8.11): [place] | level badge 34 | nickname as a
+  // link (underline on hover, no background) + rank in capitals + extra lines | end (stats or a
+  // button). The whole row is not a button: only the nickname is clickable.
+  // Without a level (the server does not send it without that person's consent): the nickname
+  // initial in a circle with the "Level hidden" tooltip instead of an empty badge.
   import type { Snippet } from 'svelte';
-  import OdznakaRzadkosci, { rzadkoscPoziomu } from '../../lib/ui/rarity-badge.svelte';
+  import RarityBadge, { levelRarity } from '../../lib/ui/rarity-badge.svelte';
   import InitialAvatar from '../../lib/ui/initial-avatar.svelte';
-  import { stan } from '../../lib/state.svelte';
+  import { core } from '../../lib/state.svelte';
   import { t } from '../../lib/texts';
-  import { rangaPoziomu } from './helpers';
+  import { rankForLevel } from './helpers';
 
   interface Props {
-    nazwa: string;
-    poziom: number | null;
-    /** Miejsce w rankingu (dodaje kolumnę z numerem). */
-    miejsce?: number;
-    /** Własny wiersz: tło --surface-2 i dopisek „(Ty)”. */
-    ja?: boolean;
-    /** Bez `onotworz` pseudonim jest zwykłym tekstem. */
-    onotworz?: () => void;
-    /** Linie pod pseudonimem i rangą (opis, „idzie teraz”). */
-    opis?: Snippet;
-    koniec?: Snippet;
+    name: string;
+    level: number | null;
+    /** Place in the ranking (adds a column with the number). */
+    place?: number;
+    /** Own row: --surface-2 background and the "(You)" note. */
+    me?: boolean;
+    /** Without `onopen` the nickname is plain text. */
+    onopen?: () => void;
+    /** Lines under the nickname and rank (description, "walking now"). */
+    details?: Snippet;
+    end?: Snippet;
   }
-  let { nazwa, poziom: zSerwera, miejsce, ja = false, onotworz, opis, koniec }: Props = $props();
+  let { name, level: fromServer, place, me = false, onopen, details, end }: Props = $props();
 
-  // serwer nie zawsze odsyła poziom (np. we własnym wierszu rankingu kroków) - własny bierzemy
-  // z aplikacji, jak w 0.5.x; bez tego zostawała pusta odznaka
-  const poziom = $derived(zSerwera ?? (ja ? (stan.levels?.level ?? null) : null));
-  const ranga = $derived(poziom === null ? null : rangaPoziomu(stan.statics.definitions, poziom));
-  const rzadkosc = $derived(rzadkoscPoziomu(poziom ?? 1));
+  // the server does not always send the level (e.g. in my own row of the steps ranking): my own
+  // comes from the app, as in 0.5.x; without it the badge was empty
+  const level = $derived(fromServer ?? (me ? (core.levels?.level ?? null) : null));
+  const rank = $derived(level === null ? null : rankForLevel(core.statics.definitions, level));
+  const rarity = $derived(levelRarity(level ?? 1));
 </script>
 
-<li class="wiersz" class:ja class:z-miejscem={miejsce !== undefined}>
-  {#if miejsce !== undefined}
-    <span class="miejsce liczba">{t('ranking.place', { liczba: miejsce })}</span>
+<li class="row" class:me class:with-place={place !== undefined}>
+  {#if place !== undefined}
+    <span class="place num">{t('ranking.place', { liczba: place })}</span>
   {/if}
-  {#if poziom === null}
-    <InitialAvatar name={nazwa} label={t('online.level-hidden')} title={t('online.level-hidden')} />
+  {#if level === null}
+    <InitialAvatar {name} label={t('online.level-hidden')} title={t('online.level-hidden')} />
   {:else}
-    <OdznakaRzadkosci
-      {rzadkosc}
-      liczba={poziom}
-      rozmiar={34}
-      etykieta={t('leveling.rank-aria', { poziom, ranga: ranga?.name ?? '' })}
+    <RarityBadge
+      {rarity}
+      number={level}
+      size={34}
+      label={t('leveling.rank-aria', { poziom: level, ranga: rank?.name ?? '' })}
     />
   {/if}
-  <span class="osoba">
-    <span class="nazwa">
-      {#if onotworz}
-        <!-- title z pełnym pseudonimem: przy wielokropku to jedyne miejsce z całą nazwą -->
-        <button type="button" class="link jedna-linia" title={nazwa} onclick={onotworz}>{nazwa}</button>
+  <span class="person">
+    <span class="name">
+      {#if onopen}
+        <!-- title with the full nickname: with an ellipsis it is the only place showing the whole name -->
+        <button type="button" class="link one-line" title={name} onclick={onopen}>{name}</button>
       {:else}
-        <span class="tekst-nazwy jedna-linia" title={nazwa}>{nazwa}</span>
+        <span class="name-text one-line" title={name}>{name}</span>
       {/if}
-      {#if ja}<span class="ty">{t('ranking.you')}</span>{/if}
+      {#if me}<span class="you">{t('ranking.you')}</span>{/if}
     </span>
-    {#if ranga}
-      <span class="ranga hud jedna-linia" style:color="var(--rarity-{rzadkosc}-text)" title={ranga.name}>{ranga.name}</span>
+    {#if rank}
+      <span class="rank hud one-line" style:color="var(--rarity-{rarity}-text)" title={rank.name}>{rank.name}</span>
     {/if}
-    {@render opis?.()}
+    {@render details?.()}
   </span>
-  {#if koniec}<span class="koniec">{@render koniec()}</span>{/if}
+  {#if end}<span class="end">{@render end()}</span>{/if}
 </li>
 
 <style>
-  .wiersz {
+  .row {
     display: grid;
     grid-template-columns: 34px minmax(0, 1fr) auto;
     gap: 10px;
@@ -76,18 +76,18 @@
     border-top: 1px solid var(--line);
     border-radius: 0;
   }
-  .wiersz:first-child,
-  .ja,
-  .ja + :global(li) { border-top-color: transparent; }
-  .z-miejscem { grid-template-columns: 32px 34px minmax(0, 1fr) auto; }
-  .ja { background: var(--surface-2); border-radius: 8px; }
+  .row:first-child,
+  .me,
+  .me + :global(li) { border-top-color: transparent; }
+  .with-place { grid-template-columns: 32px 34px minmax(0, 1fr) auto; }
+  .me { background: var(--surface-2); border-radius: 8px; }
 
-  .miejsce { font-size: var(--fs-base); text-align: end; }
-  .ja :global(.initial-avatar) { background: var(--surface-3); }
-  .osoba { display: flex; flex-direction: column; min-width: 0; }
-  .nazwa { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .place { font-size: var(--fs-base); text-align: end; }
+  .me :global(.initial-avatar) { background: var(--surface-3); }
+  .person { display: flex; flex-direction: column; min-width: 0; }
+  .name { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
   .link,
-  .tekst-nazwy {
+  .name-text {
     max-width: 100%;
     font-size: var(--fs-base);
     font-weight: var(--fw-semibold);
@@ -97,7 +97,7 @@
   .link { border-radius: 2px; text-underline-offset: 3px; }
   .link:hover,
   :global([data-keyboard-nav]) .link:focus-visible { text-decoration: underline; }
-  .ty { flex: none; font-size: var(--fs-sm); color: var(--text-2); }
-  .ranga { padding-block-start: 0.12em; }
-  .koniec { display: flex; justify-content: flex-end; min-width: 0; max-width: 11rem; }
+  .you { flex: none; font-size: var(--fs-sm); color: var(--text-2); }
+  .rank { padding-block-start: 0.12em; }
+  .end { display: flex; justify-content: flex-end; min-width: 0; max-width: 11rem; }
 </style>

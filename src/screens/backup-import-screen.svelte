@@ -1,279 +1,279 @@
 <script lang="ts">
-  // Ekran: Kopia danych - wczytanie (trasa 'import'), docs/texts.md 17.2, kontrakt 6.10.
-  // Etapy: wybór pliku (okno systemowe otwiera się samo przy wejściu) -> podgląd (osoby, co
-  // wczytać, osoby, które już są: połącz / dodaj jako nową, zachowanie moich ustawień) -> wynik.
-  // Przy wyborze i po wczytaniu: przywrócenie danych sprzed ostatniego wczytania (dwa kliknięcia).
-  // Akcent: tylko główna akcja etapu („Wybierz plik kopii…”, „Wczytaj”, „Gotowe”).
+  // Screen: Data backup, loading (route 'import'), docs/texts.md 17.2, contract 6.10.
+  // Stages: choosing the file (the system dialog opens by itself on entry) -> preview (people, what
+  // to load, people who already exist: merge / add as new, keeping my settings) -> result.
+  // While choosing and after loading: restoring the data from before the last load (two clicks).
+  // Accent: only the main action of the stage ("Choose backup file…", "Load", "Done").
   import { tick, untrack } from 'svelte';
-  import Strona from '../lib/ui/page.svelte';
-  import Karta from '../lib/ui/card.svelte';
-  import Przycisk from '../lib/ui/button.svelte';
-  import Segmentowy from '../lib/ui/segmented-control.svelte';
-  import Przelacznik from '../lib/ui/switch.svelte';
-  import Ikona from '../lib/ui/icon.svelte';
-  import KafelekStatystyki from '../lib/ui/stat-tile.svelte';
-  import SiatkaKafelkow from '../lib/ui/tile-grid.svelte';
-  import PoleWyboru from './backup/checkbox-row.svelte';
-  import Awatar from './backup/avatar.svelte';
+  import Page from '../lib/ui/page.svelte';
+  import Card from '../lib/ui/card.svelte';
+  import Button from '../lib/ui/button.svelte';
+  import SegmentedControl from '../lib/ui/segmented-control.svelte';
+  import Switch from '../lib/ui/switch.svelte';
+  import Icon from '../lib/ui/icon.svelte';
+  import StatTile from '../lib/ui/stat-tile.svelte';
+  import TileGrid from '../lib/ui/tile-grid.svelte';
+  import CheckboxRow from './backup/checkbox-row.svelte';
+  import Avatar from './backup/avatar.svelte';
   import * as api from '../lib/api';
   import { t, tl } from '../lib/texts';
-  import { liczba } from '../lib/format';
-  import { stan, wroc, wykonaj, type PropsEkranu } from '../lib/state.svelte';
+  import { num } from '../lib/format';
+  import { core, back, attempt, type ScreenProps } from '../lib/state.svelte';
   import type { ImportChoice, ImportPreview, ImportReport } from '../lib/contract';
 
-  let { aktywny }: PropsEkranu = $props();
+  let { active }: ScreenProps = $props();
 
-  type Etap = 'wybor' | 'podglad' | 'wynik';
-  type Tryb = 'polacz' | 'nowa';
+  type Stage = 'choose' | 'preview' | 'result';
+  type Mode = 'merge' | 'new';
 
-  let etap = $state<Etap>('wybor');
-  let podglad = $state<ImportPreview | null>(null);
-  let raport = $state<ImportReport | null>(null);
-  let wybraneOsoby = $state<string[]>([]);
-  let jakoNowe = $state<string[]>([]);
-  let ustawienia = $state(true);
-  let wyniki = $state(true);
-  let zachowaj = $state(false);
-  let otwiera = $state(false);
-  let wczytuje = $state(false);
-  let przywraca = $state(false);
-  let etapEl = $state<HTMLElement>();
+  let stage = $state<Stage>('choose');
+  let preview = $state<ImportPreview | null>(null);
+  let report = $state<ImportReport | null>(null);
+  let chosenPeople = $state<string[]>([]);
+  let asNew = $state<string[]>([]);
+  let settings = $state(true);
+  let results = $state(true);
+  let keepMine = $state(false);
+  let opening = $state(false);
+  let loading = $state(false);
+  let restoring = $state(false);
+  let stageEl = $state<HTMLElement>();
 
-  // Przycisk, który miał fokus, znika ze zmianą etapu - fokus z klawiatury trafia na pierwszą
-  // akcję nowego etapu zamiast na początek dokumentu.
-  async function fokusNaEtap() {
+  // The button that had focus disappears with the stage change: keyboard focus goes to the first
+  // action of the new stage instead of the start of the document.
+  async function focusStage() {
     await tick();
-    if (document.activeElement === document.body) etapEl?.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
+    if (document.activeElement === document.body) stageEl?.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
   }
 
-  // fokus=false przy samoczynnym otwarciu okna przy wejściu (nic nie miało fokusu na tym ekranie)
-  async function otworz(fokus = true) {
-    if (otwiera) return;
-    otwiera = true;
-    const p = await wykonaj(api.backupImportOpen());
-    otwiera = false;
-    if (!p) return; // okno zamknięte bez wyboru albo zły plik (komunikat już jest) - zostaje, co było
-    podglad = p;
-    wybraneOsoby = p.people.map((o) => o.id);
-    jakoNowe = [];
-    ustawienia = p.hasSettings;
-    wyniki = p.hasResults;
-    zachowaj = false;
-    raport = null;
-    etap = 'podglad';
-    if (fokus) void fokusNaEtap();
+  // focus=false when the dialog opens by itself on entry (nothing on this screen had focus)
+  async function open(focus = true) {
+    if (opening) return;
+    opening = true;
+    const p = await attempt(api.backupImportOpen());
+    opening = false;
+    if (!p) return; // dialog closed without a choice or a bad file (the message is already shown): keep what was there
+    preview = p;
+    chosenPeople = p.people.map((o) => o.id);
+    asNew = [];
+    settings = p.hasSettings;
+    results = p.hasResults;
+    keepMine = false;
+    report = null;
+    stage = 'preview';
+    if (focus) void focusStage();
   }
 
-  // Każde wejście na ekran: od początku i od razu okno wyboru pliku („Wczytaj kopię…”).
-  let byl = false;
+  // Every entry to the screen: from the start, with the file dialog right away ("Load backup…").
+  let wasActive = false;
   $effect(() => {
-    const teraz = aktywny;
+    const now = active;
     untrack(() => {
-      if (teraz && !byl) {
-        etap = 'wybor';
-        podglad = null;
-        raport = null;
-        void otworz(false);
+      if (now && !wasActive) {
+        stage = 'choose';
+        preview = null;
+        report = null;
+        void open(false);
       }
     });
-    byl = teraz;
+    wasActive = now;
   });
 
-  const plikOpis = $derived(
-    podglad
+  const fileDescription = $derived(
+    preview
       ? t('backup.import.file-about', {
-          wersja: podglad.appVersion,
-          liczba: podglad.people.length,
-          profile: podglad.people.reduce((s, o) => s + o.profiles, 0),
-          sesje: podglad.people.reduce((s, o) => s + o.sessions, 0),
+          wersja: preview.appVersion,
+          liczba: preview.people.length,
+          profile: preview.people.reduce((s, o) => s + o.profiles, 0),
+          sesje: preview.people.reduce((s, o) => s + o.sessions, 0),
         })
       : '',
   );
-  const istniejace = $derived(podglad?.people.filter((o) => o.exists) ?? []);
-  const laczone = $derived(istniejace.filter((o) => wybraneOsoby.includes(o.id) && !jakoNowe.includes(o.id)));
-  // tytuł karty w jednej linii; nazwy osób są w wierszach pod opisem
-  const tytulKonfliktu = $derived(t(istniejace.length === 1 ? 'backup.import.person-exists-title' : 'backup.import.people-exist'));
-  const brakOsoby = $derived(wybraneOsoby.length === 0);
+  const existing = $derived(preview?.people.filter((o) => o.exists) ?? []);
+  const merged = $derived(existing.filter((o) => chosenPeople.includes(o.id) && !asNew.includes(o.id)));
+  // card title on one line; the people's names are in the rows under the description
+  const conflictTitle = $derived(t(existing.length === 1 ? 'backup.import.person-exists-title' : 'backup.import.people-exist'));
+  const noPerson = $derived(chosenPeople.length === 0);
 
-  function przelaczOsobe(id: string, wlacz: boolean) {
-    wybraneOsoby = wlacz ? [...wybraneOsoby.filter((x) => x !== id), id] : wybraneOsoby.filter((x) => x !== id);
+  function togglePerson(id: string, on: boolean) {
+    chosenPeople = on ? [...chosenPeople.filter((x) => x !== id), id] : chosenPeople.filter((x) => x !== id);
   }
-  function ustawTryb(id: string, tryb: Tryb) {
-    jakoNowe = tryb === 'nowa' ? [...jakoNowe.filter((x) => x !== id), id] : jakoNowe.filter((x) => x !== id);
+  function setMode(id: string, mode: Mode) {
+    asNew = mode === 'new' ? [...asNew.filter((x) => x !== id), id] : asNew.filter((x) => x !== id);
   }
 
-  async function wczytaj() {
-    if (!podglad || brakOsoby || wczytuje) return;
-    const wybor: ImportChoice = {
-      people: [...wybraneOsoby],
-      settings: podglad.hasSettings && ustawienia,
-      results: podglad.hasResults && wyniki,
-      newPerson: jakoNowe.filter((id) => wybraneOsoby.includes(id)),
-      keepMySettings: ustawienia && zachowaj && laczone.length > 0,
+  async function load() {
+    if (!preview || noPerson || loading) return;
+    const choice: ImportChoice = {
+      people: [...chosenPeople],
+      settings: preview.hasSettings && settings,
+      results: preview.hasResults && results,
+      newPerson: asNew.filter((id) => chosenPeople.includes(id)),
+      keepMySettings: settings && keepMine && merged.length > 0,
     };
-    wczytuje = true;
-    const r = await wykonaj(api.backupImportApply(wybor));
-    wczytuje = false;
+    loading = true;
+    const r = await attempt(api.backupImportApply(choice));
+    loading = false;
     if (!r) return;
-    raport = r;
-    etap = 'wynik';
-    void fokusNaEtap();
+    report = r;
+    stage = 'result';
+    void focusStage();
   }
 
-  async function przywroc() {
-    if (przywraca) return;
-    przywraca = true;
-    const ok = await wykonaj(api.backupRestoreLatest().then(() => true));
-    przywraca = false;
-    if (ok) wroc();
+  async function restore() {
+    if (restoring) return;
+    restoring = true;
+    const ok = await attempt(api.backupRestoreLatest().then(() => true));
+    restoring = false;
+    if (ok) back();
   }
 
-  const [ustawieniaTytul, ustawieniaOpis] = tl('backup.import.settings');
-  const [wynikiTytul, wynikiOpis] = tl('backup.import.results');
-  const [zachowajTytul, zachowajOpis] = tl('backup.import.keep');
-  const tryby: { wartosc: Tryb; napis: string }[] = [
-    { wartosc: 'polacz', napis: t('backup.import.merge') },
-    { wartosc: 'nowa', napis: t('backup.import.as-new') },
+  const [settingsTitle, settingsDescription] = tl('backup.import.settings');
+  const [resultsTitle, resultsDescription] = tl('backup.import.results');
+  const [keepTitle, keepDescription] = tl('backup.import.keep');
+  const modes: { value: Mode; label: string }[] = [
+    { value: 'merge', label: t('backup.import.merge') },
+    { value: 'new', label: t('backup.import.as-new') },
   ];
 </script>
 
-<Strona tytul={t('backup.import.title')}>
-  <div class="etap" bind:this={etapEl}>
-    {#if etap === 'wybor'}
-      <Karta tytul={t('backup.import.file')}>
-        <p class="opis">{t('backup.import.choose-about')}</p>
-        <div class="prawo">
-          <span class="akcja">
-            <Przycisk wariant="glowny" szeroki napis={t('backup.import.choose')} disabled={otwiera} onclick={() => otworz()} />
+<Page title={t('backup.import.title')}>
+  <div class="stage" bind:this={stageEl}>
+    {#if stage === 'choose'}
+      <Card title={t('backup.import.file')}>
+        <p class="description">{t('backup.import.choose-about')}</p>
+        <div class="end">
+          <span class="action">
+            <Button variant="primary" wide text={t('backup.import.choose')} disabled={opening} onclick={() => open()} />
           </span>
         </div>
-      </Karta>
-    {:else if etap === 'podglad' && podglad}
-      <Karta tytul={t('backup.import.file')}>
-        <div class="plik">
-          <span class="znak-pliku"><Ikona nazwa="plik" rozmiar={20} /></span>
-          <span class="plik-tekst">
-            <span class="nazwa-pliku jedna-linia dane" title={podglad.file}>{podglad.file}</span>
-            <span class="opis">{plikOpis}</span>
+      </Card>
+    {:else if stage === 'preview' && preview}
+      <Card title={t('backup.import.file')}>
+        <div class="file">
+          <span class="file-glyph"><Icon name="file" size={20} /></span>
+          <span class="file-text">
+            <span class="file-name one-line wrap-anywhere" title={preview.file}>{preview.file}</span>
+            <span class="description">{fileDescription}</span>
           </span>
-          <span class="inny">
-            <Przycisk napis={t('backup.import.other-file')} disabled={otwiera || wczytuje} onclick={() => otworz()} />
+          <span class="other">
+            <Button text={t('backup.import.other-file')} disabled={opening || loading} onclick={() => open()} />
           </span>
         </div>
-      </Karta>
+      </Card>
 
-      <Karta tytul={t('backup.import.what')}>
-        <div class="lista">
-          {#each podglad.people as o (o.id)}
-            <PoleWyboru
-              zaznaczenie={wybraneOsoby.includes(o.id) ? 'tak' : 'nie'}
-              tytul={o.name}
-              opis={t('backup.import.person-about', {
+      <Card title={t('backup.import.what')}>
+        <div class="list">
+          {#each preview.people as o (o.id)}
+            <CheckboxRow
+              checked={chosenPeople.includes(o.id) ? 'yes' : 'no'}
+              title={o.name}
+              description={t('backup.import.person-about', {
                 stan: t(o.exists ? 'backup.import.person-exists' : 'backup.import.person-new'),
                 profile: o.profiles,
                 sesje: o.sessions,
               })}
-              onzmiana={(w) => przelaczOsobe(o.id, w)}
+              onchange={(w) => togglePerson(o.id, w)}
             >
-              {#snippet poczatek()}<Awatar nazwa={o.name} kolor={o.color} />{/snippet}
-            </PoleWyboru>
+              {#snippet start()}<Avatar name={o.name} color={o.color} />{/snippet}
+            </CheckboxRow>
           {/each}
-          {#if podglad.hasSettings || podglad.hasResults}
-            <div class="kreska" role="presentation"></div>
+          {#if preview.hasSettings || preview.hasResults}
+            <div class="divider" role="presentation"></div>
           {/if}
-          {#if podglad.hasSettings}
-            <PoleWyboru zaznaczenie={ustawienia ? 'tak' : 'nie'} tytul={ustawieniaTytul} opis={ustawieniaOpis} onzmiana={(w) => (ustawienia = w)} />
+          {#if preview.hasSettings}
+            <CheckboxRow checked={settings ? 'yes' : 'no'} title={settingsTitle} description={settingsDescription} onchange={(w) => (settings = w)} />
           {/if}
-          {#if podglad.hasResults}
-            <PoleWyboru zaznaczenie={wyniki ? 'tak' : 'nie'} tytul={wynikiTytul} opis={wynikiOpis} onzmiana={(w) => (wyniki = w)} />
+          {#if preview.hasResults}
+            <CheckboxRow checked={results ? 'yes' : 'no'} title={resultsTitle} description={resultsDescription} onchange={(w) => (results = w)} />
           {/if}
         </div>
-      </Karta>
+      </Card>
 
-      {#if istniejace.length > 0}
-        <Karta tytul={tytulKonfliktu}>
-          <p class="opis">{t('backup.import.merge-about')}</p>
-          <p class="opis">{t('backup.import.as-new-about')}</p>
-          {#each istniejace as o (o.id)}
-            {@const wybrana = wybraneOsoby.includes(o.id)}
-            <div class="konflikt" class:pominieta={!wybrana}>
-              <span class="kto">
-                <Awatar nazwa={o.name} kolor={o.color} rozmiar={28} />
-                <span class="nazwa jedna-linia dane" title={o.name}>{o.name}</span>
+      {#if existing.length > 0}
+        <Card title={conflictTitle}>
+          <p class="description">{t('backup.import.merge-about')}</p>
+          <p class="description">{t('backup.import.as-new-about')}</p>
+          {#each existing as o (o.id)}
+            {@const chosen = chosenPeople.includes(o.id)}
+            <div class="conflict" class:skipped={!chosen}>
+              <span class="who">
+                <Avatar name={o.name} color={o.color} size={28} />
+                <span class="name one-line wrap-anywhere" title={o.name}>{o.name}</span>
               </span>
-              <span class="tryb">
-                <Segmentowy
-                  opcje={tryby}
-                  wartosc={jakoNowe.includes(o.id) ? 'nowa' : 'polacz'}
-                  etykieta={t('backup.import.conflict-aria', { osoba: o.name })}
-                  disabled={!wybrana}
-                  onzmiana={(w) => ustawTryb(o.id, w)}
+              <span class="mode">
+                <SegmentedControl
+                  options={modes}
+                  value={asNew.includes(o.id) ? 'new' : 'merge'}
+                  label={t('backup.import.conflict-aria', { osoba: o.name })}
+                  disabled={!chosen}
+                  onchange={(w) => setMode(o.id, w)}
                 />
               </span>
             </div>
           {/each}
-          {#if podglad.hasSettings}
-            <div class="kreska" role="presentation"></div>
-            <Przelacznik
-              bind:wlaczony={zachowaj}
-              tytul={zachowajTytul}
-              opis={zachowajOpis}
-              disabled={!ustawienia || laczone.length === 0}
+          {#if preview.hasSettings}
+            <div class="divider" role="presentation"></div>
+            <Switch
+              bind:checked={keepMine}
+              title={keepTitle}
+              description={keepDescription}
+              disabled={!settings || merged.length === 0}
             />
           {/if}
-        </Karta>
+        </Card>
       {/if}
 
-      <div class="stopka">
-        <p class="podsumowanie" class:blad={brakOsoby} aria-live="polite">
-          {brakOsoby ? t('backup.error.no-person') : t('backup.import.backup-before')}
+      <div class="footer">
+        <p class="summary" class:error={noPerson} aria-live="polite">
+          {noPerson ? t('backup.error.no-person') : t('backup.import.backup-before')}
         </p>
-        <span class="akcja">
-          <Przycisk wariant="glowny" szeroki napis={t('backup.import.load')} disabled={brakOsoby || wczytuje || otwiera} onclick={wczytaj} />
+        <span class="action">
+          <Button variant="primary" wide text={t('backup.import.load')} disabled={noPerson || loading || opening} onclick={load} />
         </span>
       </div>
-    {:else if etap === 'wynik' && raport}
-      <Karta tytul={t('backup.import.result.title')}>
-        <SiatkaKafelkow>
-          <KafelekStatystyki tytul={t('backup.import.result.new-people')} wartosc={liczba(raport.peopleAdded)} />
-          <KafelekStatystyki tytul={t('backup.import.result.merged')} wartosc={liczba(raport.peopleMerged)} />
-          <KafelekStatystyki tytul={t('backup.import.result.new-profiles')} wartosc={liczba(raport.profilesAdded)} />
-          <KafelekStatystyki tytul={t('backup.import.result.new-sessions')} wartosc={liczba(raport.sessionsAdded)} />
-        </SiatkaKafelkow>
-        <div class="prawo">
-          <span class="akcja">
-            <Przycisk wariant="glowny" szeroki napis={t('backup.import.finish')} onclick={wroc} />
+    {:else if stage === 'result' && report}
+      <Card title={t('backup.import.result.title')}>
+        <TileGrid>
+          <StatTile title={t('backup.import.result.new-people')} value={num(report.peopleAdded)} />
+          <StatTile title={t('backup.import.result.merged')} value={num(report.peopleMerged)} />
+          <StatTile title={t('backup.import.result.new-profiles')} value={num(report.profilesAdded)} />
+          <StatTile title={t('backup.import.result.new-sessions')} value={num(report.sessionsAdded)} />
+        </TileGrid>
+        <div class="end">
+          <span class="action">
+            <Button variant="primary" wide text={t('backup.import.finish')} onclick={back} />
           </span>
         </div>
-      </Karta>
+      </Card>
     {/if}
   </div>
 
-  {#if etap !== 'podglad' && stan.app?.latestBackup}
-    <Karta tytul={t('backup.import.before.title')}>
-      <p class="opis">{t('backup.import.before.about')}</p>
-      <div class="prawo">
-        <span class="akcja">
-          <Przycisk wariant="potwierdz" szeroki napis={t('backup.import.before.restore')} disabled={przywraca} onclick={przywroc} />
+  {#if stage !== 'preview' && core.app?.latestBackup}
+    <Card title={t('backup.import.before.title')}>
+      <p class="description">{t('backup.import.before.about')}</p>
+      <div class="end">
+        <span class="action">
+          <Button variant="confirm" wide text={t('backup.import.before.restore')} disabled={restoring} onclick={restore} />
         </span>
       </div>
-    </Karta>
+    </Card>
   {/if}
-</Strona>
+</Page>
 
 <style>
-  /* tylko do szukania akcji etapu - karty zostają w kolumnie strony */
-  .etap { display: contents; }
-  .opis { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
+  /* only for finding the stage's actions: the cards stay in the page column */
+  .stage { display: contents; }
+  .description { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
 
-  .plik {
+  .file {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-2) var(--sp-3);
     min-width: 0;
   }
-  .znak-pliku {
+  .file-glyph {
     display: grid;
     place-items: center;
     flex: none;
@@ -283,47 +283,47 @@
     background: var(--surface-2);
     color: var(--text-2);
   }
-  .plik-tekst { display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0; }
-  .inny { display: flex; margin-inline-start: auto; }
-  .nazwa-pliku { font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
+  .file-text { display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0; }
+  .other { display: flex; margin-inline-start: auto; }
+  .file-name { font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
 
-  /* wiersze z polami mają własny odstęp wewnętrzny - wyrównanie do krawędzi tytułu karty */
-  .lista { display: flex; flex-direction: column; margin-inline: calc(-1 * var(--sp-2)); }
-  .kreska { height: 1px; margin-block: var(--sp-1); background: var(--line); }
-  .lista .kreska { margin-inline: var(--sp-2); }
-  .opis + .konflikt { margin-top: var(--sp-1); }
+  /* rows with boxes have their own inner padding: aligned with the edge of the card title */
+  .list { display: flex; flex-direction: column; margin-inline: calc(-1 * var(--sp-2)); }
+  .divider { height: 1px; margin-block: var(--sp-1); background: var(--line); }
+  .list .divider { margin-inline: var(--sp-2); }
+  .description + .conflict { margin-top: var(--sp-1); }
 
-  .konflikt {
+  .conflict {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-2) var(--sp-3);
     min-width: 0;
   }
-  /* nazwa osoby dostaje część wolnego miejsca (nie skraca się do kilku liter obok przełącznika);
-     w wąskim oknie przełącznik przechodzi pod nazwę na całą szerokość */
-  .kto { display: flex; align-items: center; gap: var(--sp-2); flex: 1 1 200px; min-width: 0; }
-  .nazwa { font-weight: var(--fw-semibold); }
-  .pominieta .kto { color: var(--text-2); }
-  .pominieta .tryb { opacity: 0.6; }
-  .tryb { flex: 1 1 300px; min-width: 0; }
+  /* the person's name gets part of the free space (it does not shrink to a few letters next to
+     the switch); in a narrow window the switch moves under the name at full width */
+  .who { display: flex; align-items: center; gap: var(--sp-2); flex: 1 1 200px; min-width: 0; }
+  .name { font-weight: var(--fw-semibold); }
+  .skipped .who { color: var(--text-2); }
+  .skipped .mode { opacity: 0.6; }
+  .mode { flex: 1 1 300px; min-width: 0; }
 
-  .stopka {
+  .footer {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-2) var(--sp-4);
   }
-  /* tekst zabiera wolne miejsce w rzędzie; po zawinięciu przycisk ma całą szerokość */
-  .podsumowanie { flex: 999 1 220px; min-width: 0; }
-  .podsumowanie { font-size: var(--fs-sm); color: var(--text-2); }
-  .podsumowanie.blad { color: var(--text); font-weight: var(--fw-semibold); font-size: var(--fs-md); }
-  .akcja { display: flex; flex: 1 0 auto; min-width: 0; }
+  /* the text takes the free space in the row; after wrapping the button has the full width */
+  .summary { flex: 999 1 220px; min-width: 0; }
+  .summary { font-size: var(--fs-sm); color: var(--text-2); }
+  .summary.error { color: var(--text); font-weight: var(--fw-semibold); font-size: var(--fs-md); }
+  .action { display: flex; flex: 1 0 auto; min-width: 0; }
 
-  /* sam przycisk: z prawej, w wąskiej karcie na całą szerokość */
-  .prawo { container-type: inline-size; min-width: 0; }
-  .prawo .akcja { width: max-content; max-width: 100%; margin-inline-start: auto; }
+  /* the button alone: on the right, full width in a narrow card */
+  .end { container-type: inline-size; min-width: 0; }
+  .end .action { width: max-content; max-width: 100%; margin-inline-start: auto; }
   @container (max-width: 439px) {
-    .prawo .akcja { width: 100%; }
+    .end .action { width: 100%; }
   }
 </style>

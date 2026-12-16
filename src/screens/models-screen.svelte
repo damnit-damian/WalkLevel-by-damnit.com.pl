@@ -1,42 +1,42 @@
 <script lang="ts">
-  // Ekran: Obsługiwane bieżnie (trasa 'models'), docs/texts.md 14.1. Lista profili bieżni
-  // pogrupowana po rodzaju (KingSmith, FTMS), pobieranie nowych i dodawanie z pliku.
-  // Dane: stan.models (przy każdym wejściu api.modelsRefresh). Akcent: „Sprawdź nowe modele”.
-  import Strona from '../lib/ui/page.svelte';
-  import Karta from '../lib/ui/card.svelte';
-  import Przycisk from '../lib/ui/button.svelte';
+  // Screen: Supported treadmills (route 'models'), docs/texts.md 14.1. The list of treadmill profiles
+  // grouped by driver (KingSmith, FTMS), downloading new ones and adding from a file.
+  // Data: core.models (api.modelsRefresh on every entry). Accent: "Check for new models".
+  import Page from '../lib/ui/page.svelte';
+  import Card from '../lib/ui/card.svelte';
+  import Button from '../lib/ui/button.svelte';
   import { t } from '../lib/texts';
-  import { liczba } from '../lib/format';
+  import { num } from '../lib/format';
   import * as api from '../lib/api';
-  import { stan, wykonaj, type PropsEkranu } from '../lib/state.svelte';
+  import { core, attempt, type ScreenProps } from '../lib/state.svelte';
   import type { ModelItem } from '../lib/contract';
 
-  let { aktywny }: PropsEkranu = $props();
+  let { active }: ScreenProps = $props();
 
   $effect(() => {
-    if (aktywny) void wykonaj(api.modelsRefresh());
+    if (active) void attempt(api.modelsRefresh());
   });
 
-  interface Grupa {
-    rodzaj: string;
-    nazwa: string;
-    modele: ModelItem[];
+  interface Group {
+    driver: string;
+    name: string;
+    models: ModelItem[];
   }
 
-  // Rodzaje po nazwie; w rodzaju konkretne modele przed profilami całej marki
-  const grupy = $derived.by(() => {
-    const wg = new Map<string, Grupa>();
-    for (const m of stan.models.items) {
-      const g = wg.get(m.driver) ?? { rodzaj: m.driver, nazwa: m.driverName, modele: [] };
-      g.modele.push(m);
-      wg.set(m.driver, g);
+  // Drivers by name; within a driver the specific models come before whole-brand profiles
+  const groups = $derived.by(() => {
+    const byDriver = new Map<string, Group>();
+    for (const m of core.models.items) {
+      const g = byDriver.get(m.driver) ?? { driver: m.driver, name: m.driverName, models: [] };
+      g.models.push(m);
+      byDriver.set(m.driver, g);
     }
-    const lista = [...wg.values()].sort((a, b) => a.nazwa.localeCompare(b.nazwa, 'pl'));
-    for (const g of lista) g.modele.sort((a, b) => Number(a.generic) - Number(b.generic) || a.name.localeCompare(b.name, 'pl'));
-    return lista;
+    const list = [...byDriver.values()].sort((a, b) => a.name.localeCompare(b.name, 'pl'));
+    for (const g of list) g.models.sort((a, b) => Number(a.generic) - Number(b.generic) || a.name.localeCompare(b.name, 'pl'));
+    return list;
   });
 
-  const kmh = (x: number) => liczba(x, 1);
+  const kmh = (x: number) => num(x, 1);
 
   // one file dialog and one download at a time (a double click started two)
   let addingFile = $state(false);
@@ -45,7 +45,7 @@
     if (fetching) return;
     fetching = true;
     try {
-      await wykonaj(api.modelsFetch());
+      await attempt(api.modelsFetch());
     } finally {
       fetching = false;
     }
@@ -54,84 +54,84 @@
     if (addingFile) return;
     addingFile = true;
     try {
-      await wykonaj(api.modelsAddFile());
+      await attempt(api.modelsAddFile());
     } finally {
       addingFile = false;
     }
   }
 
-  function szczegoly(m: ModelItem): string {
-    const czesci: string[] = [];
-    if (m.generic) czesci.push(t('models.brand-others'));
-    czesci.push(t('models.range', { min_kmh: kmh(m.caps.speedMin), max_kmh: kmh(m.caps.speedMax) }));
-    if (m.caps.startDelayS >= 1) czesci.push(t('models.start-delay', { sekundy: Math.round(m.caps.startDelayS) }));
-    if (m.match.length) czesci.push(t('models.names', { lista: m.match.slice(0, 3).map((n) => `${n}…`).join(', ') }));
-    czesci.push(m.source === 'wbudowany' ? t('models.built-in') : t('models.extra'));
-    return czesci.join(' · ');
+  function details(m: ModelItem): string {
+    const parts: string[] = [];
+    if (m.generic) parts.push(t('models.brand-others'));
+    parts.push(t('models.range', { min_kmh: kmh(m.caps.speedMin), max_kmh: kmh(m.caps.speedMax) }));
+    if (m.caps.startDelayS >= 1) parts.push(t('models.start-delay', { sekundy: Math.round(m.caps.startDelayS) }));
+    if (m.match.length) parts.push(t('models.names', { lista: m.match.slice(0, 3).map((n) => `${n}…`).join(', ') }));
+    parts.push(m.source === 'wbudowany' ? t('models.built-in') : t('models.extra'));
+    return parts.join(' · ');
   }
 </script>
 
-<Strona tytul={t('models.title')}>
-  <p class="opis">{t('models.about')}</p>
+<Page title={t('models.title')}>
+  <p class="description">{t('models.about')}</p>
 
-  <div class="akcje">
-    <span class="akcja">
-      <Przycisk napis={t('models.add')} title={t('models.add-hint')} szeroki disabled={addingFile} onclick={addFile} />
+  <div class="actions">
+    <span class="action">
+      <Button text={t('models.add')} title={t('models.add-hint')} wide disabled={addingFile} onclick={addFile} />
     </span>
-    <span class="akcja">
-      <Przycisk
-        wariant="glowny"
-        napis={t('models.check')}
-        szeroki
-        disabled={stan.models.busy || fetching}
+    <span class="action">
+      <Button
+        variant="primary"
+        text={t('models.check')}
+        wide
+        disabled={core.models.busy || fetching}
         onclick={fetchModels}
       />
     </span>
   </div>
-  {#if stan.models.status}<p class="status" role="status">{stan.models.status}</p>{/if}
+  {#if core.models.status}<p class="status" role="status">{core.models.status}</p>{/if}
 
-  {#each grupy as g (g.rodzaj)}
-    <Karta tytul={g.nazwa}>
-      <ul class="lista">
-        {#each g.modele as m (m.id)}
+  {#each groups as g (g.driver)}
+    <Card title={g.name}>
+      <ul class="list">
+        {#each g.models as m (m.id)}
           <li class="model">
-            <span class="tekst">
-              <span class="nazwa dane">{m.mine ? t('models.yours', { model: m.name }) : m.name}</span>
-              <span class="szczegoly dane">{szczegoly(m)}</span>
+            <span class="text">
+              <span class="name wrap-anywhere">{m.mine ? t('models.yours', { model: m.name }) : m.name}</span>
+              <span class="details wrap-anywhere">{details(m)}</span>
             </span>
             {#if m.removable}
-              <Przycisk
-                napis={t('models.remove')}
-                etykieta={t('models.remove-aria', { model: m.name })}
-                onclick={() => void wykonaj(api.modelsRemove(m.id))}
+              <Button
+                text={t('models.remove')}
+                label={t('models.remove-aria', { model: m.name })}
+                onclick={() => void attempt(api.modelsRemove(m.id))}
               />
             {/if}
           </li>
         {/each}
       </ul>
-    </Karta>
+    </Card>
   {/each}
-</Strona>
+</Page>
 
 <style>
-  .opis {
+  .description {
     font-size: var(--fs-md);
     color: var(--text-2);
   }
-  .akcje {
+  .actions {
     display: flex;
     flex-wrap: wrap;
     gap: var(--sp-2);
   }
-  /* podstawa = szerokość napisu: oba w rzędzie, gdy się mieszczą, inaczej jeden pod drugim */
-  .akcja { display: flex; flex: 1 1 auto; min-width: 0; }
-  /* komunikat pod przyciskami - zmienia tylko to, co niżej; kliknięty przycisk stoi w miejscu */
+  /* basis = label width: both in one row when they fit, otherwise one under the other */
+  .action { display: flex; flex: 1 1 auto; min-width: 0; }
+  /* the message under the buttons only moves what is below; the clicked button stays in place */
   .status {
     margin-top: calc(var(--sp-1) * -1);
     font-size: var(--fs-sm);
     color: var(--text-2);
   }
-  .lista { display: flex; flex-direction: column; }
+  .list { display: flex; flex-direction: column; }
   .model {
     display: flex;
     align-items: center;
@@ -141,13 +141,13 @@
   }
   .model + .model { border-top: 1px solid var(--line); }
   .model:last-child { padding-bottom: 0; }
-  .tekst { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-  .nazwa {
+  .text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .name {
     font-size: var(--fs-base);
     font-weight: var(--fw-semibold);
     line-height: var(--lh-tight);
   }
-  .szczegoly {
+  .details {
     font-size: var(--fs-sm);
     color: var(--text-2);
     line-height: var(--lh-body);

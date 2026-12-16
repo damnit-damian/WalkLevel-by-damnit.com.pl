@@ -1,50 +1,51 @@
 <script lang="ts">
-  // Ustawienia > Gry i sterowanie: profile gier, sterowanie (przełącznik trybów + ustawienia
-  // wybranego trybu), klawisz włączania, klawisze szybciej/wolniej (docs/texts.md 11-13). Zmiana podglądanego trybu zmienia
-  // tylko kartę sterowania; to, co pod nią, zjeżdża FLIP-em (bez skoku). Skrót, który pisze znak albo
-  // dzieli klawisz z innym skrótem lub z chodem/biegiem profilu gry, ma pod przyciskiem ostrzeżenia z
-  // rdzenia (typingWarning, collisionWarning, docs/design.md 8.14) w jednym bloku.
+  // Settings > Games and control: game profiles, control (the mode switch + settings of the chosen
+  // mode), the toggle key, faster/slower keys (docs/texts.md 11-13). Changing the previewed mode
+  // changes only the control card; what is under it slides with FLIP (no jump). A shortcut that
+  // types a character or shares a key with another shortcut or with the walk/run key of a game
+  // profile gets the warnings from the core under its button (typingWarning, collisionWarning,
+  // docs/design.md 8.14) in one block.
   import { untrack } from 'svelte';
-  import Karta from '../../lib/ui/card.svelte';
-  import Przycisk from '../../lib/ui/button.svelte';
-  import Przelacznik from '../../lib/ui/switch.svelte';
-  import Segmentowy from '../../lib/ui/segmented-control.svelte';
-  import WierszWyboru from './select-row.svelte';
-  import WierszDodaj from './add-row.svelte';
-  import IkonaProfilu from './profile-icon.svelte';
-  import PrzyciskKlawisza from './key-capture-button.svelte';
-  import UstawieniaTrybu from './direction-settings.svelte';
-  import Rzad from './wrap-row.svelte';
-  import Ikona from '../../lib/ui/icon.svelte';
+  import Card from '../../lib/ui/card.svelte';
+  import Button from '../../lib/ui/button.svelte';
+  import Switch from '../../lib/ui/switch.svelte';
+  import SegmentedControl from '../../lib/ui/segmented-control.svelte';
+  import SelectRow from './select-row.svelte';
+  import AddRow from './add-row.svelte';
+  import ProfileIcon from './profile-icon.svelte';
+  import KeyCaptureButton from './key-capture-button.svelte';
+  import DirectionSettings from './direction-settings.svelte';
+  import WrapRow from './wrap-row.svelte';
+  import Icon from '../../lib/ui/icon.svelte';
   import { flip } from './flip';
-  import { t, tytulIPodpis } from '../../lib/texts';
-  import { liczba } from '../../lib/format';
-  import { stan, idz, wykonaj, succeeded } from '../../lib/state.svelte';
+  import { t, splitTitle } from '../../lib/texts';
+  import { num } from '../../lib/format';
+  import { core, go, attempt, succeeded } from '../../lib/state.svelte';
   import * as api from '../../lib/api';
   import type { Direction, GameProfile, KeyBinding } from '../../lib/contract';
 
-  const TRYBY: Direction[] = ['keyboard', 'gamepad', 'treadmill', 'training'];
-  const kmh = (x: number) => liczba(x, 1);
+  const MODES: Direction[] = ['keyboard', 'gamepad', 'treadmill', 'training'];
+  const kmh = (x: number) => num(x, 1);
 
-  const osoba = $derived(stan.people.people.find((o) => o.id === stan.people.activePersonId));
-  const profil = $derived(osoba?.profiles.find((p) => p.id === stan.people.activeProfileId));
-  const kartaProfili = $derived(tytulIPodpis(t('settings.profiles.title', { osoba: osoba?.name ?? '' })));
-  const kartaSterowania = $derived(tytulIPodpis(t('settings.control.title', { profil: profil?.name ?? '' })));
-  const aktywny = $derived(stan.settings.direction);
-  const nazwy = $derived(stan.statics.modeNames);
+  const person = $derived(core.people.people.find((o) => o.id === core.people.activePersonId));
+  const profile = $derived(person?.profiles.find((p) => p.id === core.people.activeProfileId));
+  const profilesCard = $derived(splitTitle(t('settings.profiles.title', { osoba: person?.name ?? '' })));
+  const controlCard = $derived(splitTitle(t('settings.control.title', { profil: profile?.name ?? '' })));
+  const active = $derived(core.settings.direction);
+  const names = $derived(core.statics.modeNames);
 
-  /** Tryb, którego ustawienia widać na karcie (domyślnie aktywny; po zmianie trybu - nowy). */
-  let widok = $state<Direction>(untrack(() => stan.settings.direction));
+  /** The mode whose settings the card shows (the active one by default; after a mode change, the new one). */
+  let shown = $state<Direction>(untrack(() => core.settings.direction));
   $effect(() => {
-    const d = aktywny;
-    untrack(() => (widok = d));
+    const d = active;
+    untrack(() => (shown = d));
   });
-  let cialo = $state<HTMLElement>();
-  const opcje = $derived(
-    TRYBY.map((d) => ({ wartosc: d, napis: nazwy[d], aktywny: d === aktywny, title: d === aktywny ? t('settings.control.active-mode') : undefined })),
+  let body = $state<HTMLElement>();
+  const options = $derived(
+    MODES.map((d) => ({ value: d, label: names[d], active: d === active, title: d === active ? t('settings.control.active-mode') : undefined })),
   );
 
-  function podsumowanie(p: GameProfile) {
+  function summary(p: GameProfile) {
     const z = p.summary;
     switch (z.direction) {
       case 'gamepad':
@@ -58,119 +59,119 @@
     }
   }
 
-  // --- przycisk pada ---
-  const napisPada = $derived(
-    stan.control.padCapturing
+  // --- gamepad button ---
+  const padText = $derived(
+    core.control.padCapturing
       ? t('settings.toggle.pad-waiting')
-      : stan.settings.togglePad && stan.control.padButtonLabel
-        ? t('key.button', { rola: t('settings.toggle.pad-role'), klawisz: stan.control.padButtonLabel })
+      : core.settings.togglePad && core.control.padButtonLabel
+        ? t('key.button', { rola: t('settings.toggle.pad-role'), klawisz: core.control.padButtonLabel })
         : t('settings.toggle.pad-assign'),
   );
-  const napisyPada = $derived([
-    ...new Set([napisPada, t('settings.toggle.pad-waiting'), t('settings.toggle.pad-assign')]),
+  const padTexts = $derived([
+    ...new Set([padText, t('settings.toggle.pad-waiting'), t('settings.toggle.pad-assign')]),
   ]);
 </script>
 
-{#snippet ostrzezenie(k: KeyBinding, rola?: string)}
-  {@const teksty = [k.typingWarning, k.collisionWarning].filter(Boolean)}
-  {#if teksty.length}
-    <p class="ostrzezenie" role="status">
-      <span class="ikona"><Ikona nazwa="ostrzezenie" rozmiar={16} /></span>
-      <span class="teksty">
-        {#each teksty as tekst, i (i)}
-          <span class="tekst">{i === 0 && rola ? t('key.button', { rola, klawisz: tekst }) : tekst}</span>
+{#snippet warning(k: KeyBinding, role?: string)}
+  {@const texts = [k.typingWarning, k.collisionWarning].filter(Boolean)}
+  {#if texts.length}
+    <p class="warning" role="status">
+      <span class="warning-icon"><Icon name="warning" size={16} /></span>
+      <span class="texts">
+        {#each texts as text, i (i)}
+          <span class="text">{i === 0 && role ? t('key.button', { rola: role, klawisz: text }) : text}</span>
         {/each}
       </span>
     </p>
   {/if}
 {/snippet}
 
-<Karta tytul={kartaProfili.tytul} podpis={kartaProfili.podpis}>
-  <p class="opis">{t('settings.profiles.about')}</p>
-  {#each osoba?.profiles ?? [] as p (p.id)}
-    <WierszWyboru
-      tytul={p.name}
-      opis={podsumowanie(p)}
-      wybrany={p.id === stan.people.activeProfileId}
-      etykietaEdycji={t('common.edit-what', { nazwa: p.name })}
-      onwybierz={() => p.id !== stan.people.activeProfileId && wykonaj(api.profileSwitch(p.id, 'settings'))}
-      onedytuj={() => idz('profile', { profileId: p.id })}
+<Card title={profilesCard.title} subtitle={profilesCard.subtitle}>
+  <p class="description">{t('settings.profiles.about')}</p>
+  {#each person?.profiles ?? [] as p (p.id)}
+    <SelectRow
+      title={p.name}
+      description={summary(p)}
+      selected={p.id === core.people.activeProfileId}
+      editLabel={t('common.edit-what', { nazwa: p.name })}
+      onselect={() => p.id !== core.people.activeProfileId && attempt(api.profileSwitch(p.id, 'settings'))}
+      onedit={() => go('profile', { profileId: p.id })}
     >
-      {#snippet poczatek()}<IkonaProfilu ikona={p.icon} />{/snippet}
-    </WierszWyboru>
+      {#snippet start()}<ProfileIcon icon={p.icon} />{/snippet}
+    </SelectRow>
   {/each}
-  <WierszDodaj napis={t('settings.profiles.new')} onclick={() => idz('profileNew')} />
-</Karta>
+  <AddRow text={t('settings.profiles.new')} onclick={() => go('profileNew')} />
+</Card>
 
-<Karta tytul={kartaSterowania.tytul} podpis={kartaSterowania.podpis}>
-  <Segmentowy
-    {opcje}
-    wartosc={widok}
-    etykieta={t('settings.control.choice')}
-    onzmiana={(d) => flip(cialo, () => (widok = d))}
+<Card title={controlCard.title} subtitle={controlCard.subtitle}>
+  <SegmentedControl
+    {options}
+    value={shown}
+    label={t('settings.control.choice')}
+    onchange={(d) => flip(body, () => (shown = d))}
   />
-  <div class="cialo" bind:this={cialo}>
-    <div class="stan-trybu">
-      {#if widok === aktywny}
-        <p class="opis">{t('settings.control.active')}</p>
+  <div class="body" bind:this={body}>
+    <div class="mode-status">
+      {#if shown === active}
+        <p class="description">{t('settings.control.active')}</p>
       {:else}
-        <p class="opis">{t('settings.control.inactive', { tryb_aktywny: nazwy[aktywny], tryb: nazwy[widok] })}</p>
-        <span class="przelacz">
-          <Przycisk
-            napis={t('settings.control.enable-mode', { tryb: nazwy[widok] })}
-            onclick={() => wykonaj(api.settingsSet('direction', widok))}
+        <p class="description">{t('settings.control.inactive', { tryb_aktywny: names[active], tryb: names[shown] })}</p>
+        <span class="switch-to">
+          <Button
+            text={t('settings.control.enable-mode', { tryb: names[shown] })}
+            onclick={() => attempt(api.settingsSet('direction', shown))}
           />
         </span>
       {/if}
     </div>
-    {#key widok}
-      <div class="tryb">
-        <UstawieniaTrybu tryb={widok} />
+    {#key shown}
+      <div class="mode">
+        <DirectionSettings mode={shown} />
       </div>
     {/key}
   </div>
-</Karta>
+</Card>
 
-<Karta tytul={t('settings.toggle.title')}>
-  <p class="opis">{t('settings.toggle.about')}</p>
-  <PrzyciskKlawisza rola="toggle" nazwaRoli={t('settings.toggle.role')} klawisz={stan.settings.toggleKey.label} kombinacje />
-  {@render ostrzezenie(stan.settings.toggleKey)}
-  <p class="opis">{t('settings.toggle.pad-heading')}</p>
-  <Rzad>
-    <Przycisk
-      napis={napisPada}
-      napisy={napisyPada}
+<Card title={t('settings.toggle.title')}>
+  <p class="description">{t('settings.toggle.about')}</p>
+  <KeyCaptureButton role="toggle" roleName={t('settings.toggle.role')} keyName={core.settings.toggleKey.label} combinations />
+  {@render warning(core.settings.toggleKey)}
+  <p class="description">{t('settings.toggle.pad-heading')}</p>
+  <WrapRow>
+    <Button
+      text={padText}
+      texts={padTexts}
       title={t('settings.toggle.pad-hint')}
-      onclick={() => wykonaj(stan.control.padCapturing ? api.padCaptureCancel() : api.padCaptureStart())}
+      onclick={() => attempt(core.control.padCapturing ? api.padCaptureCancel() : api.padCaptureStart())}
     />
-    {#if stan.settings.togglePad}
-      <span class="wasko">
-        <Przycisk napis={t('settings.toggle.pad-remove')} onclick={() => wykonaj(api.settingsSet('togglePad', ''))} />
+    {#if core.settings.togglePad}
+      <span class="narrow">
+        <Button text={t('settings.toggle.pad-remove')} onclick={() => attempt(api.settingsSet('togglePad', ''))} />
       </span>
     {/if}
-  </Rzad>
-  <Przelacznik
-    tytul={t('settings.toggle.profile-switch')}
-    opis={t('settings.toggle.profile-switch-about')}
-    wlaczony={stan.settings.showProfileSwitch}
-    onzmiana={(v) => succeeded(api.settingsSet('showProfileSwitch', v))}
+  </WrapRow>
+  <Switch
+    title={t('settings.toggle.profile-switch')}
+    description={t('settings.toggle.profile-switch-about')}
+    checked={core.settings.showProfileSwitch}
+    onchange={(v) => succeeded(api.settingsSet('showProfileSwitch', v))}
   />
-</Karta>
+</Card>
 
-<Karta tytul={t('settings.pace.title')}>
-  <p class="opis">{t('settings.pace.about')}</p>
-  <Rzad>
-    <PrzyciskKlawisza rola="faster" nazwaRoli={t('settings.pace.faster')} klawisz={stan.settings.fasterKey.label} kombinacje />
-    <PrzyciskKlawisza rola="slower" nazwaRoli={t('settings.pace.slower')} klawisz={stan.settings.slowerKey.label} kombinacje />
-  </Rzad>
-  {#each [[t('settings.pace.faster'), stan.settings.fasterKey], [t('settings.pace.slower'), stan.settings.slowerKey]] as const as [rola, k] (rola)}
-    {@render ostrzezenie(k, rola)}
+<Card title={t('settings.pace.title')}>
+  <p class="description">{t('settings.pace.about')}</p>
+  <WrapRow>
+    <KeyCaptureButton role="faster" roleName={t('settings.pace.faster')} keyName={core.settings.fasterKey.label} combinations />
+    <KeyCaptureButton role="slower" roleName={t('settings.pace.slower')} keyName={core.settings.slowerKey.label} combinations />
+  </WrapRow>
+  {#each [[t('settings.pace.faster'), core.settings.fasterKey], [t('settings.pace.slower'), core.settings.slowerKey]] as const as [role, k] (role)}
+    {@render warning(k, role)}
   {/each}
-</Karta>
+</Card>
 
 <style>
-  .opis { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
-  .ostrzezenie {
+  .description { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
+  .warning {
     display: grid;
     grid-template-columns: 16px minmax(0, 1fr);
     gap: var(--sp-2);
@@ -179,11 +180,11 @@
     line-height: var(--lh-body);
     overflow-wrap: anywhere;
   }
-  .ostrzezenie .ikona { padding-top: 2px; color: var(--danger); }
-  .ostrzezenie .teksty { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
-  .cialo { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
-  /* Ta sama wysokość z przyciskiem „Przełącz na …” i bez niego; przycisk schodzi pod tekst */
-  .stan-trybu {
+  .warning .warning-icon { padding-top: 2px; color: var(--danger); }
+  .warning .texts { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+  .body { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+  /* The same height with the "Switch to …" button and without it; the button drops under the text */
+  .mode-status {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -191,13 +192,13 @@
     min-height: var(--control-h);
     min-width: 0;
   }
-  .stan-trybu .opis { flex: 1 1 200px; min-width: 0; }
-  .przelacz { flex: 0 1 auto; min-width: 0; max-width: 100%; display: flex; }
-  .tryb {
+  .mode-status .description { flex: 1 1 200px; min-width: 0; }
+  .switch-to { flex: 0 1 auto; min-width: 0; max-width: 100%; display: flex; }
+  .mode {
     display: flex;
     flex-direction: column;
     gap: var(--sp-3);
     min-width: 0;
-    animation: wl-rozwin var(--t-in) var(--ease-enter);
+    animation: wl-expand var(--t-in) var(--ease-enter);
   }
 </style>

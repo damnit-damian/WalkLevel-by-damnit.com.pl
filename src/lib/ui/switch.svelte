@@ -1,82 +1,82 @@
 <script lang="ts">
-  // Przełącznik (docs/design.md 8.2): neutralny (włączony = --ink), cały wiersz to <label>.
+  // Switch (docs/design.md 8.2): neutral (on = --ink), the whole row is a <label>.
   import { revertOnFailure } from './control-result';
   interface Props {
-    wlaczony?: boolean;
-    /** Tytuł wiersza ustawienia (bez niego - sam przełącznik z `etykieta`). */
-    tytul?: string;
-    opis?: string;
-    /** Nazwa dostępna, gdy nie ma tytułu. */
-    etykieta?: string;
+    checked?: boolean;
+    /** Title of the settings row (without it, just the switch with `label`). */
+    title?: string;
+    description?: string;
+    /** Accessible name when there is no title. */
+    label?: string;
     disabled?: boolean;
     /**
-     * `zKlawiatury` - Enter albo spacja (kliknięcie bez wskaźnika, `detail === 0`).
+     * `fromKeyboard`: Enter or Space (a click without a pointer, `detail === 0`).
      * Returning a promise that resolves to `false` (failed command, see `succeeded`) switches back.
      */
-    onzmiana?: (wlaczony: boolean, zKlawiatury: boolean) => unknown;
+    onchange?: (checked: boolean, fromKeyboard: boolean) => unknown;
     /**
-     * Po kliknięciu myszą fokus nie zostaje na przełączniku: klawisze, które program do pada
-     * wysyła do okna WalkLevel (Enter, spacja), nie przełączą go wtedy przypadkiem.
+     * After a mouse click the focus does not stay on the switch, so keys that a gamepad mapper
+     * sends to the WalkLevel window (Enter, Space) cannot flip it by accident.
      */
-    bezFokusuPoKliknieciu?: boolean;
+    blurOnClick?: boolean;
   }
-  let { wlaczony = $bindable(false), tytul, opis, etykieta, disabled = false, onzmiana, bezFokusuPoKliknieciu = false }: Props =
+  let { checked = $bindable(false), title, description, label, disabled = false, onchange, blurOnClick = false }: Props =
     $props();
   const id = $props.id();
 
-  function przelacz(e: MouseEvent) {
-    const zKlawiatury = e.detail === 0;
-    const before = wlaczony;
-    wlaczony = !wlaczony;
-    revertOnFailure(onzmiana?.(wlaczony, zKlawiatury), () => {
-      if (wlaczony !== before) wlaczony = before;
+  function toggle(e: MouseEvent) {
+    const fromKeyboard = e.detail === 0;
+    const before = checked;
+    checked = !checked;
+    revertOnFailure(onchange?.(checked, fromKeyboard), () => {
+      if (checked !== before) checked = before;
     });
-    if (bezFokusuPoKliknieciu && !zKlawiatury) (e.currentTarget as HTMLElement).blur();
+    if (blurOnClick && !fromKeyboard) (e.currentTarget as HTMLElement).blur();
   }
 </script>
 
-{#snippet przelacznik()}
+{#snippet control()}
   <button
     type="button"
     role="switch"
-    class="przelacznik"
-    aria-checked={wlaczony}
-    aria-label={tytul ? undefined : etykieta}
-    aria-describedby={opis ? `${id}-opis` : undefined}
-    id="{id}-przelacznik"
+    class="switch"
+    aria-checked={checked}
+    aria-label={title ? undefined : label}
+    aria-describedby={description ? `${id}-description` : undefined}
+    id="{id}-switch"
     {disabled}
-    onclick={przelacz}
+    onclick={toggle}
   >
-    <span class="tor"><span class="galka"></span></span>
+    <span class="track"><span class="thumb"></span></span>
   </button>
 {/snippet}
 
-{#if tytul}
-  <label class="wiersz" class:wylaczony={disabled} for="{id}-przelacznik">
-    <span class="tekst">
-      <span class="tytul dane">{tytul}</span>
-      {#if opis}<span class="opis" id="{id}-opis">{opis}</span>{/if}
+{#if title}
+  <label class="row" class:disabled for="{id}-switch">
+    <span class="text">
+      <span class="title wrap-anywhere">{title}</span>
+      {#if description}<span class="description" id="{id}-description">{description}</span>{/if}
     </span>
-    {@render przelacznik()}
+    {@render control()}
   </label>
 {:else}
-  {@render przelacznik()}
+  {@render control()}
 {/if}
 
 <style>
-  .wiersz {
+  .row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--sp-3);
     align-items: start;
     cursor: pointer;
   }
-  .wylaczony { cursor: default; color: var(--text-2); }
-  .tekst { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-block: 10px; }
-  .tytul { font-size: var(--fs-base); line-height: var(--lh-tight); }
-  .opis { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
+  .disabled { cursor: default; color: var(--text-2); }
+  .text { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-block: 10px; }
+  .title { font-size: var(--fs-base); line-height: var(--lh-tight); }
+  .description { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
 
-  .przelacznik {
+  .switch {
     display: grid;
     place-items: center;
     width: 56px;
@@ -84,7 +84,7 @@
     flex: none;
     border-radius: var(--r-md);
   }
-  .tor {
+  .track {
     position: relative;
     width: 52px;
     height: 30px;
@@ -95,10 +95,10 @@
       background-color var(--t-color) linear,
       border-color var(--t-color) linear;
   }
-  .galka {
+  .thumb {
     position: absolute;
     top: 3px;
-    left: 5px;               /* x = 7 od krawędzi toru (z ramką 2 px) */
+    left: 5px;               /* x = 7 from the track edge (with the 2 px border) */
     width: 20px;
     height: 20px;
     border-radius: var(--r-round);
@@ -107,8 +107,8 @@
       transform var(--t-switch) var(--ease-enter),
       background-color var(--t-color) linear;
   }
-  [aria-checked='true'] .tor { background: var(--ink); border-color: var(--ink); }
-  [aria-checked='true'] .galka { background: var(--on-ink); transform: translateX(22px); }
-  .przelacznik:disabled .tor { border-color: var(--line); }
-  .przelacznik:disabled .galka { opacity: 0.5; }
+  [aria-checked='true'] .track { background: var(--ink); border-color: var(--ink); }
+  [aria-checked='true'] .thumb { background: var(--on-ink); transform: translateX(22px); }
+  .switch:disabled .track { border-color: var(--line); }
+  .switch:disabled .thumb { opacity: 0.5; }
 </style>

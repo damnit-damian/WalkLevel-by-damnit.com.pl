@@ -1,25 +1,25 @@
 <script lang="ts">
-  // Ustawienia > Poziomy i powiadomienia (docs/texts.md 15).
-  import Karta from '../../lib/ui/card.svelte';
-  import Przycisk from '../../lib/ui/button.svelte';
-  import Przelacznik from '../../lib/ui/switch.svelte';
+  // Settings > Levels and notifications (docs/texts.md 15).
+  import Card from '../../lib/ui/card.svelte';
+  import Button from '../../lib/ui/button.svelte';
+  import Switch from '../../lib/ui/switch.svelte';
   import { t } from '../../lib/texts';
-  import { stan, wykonaj, succeeded } from '../../lib/state.svelte';
+  import { core, attempt, succeeded } from '../../lib/state.svelte';
   import * as api from '../../lib/api';
 </script>
 
-<Karta tytul={t('settings.levels.title')}>
-  <Przelacznik
-    tytul={t('settings.levels.enable')}
-    opis={t('settings.levels.enable-about')}
-    wlaczony={stan.settings.achievementPopups}
-    onzmiana={(v) => succeeded(api.settingsSet('achievementPopups', v))}
+<Card title={t('settings.levels.title')}>
+  <Switch
+    title={t('settings.levels.enable')}
+    description={t('settings.levels.enable-about')}
+    checked={core.settings.achievementPopups}
+    onchange={(v) => succeeded(api.settingsSet('achievementPopups', v))}
   />
-  <Przelacznik
-    tytul={t('settings.levels.sound')}
-    opis={t('settings.levels.sound-about')}
-    wlaczony={stan.settings.achievementSound}
-    onzmiana={(v) => succeeded(api.settingsSet('achievementSound', v))}
+  <Switch
+    title={t('settings.levels.sound')}
+    description={t('settings.levels.sound-about')}
+    checked={core.settings.achievementSound}
+    onchange={(v) => succeeded(api.settingsSet('achievementSound', v))}
   />
-  <Przycisk szeroki napis={t('settings.levels.sample-popup')} onclick={() => wykonaj(api.levelsSamplePopup())} />
-</Karta>
+  <Button wide text={t('settings.levels.sample-popup')} onclick={() => attempt(api.levelsSamplePopup())} />
+</Card>

@@ -1,48 +1,48 @@
 <script lang="ts">
-  // Slot pod wskaźnikiem o stałej wysokości 56 w każdym trybie (docs/design.md 8.14, uwaga f):
-  // żetony stref (Klawisze, Pad, Chodzenie - tylko informacja) albo pasek Treningu (4 poziomy
-  // + Stop). Zaznaczenie neutralne: kwadrat w kolorze strefy, ramka, pogrubienie - bez wypełnień.
+  // Slot under the gauge with a fixed height of 56 in every mode (docs/design.md 8.14, note f):
+  // zone chips (Keyboard, Gamepad, Treadmill - information only) or the Training bar (4 levels
+  // + Stop). Neutral selection: a square in the zone color, a border, bold text, no fills.
   import * as api from '../../lib/api';
-  import { liczba } from '../../lib/format';
-  import { stan, wykonaj } from '../../lib/state.svelte';
+  import { num } from '../../lib/format';
+  import { core, attempt } from '../../lib/state.svelte';
   import { t } from '../../lib/texts';
-  import type { Zeton } from './zones';
+  import type { Chip } from './zones';
 
   interface Props {
-    trening: boolean;
-    zetony: Zeton[];
-    /** Aktywna strefa (żetony) - z telemetrii. */
-    aktywna: number;
+    training: boolean;
+    chips: Chip[];
+    /** Active zone (chips), from telemetry. */
+    active: number;
   }
-  let { trening, zetony, aktywna }: Props = $props();
+  let { training, chips, active }: Props = $props();
 
-  const POZIOMY = [0, 1, 2, 3] as const;
-  const poziomy = $derived(
-    POZIOMY.map((i) => {
-      const kmh = liczba(stan.settings.trainingLevels[i], 1);
-      const [numer, predkosc = ''] = t('main.training.level', { poziom: i + 1, kmh }).split('\n');
-      // jednostka osobno: w wąskim pasku zostaje sama liczba (km/h jest pod liczbą wskaźnika)
-      const podzial = predkosc.indexOf(kmh) + kmh.length;
-      return { i, numer, liczba: predkosc.slice(0, podzial), jednostka: predkosc.slice(podzial), opis: t('main.training.level-aria', { poziom: i + 1, kmh }) };
+  const LEVELS = [0, 1, 2, 3] as const;
+  const levels = $derived(
+    LEVELS.map((i) => {
+      const kmh = num(core.settings.trainingLevels[i], 1);
+      const [label, speed = ''] = t('main.training.level', { poziom: i + 1, kmh }).split('\n');
+      // the unit separately: in a narrow bar only the number stays (km/h is under the gauge number)
+      const cut = speed.indexOf(kmh) + kmh.length;
+      return { i, label, number: speed.slice(0, cut), unit: speed.slice(cut), description: t('main.training.level-aria', { poziom: i + 1, kmh }) };
     }),
   );
-  const wybrany = $derived(stan.control.enabled ? stan.settings.trainingLevel : -1);
+  const selected = $derived(core.control.enabled ? core.settings.trainingLevel : -1);
 </script>
 
 <div class="slot">
-  {#if trening}
-    <div class="trening">
-      {#each poziomy as p (p.i)}
+  {#if training}
+    <div class="training">
+      {#each levels as p (p.i)}
         <button
           type="button"
-          class="poziom"
-          aria-pressed={p.i === wybrany}
-          aria-label={p.opis}
-          title={p.opis}
-          onclick={() => wykonaj(api.trainingLevelSet(p.i))}
+          class="level"
+          aria-pressed={p.i === selected}
+          aria-label={p.description}
+          title={p.description}
+          onclick={() => attempt(api.trainingLevelSet(p.i))}
         >
-          <span class="numer liczba">{p.numer}</span>
-          <span class="predkosc jedna-linia">{p.liczba}<span class="jednostka">{p.jednostka}</span></span>
+          <span class="level-label num">{p.label}</span>
+          <span class="speed one-line">{p.number}<span class="unit">{p.unit}</span></span>
         </button>
       {/each}
       <button
@@ -50,19 +50,19 @@
         class="stop"
         aria-label={t('main.training.stop-aria')}
         title={t('main.training.stop-aria')}
-        onclick={() => wykonaj(api.trainingStop())}
+        onclick={() => attempt(api.trainingStop())}
       >
-        <span class="jedna-linia">{t('main.training.stop')}</span>
+        <span class="one-line">{t('main.training.stop')}</span>
       </button>
     </div>
   {:else}
-    <ul class="zetony" style:--n={zetony.length}>
-      {#each zetony as z, i (i)}
-        <li class="zeton k-{z.kolor}" class:aktywny={i === aktywna} title="{z.nazwa}: {z.wartosc}">
-          <span class="nazwa jedna-linia">
-            {#if i === aktywna}<span class="kwadrat" aria-hidden="true"></span>{/if}{z.nazwa}
+    <ul class="chips" style:--n={chips.length}>
+      {#each chips as z, i (i)}
+        <li class="chip c-{z.color}" class:active={i === active} title="{z.name}: {z.value}">
+          <span class="name one-line">
+            {#if i === active}<span class="square" aria-hidden="true"></span>{/if}{z.name}
           </span>
-          <span class="wartosc jedna-linia">{z.wartosc}</span>
+          <span class="value one-line">{z.value}</span>
         </li>
       {/each}
     </ul>
@@ -72,13 +72,13 @@
 <style>
   .slot { height: var(--row-h); min-width: 0; container-type: inline-size; }
 
-  .zetony {
+  .chips {
     display: grid;
     grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
     gap: 6px;
     height: 100%;
   }
-  .zeton {
+  .chip {
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -94,30 +94,30 @@
     line-height: var(--lh-tight);
     text-align: center;
   }
-  .nazwa { max-width: 100%; font-weight: var(--fw-semibold); }
-  .wartosc { max-width: 100%; font-variant-numeric: tabular-nums; }
-  .aktywny { border-color: var(--control); color: var(--text); }
-  .aktywny .nazwa,
-  .aktywny .wartosc { font-weight: var(--fw-bold); }
-  .kwadrat {
+  .name { max-width: 100%; font-weight: var(--fw-semibold); }
+  .value { max-width: 100%; font-variant-numeric: tabular-nums; }
+  .active { border-color: var(--control); color: var(--text); }
+  .active .name,
+  .active .value { font-weight: var(--fw-bold); }
+  .square {
     display: inline-block;
     width: 8px;
     height: 8px;
     margin-inline-end: 6px;
     vertical-align: 0.05em;
-    background: var(--kolor);
+    background: var(--color);
   }
-  .k-stop { --kolor: var(--zone-stop); }
-  .k-walk { --kolor: var(--zone-walk); }
-  .k-run { --kolor: var(--zone-run); }
+  .c-stop { --color: var(--zone-stop); }
+  .c-walk { --color: var(--zone-walk); }
+  .c-run { --color: var(--zone-run); }
 
-  .trening {
+  .training {
     display: grid;
     grid-template-columns: repeat(4, minmax(52px, 1fr)) minmax(72px, auto);
     gap: 6px;
     height: 100%;
   }
-  .poziom,
+  .level,
   .stop {
     display: flex;
     flex-direction: column;
@@ -134,18 +134,18 @@
       border-color var(--t-color) linear,
       color var(--t-color) linear;
   }
-  .poziom:hover { background: var(--surface-2); }
-  .poziom:active { background: var(--surface-3); transition-duration: var(--t-press); }
-  .poziom[aria-pressed='true'] {
+  .level:hover { background: var(--surface-2); }
+  .level:active { background: var(--surface-3); transition-duration: var(--t-press); }
+  .level[aria-pressed='true'] {
     background: var(--sel-bg);
     border-color: var(--ink);
-    box-shadow: inset 0 0 0 1px var(--ink); /* ramka 2 px bez przesunięcia treści */
+    box-shadow: inset 0 0 0 1px var(--ink); /* a 2 px border without moving the content */
   }
-  .numer { font-size: var(--fs-base); line-height: 1.1; }
-  .predkosc { max-width: 100%; font-size: var(--fs-sm); color: var(--text-2); font-variant-numeric: tabular-nums; line-height: var(--lh-tight); }
-  .poziom[aria-pressed='true'] .predkosc { color: var(--text); }
+  .level-label { font-size: var(--fs-base); line-height: 1.1; }
+  .speed { max-width: 100%; font-size: var(--fs-sm); color: var(--text-2); font-variant-numeric: tabular-nums; line-height: var(--lh-tight); }
+  .level[aria-pressed='true'] .speed { color: var(--text); }
   @container (max-width: 419px) {
-    .jednostka { display: none; }
+    .unit { display: none; }
   }
   .stop {
     padding: 0 12px;

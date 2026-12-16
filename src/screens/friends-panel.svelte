@@ -1,213 +1,215 @@
 <script lang="ts">
-  // Panel znajomych z boku okna (0.6.2, docs/design.md 8.16): montowany raz obok kolumny ekranów.
-  // Pełny 288 px albo wąski pasek 64 px (same odznaki); zwinięcie zwęża okno (window.rs). Nagłówek
-  // 60 px: „Znajomi” + kto chodzi; ikony: plus (szukaj/zaproś) i zwiń (zwiń zawsze od strony
-  // głównej kolumny; w pasku pod nim licznik osób, które idą teraz). Zaproszenia do mnie,
-  // „Chodzą teraz”, „Pozostali” (po krokach tygodnia), stopka ze statusem. Bez akcentu
-  // (design.md 3). Dane: stan.online.friends z jednego źródła odświeżania (friends.svelte.ts).
+  // Friends panel at the side of the window (0.6.2, docs/design.md 8.16): mounted once next to the
+  // screen column. Full 288 px or a narrow 64 px strip (badges only); collapsing narrows the window
+  // (window.rs). 60 px header: "Friends" + who is walking; icons: plus (search/invite) and collapse
+  // (collapse always on the main column side; in the strip the count of people walking now sits
+  // under it). Invitations to me, "Walking now", "Others" (by steps this week), footer with the
+  // status. No accent (design.md 3). Data: core.online.friends from a single refresh source
+  // (friends.svelte.ts).
   import { SvelteSet } from 'svelte/reactivity';
-  import Ikona from '../lib/ui/icon.svelte';
-  import Pole from '../lib/ui/text-field.svelte';
-  import Przycisk from '../lib/ui/button.svelte';
-  import OdznakaRzadkosci from '../lib/ui/rarity-badge.svelte';
+  import Icon from '../lib/ui/icon.svelte';
+  import TextField from '../lib/ui/text-field.svelte';
+  import Button from '../lib/ui/button.svelte';
+  import RarityBadge from '../lib/ui/rarity-badge.svelte';
   import InitialAvatar from '../lib/ui/initial-avatar.svelte';
-  import WierszZnajomego from './friends-panel/friend-row.svelte';
-  import StopkaPanelu from './friends-panel/panel-footer.svelte';
+  import FriendRow from './friends-panel/friend-row.svelte';
+  import PanelFooter from './friends-panel/panel-footer.svelte';
   import * as api from '../lib/api';
-  import { idz, stan, wykonaj } from '../lib/state.svelte';
+  import { go, core, attempt } from '../lib/state.svelte';
   import { t } from '../lib/texts';
-  import { odswiezZnajomych, potrzebujeZnajomych, xpTeraz, znajomi } from '../lib/friends.svelte';
-  import KartaBledu from '../lib/ui/error-card.svelte';
-  import { panel as ukladPanelu, zmienPanel } from '../lib/friends-panel.svelte';
-  import { bladPseudonimu, rangaPoziomu, sprobuj } from './online/helpers';
+  import { refreshFriends, needFriends, liveXp, friendsSync } from '../lib/friends.svelte';
+  import ErrorCard from '../lib/ui/error-card.svelte';
+  import { panel as panelLayout, setPanel } from '../lib/friends-panel.svelte';
+  import { nicknameError, rankForLevel, tryCommand } from './online/helpers';
   import type { Friend } from '../lib/contract';
 
-  let { waski }: { waski: boolean } = $props();
+  let { narrow }: { narrow: boolean } = $props();
 
-  const konto = $derived(stan.account);
-  const online = $derived(stan.online);
+  const account = $derived(core.account);
+  const online = $derived(core.online);
 
-  // lista potrzebna, póki panel jest w oknie i osoba ma konto (odświeżanie co 10 s / 60 s)
+  // the list is needed while the panel is in the window and the person has an account
+  // (refreshed every 10 s / 60 s)
   $effect(() => {
-    if (!konto.loggedIn) return;
-    return potrzebujeZnajomych();
+    if (!account.loggedIn) return;
+    return needFriends();
   });
 
-  // --- usuwanie z „Cofnij”: wiersz znika od razu, serwer dostaje usunięcie dopiero po
-  //     zniknięciu komunikatu (Cofnij = nic nie poszło)
-  const ukryci = new SvelteSet<string>();
-  const wszyscy = $derived((online.friends ?? []).filter((f) => !ukryci.has(f.id)));
+  // --- removal with "Undo": the row disappears at once, the server gets the removal only after
+  //     the message is gone (Undo = nothing was sent)
+  const hidden = new SvelteSet<string>();
+  const everyone = $derived((online.friends ?? []).filter((f) => !hidden.has(f.id)));
 
-  let szukaj = $state(false);
-  let fraza = $state('');
-  let bladZaproszenia = $state('');
-  const pasuje = (f: Friend) => !fraza.trim() || f.name.toLowerCase().includes(fraza.trim().toLowerCase());
-  const chodza = $derived(wszyscy.filter((f) => f.live && pasuje(f)));
-  const pozostali = $derived(wszyscy.filter((f) => !f.live && pasuje(f)).sort((a, b) => b.week.steps - a.week.steps));
-  const ileChodzi = $derived(wszyscy.filter((f) => f.live).length);
-  const podpis = $derived(
-    !konto.loggedIn
+  let searching = $state(false);
+  let query = $state('');
+  let inviteError = $state('');
+  const matches = (f: Friend) => !query.trim() || f.name.toLowerCase().includes(query.trim().toLowerCase());
+  const walking = $derived(everyone.filter((f) => f.live && matches(f)));
+  const others = $derived(everyone.filter((f) => !f.live && matches(f)).sort((a, b) => b.week.steps - a.week.steps));
+  const walkingCount = $derived(everyone.filter((f) => f.live).length);
+  const subtitle = $derived(
+    !account.loggedIn
       ? t('panel.no-account')
       : online.friends === null
         ? ''
-        : ileChodzi
-        ? t('panel.walking-count', { liczba: ileChodzi, razem: wszyscy.length })
-        : t('panel.on-list', { liczba: wszyscy.length }),
+        : walkingCount
+        ? t('panel.walking-count', { liczba: walkingCount, razem: everyone.length })
+        : t('panel.on-list', { liczba: everyone.length }),
   );
-  const zaproszenia = $derived(fraza.trim() ? [] : (online.invitations?.incoming ?? []));
-  const doZaproszenia = $derived.by(() => {
-    const n = fraza.trim();
+  const invitations = $derived(query.trim() ? [] : (online.invitations?.incoming ?? []));
+  const toInvite = $derived.by(() => {
+    const n = query.trim();
     if (n.length < 3) return '';
-    return wszyscy.some((f) => f.name.toLowerCase() === n.toLowerCase()) ? '' : n;
+    return everyone.some((f) => f.name.toLowerCase() === n.toLowerCase()) ? '' : n;
   });
 
-  function przelaczSzukaj() {
-    szukaj = !szukaj;
-    if (!szukaj) fraza = '';
-    bladZaproszenia = '';
-    if (szukaj) queueMicrotask(() => pole?.querySelector('input')?.focus());
+  function toggleSearch() {
+    searching = !searching;
+    if (!searching) query = '';
+    inviteError = '';
+    if (searching) queueMicrotask(() => searchBox?.querySelector('input')?.focus());
   }
-  let pole = $state<HTMLElement>();
+  let searchBox = $state<HTMLElement>();
 
-  async function zapros() {
-    const nazwa = doZaproszenia;
-    if (!nazwa) return;
-    const blad = bladPseudonimu(nazwa, stan.statics.account);
-    if (blad) {
-      bladZaproszenia = blad;
+  async function invite() {
+    const name = toInvite;
+    if (!name) return;
+    const error = nicknameError(name, core.statics.account);
+    if (error) {
+      inviteError = error;
       return;
     }
-    const w = await sprobuj(api.onlineInviteName(nazwa));
-    bladZaproszenia = w.blad || Object.values(w.pola)[0] || '';
-    if (w.ok) {
-      fraza = '';
-      szukaj = false;
+    const r = await tryCommand(api.onlineInviteName(name));
+    inviteError = r.error || Object.values(r.fields)[0] || '';
+    if (r.ok) {
+      query = '';
+      searching = false;
     }
   }
 
-  // --- komunikat w panelu (jak Toast: --ink), 4 s; „Cofnij” przy usuwaniu
-  let toast = $state<{ tekst: string; cofnij?: () => void } | null>(null);
-  let zegarToastu: ReturnType<typeof setTimeout> | undefined;
-  let poToascie: (() => void) | undefined;
-  function komunikatPanelu(tekst: string, cofnij?: () => void, potem?: () => void) {
-    clearTimeout(zegarToastu);
-    poToascie?.();
-    poToascie = potem;
-    toast = { tekst, cofnij };
-    zegarToastu = setTimeout(() => {
+  // --- message in the panel (like Toast: --ink), 4 s; "Undo" on removal
+  let toast = $state<{ text: string; undo?: () => void } | null>(null);
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  let afterToast: (() => void) | undefined;
+  function panelToast(text: string, undo?: () => void, then?: () => void) {
+    clearTimeout(toastTimer);
+    afterToast?.();
+    afterToast = then;
+    toast = { text, undo };
+    toastTimer = setTimeout(() => {
       toast = null;
-      const p = poToascie;
-      poToascie = undefined;
+      const p = afterToast;
+      afterToast = undefined;
       p?.();
     }, 4000);
   }
-  function cofnij() {
-    clearTimeout(zegarToastu);
-    toast?.cofnij?.();
+  function undo() {
+    clearTimeout(toastTimer);
+    toast?.undo?.();
     toast = null;
-    poToascie = undefined;
+    afterToast = undefined;
   }
 
-  function usun(f: Friend) {
-    ukryci.add(f.id);
-    komunikatPanelu(
+  function remove(f: Friend) {
+    hidden.add(f.id);
+    panelToast(
       t('panel.removed', { pseudonim: f.name }),
-      () => ukryci.delete(f.id),
+      () => hidden.delete(f.id),
       () => {
-        void wykonaj(api.onlineFriendRemove(f.id)).finally(() => ukryci.delete(f.id));
+        void attempt(api.onlineFriendRemove(f.id)).finally(() => hidden.delete(f.id));
       },
     );
   }
 
-  // --- awans znajomego: nowa liczba na odznace + komunikat w panelu
-  const poziomy = new Map<string, number>();
+  // --- a friend levels up: new number on the badge + a message in the panel
+  const levels = new Map<string, number>();
   $effect(() => {
-    const defs = stan.statics.definitions;
-    for (const f of wszyscy) {
-      const { xp } = xpTeraz(f, defs.xpPerKm);
+    const defs = core.statics.definitions;
+    for (const f of everyone) {
+      const { xp } = liveXp(f, defs.xpPerKm);
       if (xp === null) continue;
       let n = 1;
       while (n < defs.levelsXp.length && defs.levelsXp[n] <= xp) n++;
       // highest level seen: live XP drops back after a session ends, until the server counts it
-      const byl = poziomy.get(f.id);
-      poziomy.set(f.id, Math.max(byl ?? n, n));
-      if (byl !== undefined && n > byl) {
-        komunikatPanelu(t('panel.person', { pseudonim: f.name, poziom: n, ranga: rangaPoziomu(defs, n)?.name ?? '' }));
+      const was = levels.get(f.id);
+      levels.set(f.id, Math.max(was ?? n, n));
+      if (was !== undefined && n > was) {
+        panelToast(t('panel.person', { pseudonim: f.name, poziom: n, ranga: rankForLevel(defs, n)?.name ?? '' }));
       }
     }
   });
 
-  // --- profil i menu prawego przycisku
-  function otworz(f: Friend) {
+  // --- profile and the right-click menu
+  function open(f: Friend) {
     menu = null;
-    if (konto.busy.includes('person')) return;
-    void wykonaj(api.onlinePersonOpen(f.id));
+    if (account.busy.includes('person')) return;
+    void attempt(api.onlinePersonOpen(f.id));
   }
   let menu = $state<{ f: Friend; x: number; y: number } | null>(null);
-  let statusOtwarty = $state(false);
+  let statusOpen = $state(false);
   let panel = $state<HTMLElement>();
-  function otworzMenu(f: Friend, x: number, y: number) {
-    statusOtwarty = false;
+  function openMenu(f: Friend, x: number, y: number) {
+    statusOpen = false;
     const r = panel?.getBoundingClientRect();
     if (!r) return;
     menu = { f, x: Math.max(8, Math.min(x - r.left, r.width - 208)), y: Math.max(8, Math.min(y - r.top, r.height - 120)) };
   }
   $effect(() => {
-    if (!menu && !statusOtwarty) return;
-    const obok = (e: PointerEvent) => {
-      const cel = e.target as Element;
-      if (!cel.closest('.menu-znajomego, .stopka')) {
+    if (!menu && !statusOpen) return;
+    const outside = (e: PointerEvent) => {
+      const target = e.target as Element;
+      if (!target.closest('.friend-menu, .panel-footer')) {
         menu = null;
-        statusOtwarty = false;
+        statusOpen = false;
       }
     };
-    const klawisz = (e: KeyboardEvent) => {
+    const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         menu = null;
-        statusOtwarty = false;
+        statusOpen = false;
       }
     };
-    window.addEventListener('pointerdown', obok, true);
-    window.addEventListener('keydown', klawisz);
+    window.addEventListener('pointerdown', outside, true);
+    window.addEventListener('keydown', key);
     return () => {
-      window.removeEventListener('pointerdown', obok, true);
-      window.removeEventListener('keydown', klawisz);
+      window.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('keydown', key);
     };
   });
 
-  // zwinięcie / rozwinięcie z przejściem bez drgań (lib/friends-panel.svelte.ts)
-  const zwin = () => zmienPanel('friendsPanelCollapsed', !waski);
-  const tytulZwijania = $derived(waski ? t('panel.expand') : t('panel.collapse'));
-  const onRight = $derived(ukladPanelu.strona === 'right');
+  // collapse / expand with a transition that does not jitter (lib/friends-panel.svelte.ts)
+  const collapse = () => setPanel('friendsPanelCollapsed', !narrow);
+  const collapseTitle = $derived(narrow ? t('panel.expand') : t('panel.collapse'));
+  const onRight = $derived(panelLayout.side === 'right');
 </script>
 
 {#snippet collapseButton()}
-  <button type="button" class="ib zwijanie" aria-label={tytulZwijania} title={tytulZwijania} onclick={zwin}>
-    <Ikona nazwa={waski ? 'zwin_panel' : 'rozwin_panel'} />
+  <button type="button" class="ib collapse" aria-label={collapseTitle} title={collapseTitle} onclick={collapse}>
+    <Icon name={narrow ? 'collapse-panel' : 'expand-panel'} />
   </button>
 {/snippet}
 
-<aside class="panel" class:waski class:right={onRight} bind:this={panel} aria-label={t('panel.title')}>
-  <header class="naglowek">
-    {#if waski}
+<aside class="panel" class:narrow class:right={onRight} bind:this={panel} aria-label={t('panel.title')}>
+  <header class="header">
+    {#if narrow}
       {@render collapseButton()}
-      {#if konto.loggedIn && ileChodzi}
-        {@const walking = t('panel.bar-count', { liczba: ileChodzi })}
-        <span class="walking-count" role="img" aria-label={walking} title={walking}>
-          <span class="status-dot"></span><span class="liczba">{ileChodzi}</span>
+      {#if account.loggedIn && walkingCount}
+        {@const walkingLabel = t('panel.bar-count', { liczba: walkingCount })}
+        <span class="walking-count" role="img" aria-label={walkingLabel} title={walkingLabel}>
+          <span class="status-dot"></span><span class="num">{walkingCount}</span>
         </span>
       {/if}
     {:else}
       <!-- the collapse button sits at the edge next to the main column, where the strip has it -->
       {#if onRight}{@render collapseButton()}{/if}
-      <div class="tytul">
+      <div class="heading">
         <h2>{t('panel.title')}</h2>
-        <p class="jedna-linia" title={podpis}>{podpis}</p>
+        <p class="one-line" title={subtitle}>{subtitle}</p>
       </div>
-      <div class="ikony">
-        {#if konto.loggedIn}
-          <button type="button" class="ib" aria-expanded={szukaj} aria-label={t('panel.search')} title={t('panel.search')} onclick={przelaczSzukaj}>
-            <Ikona nazwa="dodaj" />
+      <div class="icons">
+        {#if account.loggedIn}
+          <button type="button" class="ib" aria-expanded={searching} aria-label={t('panel.search')} title={t('panel.search')} onclick={toggleSearch}>
+            <Icon name="add" />
           </button>
         {/if}
         {#if !onRight}{@render collapseButton()}{/if}
@@ -215,125 +217,125 @@
     {/if}
   </header>
 
-  {#if !konto.loggedIn}
-    {#if !waski}
-      <div class="bez-konta">
+  {#if !account.loggedIn}
+    {#if !narrow}
+      <div class="no-account">
         <p>{t('panel.no-account-about')}</p>
         <p>{t('panel.no-account-about-2')}</p>
-        <Przycisk szeroki napis={t('panel.account')} onclick={() => idz('account', { accountMode: 'login' })} />
+        <Button wide text={t('panel.account')} onclick={() => go('account', { accountMode: 'login' })} />
       </div>
     {/if}
   {:else}
-    {#if szukaj && !waski}
-      <div class="szukaj" bind:this={pole}>
-        <Pole
-          bind:wartosc={fraza}
-          typ="search"
-          etykietaDostepna={t('panel.field-aria')}
-          podpowiedz={t('panel.field')}
-          maxlength={stan.statics.account.nameMax}
+    {#if searching && !narrow}
+      <div class="search" bind:this={searchBox}>
+        <TextField
+          bind:value={query}
+          type="search"
+          ariaLabel={t('panel.field-aria')}
+          placeholder={t('panel.field')}
+          maxlength={core.statics.account.nameMax}
           autocomplete="off"
-          blad={bladZaproszenia}
-          oninput={() => (bladZaproszenia = '')}
-          onenter={zapros}
+          error={inviteError}
+          oninput={() => (inviteError = '')}
+          onenter={invite}
         />
-        {#if doZaproszenia}
-          <Przycisk szeroki napis={t('panel.invite', { pseudonim: doZaproszenia })} disabled={konto.busy.includes('invite')} onclick={zapros} />
+        {#if toInvite}
+          <Button wide text={t('panel.invite', { pseudonim: toInvite })} disabled={account.busy.includes('invite')} onclick={invite} />
         {:else}
-          <p class="podpowiedz">{t('panel.field-about')}</p>
+          <p class="hint">{t('panel.field-about')}</p>
         {/if}
       </div>
     {/if}
 
-    <div class="lista">
-      {#if zaproszenia.length}
-        {#if !waski}<p class="grupa">{t('friends.received-invitations')}</p>{/if}
-        {#each zaproszenia as z (z.id)}
-          {#if waski}
-            <button type="button" class="zapr-waski" title={`${z.person.name} · ${t('panel.invites')}`} onclick={zwin}>
-              <OdznakaRzadkosci rzadkosc="pospolite" liczba="?" rozmiar={34} />
+    <div class="list">
+      {#if invitations.length}
+        {#if !narrow}<p class="group">{t('friends.received-invitations')}</p>{/if}
+        {#each invitations as inv (inv.id)}
+          {#if narrow}
+            <button type="button" class="invitation-narrow" title={`${inv.person.name} · ${t('panel.invites')}`} onclick={collapse}>
+              <RarityBadge rarity="pospolite" number="?" size={34} />
             </button>
           {:else}
-            <div class="zaproszenie">
-              <InitialAvatar name={z.person.name} />
-              <span class="tresc">
-                <span class="nick jedna-linia dane" title={z.person.name}>{z.person.name}</span>
-                <span class="linia">{t('panel.invites')}</span>
+            <div class="invitation">
+              <InitialAvatar name={inv.person.name} />
+              <span class="body">
+                <span class="nick one-line wrap-anywhere" title={inv.person.name}>{inv.person.name}</span>
+                <span class="line">{t('panel.invites')}</span>
               </span>
-              <span class="odpowiedz">
-                <button type="button" class="ib mala" aria-label={t('friends.decline')} title={t('friends.decline')} disabled={konto.busy.includes('answer')} onclick={() => wykonaj(api.onlineInvitationAnswer(z.id, false))}>
-                  <Ikona nazwa="zamknij" rozmiar={14} />
+              <span class="answer">
+                <button type="button" class="ib small" aria-label={t('friends.decline')} title={t('friends.decline')} disabled={account.busy.includes('answer')} onclick={() => attempt(api.onlineInvitationAnswer(inv.id, false))}>
+                  <Icon name="close" size={14} />
                 </button>
-                <button type="button" class="ib mala" aria-label={t('friends.accept')} title={t('friends.accept')} disabled={konto.busy.includes('answer')} onclick={() => wykonaj(api.onlineInvitationAnswer(z.id, true))}>
-                  <Ikona nazwa="zaznacz" rozmiar={14} />
+                <button type="button" class="ib small" aria-label={t('friends.accept')} title={t('friends.accept')} disabled={account.busy.includes('answer')} onclick={() => attempt(api.onlineInvitationAnswer(inv.id, true))}>
+                  <Icon name="check" size={14} />
                 </button>
               </span>
             </div>
           {/if}
         {/each}
-        {#if waski}<span class="rozdzielacz"></span>{/if}
+        {#if narrow}<span class="divider"></span>{/if}
       {/if}
 
-      {#if chodza.length}
-        {#if !waski}<p class="grupa">{t('panel.walking-now', { liczba: chodza.length })}</p>{/if}
-        {#each chodza as f (f.id)}
-          <WierszZnajomego {f} {waski} rozwiniety={menu?.f.id === f.id} onotworz={otworz} onmenu={otworzMenu} />
+      {#if walking.length}
+        {#if !narrow}<p class="group">{t('panel.walking-now', { liczba: walking.length })}</p>{/if}
+        {#each walking as f (f.id)}
+          <FriendRow {f} {narrow} expanded={menu?.f.id === f.id} onopen={open} onmenu={openMenu} />
         {/each}
-        {#if waski && pozostali.length}<span class="rozdzielacz"></span>{/if}
+        {#if narrow && others.length}<span class="divider"></span>{/if}
       {/if}
-      {#if pozostali.length}
-        {#if !waski}<p class="grupa">{t('panel.others', { liczba: pozostali.length })}</p>{/if}
-        {#each pozostali as f (f.id)}
-          <WierszZnajomego {f} {waski} rozwiniety={menu?.f.id === f.id} onotworz={otworz} onmenu={otworzMenu} />
+      {#if others.length}
+        {#if !narrow}<p class="group">{t('panel.others', { liczba: others.length })}</p>{/if}
+        {#each others as f (f.id)}
+          <FriendRow {f} {narrow} expanded={menu?.f.id === f.id} onopen={open} onmenu={openMenu} />
         {/each}
       {/if}
-      {#if !waski && online.friends === null && znajomi.blad}
-        <div class="blad-panelu">
-          <KartaBledu
-            zwarta
-            tytul={t('online.error.friends')}
-            opis={znajomi.blad}
-            ponowiZa={znajomi.nastepna ? (znajomi.nastepna - znajomi.teraz) / 1000 : null}
-            onponow={() => odswiezZnajomych(true)}
+      {#if !narrow && online.friends === null && friendsSync.error}
+        <div class="panel-error">
+          <ErrorCard
+            compact
+            title={t('online.error.friends')}
+            description={friendsSync.error}
+            retryIn={friendsSync.nextAt ? (friendsSync.nextAt - friendsSync.now) / 1000 : null}
+            onretry={() => refreshFriends(true)}
           />
         </div>
       {/if}
-      {#if !waski && online.friends !== null && !chodza.length && !pozostali.length}
-        <p class="podpowiedz pusto">{fraza.trim() ? t('panel.nobody', { fraza: fraza.trim() }) : t('panel.empty')}</p>
+      {#if !narrow && online.friends !== null && !walking.length && !others.length}
+        <p class="hint empty">{query.trim() ? t('panel.nobody', { fraza: query.trim() }) : t('panel.empty')}</p>
       {/if}
     </div>
 
-    <StopkaPanelu
-      {waski}
-      otwarte={statusOtwarty}
-      onprzelacz={() => {
+    <PanelFooter
+      {narrow}
+      open={statusOpen}
+      ontoggle={() => {
         menu = null;
-        statusOtwarty = !statusOtwarty;
+        statusOpen = !statusOpen;
       }}
-      onzamknij={() => (statusOtwarty = false)}
+      onclose={() => (statusOpen = false)}
     />
   {/if}
 
   {#if menu}
-    <div class="menu-znajomego" role="menu" style:left="{menu.x}px" style:top="{menu.y}px">
-      <button type="button" role="menuitem" class="pozycja" onclick={() => menu && otworz(menu.f)}>{t('panel.menu.profile')}</button>
+    <div class="friend-menu" role="menu" style:left="{menu.x}px" style:top="{menu.y}px">
+      <button type="button" role="menuitem" class="item" onclick={() => menu && open(menu.f)}>{t('panel.menu.profile')}</button>
       <button
         type="button"
         role="menuitem"
-        class="pozycja"
+        class="item"
         onclick={() => {
           const f = menu?.f;
           menu = null;
-          if (f) usun(f);
+          if (f) remove(f);
         }}
       >{t('panel.menu.remove')}</button>
     </div>
   {/if}
 
-  {#if toast && !waski}
+  {#if toast && !narrow}
     <div class="toast" role="status">
-      <span class="dane">{toast.tekst}</span>
-      {#if toast.cofnij}<button type="button" onclick={cofnij}>{t('panel.undo')}</button>{/if}
+      <span class="wrap-anywhere">{toast.text}</span>
+      {#if toast.undo}<button type="button" onclick={undo}>{t('panel.undo')}</button>{/if}
     </div>
   {/if}
 </aside>
@@ -350,9 +352,9 @@
     background: var(--surface);
     color: var(--text);
   }
-  :global([data-strona-panelu='left']) .panel { border-inline-start: 0; border-inline-end: 1px solid var(--line); }
+  :global([data-panel-side='left']) .panel { border-inline-start: 0; border-inline-end: 1px solid var(--line); }
 
-  .naglowek {
+  .header {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -363,8 +365,8 @@
   /* left: title ...... [+] [collapse], right: [collapse] title ...... [+]; the collapse button is
      12 px from the column side, centred in the 64 px strip the same way, so it does not move when
      the panel collapses */
-  .right .naglowek { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; padding-inline: 12px 6px; }
-  .waski .naglowek {
+  .right .header { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; padding-inline: 12px 6px; }
+  .narrow .header {
     grid-template-columns: 1fr;
     grid-template-rows: calc(var(--pagebar-h) - 12px) auto;
     justify-items: center;
@@ -381,10 +383,10 @@
     color: var(--text);
   }
   .walking-count .status-dot { width: 8px; height: 8px; border-radius: var(--r-round); background: var(--zone-walk); }
-  .tytul { min-width: 0; }
+  .heading { min-width: 0; }
   h2 { font-size: var(--fs-base); font-weight: var(--fw-bold); line-height: var(--lh-tight); }
-  .tytul p { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); }
-  .ikony { display: flex; }
+  .heading p { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); }
+  .icons { display: flex; }
   .ib {
     display: grid;
     place-items: center;
@@ -398,34 +400,34 @@
   .ib[aria-expanded='true'] { background: var(--surface-2); }
   .ib:active { transform: scale(0.96); }
   .ib:disabled { color: var(--text-2); }
-  .ib.mala { width: 36px; height: 36px; border: 1px solid var(--control); }
+  .ib.small { width: 36px; height: 36px; border: 1px solid var(--control); }
   /* the arrow points the way the window's outer edge moves: towards the main column when
      collapsing, away from it in the strip; drawn for a panel on the left, mirrored on the right */
-  .right .zwijanie :global(.ikona) { transform: scaleX(-1); }
+  .right .collapse :global(.icon-glyph) { transform: scaleX(-1); }
 
-  .szukaj { display: grid; gap: 6px; padding: 4px 10px 8px; min-width: 0; }
-  .podpowiedz { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); padding-inline: 2px; }
-  .pusto { padding: 12px 6px; }
-  .blad-panelu { padding: 8px 6px 0 0; }
+  .search { display: grid; gap: 6px; padding: 4px 10px 8px; min-width: 0; }
+  .hint { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); padding-inline: 2px; }
+  .empty { padding: 12px 6px; }
+  .panel-error { padding: 8px 6px 0 0; }
 
-  .lista {
+  .list {
     flex: 1 1 0;
     min-height: 0;
     overflow-y: auto;
     scrollbar-gutter: stable;
     padding: 0 2px 8px 8px;
   }
-  .waski .lista { padding: 4px 0; scrollbar-width: none; }
-  .grupa {
+  .narrow .list { padding: 4px 0; scrollbar-width: none; }
+  .group {
     padding: 12px 6px 4px;
     font-size: var(--fs-sm);
     font-weight: var(--fw-semibold);
     color: var(--text-2);
     line-height: var(--lh-tight);
   }
-  .rozdzielacz { display: block; height: 1px; margin: 6px 14px; background: var(--line); }
+  .divider { display: block; height: 1px; margin: 6px 14px; background: var(--line); }
 
-  .zaproszenie {
+  .invitation {
     display: grid;
     grid-template-columns: 34px minmax(0, 1fr) auto;
     gap: 10px;
@@ -435,13 +437,13 @@
     border: 1px solid var(--line);
     border-radius: var(--r-md);
   }
-  .zapr-waski { display: grid; place-items: center; width: 100%; min-height: 50px; }
-  .tresc { display: grid; gap: 2px; min-width: 0; }
+  .invitation-narrow { display: grid; place-items: center; width: 100%; min-height: 50px; }
+  .body { display: grid; gap: 2px; min-width: 0; }
   .nick { font-size: 0.9375rem; font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
-  .linia { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); }
-  .odpowiedz { display: flex; gap: 4px; }
+  .line { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); }
+  .answer { display: flex; gap: 4px; }
 
-  .bez-konta {
+  .no-account {
     display: grid;
     gap: 10px;
     align-content: start;
@@ -451,7 +453,7 @@
     line-height: var(--lh-body);
   }
 
-  .menu-znajomego {
+  .friend-menu {
     position: absolute;
     z-index: 30;
     display: grid;
@@ -462,9 +464,9 @@
     border-radius: var(--r-lg);
     background: var(--surface-2);
     box-shadow: var(--shadow-pop);
-    animation: wl-rozwin var(--t-in) var(--ease-enter);
+    animation: wl-expand var(--t-in) var(--ease-enter);
   }
-  .pozycja {
+  .item {
     min-height: 42px;
     padding: 8px 10px;
     border-radius: 8px;
@@ -472,7 +474,7 @@
     text-align: start;
     color: var(--text);
   }
-  .pozycja:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+  .item:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
 
   .toast {
     position: absolute;
@@ -492,7 +494,7 @@
     font-weight: var(--fw-semibold);
     line-height: var(--lh-tight);
     overflow-wrap: anywhere;
-    animation: wl-wjazd-w-gore var(--t-in) var(--ease-enter);
+    animation: wl-rise var(--t-in) var(--ease-enter);
   }
   .toast button { color: inherit; font-weight: var(--fw-bold); text-decoration: underline; }
 </style>

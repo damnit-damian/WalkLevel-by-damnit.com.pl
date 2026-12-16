@@ -1,40 +1,40 @@
 <script lang="ts">
-  // Stan zapisu pod formularzem, który zapisuje się sam: „Zmiany zapisują się same”, po każdym
-  // zapisie na 2 s „Zapisano”. Jedna linia o stałej wysokości.
-  import Ikona from '../../lib/ui/icon.svelte';
+  // Save status under a form that saves itself: "Changes save automatically", and after every save
+  // "Saved" for 2 s. One line with a fixed height.
+  import Icon from '../../lib/ui/icon.svelte';
   import { t } from '../../lib/texts';
 
   interface Props {
-    /** Rośnie przy każdym udanym zapisie. */
-    licznik: number;
+    /** Grows with every successful save. */
+    count: number;
   }
-  let { licznik }: Props = $props();
-  let zapisano = $state(false);
+  let { count }: Props = $props();
+  let saved = $state(false);
 
   $effect(() => {
-    if (licznik === 0) return;
-    zapisano = true;
-    const zegar = setTimeout(() => (zapisano = false), 2000);
-    return () => clearTimeout(zegar);
+    if (count === 0) return;
+    saved = true;
+    const timer = setTimeout(() => (saved = false), 2000);
+    return () => clearTimeout(timer);
   });
 </script>
 
-<p class="zapis" role="status">
-  <span class="jedna-linia">{zapisano ? t('app.save.saved') : t('app.save.auto')}</span>
-  <span class="znak" class:widoczny={zapisano}><Ikona nazwa="zaznacz" rozmiar={12} /></span>
+<p class="save" role="status">
+  <span class="one-line">{saved ? t('app.save.saved') : t('app.save.auto')}</span>
+  <span class="mark" class:visible={saved}><Icon name="check" size={12} /></span>
 </p>
 
 <style>
-  .zapis {
+  .save {
     display: flex;
     align-items: center;
     gap: 6px;
     min-width: 0;
-    padding-inline: 15px;      /* w osi tekstu kart (ramka 1 + odstęp 14) */
+    padding-inline: 15px;      /* aligned with the card text (border 1 + padding 14) */
     font-size: var(--fs-sm);
     line-height: var(--lh-body);
     color: var(--text-2);
   }
-  .znak { opacity: 0; transition: opacity var(--t-color) linear; }
-  .widoczny { opacity: 1; }
+  .mark { opacity: 0; transition: opacity var(--t-color) linear; }
+  .visible { opacity: 1; }
 </style>

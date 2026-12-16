@@ -1,29 +1,29 @@
 <script lang="ts">
-  // Konto online > Ranking (docs/texts.md 22.7, design.md 8.11): zakres (2 x 2 w wąskim oknie),
-  // wiersze: miejsce, odznaka poziomu, pseudonim jako link + ranga, statystyki w dwóch liniach.
-  // Bez akcentu - własny wiersz wyróżniony tłem. Przy zmianie zakresu stare wiersze zostają
-  // przygaszone do czasu nowych (bez skoku wysokości).
-  import Karta from '../../lib/ui/card.svelte';
-  import Segmentowy from '../../lib/ui/segmented-control.svelte';
-  import WierszOsoby from './user-row.svelte';
-  import Statystyki from './stats.svelte';
+  // Online account > Ranking (docs/texts.md 22.7, design.md 8.11): scope (2 x 2 in a narrow window),
+  // rows: place, level badge, nickname as a link + rank, stats in two lines.
+  // No accent; my own row has a background. When the scope changes the old rows stay dimmed until
+  // the new ones arrive (no jump in height).
+  import Card from '../../lib/ui/card.svelte';
+  import SegmentedControl from '../../lib/ui/segmented-control.svelte';
+  import UserRow from './user-row.svelte';
+  import Stats from './stats.svelte';
   import * as api from '../../lib/api';
-  import { stan, wykonaj } from '../../lib/state.svelte';
-  import { t, tytulIPodpis } from '../../lib/texts';
-  import { liczba } from '../../lib/format';
+  import { core, attempt } from '../../lib/state.svelte';
+  import { t, splitTitle } from '../../lib/texts';
+  import { num } from '../../lib/format';
   import type { RankingScope } from '../../lib/contract';
   import { km1 } from './helpers';
 
-  let { onotworz }: { onotworz: (userId: string) => void } = $props();
+  let { onopen }: { onopen: (userId: string) => void } = $props();
 
-  const ranking = $derived(stan.online.ranking);
-  // wybrany zakres zmienia się od razu; dane przychodzą z rdzenia
-  let wybrany = $state<RankingScope | null>(null);
-  const zakres = $derived(wybrany ?? ranking?.scope ?? 'tydzien');
-  const czeka = $derived(!!ranking && ranking.scope !== zakres);
+  const ranking = $derived(core.online.ranking);
+  // the chosen scope changes at once; the data comes from the core
+  let chosen = $state<RankingScope | null>(null);
+  const scope = $derived(chosen ?? ranking?.scope ?? 'tydzien');
+  const pending = $derived(!!ranking && ranking.scope !== scope);
 
-  const naglowek = $derived(
-    tytulIPodpis(
+  const heading = $derived(
+    splitTitle(
       ranking?.scope === 'poziom'
         ? t('ranking.title.levels')
         : ranking?.scope === 'razem'
@@ -32,60 +32,60 @@
     ),
   );
 
-  async function zmien(s: RankingScope) {
-    wybrany = s;
-    // błąd (toast z wykonaj) - wraca zakres z danych, żeby wiersze nie zostały przygaszone
-    const ok = await wykonaj(api.onlineRankingScope(s).then(() => true));
-    if (!ok && wybrany === s) wybrany = null;
+  async function change(s: RankingScope) {
+    chosen = s;
+    // on error (toast from attempt) the scope goes back to the data, so the rows do not stay dimmed
+    const ok = await attempt(api.onlineRankingScope(s).then(() => true));
+    if (!ok && chosen === s) chosen = null;
   }
 </script>
 
-<div class="zakladka">
-  <Segmentowy
-    etykieta={t('ranking.range')}
-    wartosc={zakres}
-    onzmiana={zmien}
-    opcje={[
-      { wartosc: 'tydzien', napis: t('ranking.range.week') },
-      { wartosc: 'miesiac', napis: t('ranking.range.month') },
-      { wartosc: 'razem', napis: t('ranking.range.all-time') },
-      { wartosc: 'poziom', napis: t('ranking.range.levels') },
+<div class="tab">
+  <SegmentedControl
+    label={t('ranking.range')}
+    value={scope}
+    onchange={change}
+    options={[
+      { value: 'tydzien', label: t('ranking.range.week') },
+      { value: 'miesiac', label: t('ranking.range.month') },
+      { value: 'razem', label: t('ranking.range.all-time') },
+      { value: 'poziom', label: t('ranking.range.levels') },
     ]}
   />
 
-  <Karta tytul={naglowek.tytul} podpis={naglowek.podpis}>
+  <Card title={heading.title} subtitle={heading.subtitle}>
     {#if ranking === null}
-      <p class="wyciszony">{stan.online.loading.includes('ranking') ? t('online.loading') : '–'}</p>
+      <p class="muted">{core.online.loading.includes('ranking') ? t('online.loading') : '–'}</p>
     {:else if ranking.rows.length === 0}
-      <p class="wyciszony" class:czeka>{t('ranking.empty')}</p>
+      <p class="muted" class:pending>{t('ranking.empty')}</p>
     {:else}
-      <ol class="lista" class:czeka aria-busy={czeka}>
-        {#each ranking.rows as w (w.id || `${w.place}-${w.name}`)}
-          {@const id = w.me ? stan.account.userId : w.id}
-          <WierszOsoby nazwa={w.name} poziom={w.level} miejsce={w.place} ja={w.me} onotworz={id ? () => onotworz(id) : undefined}>
-            {#snippet koniec()}
+      <ol class="list" class:pending aria-busy={pending}>
+        {#each ranking.rows as r (r.id || `${r.place}-${r.name}`)}
+          {@const id = r.me ? core.account.userId : r.id}
+          <UserRow name={r.name} level={r.level} place={r.place} me={r.me} onopen={id ? () => onopen(id) : undefined}>
+            {#snippet end()}
               {#if ranking.scope === 'poziom'}
-                <Statystyki liczba={t('ranking.row.km', { km: liczba(w.distanceKm) })} jednostka="" dol={t('ranking.row.total')} />
+                <Stats value={t('ranking.row.km', { km: num(r.distanceKm) })} unit="" below={t('ranking.row.total')} />
               {:else}
-                <Statystyki
-                  liczba={liczba(w.steps)}
-                  jednostka={t('ranking.row.steps-word', { kroki: w.steps })}
-                  dol={t('ranking.row.km', { km: km1(w.distanceKm) })}
+                <Stats
+                  value={num(r.steps)}
+                  unit={t('ranking.row.steps-word', { kroki: r.steps })}
+                  below={t('ranking.row.km', { km: km1(r.distanceKm) })}
                 />
               {/if}
             {/snippet}
-          </WierszOsoby>
+          </UserRow>
         {/each}
       </ol>
     {/if}
-  </Karta>
+  </Card>
 
-  <p class="opis">{zakres === 'poziom' ? t('ranking.about.levels') : t('ranking.about.rules')}</p>
+  <p class="description">{scope === 'poziom' ? t('ranking.about.levels') : t('ranking.about.rules')}</p>
 </div>
 
 <style>
-  .zakladka { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
-  .lista { display: flex; flex-direction: column; margin-inline: -6px; }
-  .czeka { opacity: 0.5; transition: opacity var(--t-color) linear; }
-  .opis { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); padding-inline: 2px; }
+  .tab { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+  .list { display: flex; flex-direction: column; margin-inline: -6px; }
+  .pending { opacity: 0.5; transition: opacity var(--t-color) linear; }
+  .description { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); padding-inline: 2px; }
 </style>

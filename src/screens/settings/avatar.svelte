@@ -1,28 +1,29 @@
 <script lang="ts">
-  // Awatar osoby: koło w kolorze osoby (kolor danych - nie akcent) z pierwszą literą imienia.
+  // Person avatar: a circle in the person's color (a data color, not the accent) with the first
+  // letter of the name.
   import type { ColorName } from '../../lib/contract';
-  import { stan } from '../../lib/state.svelte';
-  import { probka } from '../../lib/theme';
+  import { core } from '../../lib/state.svelte';
+  import { swatch } from '../../lib/theme';
 
   interface Props {
-    imie: string;
-    kolor: ColorName;
-    rozmiar?: number;
+    name: string;
+    color: ColorName;
+    size?: number;
   }
-  let { imie, kolor, rozmiar = 38 }: Props = $props();
-  const litera = $derived([...imie.trim()][0]?.toLocaleUpperCase('pl') ?? '');
+  let { name, color, size = 38 }: Props = $props();
+  const letter = $derived([...name.trim()][0]?.toLocaleUpperCase('pl') ?? '');
 </script>
 
 <span
-  class="awatar"
+  class="avatar"
   aria-hidden="true"
-  style:width="{rozmiar}px"
-  style:height="{rozmiar}px"
-  style:background={probka(kolor, stan.statics.palette)}>{litera}</span
+  style:width="{size}px"
+  style:height="{size}px"
+  style:background={swatch(color, core.statics.palette)}>{letter}</span
 >
 
 <style>
-  .awatar {
+  .avatar {
     display: grid;
     place-items: center;
     flex: none;

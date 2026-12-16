@@ -1,33 +1,35 @@
 <script lang="ts">
-  // Wiersz szlaku (docs/design.md 8.10): km | szyna z węzłem | panel. Szyna przebyta w --text,
-  // przyszła w --control; węzeł przebyty - heksagon w kolorze rzadkości, przyszły - pusty,
-  // „tu jesteś” - kropka w akcencie z pierścieniem (jedyny akcent ekranu, bez poświaty).
+  // Trail row (docs/design.md 8.10): km | rail with a node | panel. The rail already walked is in
+  // --text, the one ahead in --control; a passed node is a hexagon in the rarity color, a future one
+  // is empty, "you are here" is an accent dot with a ring (the only accent on the screen, no glow).
   import type { Snippet } from 'svelte';
   import type { Rarity } from '../../lib/contract';
 
+  type Segment = 'none' | 'passed' | 'ahead';
+
   interface Props {
-    /** Napis kolumny km („1 257 km”). */
+    /** Text of the km column ("1 257 km"). */
     km: string;
-    wezel: 'przebyty' | 'przyszly' | 'tu';
-    /** Kolor węzła przebytego. */
-    rzadkosc?: Rarity;
-    /** Odcinek szyny nad węzłem: brak (pierwszy wiersz), przebyty albo przyszły. */
-    gora: 'brak' | 'przebyta' | 'przyszla';
-    dol: 'brak' | 'przebyta' | 'przyszla';
+    node: 'passed' | 'ahead' | 'here';
+    /** Color of a passed node. */
+    rarity?: Rarity;
+    /** Rail segment above the node: none (the first row), passed or ahead. */
+    above: Segment;
+    below: Segment;
     children: Snippet;
   }
-  let { km, wezel, rzadkosc, gora, dol, children }: Props = $props();
+  let { km, node, rarity, above, below, children }: Props = $props();
 </script>
 
-<li class="wiersz" class:tu={wezel === 'tu'}>
-  <span class="km" class:przed={wezel === 'przyszly'}>{km}</span>
-  <span class="szyna" aria-hidden="true">
-    {#if gora !== 'brak'}<span class="odcinek gora {gora}"></span>{/if}
-    {#if dol !== 'brak'}<span class="odcinek dol {dol}"></span>{/if}
-    {#if wezel === 'tu'}
-      <span class="kropka"></span>
+<li class="row" class:here={node === 'here'}>
+  <span class="km" class:ahead={node === 'ahead'}>{km}</span>
+  <span class="rail" aria-hidden="true">
+    {#if above !== 'none'}<span class="segment above {above}"></span>{/if}
+    {#if below !== 'none'}<span class="segment below {below}"></span>{/if}
+    {#if node === 'here'}
+      <span class="dot"></span>
     {:else}
-      <svg class="heks {wezel}" viewBox="-1 -1 2 2" width="14" height="14" style:--r="var(--rarity-{rzadkosc ?? 'pospolite'})">
+      <svg class="hex {node}" viewBox="-1 -1 2 2" width="14" height="14" style:--r="var(--rarity-{rarity ?? 'pospolite'})">
         <path d="M0 -0.86L0.745 -0.43L0.745 0.43L0 0.86L-0.745 0.43L-0.745 -0.43Z" />
       </svg>
     {/if}
@@ -36,7 +38,7 @@
 </li>
 
 <style>
-  .wiersz {
+  .row {
     display: grid;
     grid-template-columns: 64px 26px minmax(0, 1fr);
     gap: 10px;
@@ -52,30 +54,30 @@
     white-space: nowrap;
     color: var(--text);
   }
-  .km.przed { color: var(--text-2); }
+  .km.ahead { color: var(--text-2); }
 
-  /* Szyna: pełna wysokość wiersza + połowa odstępu między wierszami (4 px) z każdej strony */
-  .szyna { position: relative; align-self: stretch; display: grid; place-items: center; }
-  .odcinek {
+  /* Rail: the full row height plus half the gap between rows (4 px) on each side */
+  .rail { position: relative; align-self: stretch; display: grid; place-items: center; }
+  .segment {
     position: absolute;
     left: 50%;
     width: 3px;
     margin-left: -1.5px;
   }
-  .gora { top: -2px; bottom: 50%; }
-  .dol { top: 50%; bottom: -2px; }
-  .przebyta { background: var(--text); }
-  .przyszla { background: var(--control); }
-  /* przy „tu jesteś” linia kończy się na pierścieniu */
-  .tu .gora { bottom: calc(50% + 10px); }
-  .tu .dol { top: calc(50% + 10px); }
+  .above { top: -2px; bottom: 50%; }
+  .below { top: 50%; bottom: -2px; }
+  .segment.passed { background: var(--text); }
+  .segment.ahead { background: var(--control); }
+  /* at "you are here" the line ends at the ring */
+  .here .above { bottom: calc(50% + 10px); }
+  .here .below { top: calc(50% + 10px); }
 
-  .heks { position: relative; overflow: visible; }
-  .heks path { stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-  .heks.przebyty path { fill: var(--r); stroke: var(--r); }
-  .heks.przyszly path { fill: var(--surface-2); stroke: var(--control); }
+  .hex { position: relative; overflow: visible; }
+  .hex path { stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .hex.passed path { fill: var(--r); stroke: var(--r); }
+  .hex.ahead path { fill: var(--surface-2); stroke: var(--control); }
 
-  .kropka {
+  .dot {
     position: relative;
     width: 10px;
     height: 10px;
@@ -92,5 +94,5 @@
     border-radius: var(--r-md);
     background: var(--surface);
   }
-  .tu .panel { background: var(--surface-2); }
+  .here .panel { background: var(--surface-2); }
 </style>

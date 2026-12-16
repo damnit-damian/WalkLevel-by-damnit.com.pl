@@ -1,165 +1,166 @@
 <script lang="ts">
-  // Ekran: Edycja osoby (trasa 'person', parametry.personId; bez niego - wybrana osoba).
-  // Wg bieznia/gui/ekrany/osoba.py i docs/texts.md 19: nazwa (zapis 500 ms po ostatniej literze
-  // i przy wyjściu z pola, kostka losuje), kolor osoby, konto online tej osoby, usunięcie
-  // (dwa kliknięcia, nie ostatniej osoby). Wszystko zapisuje się samo - ekran nie ma akcentu.
+  // Screen: Person editing (route 'person', params.personId; without it the selected person).
+  // Based on bieznia/gui/ekrany/osoba.py and docs/texts.md 19: the name (saved 500 ms after the last
+  // letter and on leaving the field, the dice picks one at random), the person's color, this
+  // person's online account, removal (two clicks, not for the last person). Everything saves
+  // itself, so the screen has no accent.
   import { untrack } from 'svelte';
-  import Strona from '../lib/ui/page.svelte';
-  import Karta from '../lib/ui/card.svelte';
-  import Przycisk from '../lib/ui/button.svelte';
-  import Pole from '../lib/ui/text-field.svelte';
-  import Awatar from './person-edit/avatar.svelte';
-  import Paleta from './game-profile/color-palette.svelte';
-  import Zapis from './game-profile/save-status.svelte';
+  import Page from '../lib/ui/page.svelte';
+  import Card from '../lib/ui/card.svelte';
+  import Button from '../lib/ui/button.svelte';
+  import TextField from '../lib/ui/text-field.svelte';
+  import Avatar from './person-edit/avatar.svelte';
+  import ColorPalette from './game-profile/color-palette.svelte';
+  import SaveStatus from './game-profile/save-status.svelte';
   import * as api from '../lib/api';
-  import { idz, stan, wroc, wykonaj, type PropsEkranu } from '../lib/state.svelte';
+  import { go, core, back, attempt, type ScreenProps } from '../lib/state.svelte';
   import { t } from '../lib/texts';
   import type * as K from '../lib/contract';
 
-  let { parametry, aktywny }: PropsEkranu = $props();
+  let { params, active }: ScreenProps = $props();
 
-  const idOsoby = $derived(parametry.personId ?? stan.people.activePersonId);
-  const osoba = $derived(stan.people.people.find((o) => o.id === idOsoby));
-  // po usunięciu zostaje ostatni widok na czas wyjścia z ekranu
-  let ostatnia = $state<K.Person | null>(null);
+  const personId = $derived(params.personId ?? core.people.activePersonId);
+  const person = $derived(core.people.people.find((o) => o.id === personId));
+  // after removal the last view stays while leaving the screen
+  let last = $state<K.Person | null>(null);
   $effect(() => {
-    if (osoba) ostatnia = osoba;
+    if (person) last = person;
   });
-  const widok = $derived(osoba ?? ostatnia);
-  const wybrana = $derived(!!widok && widok.id === stan.people.activePersonId);
-  const ostatniaOsoba = $derived(stan.people.people.length < 2);
+  const view = $derived(person ?? last);
+  const selected = $derived(!!view && view.id === core.people.activePersonId);
+  const onlyPerson = $derived(core.people.people.length < 2);
 
-  let nazwa = $state('');
-  let zapisano = $state(0);
-  let pracuje = $state(false);
-  let zegarNazwy: ReturnType<typeof setTimeout> | undefined;
+  let name = $state('');
+  let saveCount = $state(0);
+  let busy = $state(false);
+  let nameTimer: ReturnType<typeof setTimeout> | undefined;
 
   $effect(() => {
-    if (!aktywny) return;
-    const id = idOsoby;
+    if (!active) return;
+    const id = personId;
     untrack(() => {
-      clearTimeout(zegarNazwy);
-      nazwa = stan.people.people.find((o) => o.id === id)?.name ?? '';
+      clearTimeout(nameTimer);
+      name = core.people.people.find((o) => o.id === id)?.name ?? '';
     });
   });
   $effect(() => {
-    if (aktywny) return;
-    untrack(() => void zapiszNazwe());
+    if (active) return;
+    untrack(() => void saveName());
   });
 
-  async function zmien(patch: K.PersonPatch) {
-    if (!osoba) return;
-    const ok = await wykonaj(api.personUpdate(osoba.id, patch).then(() => true));
-    if (ok) zapisano++;
+  async function update(patch: K.PersonPatch) {
+    if (!person) return;
+    const ok = await attempt(api.personUpdate(person.id, patch).then(() => true));
+    if (ok) saveCount++;
   }
 
-  function wpisanoNazwe() {
-    clearTimeout(zegarNazwy);
-    zegarNazwy = setTimeout(zapiszNazwe, 500);
+  function nameTyped() {
+    clearTimeout(nameTimer);
+    nameTimer = setTimeout(saveName, 500);
   }
 
-  async function zapiszNazwe() {
-    clearTimeout(zegarNazwy);
-    const n = nazwa.trim();
-    if (osoba && n && n !== osoba.name) await zmien({ name: n });
+  async function saveName() {
+    clearTimeout(nameTimer);
+    const n = name.trim();
+    if (person && n && n !== person.name) await update({ name: n });
   }
 
-  // wyjście z pola: pusta nazwa się nie zapisuje, więc wraca zapisana (pole nie zostaje puste)
-  async function skonczonoNazwe() {
-    await zapiszNazwe();
-    if (osoba && !nazwa.trim()) nazwa = osoba.name;
+  // leaving the field: an empty name is not saved, so the saved one comes back (the field does not stay empty)
+  async function nameDone() {
+    await saveName();
+    if (person && !name.trim()) name = person.name;
   }
 
-  async function losuj() {
-    const n = await wykonaj(api.nameRandom());
+  async function randomName() {
+    const n = await attempt(api.nameRandom());
     if (!n) return;
-    nazwa = n;
-    await zapiszNazwe();
+    name = n;
+    await saveName();
   }
 
-  async function wybierzOsobe() {
-    if (!osoba || pracuje) return;
-    pracuje = true;
-    await wykonaj(api.personSwitch(osoba.id));
-    pracuje = false;
+  async function selectPerson() {
+    if (!person || busy) return;
+    busy = true;
+    await attempt(api.personSwitch(person.id));
+    busy = false;
   }
 
-  async function usun() {
-    if (!osoba || pracuje) return;
-    pracuje = true;
-    const ok = await wykonaj(api.personRemove(osoba.id).then(() => true));
-    pracuje = false;
-    if (ok) wroc();
+  async function remove() {
+    if (!person || busy) return;
+    busy = true;
+    const ok = await attempt(api.personRemove(person.id).then(() => true));
+    busy = false;
+    if (ok) back();
   }
 </script>
 
-<Strona tytul={t('person.edit.title')} podpis={widok?.name ?? ''}>
-  {#if widok}
-    <Karta tytul={t('person.edit.name')}>
-      <div class="nazwa">
-        <Awatar nazwa={nazwa || widok.name} kolor={widok.color} />
-        <div class="pole">
-          <Pole
-            bind:wartosc={nazwa}
-            etykietaDostepna={t('wizard.name.field')}
-            podpowiedz={t('wizard.name.default')}
-            oninput={wpisanoNazwe}
-            onblur={skonczonoNazwe}
-            onenter={skonczonoNazwe}
+<Page title={t('person.edit.title')} subtitle={view?.name ?? ''}>
+  {#if view}
+    <Card title={t('person.edit.name')}>
+      <div class="name">
+        <Avatar name={name || view.name} color={view.color} />
+        <div class="field">
+          <TextField
+            bind:value={name}
+            ariaLabel={t('wizard.name.field')}
+            placeholder={t('wizard.name.default')}
+            oninput={nameTyped}
+            onblur={nameDone}
+            onenter={nameDone}
           />
         </div>
-        <Przycisk wariant="ikona" ikona="losuj" etykieta={t('wizard.name.random')} onclick={losuj} />
+        <Button variant="icon" icon="shuffle" label={t('wizard.name.random')} onclick={randomName} />
       </div>
-    </Karta>
+    </Card>
 
-    <Karta tytul={t('person.edit.color')}>
-      <Paleta wartosc={widok.color} etykieta={t('person.edit.color')} onzmiana={(k) => void zmien({ color: k })} />
-    </Karta>
+    <Card title={t('person.edit.color')}>
+      <ColorPalette value={view.color} label={t('person.edit.color')} onchange={(k) => void update({ color: k })} />
+    </Card>
 
-    <Zapis licznik={zapisano} />
+    <SaveStatus count={saveCount} />
 
-    {#if stan.app.accountsEnabled}
-      <Karta tytul={t('person.edit.account')}>
-        <p class="tekst dane">
-          {widok.hasAccount
-            ? t('person.edit.has-account', { pseudonim: widok.accountName ?? '' })
+    {#if core.app.accountsEnabled}
+      <Card title={t('person.edit.account')}>
+        <p class="text wrap-anywhere">
+          {view.hasAccount
+            ? t('person.edit.has-account', { pseudonim: view.accountName ?? '' })
             : t('person.edit.no-account')}
         </p>
-        {#if !wybrana}
-          <p class="podpowiedz">{t('person.edit.choose-account')}</p>
-          <div class="rzad">
-            <Przycisk napis={t('person.edit.choose')} disabled={pracuje} onclick={wybierzOsobe} />
+        {#if !selected}
+          <p class="hint">{t('person.edit.choose-account')}</p>
+          <div class="row">
+            <Button text={t('person.edit.choose')} disabled={busy} onclick={selectPerson} />
           </div>
-        {:else if widok.hasAccount}
-          <div class="rzad">
-            <Przycisk ikona="osoby" napis={t('account.card.open')} onclick={() => idz('online')} />
+        {:else if view.hasAccount}
+          <div class="row">
+            <Button icon="people" text={t('account.card.open')} onclick={() => go('online')} />
           </div>
         {:else}
-          <div class="rzad">
-            <Przycisk napis={t('account.card.sign-up')} onclick={() => idz('account', { accountMode: 'register' })} />
-            <Przycisk napis={t('account.card.sign-in')} onclick={() => idz('account', { accountMode: 'login' })} />
+          <div class="row">
+            <Button text={t('account.card.sign-up')} onclick={() => go('account', { accountMode: 'register' })} />
+            <Button text={t('account.card.sign-in')} onclick={() => go('account', { accountMode: 'login' })} />
           </div>
         {/if}
-      </Karta>
+      </Card>
     {/if}
 
-    {#if !ostatniaOsoba}
-      <Karta>
-        <p class="podpowiedz">{t('person.edit.remove-about')}</p>
-        <div class="rzad">
-          <Przycisk wariant="potwierdz" napis={t('person.edit.remove')} disabled={pracuje} onclick={usun} />
+    {#if !onlyPerson}
+      <Card>
+        <p class="hint">{t('person.edit.remove-about')}</p>
+        <div class="row">
+          <Button variant="confirm" text={t('person.edit.remove')} disabled={busy} onclick={remove} />
         </div>
-      </Karta>
+      </Card>
     {/if}
   {/if}
-</Strona>
+</Page>
 
 <style>
-  .nazwa { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
-  .pole { flex: 1; min-width: 0; }
-  .pole :global(input) { text-overflow: ellipsis; }
-  .tekst { line-height: var(--lh-body); }
-  .podpowiedz { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
-  .rzad { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-  .rzad > :global(*) { flex: 1 1 160px; }
+  .name { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+  .field { flex: 1; min-width: 0; }
+  .field :global(input) { text-overflow: ellipsis; }
+  .text { line-height: var(--lh-body); }
+  .hint { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+  .row > :global(*) { flex: 1 1 160px; }
 </style>

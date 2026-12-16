@@ -1,35 +1,35 @@
 <script lang="ts">
-  // Komunikat błędu w miejscu treści (docs/design.md 8.17): karta neutralna jak 8.4 (bez paska
-  // z lewej, bez pastylki), ikona ostrzeżenia w --danger, tytuł („Nie udało się wczytać
-  // znajomych”), jedno zdanie: co się stało i co zrobić, przycisk „Spróbuj ponownie” i - gdy
-  // aplikacja ponawia sama - „Kolejna próba za 10 s”. `zwarta` - w panelu znajomych (bez ramki).
-  import Ikona from './icon.svelte';
-  import Przycisk from './button.svelte';
+  // Error message in place of the content (docs/design.md 8.17): a neutral card as in 8.4 (no
+  // stripe on the left, no pill), a warning icon in --danger, a title ("Couldn't load friends"),
+  // one sentence on what happened and what to do, a "Try again" button and, when the app retries
+  // by itself, "Next try in 10 s". `compact`: in the friends panel (no border).
+  import Icon from './icon.svelte';
+  import Button from './button.svelte';
   import { t } from '../texts';
 
   interface Props {
-    tytul: string;
-    opis: string;
-    /** Bez - bez przycisku. */
-    onponow?: () => void;
-    /** Sekundy do kolejnej próby, którą aplikacja zrobi sama (brak - nie ponawia). */
-    ponowiZa?: number | null;
-    zajete?: boolean;
-    zwarta?: boolean;
+    title: string;
+    description: string;
+    /** Without it there is no button. */
+    onretry?: () => void;
+    /** Seconds until the app retries by itself (none: no automatic retry). */
+    retryIn?: number | null;
+    busy?: boolean;
+    compact?: boolean;
   }
-  let { tytul, opis, onponow, ponowiZa = null, zajete = false, zwarta = false }: Props = $props();
+  let { title, description, onretry, retryIn = null, busy = false, compact = false }: Props = $props();
 </script>
 
-<section class="blad" class:zwarta role="alert">
-  <span class="ikona"><Ikona nazwa="ostrzezenie" rozmiar={20} /></span>
-  <div class="tresc">
-    <h2 class="tytul dane">{tytul}</h2>
-    <p class="opis dane">{opis}</p>
-    {#if onponow || ponowiZa !== null}
-      <div class="akcje">
-        {#if onponow}<Przycisk napis={t('online.retry')} disabled={zajete} onclick={onponow} />{/if}
-        {#if ponowiZa !== null}
-          <span class="ponowi" aria-live="off">{t('online.next-retry', { sekundy: Math.max(1, Math.ceil(ponowiZa)) })}</span>
+<section class="error" class:compact role="alert">
+  <span class="icon"><Icon name="warning" size={20} /></span>
+  <div class="body">
+    <h2 class="title wrap-anywhere">{title}</h2>
+    <p class="description wrap-anywhere">{description}</p>
+    {#if onretry || retryIn !== null}
+      <div class="actions">
+        {#if onretry}<Button text={t('online.retry')} disabled={busy} onclick={onretry} />{/if}
+        {#if retryIn !== null}
+          <span class="retry-in" aria-live="off">{t('online.next-retry', { sekundy: Math.max(1, Math.ceil(retryIn)) })}</span>
         {/if}
       </div>
     {/if}
@@ -37,7 +37,7 @@
 </section>
 
 <style>
-  .blad {
+  .error {
     display: grid;
     grid-template-columns: 20px minmax(0, 1fr);
     gap: var(--sp-3);
@@ -47,12 +47,12 @@
     border-radius: var(--r-lg);
     background: var(--surface);
   }
-  .zwarta { padding: 10px 12px; border-radius: var(--r-md); }
-  .ikona { padding-top: 1px; color: var(--danger); }
-  .tresc { display: grid; gap: 4px; min-width: 0; }
-  .tytul { font-size: var(--fs-base); font-weight: var(--fw-bold); line-height: var(--lh-tight); overflow-wrap: anywhere; }
-  .opis { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); overflow-wrap: anywhere; }
-  .akcje { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin-top: 6px; }
-  .akcje > :global(button) { flex: 0 1 auto; }
-  .ponowi { font-size: var(--fs-sm); color: var(--text-2); }
+  .compact { padding: 10px 12px; border-radius: var(--r-md); }
+  .icon { padding-top: 1px; color: var(--danger); }
+  .body { display: grid; gap: 4px; min-width: 0; }
+  .title { font-size: var(--fs-base); font-weight: var(--fw-bold); line-height: var(--lh-tight); overflow-wrap: anywhere; }
+  .description { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); overflow-wrap: anywhere; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin-top: 6px; }
+  .actions > :global(button) { flex: 0 1 auto; }
+  .retry-in { font-size: var(--fs-sm); color: var(--text-2); }
 </style>

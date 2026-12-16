@@ -1,90 +1,90 @@
-// Lista ekranów i scenariuszy atrapy do testu „nic nie wystaje” i zrzutów (npm run test:ui).
-// Nowy ekran: dopisz { ekran: '<trasa>', scenariusze: [...] }. Trasy: src/lib/state.svelte.ts,
-// scenariusze: SCENARIUSZE w src/dev/mock.ts.
+// Screens and mock scenarios for the "nothing sticks out" test and the screenshots (npm run test:ui).
+// A new screen: add { screen: '<route>', scenarios: [...] }. Routes: src/lib/state.svelte.ts,
+// scenarios: SCENARIOS in src/dev/mock.ts.
 
-// Wpis może mieć własne `szerokosci` (panel znajomych: 720 = minimum okna z pełnym panelem,
-// 484 = z paskiem); bez nich - DOMYSLNE.
-export const DOMYSLNE = [420, 740, 1400];
-export const SZEROKOSCI = [420, 484, 720, 740, 1400];
-export const MOTYWY = ['jasny', 'ciemny'];
-export const WYSOKOSC = 900;
+// An entry may have its own `widths` (friends panel: 720 = the smallest window with the full panel,
+// 484 = with the strip); without them - DEFAULT_WIDTHS.
+export const DEFAULT_WIDTHS = [420, 740, 1400];
+export const WIDTHS = [420, 484, 720, 740, 1400];
+export const THEMES = ['light', 'dark'];
+export const HEIGHT = 900;
 // Other languages (docs/i18n.md): English and the pseudo-language en-XA (longer, accented texts),
 // every screen at the narrowest width in the light theme.
-export const JEZYKI = ['en', 'en-XA'];
+export const LANGUAGES = ['en', 'en-XA'];
 // Large text (x1.15) at the narrowest width, with the longest texts.
-export const DUZY_TEKST = 'en-XA';
+export const LARGE_TEXT = 'en-XA';
 
 // Each screen x scenario x width once (the test stops on a repeat). A scenario may add address
-// parameters after "@": 'dlugie@zakladka=ranking' is the scenario dlugie on the Ranking tab.
-export const EKRANY: { ekran: string; scenariusze: string[]; szerokosci?: number[] }[] = [
-  { ekran: 'main', scenariusze: ['domyslny', 'trening', 'brak-biezni', 'wylogowany', 'dlugie', 'klawisze', 'pad', 'chodzenie', 'proba', 'symulator', 'szukanie', 'ponawiam', 'bt-wylaczony', 'rozlaczona', 'dlugie-pad', 'klawisze-stop'] },
+// parameters after "@": 'long@tab=ranking' is the scenario long on the Ranking tab.
+export const SCREENS: { screen: string; scenarios: string[]; widths?: number[] }[] = [
+  { screen: 'main', scenarios: ['default', 'training', 'no-treadmill', 'signed-out', 'long', 'keyboard', 'pad', 'treadmill', 'dry-run', 'simulator', 'searching', 'retrying', 'bt-off', 'disconnected', 'long-pad', 'keyboard-stop'] },
   {
-    ekran: 'settings',
-    scenariusze: ['domyslny', 'ustawienia', 'ustawienia-chodzenie', 'ustawienia-trening', 'ustawienia-wylogowany', 'ustawienia-dlugie', 'ustawienia-klawisze-stop', 'ustawienia-klawisz-pisze', 'ustawienia-klawisz-koliduje', 'kategoria-jezyk'],
+    screen: 'settings',
+    scenarios: ['default', 'settings', 'settings-treadmill', 'settings-training', 'settings-signed-out', 'settings-long', 'settings-keyboard-stop', 'settings-key-types', 'settings-key-conflict', 'category-language'],
   },
-  { ekran: 'history', scenariusze: ['domyslny', 'pusto', 'dlugie'] },
-  { ekran: 'achievements', scenariusze: ['domyslny', 'dlugie', 'pusto'] },
-  { ekran: 'trail', scenariusze: ['domyslny', 'dlugie', 'pusto'] },
+  { screen: 'history', scenarios: ['default', 'empty', 'long'] },
+  { screen: 'achievements', scenarios: ['default', 'long', 'empty'] },
+  { screen: 'trail', scenarios: ['default', 'long', 'empty'] },
   {
-    ekran: 'online',
-    scenariusze: [
-      'domyslny', 'dlugie', 'wylogowany',
-      // the other tabs (src/screens/online-screen.svelte: ?zakladka=)
-      'domyslny@zakladka=ranking', 'dlugie@zakladka=ranking', 'dlugie@zakladka=people', 'domyslny@zakladka=me', 'dlugie@zakladka=me',
+    screen: 'online',
+    scenarios: [
+      'default', 'long', 'signed-out',
+      // the other tabs (src/screens/online-screen.svelte: ?tab=)
+      'default@tab=ranking', 'long@tab=ranking', 'long@tab=people', 'default@tab=me', 'long@tab=me',
     ],
   },
-  { ekran: 'onlinePerson', scenariusze: ['domyslny', 'dlugie', 'obcy'] },
-  { ekran: 'report', scenariusze: ['domyslny', 'zgloszenie-wysylanie', 'zgloszenie-wyslano', 'zgloszenie-email'] },
-  { ekran: 'log', scenariusze: ['domyslny', 'dlugie'] },
-  { ekran: 'export', scenariusze: ['domyslny', 'dlugie'] },
-  { ekran: 'import', scenariusze: ['domyslny', 'dlugie', 'kopia-wybor'] },
-  { ekran: 'models', scenariusze: ['domyslny', 'dlugie'] },
-  { ekran: 'wizard', scenariusze: ['pierwsze', 'domyslny'] },
-  { ekran: 'devices', scenariusze: ['lista-biezni', 'domyslny', 'bt-wylaczony', 'skanowanie'] },
-  { ekran: 'profile', scenariusze: ['domyslny', 'dlugie'] },
-  { ekran: 'profileNew', scenariusze: ['domyslny', 'dlugie'] },
-  { ekran: 'person', scenariusze: ['domyslny', 'wylogowany', 'dlugie'] },
-  { ekran: 'session', scenariusze: ['domyslny', 'dlugie'] },
-  // sign-in forms (src/screens/sign-in-screen.svelte: ?formularz=)
-  { ekran: 'account', scenariusze: ['wylogowany', 'domyslny', 'wylogowany@formularz=register', 'wylogowany@formularz=reset', 'wylogowany@formularz=registered'] },
-  { ekran: 'wzornik', scenariusze: ['domyslny', 'dlugie'] },
-  // panel znajomych (0.6.2): pełny / pasek / wyłączony, lewa / prawa, bez konta, duży tekst;
-  // 0.6.3: pasek z kropką „idzie teraz”, licznikiem i inicjałem (obie strony), nikt nie idzie
-  { ekran: 'main', szerokosci: [484, 720], scenariusze: ['domyslny'] },
+  { screen: 'onlinePerson', scenarios: ['default', 'long', 'stranger'] },
+  { screen: 'report', scenarios: ['default', 'report-sending', 'report-sent', 'report-email'] },
+  { screen: 'log', scenarios: ['default', 'long'] },
+  { screen: 'export', scenarios: ['default', 'long'] },
+  { screen: 'import', scenarios: ['default', 'long', 'backup-pick'] },
+  { screen: 'models', scenarios: ['default', 'long'] },
+  { screen: 'wizard', scenarios: ['first-run', 'default'] },
+  { screen: 'devices', scenarios: ['treadmill-list', 'default', 'bt-off', 'scanning'] },
+  { screen: 'profile', scenarios: ['default', 'long'] },
+  { screen: 'profileNew', scenarios: ['default', 'long'] },
+  { screen: 'person', scenarios: ['default', 'signed-out', 'long'] },
+  { screen: 'session', scenarios: ['default', 'long'] },
+  // sign-in forms (src/screens/sign-in-screen.svelte: ?form=)
+  { screen: 'account', scenarios: ['signed-out', 'default', 'signed-out@form=register', 'signed-out@form=reset', 'signed-out@form=registered'] },
+  { screen: 'gallery', scenarios: ['default', 'long'] },
+  // friends panel (0.6.2): full / strip / off, left / right, no account, large text;
+  // 0.6.3: strip with the "walking now" dot, the counter and the initial (both sides), nobody walking
+  { screen: 'main', widths: [484, 720], scenarios: ['default'] },
   {
-    ekran: 'main',
-    szerokosci: [484, 720, 740, 1400],
-    scenariusze: [
-      'panel-waski', 'panel-lewa', 'panel-lewa-waski', 'panel-wylaczony', 'panel-duzy', 'panel-bez-konta', 'panel-dlugie',
-      'panel-waski-dlugie', 'panel-lewa-waski-dlugie', 'panel-waski-nikt',
+    screen: 'main',
+    widths: [484, 720, 740, 1400],
+    scenarios: [
+      'panel-narrow', 'panel-left', 'panel-left-narrow', 'panel-off', 'panel-large', 'panel-no-account', 'panel-long',
+      'panel-narrow-long', 'panel-left-narrow-long', 'panel-narrow-nobody',
     ],
   },
-  { ekran: 'online', szerokosci: [720], scenariusze: ['domyslny', 'panel-duzy'] },
-  // karta błędu (serwer kont nie odpowiada) w zakładce i w panelu
-  { ekran: 'online', szerokosci: [420, 720, 1400], scenariusze: ['online-blad'] },
-  { ekran: 'settings', szerokosci: [720], scenariusze: ['ustawienia', 'panel-duzy'] },
+  { screen: 'online', widths: [720], scenarios: ['default', 'panel-large'] },
+  // error card (the accounts server does not answer) in the tab and in the panel
+  { screen: 'online', widths: [420, 720, 1400], scenarios: ['online-error'] },
+  { screen: 'settings', widths: [720], scenarios: ['settings', 'panel-large'] },
 ];
 
-// Osobne okna (docs/contract.md 7.2-7.3): strona <strona>?demo=1&<zapytanie>, okno stałego rozmiaru
-// na podglądzie z marginesem 16 px (--screen=popup / --screen=przycisk). Zrzuty w skali 2:
-// docs/screenshots/<ekran>-<scenariusz>-<motyw>.png. Nic nie może wyjść poza prostokąt okna.
-export const OKNA = [
+// Separate windows (docs/contract.md 7.2-7.3): page <page>?demo=1&<query>, a fixed-size window
+// in the preview with a 16 px margin (--screen=popup / --screen=bubble). Screenshots at scale 2:
+// docs/screenshots/<screen>-<scenario>-<theme>.png. Nothing may leave the window rectangle.
+export const WINDOWS = [
   {
-    ekran: 'popup', strona: 'popup.html', okno: { szer: 380, wys: 308 },
-    scenariusze: [{ nazwa: 'domyslny', zapytanie: 'stan=domyslny' }, { nazwa: 'dlugie', zapytanie: 'stan=dlugie' }],
+    screen: 'popup', page: 'popup.html', size: { width: 380, height: 308 },
+    scenarios: [{ name: 'default', query: 'scenario=default' }, { name: 'long', query: 'scenario=long' }],
   },
   {
-    ekran: 'przycisk', strona: 'bubble.html', okno: { szer: 56, wys: 56 },
-    scenariusze: [
-      { nazwa: 'wylaczony', zapytanie: 'stan=domyslny' },
-      // Trening: okno 88 × 84 (kółko + kolumna +/poziom/− i Stop, window.rs BUBBLE_TRAINING_*)
-      { nazwa: 'chod', zapytanie: 'stan=trening&poziom=1', okno: { szer: 88, wys: 84 } },
-      { nazwa: 'bieg', zapytanie: 'stan=trening&poziom=4', okno: { szer: 88, wys: 84 } },
-      // poza Treningiem, gdy taśma jedzie: Stop pod kółkiem, okno 56 × 84 (window.rs BUBBLE_STOP_H)
-      { nazwa: 'klawisze', zapytanie: 'stan=klawisze', okno: { szer: 56, wys: 84 } },
-      { nazwa: 'jedzie-wylaczony', zapytanie: 'stan=jedzie', okno: { szer: 56, wys: 84 } },
-      { nazwa: 'pad-jedzie', zapytanie: 'stan=pad', okno: { szer: 56, wys: 84 } },
-      { nazwa: 'bez-danych', zapytanie: 'stan=klawisze&bieznia=rozlaczona' },
+    screen: 'bubble', page: 'bubble.html', size: { width: 56, height: 56 },
+    scenarios: [
+      { name: 'off', query: 'scenario=default' },
+      // Training: 88 × 84 window (circle + the +/level/− column and Stop, window.rs BUBBLE_TRAINING_*)
+      { name: 'walk', query: 'scenario=training&level=1', size: { width: 88, height: 84 } },
+      { name: 'run', query: 'scenario=training&level=4', size: { width: 88, height: 84 } },
+      // outside Training, while the belt runs: Stop under the circle, 56 × 84 window (window.rs BUBBLE_STOP_H)
+      { name: 'keyboard', query: 'scenario=keyboard', size: { width: 56, height: 84 } },
+      { name: 'belt-moving-off', query: 'scenario=belt-moving', size: { width: 56, height: 84 } },
+      { name: 'pad-moving', query: 'scenario=pad', size: { width: 56, height: 84 } },
+      { name: 'no-data', query: 'scenario=keyboard&belt=disconnected' },
     ],
   },
 ];

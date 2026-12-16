@@ -1,62 +1,62 @@
 <script lang="ts">
-  // Karta poziomu (docs/design.md 8.14, docs/texts.md 5): cała karta prowadzi do Osiągnięć.
-  // Odznaka 62 z numerem | POZIOM + XP, ranga, pasek XP (--ink, bez akcentu), ile km do
-  // następnego poziomu | puchar z liczbą osiągnięć. Bez gradientu i koloru tła.
-  import Karta from '../../lib/ui/card.svelte';
-  import OdznakaRzadkosci, { rzadkoscPoziomu } from '../../lib/ui/rarity-badge.svelte';
-  import PasekXP from '../../lib/ui/xp-bar.svelte';
+  // Level card (docs/design.md 8.14, docs/texts.md 5): the whole card leads to Achievements.
+  // Badge 62 with the number | LEVEL + XP, rank, XP bar (--ink, no accent), km to the next
+  // level | trophy with the achievement count. No gradient and no background color.
+  import Card from '../../lib/ui/card.svelte';
+  import RarityBadge, { levelRarity } from '../../lib/ui/rarity-badge.svelte';
+  import XpBar from '../../lib/ui/xp-bar.svelte';
   import type { LevelsView } from '../../lib/contract';
-  import { liczba } from '../../lib/format';
-  import { stan, idz } from '../../lib/state.svelte';
+  import { num } from '../../lib/format';
+  import { core, go } from '../../lib/state.svelte';
   import { t } from '../../lib/texts';
 
-  let { poziomy }: { poziomy: LevelsView } = $props();
+  let { levels }: { levels: LevelsView } = $props();
 
-  const najwyzszy = $derived(poziomy.level >= poziomy.maxLevel);
+  const highest = $derived(levels.level >= levels.maxLevel);
   const xp = $derived(
-    najwyzszy
-      ? t('main.level.xp-max', { xp: poziomy.xp })
-      : t('main.level.xp', { xp: poziomy.xp, xp_max: poziomy.levelCeilingXp }),
+    highest
+      ? t('main.level.xp-max', { xp: levels.xp })
+      : t('main.level.xp', { xp: levels.xp, xp_max: levels.levelCeilingXp }),
   );
-  const podpowiedz = $derived(
-    stan.settings.simulator
+  const hint = $derived(
+    core.settings.simulator
       ? t('main.level.simulator')
-      : najwyzszy
+      : highest
         ? t('main.level.highest')
-        : t('main.level.to-next', { km: liczba(poziomy.kmToNextLevel, 1), poziom: poziomy.level + 1 }),
+        : t('main.level.to-next', { km: num(levels.kmToNextLevel, 1), poziom: levels.level + 1 }),
   );
-  const ranga = $derived(t('main.level.hint', { ranga: poziomy.rank.name, opis_rangi: poziomy.rank.about }));
+  const rank = $derived(t('main.level.hint', { ranga: levels.rank.name, opis_rangi: levels.rank.about }));
 </script>
 
-<Karta etykieta={t('main.level.aria')} onclick={() => idz('achievements')}>
-  <span class="poziom" title={ranga}>
-    <OdznakaRzadkosci rzadkosc={rzadkoscPoziomu(poziomy.level)} liczba={poziomy.level} rozmiar={62} />
-    <span class="srodek">
-      <span class="gora">
-        <span class="hud wyciszony">{t('main.level.heading', { poziom: poziomy.level })}</span>
-        <span class="xp liczba wyciszony">{xp}</span>
+<Card label={t('main.level.aria')} onclick={() => go('achievements')}>
+  <span class="level" title={rank}>
+    <RarityBadge rarity={levelRarity(levels.level)} number={levels.level} size={62} />
+    <span class="middle">
+      <span class="top">
+        <span class="hud muted">{t('main.level.heading', { poziom: levels.level })}</span>
+        <span class="xp num muted">{xp}</span>
       </span>
-      <span class="ranga jedna-linia">{poziomy.rank.name}</span>
-      <PasekXP wartosc={najwyzszy ? 1 : poziomy.levelFraction} opis={xp} />
-      <span class="podpowiedz jedna-linia">{podpowiedz}</span>
+      <span class="rank one-line">{levels.rank.name}</span>
+      <XpBar value={highest ? 1 : levels.levelFraction} label={xp} />
+      <span class="hint one-line">{hint}</span>
     </span>
-    <span class="puchar">
-      <OdznakaRzadkosci rzadkosc="legendarne" znak="korona" rozmiar={40} />
-      <span class="licznik liczba">{t('main.level.counter', { liczba: poziomy.earnedCount, razem: poziomy.total })}</span>
+    <span class="trophy">
+      <RarityBadge rarity="legendarne" mark="korona" size={40} />
+      <span class="counter num">{t('main.level.counter', { liczba: levels.earnedCount, razem: levels.total })}</span>
     </span>
   </span>
-</Karta>
+</Card>
 
 <style>
-  .poziom {
+  .level {
     display: grid;
     grid-template-columns: 62px minmax(0, 1fr) auto;
     align-items: center;
     gap: 12px;
     min-width: 0;
   }
-  .srodek { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .gora {
+  .middle { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .top {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -65,8 +65,8 @@
   }
   .hud { font-size: var(--fs-xs); }
   .xp { font-size: var(--fs-xs); font-weight: var(--fw-regular); line-height: var(--lh-caps); white-space: nowrap; }
-  .ranga { font-size: var(--fs-lg); font-weight: var(--fw-bold); line-height: var(--lh-tight); }
-  .podpowiedz { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); }
-  .puchar { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-  .licznik { font-size: var(--fs-sm); line-height: 1.1; }
+  .rank { font-size: var(--fs-lg); font-weight: var(--fw-bold); line-height: var(--lh-tight); }
+  .hint { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); }
+  .trophy { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .counter { font-size: var(--fs-sm); line-height: 1.1; }
 </style>

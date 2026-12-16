@@ -1,38 +1,38 @@
 <script lang="ts">
-  // Ikona profilu gry w wierszu kopii: obrazek z gry albo znak w kolorze profilu (kolor danych)
-  // na neutralnym tle; w jasnym motywie ciemniejszy odcień palety (czytelność).
+  // Game profile icon in a backup row: a picture from the game or a glyph in the profile color (a data
+  // color) on a neutral background; in the light theme the darker palette shade (readability).
   import type { IconRef } from '../../lib/contract';
-  import { stan } from '../../lib/state.svelte';
-  import Ikona from '../../lib/ui/icon.svelte';
+  import { core } from '../../lib/state.svelte';
+  import Icon from '../../lib/ui/icon.svelte';
 
-  let { ikona, rozmiar = 28 }: { ikona: IconRef; rozmiar?: number } = $props();
-  const kolor = $derived(stan.statics?.palette?.find((p) => p.name === ikona.color));
+  let { icon, size = 28 }: { icon: IconRef; size?: number } = $props();
+  const color = $derived(core.statics?.palette?.find((p) => p.name === icon.color));
 </script>
 
 <span
-  class="ikona"
-  style:width="{rozmiar}px"
-  style:height="{rozmiar}px"
-  style:--kolor-c={kolor?.dark}
-  style:--kolor-j={kolor?.light}
+  class="icon"
+  style:width="{size}px"
+  style:height="{size}px"
+  style:--color-dark={color?.dark}
+  style:--color-light={color?.light}
   aria-hidden="true"
 >
-  {#if ikona.url}
-    <img src={ikona.url} alt="" width={rozmiar - 6} height={rozmiar - 6} />
+  {#if icon.url}
+    <img src={icon.url} alt="" width={size - 6} height={size - 6} />
   {:else}
-    <Ikona znak={ikona.glyph ?? ''} rozmiar={Math.round(rozmiar * 0.55)} />
+    <Icon glyph={icon.glyph ?? ''} size={Math.round(size * 0.55)} />
   {/if}
 </span>
 
 <style>
-  .ikona {
+  .icon {
     display: grid;
     place-items: center;
     flex: none;
     border-radius: var(--r-sm);
     background: var(--surface-2);
-    color: var(--kolor-c, var(--text-2));
+    color: var(--color-dark, var(--text-2));
   }
-  :global(:root[data-theme='light']) .ikona { color: var(--kolor-j, var(--text-2)); }
+  :global(:root[data-theme='light']) .icon { color: var(--color-light, var(--text-2)); }
   img { object-fit: contain; }
 </style>

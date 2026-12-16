@@ -10,21 +10,21 @@ logUiErrors();
 trackKeyboardNav();
 
 const root = document.documentElement;
-// Motyw przed pierwszym malowaniem (potem ustawia go App z ustawień osoby).
+// Theme before the first paint (App sets it later from the person's settings).
 root.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-// Tło okna nieprzezroczyste, dopóki okno nie ma włączonej Miki (tauri.conf.json windowEffects).
+// Opaque window background until the window has Mica on (tauri.conf.json windowEffects).
 root.classList.add('no-mica');
-// WebView2: bez menu kontekstowego przeglądarki (kontrakt 7.1).
+// WebView2: no browser context menu (contract 7.1).
 if ('__TAURI_INTERNALS__' in window) addEventListener('contextmenu', (e) => e.preventDefault());
 
-// Podgląd w przeglądarce: ?szer=420 - aplikacja w kolumnie o szerokości okna Tauri.
-const szer = Number(new URLSearchParams(location.search).get('szer'));
-if (szer >= 320) {
-  root.style.setProperty('--podglad-szer', `${szer}px`);
-  root.classList.add('podglad-szer');
+// Browser preview: ?width=420 puts the app in a column as wide as the Tauri window.
+const width = Number(new URLSearchParams(location.search).get('width'));
+if (width >= 320) {
+  root.style.setProperty('--preview-width', `${width}px`);
+  root.classList.add('preview-width');
 }
 
-// Teksty w języku z rdzenia przed pierwszym malowaniem (bez nich zostaje pakiet wbudowany).
+// Texts in the language from the core before the first paint (without them the built-in pack stays).
 await loadLanguagePack();
 
 export default mount(App, { target: document.getElementById('app')! });

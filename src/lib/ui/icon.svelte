@@ -1,40 +1,40 @@
 <script lang="ts" module>
-  // Kody Segoe Fluent Icons (fallback: Segoe MDL2 Assets - te same kody), docs/design.md 12.
-  export const IKONY = {
-    ustawienia: '', wstecz: '', odswiez: '', bluetooth: '', dziennik: '',
-    folder: '', folder_otworz: '', zglos: '', klawiatura: '', oko: '',
-    chod: '', pobierz: '', wykres: '', osoby: '', pad: '', trening: '',
-    w_dol: '', w_prawo: '', zaznacz: '', edytuj: '', dodaj: '', minus: '',
-    plik: '', losuj: '', pole_zaznaczone: '', pole_puste: '', pole_czesciowo: '',
-    konto: '', gwiazda: '', wyglad: '', dane: '', pomoc: '', bieznia: '',
-    zamknij: '', w_gore: '', zwin_panel: '', ostrzezenie: '', rozwin_panel: '',
-    jezyk: '',
+  // Segoe Fluent Icons code points (fallback: Segoe MDL2 Assets, same code points), docs/design.md 12.
+  export const ICONS = {
+    settings: '', back: '', refresh: '', bluetooth: '', log: '',
+    folder: '', 'folder-open': '', report: '', keyboard: '', eye: '',
+    walk: '', download: '', chart: '', people: '', pad: '', training: '',
+    down: '', right: '', check: '', edit: '', add: '', minus: '',
+    file: '', shuffle: '', 'checkbox-checked': '', 'checkbox-empty': '', 'checkbox-partial': '',
+    account: '', star: '', appearance: '', data: '', help: '', treadmill: '',
+    close: '', up: '', 'collapse-panel': '', warning: '', 'expand-panel': '',
+    language: '',
   } as const;
-  export type NazwaIkony = keyof typeof IKONY;
+  export type IconName = keyof typeof ICONS;
 </script>
 
 <script lang="ts">
   interface Props {
-    /** Nazwa z IKONY albo `znak` - pojedynczy znak fontu (np. ikona profilu z IconRef.glyph). */
-    nazwa?: NazwaIkony;
-    znak?: string;
-    rozmiar?: number;
-    /** Nazwa dla czytnika ekranu; bez niej ikona jest ozdobą (aria-hidden). */
-    etykieta?: string;
+    /** A name from ICONS, or `glyph`: a single icon font glyph (e.g. a profile icon from IconRef.glyph). */
+    name?: IconName;
+    glyph?: string;
+    size?: number;
+    /** Screen reader name; without it the icon is decoration (aria-hidden). */
+    label?: string;
   }
-  let { nazwa, znak, rozmiar = 16, etykieta }: Props = $props();
-  const tekst = $derived(znak ?? (nazwa ? IKONY[nazwa] : ''));
+  let { name, glyph, size = 16, label }: Props = $props();
+  const char = $derived(glyph ?? (name ? ICONS[name] : ''));
 </script>
 
 <span
-  class="ikona"
-  style:font-size="{rozmiar}px"
-  role={etykieta ? 'img' : undefined}
-  aria-label={etykieta}
-  aria-hidden={etykieta ? undefined : 'true'}>{tekst}</span>
+  class="icon-glyph"
+  style:font-size="{size}px"
+  role={label ? 'img' : undefined}
+  aria-label={label}
+  aria-hidden={label ? undefined : 'true'}>{char}</span>
 
 <style>
-  .ikona {
+  .icon-glyph {
     display: inline-grid;
     place-items: center;
     width: 1em;

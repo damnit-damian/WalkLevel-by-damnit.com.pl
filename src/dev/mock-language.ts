@@ -1,7 +1,7 @@
-// Language in the mock core (docs/i18n.md): `?jezyk=pl|en|en-XA|de`, default Polish. Packs come
+// Language in the mock core (docs/i18n.md): `?lang=pl|en|en-XA|de`, Polish by default. Packs come
 // from locales/ in the repository, en-XA is the pseudo-language of the view tests. Applied at
 // once, so the texts the mock writes into its state are in the same language as the views.
-//   jezyk-siec=brak   downloading a language fails as without internet (error card)
+//   lang-net=off   downloading a language fails as without internet (error card)
 import type * as K from '../lib/contract';
 import builtIn from '../lib/texts-built-in.json';
 import { applyPack } from '../lib/i18n.svelte';
@@ -47,7 +47,7 @@ export function createMockLanguage(params: URLSearchParams) {
     view.shown = code;
   }
 
-  const start = params.get('jezyk');
+  const start = params.get('lang');
   show(start === PSEUDO || languages.some((l) => l.code === start) ? start! : 'pl');
   applyPack(pack());
 
@@ -72,7 +72,7 @@ export function createMockLanguage(params: URLSearchParams) {
           step = Math.min(total, step + 12);
           view.download = { code, done: step, total };
           changed();
-          if (params.get('jezyk-siec') === 'brak' && step >= 12) {
+          if (params.get('lang-net') === 'off' && step >= 12) {
             clearInterval(timer);
             view.download = null;
             failed();

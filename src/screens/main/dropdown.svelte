@@ -1,175 +1,176 @@
 <script lang="ts" module>
-  import type { NazwaIkony } from '../../lib/ui/icon.svelte';
+  import type { IconName } from '../../lib/ui/icon.svelte';
 
-  export interface Pozycja {
+  export interface DropdownItem {
     id: string;
-    tytul: string;
-    opis?: string;
-    aktywna: boolean;
+    title: string;
+    description?: string;
+    active: boolean;
   }
-  export interface Link {
-    tytul: string;
-    ikona: NazwaIkony;
+  export interface DropdownLink {
+    title: string;
+    icon: IconName;
     onclick: () => void;
   }
 </script>
 
 <script lang="ts">
-  // Lista rozwijana profilu / osoby (docs/design.md 8.14): pod wyzwalaczem, szerokość
-  // clamp(280, kolumna, 360), przycięta do kolumny z marginesem 16. Wejście opacity + translateY
-  // 160 ms. Esc, klik obok, przewinięcie i zmiana rozmiaru okna zamykają; fokus wraca na wyzwalacz.
+  // Profile / person dropdown (docs/design.md 8.14): under the trigger, width
+  // clamp(280, column, 360), clipped to the column with a 16 margin. Enters with opacity +
+  // translateY in 160 ms. Esc, a click outside, scrolling and a window resize close it; focus
+  // returns to the trigger.
   import type { Snippet } from 'svelte';
-  import Ikona from '../../lib/ui/icon.svelte';
+  import Icon from '../../lib/ui/icon.svelte';
 
   interface Props {
-    otwarta: boolean;
-    wyzwalacz: HTMLElement | undefined;
-    /** Do której krawędzi wyzwalacza wyrównać listę. */
-    strona?: 'lewo' | 'prawo';
-    etykieta: string;
-    pozycje: Pozycja[];
-    linki: Link[];
-    poczatek: Snippet<[string]>;
-    /** Po zamknięciu fokus wraca na wyzwalacz (lista otwarta z klawiatury); domyślnie tak. */
-    fokusPoZamknieciu?: boolean;
-    /** `zKlawiatury` - wybór Enterem albo spacją. */
-    onwybierz: (id: string, zKlawiatury: boolean) => void;
+    open: boolean;
+    trigger: HTMLElement | undefined;
+    /** Which edge of the trigger the list aligns to. */
+    side?: 'left' | 'right';
+    label: string;
+    items: DropdownItem[];
+    links: DropdownLink[];
+    start: Snippet<[string]>;
+    /** After closing, focus returns to the trigger (list opened from the keyboard); true by default. */
+    focusOnClose?: boolean;
+    /** `fromKeyboard` - chosen with Enter or Space. */
+    onselect: (id: string, fromKeyboard: boolean) => void;
   }
   let {
-    otwarta = $bindable(false),
-    wyzwalacz,
-    strona = 'lewo',
-    etykieta,
-    pozycje,
-    linki,
-    poczatek,
-    fokusPoZamknieciu = true,
-    onwybierz,
+    open = $bindable(false),
+    trigger,
+    side = 'left',
+    label,
+    items,
+    links,
+    start,
+    focusOnClose = true,
+    onselect,
   }: Props = $props();
 
-  let lista = $state<HTMLElement>();
-  let polozenie = $state<{ left: number; top?: number; bottom?: number; width: number; maxHeight: number }>({
+  let list = $state<HTMLElement>();
+  let position = $state<{ left: number; top?: number; bottom?: number; width: number; maxHeight: number }>({
     left: 0, top: 0, width: 300, maxHeight: 400,
   });
 
-  function zmierz() {
-    if (!wyzwalacz) return;
-    const r = wyzwalacz.getBoundingClientRect();
-    const k = (wyzwalacz.closest('.strona') ?? document.body).getBoundingClientRect();
-    // position: fixed liczy się od <body> (w podglądzie z ?szer body ma transform)
+  function measure() {
+    if (!trigger) return;
+    const r = trigger.getBoundingClientRect();
+    const k = (trigger.closest('.page') ?? document.body).getBoundingClientRect();
+    // position: fixed is relative to <body> (in the ?width preview body has a transform)
     const b = document.body.getBoundingClientRect();
     const min = k.left + 16;
     const max = k.right - 16 - 8;
     const width = Math.min(360, max - min);
-    const left = Math.max(min, Math.min(max - width, strona === 'prawo' ? r.right - width : r.left)) - b.left;
-    const pod = k.bottom - r.bottom - 20;
-    const nad = r.top - k.top - 20;
-    // za mało miejsca pod wyzwalaczem (karta sterowania na dole okna) - lista otwiera się w górę
-    polozenie = pod >= 320 || pod >= nad
-      ? { left, top: r.bottom + 4 - b.top, width, maxHeight: Math.max(160, pod) }
-      : { left, bottom: b.bottom - r.top + 4, width, maxHeight: nad };
+    const left = Math.max(min, Math.min(max - width, side === 'right' ? r.right - width : r.left)) - b.left;
+    const below = k.bottom - r.bottom - 20;
+    const above = r.top - k.top - 20;
+    // not enough room under the trigger (control card at the bottom of the window): the list opens upwards
+    position = below >= 320 || below >= above
+      ? { left, top: r.bottom + 4 - b.top, width, maxHeight: Math.max(160, below) }
+      : { left, bottom: b.bottom - r.top + 4, width, maxHeight: above };
   }
 
-  function zamknij(fokus = fokusPoZamknieciu) {
-    otwarta = false;
-    if (fokus) wyzwalacz?.focus({ focusVisible: false } as FocusOptions);
+  function close(focus = focusOnClose) {
+    open = false;
+    if (focus) trigger?.focus({ focusVisible: false } as FocusOptions);
   }
 
-  function wybierz(id: string, e: MouseEvent) {
-    const zKlawiatury = e.detail === 0;
-    zamknij(fokusPoZamknieciu || zKlawiatury);
-    onwybierz(id, zKlawiatury);
+  function choose(id: string, e: MouseEvent) {
+    const fromKeyboard = e.detail === 0;
+    close(focusOnClose || fromKeyboard);
+    onselect(id, fromKeyboard);
   }
 
-  function przejdz(link: Link) {
-    zamknij(false);
+  function follow(link: DropdownLink) {
+    close(false);
     link.onclick();
   }
 
-  // Tab poza listę zamyka ją (fokus zostaje tam, dokąd przeszedł)
-  function wyjscie(e: FocusEvent) {
-    const dokad = e.relatedTarget as Node | null;
-    // klik w wyzwalacz zamyka listę sam (przełącza), tu by ją od razu otworzył ponownie
-    if (dokad && !lista?.contains(dokad) && !wyzwalacz?.contains(dokad)) zamknij(false);
+  // Tab out of the list closes it (focus stays where it went)
+  function onFocusOut(e: FocusEvent) {
+    const to = e.relatedTarget as Node | null;
+    // a click on the trigger closes the list by itself (it toggles); here it would reopen it at once
+    if (to && !list?.contains(to) && !trigger?.contains(to)) close(false);
   }
 
-  function klawisz(e: KeyboardEvent) {
+  function onKey(e: KeyboardEvent) {
     if (e.key === 'Escape') {
       e.preventDefault();
-      zamknij(true);
+      close(true);
       return;
     }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
-    const przyciski = [...(lista?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
-    const i = przyciski.indexOf(document.activeElement as HTMLButtonElement);
-    const n = przyciski.length;
-    przyciski[(i + (e.key === 'ArrowDown' ? 1 : -1) + n) % n]?.focus();
+    const buttons = [...(list?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
+    const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const n = buttons.length;
+    buttons[(i + (e.key === 'ArrowDown' ? 1 : -1) + n) % n]?.focus();
   }
 
   $effect(() => {
-    if (!otwarta) return;
-    zmierz();
-    queueMicrotask(() => (lista?.querySelector<HTMLButtonElement>('[aria-checked="true"]') ?? lista?.querySelector('button'))?.focus());
-    const obok = (e: PointerEvent) => {
-      const cel = e.target as Node;
-      if (!lista?.contains(cel) && !wyzwalacz?.contains(cel)) zamknij(false);
+    if (!open) return;
+    measure();
+    queueMicrotask(() => (list?.querySelector<HTMLButtonElement>('[aria-checked="true"]') ?? list?.querySelector('button'))?.focus());
+    const outside = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (!list?.contains(target) && !trigger?.contains(target)) close(false);
     };
-    const przewiniecie = (e: Event) => {
-      if (!lista?.contains(e.target as Node)) zamknij(false);
+    const onScroll = (e: Event) => {
+      if (!list?.contains(e.target as Node)) close(false);
     };
-    const rozmiar = () => zamknij(false);
-    window.addEventListener('pointerdown', obok, true);
-    window.addEventListener('scroll', przewiniecie, true);
-    window.addEventListener('resize', rozmiar);
+    const onResize = () => close(false);
+    window.addEventListener('pointerdown', outside, true);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onResize);
     return () => {
-      window.removeEventListener('pointerdown', obok, true);
-      window.removeEventListener('scroll', przewiniecie, true);
-      window.removeEventListener('resize', rozmiar);
+      window.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onResize);
     };
   });
 </script>
 
-{#if otwarta}
+{#if open}
   <div
-    class="lista"
-    bind:this={lista}
+    class="list"
+    bind:this={list}
     role="dialog"
-    aria-label={etykieta}
+    aria-label={label}
     tabindex="-1"
-    style:left="{polozenie.left}px"
-    style:top={polozenie.top === undefined ? undefined : `${polozenie.top}px`}
-    style:bottom={polozenie.bottom === undefined ? undefined : `${polozenie.bottom}px`}
-    style:width="{polozenie.width}px"
-    style:max-height="{polozenie.maxHeight}px"
-    onkeydown={klawisz}
-    onfocusout={wyjscie}
+    style:left="{position.left}px"
+    style:top={position.top === undefined ? undefined : `${position.top}px`}
+    style:bottom={position.bottom === undefined ? undefined : `${position.bottom}px`}
+    style:width="{position.width}px"
+    style:max-height="{position.maxHeight}px"
+    onkeydown={onKey}
+    onfocusout={onFocusOut}
   >
-    <div role="radiogroup" aria-label={etykieta}>
-      {#each pozycje as p (p.id)}
+    <div role="radiogroup" aria-label={label}>
+      {#each items as p (p.id)}
         <button
           type="button"
-          class="pozycja"
-          class:z-opisem={!!p.opis}
+          class="item"
+          class:with-description={!!p.description}
           role="radio"
-          aria-checked={p.aktywna}
-          onclick={(e) => wybierz(p.id, e)}
+          aria-checked={p.active}
+          onclick={(e) => choose(p.id, e)}
         >
-          {@render poczatek(p.id)}
-          <span class="tekst">
-            <span class="tytul jedna-linia" title={p.tytul}>{p.tytul}</span>
-            {#if p.opis}<span class="opis jedna-linia">{p.opis}</span>{/if}
+          {@render start(p.id)}
+          <span class="text">
+            <span class="title one-line" title={p.title}>{p.title}</span>
+            {#if p.description}<span class="description one-line">{p.description}</span>{/if}
           </span>
-          <span class="znacznik">{#if p.aktywna}<Ikona nazwa="zaznacz" />{/if}</span>
+          <span class="mark">{#if p.active}<Icon name="check" />{/if}</span>
         </button>
       {/each}
     </div>
-    {#if linki.length}
-      <div class="linki">
-        {#each linki as l (l.tytul)}
-          <button type="button" class="link" onclick={() => przejdz(l)}>
-            <Ikona nazwa={l.ikona} />
-            <span class="jedna-linia">{l.tytul}</span>
+    {#if links.length}
+      <div class="links">
+        {#each links as l (l.title)}
+          <button type="button" class="link" onclick={() => follow(l)}>
+            <Icon name={l.icon} />
+            <span class="one-line">{l.title}</span>
           </button>
         {/each}
       </div>
@@ -178,7 +179,7 @@
 {/if}
 
 <style>
-  .lista {
+  .list {
     position: fixed;
     z-index: 20;
     display: flex;
@@ -190,9 +191,9 @@
     border-radius: var(--r-lg);
     background: var(--surface-2);
     box-shadow: var(--shadow-pop);
-    animation: wl-rozwin var(--t-in) var(--ease-enter);
+    animation: wl-expand var(--t-in) var(--ease-enter);
   }
-  .pozycja,
+  .item,
   .link {
     display: flex;
     align-items: center;
@@ -205,14 +206,14 @@
     color: var(--text);
     transition: background-color var(--t-color) linear;
   }
-  .z-opisem { height: 50px; }
-  .pozycja:hover,
+  .with-description { height: 50px; }
+  .item:hover,
   .link:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
-  .tekst { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-  .tytul { font-size: var(--fs-base); line-height: var(--lh-tight); }
-  [aria-checked='true'] .tytul { font-weight: var(--fw-bold); }
-  .opis { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); }
-  .znacznik { display: grid; place-items: center; width: 16px; flex: none; }
-  .linki { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+  .text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  .title { font-size: var(--fs-base); line-height: var(--lh-tight); }
+  [aria-checked='true'] .title { font-weight: var(--fw-bold); }
+  .description { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-tight); }
+  .mark { display: grid; place-items: center; width: 16px; flex: none; }
+  .links { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
   .link { padding-inline-start: 14px; font-size: var(--fs-md); }
 </style>

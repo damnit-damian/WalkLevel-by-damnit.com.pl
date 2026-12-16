@@ -1,181 +1,181 @@
 <script lang="ts">
-  // Ekran główny (trasa 'main', docs/design.md 9.2): pasek z nazwą, osobą i ikonami -> karta
-  // stanu bieżni -> karta poziomu -> wskaźnik prędkości z podpisem i slotem 56 (żetony stref albo
-  // pasek Treningu) -> kafelki liczników -> karta sterowania. Ekran stały: telemetria (10-20 Hz)
-  // zmienia tylko liczby, kąt łuku i aktywną strefę; zmiana trybu nie zmienia wysokości układu.
-  import Strona from '../lib/ui/page.svelte';
-  import Karta from '../lib/ui/card.svelte';
-  import Przycisk from '../lib/ui/button.svelte';
-  import Ikona from '../lib/ui/icon.svelte';
-  import KafelekStatystyki from '../lib/ui/stat-tile.svelte';
-  import SiatkaKafelkow from '../lib/ui/tile-grid.svelte';
-  import WierszListy from '../lib/ui/list-row.svelte';
-  import { liczba } from '../lib/format';
-  import { czas, t } from '../lib/texts';
-  import { stan, zywo, idz, wykonaj, type PropsEkranu, type Trasa } from '../lib/state.svelte';
+  // Main screen (route 'main', docs/design.md 9.2): bar with the name, person and icons -> treadmill
+  // status card -> level card -> speed gauge with its caption and the 56 slot (zone chips or the
+  // Training bar) -> counter tiles -> control card. A static screen: telemetry (10-20 Hz) changes
+  // only the numbers, the arc angle and the active zone; a mode change does not change the layout height.
+  import Page from '../lib/ui/page.svelte';
+  import Card from '../lib/ui/card.svelte';
+  import Button from '../lib/ui/button.svelte';
+  import Icon from '../lib/ui/icon.svelte';
+  import StatTile from '../lib/ui/stat-tile.svelte';
+  import TileGrid from '../lib/ui/tile-grid.svelte';
+  import ListRow from '../lib/ui/list-row.svelte';
+  import { num } from '../lib/format';
+  import { duration, t } from '../lib/texts';
+  import { core, live, go, attempt, type ScreenProps, type ScreenRoute } from '../lib/state.svelte';
   import * as api from '../lib/api';
-  import { EKRANY } from './registry';
-  import Awatar from './main/avatar.svelte';
-  import KartaStanu from './main/status-card.svelte';
-  import KartaPoziomu from './main/level-card.svelte';
-  import KartaSterowania from './main/control-card.svelte';
-  import ListaRozwijana from './main/dropdown.svelte';
-  import SlotStref from './main/zone-chips.svelte';
-  import Wskaznik from './main/speed-gauge.svelte';
-  import { ukladStref } from './main/zones';
+  import { SCREENS } from './registry';
+  import Avatar from './main/avatar.svelte';
+  import StatusCard from './main/status-card.svelte';
+  import LevelCard from './main/level-card.svelte';
+  import ControlCard from './main/control-card.svelte';
+  import Dropdown from './main/dropdown.svelte';
+  import ZoneChips from './main/zone-chips.svelte';
+  import SpeedGauge from './main/speed-gauge.svelte';
+  import { zoneLayout } from './main/zones';
 
-  let _props: PropsEkranu = $props();
+  let _props: ScreenProps = $props();
 
-  // --- pasek ---
-  const osoba = $derived(stan.people.people.find((o) => o.id === stan.people.activePersonId));
-  const wieleOsob = $derived(stan.people.people.length > 1);
-  const aktualizacja = $derived(stan.update.available);
-  // Pod nazwą: postęp aktualizacji („Sprawdzam…”, „Pobieram 0.6.1: 45%”) albo „Dostępna wersja
-  // 0.6.1” (docs/texts.md 18.1, jak w 0.5.x), inaczej wersja z osobą.
-  const statusAktualizacji = $derived(
-    stan.update.busy || stan.update.installing
-      ? stan.update.status
-      : aktualizacja
-        ? stan.update.status || t('update.available-short', { nowa_wersja: aktualizacja })
+  // --- bar ---
+  const person = $derived(core.people.people.find((o) => o.id === core.people.activePersonId));
+  const severalPeople = $derived(core.people.people.length > 1);
+  const update = $derived(core.update.available);
+  // Under the name: update progress ("Checking…", "Downloading 0.6.1: 45%") or "Version 0.6.1
+  // available" (docs/texts.md 18.1, as in 0.5.x), otherwise the version with the person.
+  const updateStatus = $derived(
+    core.update.busy || core.update.installing
+      ? core.update.status
+      : update
+        ? core.update.status || t('update.available-short', { nowa_wersja: update })
         : '',
   );
-  const podpis = $derived(
-    statusAktualizacji ||
-      (wieleOsob && osoba
-        ? t('app.person-and-version', { osoba: osoba.name, wersja: stan.app.version })
-        : t('app.version', { wersja: stan.app.version })),
+  const subtitle = $derived(
+    updateStatus ||
+      (severalPeople && person
+        ? t('app.person-and-version', { osoba: person.name, wersja: core.app.version })
+        : t('app.version', { wersja: core.app.version })),
   );
-  const zmianaOsoby = $derived(wieleOsob && !!osoba && stan.settings.showPersonSwitch);
-  const pokazAktualizacje = $derived(!!aktualizacja || stan.update.busy);
-  // przy 420 px pełny pasek (osoba + 5 ikon) ledwo się mieści - ikony trochę węższe
-  const ciasno = $derived(zmianaOsoby && pokazAktualizacje && stan.account.loggedIn);
+  const personSwitch = $derived(severalPeople && !!person && core.settings.showPersonSwitch);
+  const showUpdate = $derived(!!update || core.update.busy);
+  // at 420 px the full bar (person + 5 icons) barely fits, so the icons get a bit narrower
+  const cramped = $derived(personSwitch && showUpdate && core.account.loggedIn);
 
-  let listaOsob = $state(false);
-  let przyciskOsoby = $state<HTMLButtonElement>();
-  const osoby = $derived(
-    stan.people.people.map((o) => ({
+  let peopleOpen = $state(false);
+  let personButton = $state<HTMLButtonElement>();
+  const people = $derived(
+    core.people.people.map((o) => ({
       id: o.id,
-      tytul: o.name,
-      opis: t('main.people.today', { kroki: o.todaySteps }),
-      aktywna: o.id === stan.people.activePersonId,
+      title: o.name,
+      description: t('main.people.today', { kroki: o.todaySteps }),
+      active: o.id === core.people.activePersonId,
     })),
   );
 
-  // --- wskaźnik i liczniki ---
-  const uklad = $derived(ukladStref(stan.settings, stan.statics.maxSpeed));
-  const tel = $derived(zywo.telemetria);
-  const tryb = $derived(tel?.mode ?? 'offline');
-  const aktywna = $derived(tel?.active ?? -1);
-  const trening = $derived(stan.settings.direction === 'training');
+  // --- gauge and counters ---
+  const layout = $derived(zoneLayout(core.settings, core.statics.maxSpeed));
+  const tel = $derived(live.telemetry);
+  const mode = $derived(tel?.mode ?? 'offline');
+  const active = $derived(tel?.active ?? -1);
+  const training = $derived(core.settings.direction === 'training');
 
-  const kroki = $derived(tel?.steps == null ? null : liczba(tel.steps));
-  const kadencja = $derived(tel?.cadence == null ? null : liczba(tel.cadence));
-  const dystans = $derived(tel ? t('main.counter.km', { km: liczba(tel.distanceKm, 2) }) : null);
-  const czasRuchu = $derived(tel ? czas(tel.activeS) : null);
+  const steps = $derived(tel?.steps == null ? null : num(tel.steps));
+  const cadence = $derived(tel?.cadence == null ? null : num(tel.cadence));
+  const distance = $derived(tel ? t('main.counter.km', { km: num(tel.distanceKm, 2) }) : null);
+  const activeTime = $derived(tel ? duration(tel.activeS) : null);
 
-  // --- podgląd w przeglądarce (?ekrany): lista wszystkich ekranów pod treścią ---
-  const listaEkranow = !api.wTauri && new URLSearchParams(location.search).has('ekrany');
-  const podglad = (Object.keys(EKRANY) as Trasa[]).filter((x) => x !== 'main');
-  function otworz(trasa: Trasa) {
-    idz(trasa, trasa === 'profile' ? { profileId: stan.people.activeProfileId } : {});
+  // --- browser preview (?screens): a list of all screens under the content ---
+  const screenList = !api.inTauri && new URLSearchParams(location.search).has('screens');
+  const previewRoutes = (Object.keys(SCREENS) as ScreenRoute[]).filter((x) => x !== 'main');
+  function open(route: ScreenRoute) {
+    go(route, route === 'profile' ? { profileId: core.people.activeProfileId } : {});
   }
 </script>
 
-<Strona tytul={t('app.name')} {podpis} glowny>
-  {#snippet akcje()}
-    <div class="akcje" class:ciasno>
-      {#if zmianaOsoby && osoba}
+<Page title={t('app.name')} subtitle={subtitle} home>
+  {#snippet actions()}
+    <div class="actions" class:cramped>
+      {#if personSwitch && person}
         <button
           type="button"
-          class="osoba"
-          bind:this={przyciskOsoby}
+          class="person"
+          bind:this={personButton}
           aria-haspopup="dialog"
-          aria-expanded={listaOsob}
+          aria-expanded={peopleOpen}
           aria-label={t('main.bar.person')}
           title={t('main.bar.person')}
-          onclick={() => (listaOsob = !listaOsob)}
+          onclick={() => (peopleOpen = !peopleOpen)}
         >
-          <Awatar imie={osoba.name} kolor={osoba.color} />
-          <Ikona nazwa="w_dol" rozmiar={12} />
+          <Avatar name={person.name} color={person.color} />
+          <Icon name="down" size={12} />
         </button>
       {/if}
-      {#if pokazAktualizacje}
-        <Przycisk
-          wariant="ikona"
-          ikona="pobierz"
-          etykieta={aktualizacja ? t('main.bar.update-to', { nowa_wersja: aktualizacja }) : t('main.bar.update')}
-          disabled={stan.update.busy}
-          onclick={() => wykonaj(api.updateCheck(true))}
+      {#if showUpdate}
+        <Button
+          variant="icon"
+          icon="download"
+          label={update ? t('main.bar.update-to', { nowa_wersja: update }) : t('main.bar.update')}
+          disabled={core.update.busy}
+          onclick={() => attempt(api.updateCheck(true))}
         />
       {/if}
-      <Przycisk wariant="ikona" ikona="zglos" etykieta={t('main.bar.report')} onclick={() => idz('report')} />
-      {#if stan.account.loggedIn}
-        <Przycisk wariant="ikona" ikona="osoby" etykieta={t('main.bar.online')} onclick={() => idz('online')} />
+      <Button variant="icon" icon="report" label={t('main.bar.report')} onclick={() => go('report')} />
+      {#if core.account.loggedIn}
+        <Button variant="icon" icon="people" label={t('main.bar.online')} onclick={() => go('online')} />
       {/if}
-      <Przycisk wariant="ikona" ikona="wykres" etykieta={t('main.bar.history')} onclick={() => idz('history')} />
-      <Przycisk wariant="ikona" ikona="ustawienia" etykieta={t('main.bar.settings')} onclick={() => idz('settings')} />
+      <Button variant="icon" icon="chart" label={t('main.bar.history')} onclick={() => go('history')} />
+      <Button variant="icon" icon="settings" label={t('main.bar.settings')} onclick={() => go('settings')} />
     </div>
   {/snippet}
 
-  <KartaStanu />
+  <StatusCard />
 
-  {#if stan.levels}
-    <KartaPoziomu poziomy={stan.levels} />
+  {#if core.levels}
+    <LevelCard levels={core.levels} />
   {/if}
 
-  <Karta>
-    <div class="wskaznik">
-      <Wskaznik {uklad} predkosc={tel?.speedKmh ?? 0} {tryb} {aktywna} podpis={tel?.caption ?? ''} />
-      <p class="podpis jedna-linia" title={tel?.caption}>{tel?.caption ?? ''}</p>
-      <SlotStref {trening} zetony={uklad.zetony} {aktywna} />
+  <Card>
+    <div class="gauge">
+      <SpeedGauge {layout} speed={tel?.speedKmh ?? 0} {mode} {active} caption={tel?.caption ?? ''} />
+      <p class="caption one-line" title={tel?.caption}>{tel?.caption ?? ''}</p>
+      <ZoneChips {training} chips={layout.chips} {active} />
     </div>
-  </Karta>
+  </Card>
 
-  <SiatkaKafelkow>
-    <KafelekStatystyki tytul={t('main.counter.steps')} wartosc={kroki} />
-    <KafelekStatystyki tytul={t('main.counter.cadence-short')} etykieta={t('main.counter.cadence')} wartosc={kadencja} />
-    <KafelekStatystyki tytul={t('main.counter.distance')} wartosc={dystans} />
-    <KafelekStatystyki tytul={t('main.counter.time')} wartosc={czasRuchu} />
-  </SiatkaKafelkow>
+  <TileGrid>
+    <StatTile title={t('main.counter.steps')} value={steps} />
+    <StatTile title={t('main.counter.cadence-short')} label={t('main.counter.cadence')} value={cadence} />
+    <StatTile title={t('main.counter.distance')} value={distance} />
+    <StatTile title={t('main.counter.time')} value={activeTime} />
+  </TileGrid>
 
-  <KartaSterowania />
+  <ControlCard />
 
-  {#if listaEkranow}
-    <nav class="podglad">
-      {#each podglad as trasa (trasa)}
-        <WierszListy tytul={t(EKRANY[trasa].nazwa)} opis={trasa} onclick={() => otworz(trasa)} />
+  {#if screenList}
+    <nav class="preview">
+      {#each previewRoutes as route (route)}
+        <ListRow title={t(SCREENS[route].name)} description={route} onclick={() => open(route)} />
       {/each}
     </nav>
   {/if}
-</Strona>
+</Page>
 
-{#if zmianaOsoby}
-  <ListaRozwijana
-    bind:otwarta={listaOsob}
-    wyzwalacz={przyciskOsoby}
-    strona="prawo"
-    etykieta={t('main.people.list')}
-    pozycje={osoby}
-    linki={[
-      { tytul: t('main.people.add'), ikona: 'dodaj', onclick: () => idz('wizard', { wizardMode: 'add' }) },
-      { tytul: t('main.people.manage'), ikona: 'ustawienia', onclick: () => idz('settings', { kategoria: 'osoby' }) },
+{#if personSwitch}
+  <Dropdown
+    bind:open={peopleOpen}
+    trigger={personButton}
+    side="right"
+    label={t('main.people.list')}
+    items={people}
+    links={[
+      { title: t('main.people.add'), icon: 'add', onclick: () => go('wizard', { wizardMode: 'add' }) },
+      { title: t('main.people.manage'), icon: 'settings', onclick: () => go('settings', { category: 'people' }) },
     ]}
-    onwybierz={(id) => id !== stan.people.activePersonId && wykonaj(api.personSwitch(id))}
+    onselect={(id) => id !== core.people.activePersonId && attempt(api.personSwitch(id))}
   >
-    {#snippet poczatek(id)}
-      {@const o = stan.people.people.find((x) => x.id === id)}
-      {#if o}<Awatar imie={o.name} kolor={o.color} />{/if}
+    {#snippet start(id)}
+      {@const o = core.people.people.find((x) => x.id === id)}
+      {#if o}<Avatar name={o.name} color={o.color} />{/if}
     {/snippet}
-  </ListaRozwijana>
+  </Dropdown>
 {/if}
 
 <style>
-  .akcje { display: flex; align-items: center; min-width: 0; }
-  /* pełny pasek w wąskim oknie: ikony 40 px zamiast 44 */
+  .actions { display: flex; align-items: center; min-width: 0; }
+  /* the full bar in a narrow window: 40 px icons instead of 44 */
   @media (max-width: 479px) {
-    .ciasno { --icon-btn: 40px; --control-h: 40px; }
+    .cramped { --icon-btn: 40px; --control-h: 40px; }
   }
-  .osoba {
+  .person {
     display: flex;
     align-items: center;
     gap: 4px;
@@ -188,15 +188,15 @@
       background-color var(--t-color) linear,
       border-color var(--t-color) linear;
   }
-  .osoba:hover { background: var(--surface-2); border-color: var(--control); }
+  .person:hover { background: var(--surface-2); border-color: var(--control); }
 
-  .wskaznik { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
-  .podpis {
+  .gauge { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+  .caption {
     height: 22px;
     font-size: 0.9375rem;
     font-weight: var(--fw-bold);
     line-height: 22px;
     text-align: center;
   }
-  .podglad { display: flex; flex-direction: column; gap: var(--sp-1); }
+  .preview { display: flex; flex-direction: column; gap: var(--sp-1); }
 </style>

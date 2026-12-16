@@ -1,304 +1,304 @@
 <script lang="ts">
-  // Ekran: Profil gry - nowy (trasa 'profileNew') i edycja (trasa 'profile', parametry.profileId,
-  // bez niego - aktywny profil). Wg bieznia/gui/ekrany/profil.py, docs/design.md 3 i 8.14,
-  // docs/texts.md 11. Edycja zapisuje się sama (nazwa 500 ms po ostatniej literze i przy wyjściu
-  // z pola, reszta od razu); nowy profil powstaje dopiero przyciskiem „Utwórz…” - jedynym
-  // akcentem ekranu. Ekran montowany raz: przy każdym wejściu formularz bierze dane od nowa.
+  // Screen: Game profile, new (route 'profileNew') and editing (route 'profile', params.profileId,
+  // without it the active profile). Based on bieznia/gui/ekrany/profil.py, docs/design.md 3 and 8.14,
+  // docs/texts.md 11. Editing saves itself (the name 500 ms after the last letter and on leaving the
+  // field, the rest at once); a new profile is created only by the "Create…" button, the only
+  // accent on the screen. The screen is mounted once: on every entry the form reloads its data.
   import { untrack } from 'svelte';
-  import Strona from '../lib/ui/page.svelte';
-  import Karta from '../lib/ui/card.svelte';
-  import Przycisk from '../lib/ui/button.svelte';
-  import Przelacznik from '../lib/ui/switch.svelte';
-  import Segmentowy from '../lib/ui/segmented-control.svelte';
-  import Pole from '../lib/ui/text-field.svelte';
-  import Ikona from '../lib/ui/icon.svelte';
-  import Paleta from './game-profile/color-palette.svelte';
-  import SiatkaIkon from './game-profile/icon-grid.svelte';
-  import IkonaProfilu from './game-profile/profile-icon.svelte';
-  import Zapis from './game-profile/save-status.svelte';
+  import Page from '../lib/ui/page.svelte';
+  import Card from '../lib/ui/card.svelte';
+  import Button from '../lib/ui/button.svelte';
+  import Switch from '../lib/ui/switch.svelte';
+  import SegmentedControl from '../lib/ui/segmented-control.svelte';
+  import TextField from '../lib/ui/text-field.svelte';
+  import Icon from '../lib/ui/icon.svelte';
+  import ColorPalette from './game-profile/color-palette.svelte';
+  import IconGrid from './game-profile/icon-grid.svelte';
+  import ProfileIcon from './game-profile/profile-icon.svelte';
+  import SaveStatus from './game-profile/save-status.svelte';
   import * as api from '../lib/api';
-  import { stan, ui, wroc, wykonaj, type PropsEkranu } from '../lib/state.svelte';
+  import { core, ui, back, attempt, type ScreenProps } from '../lib/state.svelte';
   import { t } from '../lib/texts';
   import type * as K from '../lib/contract';
 
-  let { parametry, aktywny }: PropsEkranu = $props();
+  let { params, active }: ScreenProps = $props();
 
-  // Ten sam komponent obsługuje dwie trasy; ekran montuje się w chwili, gdy jego trasa jest bieżąca.
-  const nowy = untrack(() => ui.trasa) === 'profileNew';
+  // One component serves two routes; the screen is mounted when its route is the current one.
+  const isNew = untrack(() => ui.route) === 'profileNew';
 
-  const osoba = $derived(stan.people.people.find((o) => o.id === stan.people.activePersonId));
-  const aktywnyProfil = $derived(osoba?.profiles.find((p) => p.id === stan.people.activeProfileId));
+  const person = $derived(core.people.people.find((o) => o.id === core.people.activePersonId));
+  const activeProfile = $derived(person?.profiles.find((p) => p.id === core.people.activeProfileId));
 
-  // --- edycja: profil ze stanu rdzenia (po usunięciu zostaje ostatni widok na czas wyjścia) ---
-  const idProfilu = $derived(nowy ? '' : (parametry.profileId ?? stan.people.activeProfileId));
-  const wlasciciel = $derived(stan.people.people.find((o) => o.profiles.some((p) => p.id === idProfilu)));
-  const profil = $derived(wlasciciel?.profiles.find((p) => p.id === idProfilu));
-  let ostatni = $state<K.GameProfile | null>(null);
+  // --- editing: the profile from the core state (after removal the last view stays while leaving) ---
+  const profileId = $derived(isNew ? '' : (params.profileId ?? core.people.activeProfileId));
+  const owner = $derived(core.people.people.find((o) => o.profiles.some((p) => p.id === profileId)));
+  const profile = $derived(owner?.profiles.find((p) => p.id === profileId));
+  let last = $state<K.GameProfile | null>(null);
   $effect(() => {
-    if (profil) ostatni = profil;
+    if (profile) last = profile;
   });
-  const edytowany = $derived(profil ?? ostatni);
+  const edited = $derived(profile ?? last);
 
-  // --- formularz ---
-  let nazwa = $state('');
-  let kolor = $state<K.ColorName>('Mięta');
-  let kolorZIkony = $state<K.ColorName | null>(null);
-  let znak = $state<string | null>(null);
-  let wybor = $state<K.GamePick | null>(null);
-  let zacznij = $state<'kopia' | 'domyslne'>('kopia');
-  let pracuje = $state(false);
-  let zapisano = $state(0);
-  let zegarNazwy: ReturnType<typeof setTimeout> | undefined;
+  // --- form ---
+  let name = $state('');
+  let color = $state<K.ColorName>('Mięta');
+  let iconColor = $state<K.ColorName | null>(null);
+  let glyph = $state<string | null>(null);
+  let pick = $state<K.GamePick | null>(null);
+  let startFrom = $state<'copy' | 'default'>('copy');
+  let busy = $state(false);
+  let saveCount = $state(0);
+  let nameTimer: ReturnType<typeof setTimeout> | undefined;
 
-  function wczytaj(id: string) {
-    clearTimeout(zegarNazwy);
-    if (nowy) {
-      nazwa = '';
-      kolor = stan.statics.defaultColor;
-      kolorZIkony = null;
-      znak = stan.statics.glyphs[0]?.code ?? null;
-      wybor = null;
-      zacznij = 'kopia';
+  function load(id: string) {
+    clearTimeout(nameTimer);
+    if (isNew) {
+      name = '';
+      color = core.statics.defaultColor;
+      iconColor = null;
+      glyph = core.statics.glyphs[0]?.code ?? null;
+      pick = null;
+      startFrom = 'copy';
     } else {
-      nazwa = stan.people.people.flatMap((o) => o.profiles).find((p) => p.id === id)?.name ?? '';
+      name = core.people.people.flatMap((o) => o.profiles).find((p) => p.id === id)?.name ?? '';
     }
   }
 
-  // wejście na ekran (albo inny profil do edycji) - dane od nowa
+  // entering the screen (or another profile to edit): fresh data
   $effect(() => {
-    if (!aktywny) return;
-    const id = idProfilu;
-    untrack(() => wczytaj(id));
+    if (!active) return;
+    const id = profileId;
+    untrack(() => load(id));
   });
-  // wyjście: zaległa nazwa zapisuje się, niewykorzystana gra znika z plików tymczasowych
+  // leaving: a pending name gets saved, an unused game disappears from the temporary files
   $effect(() => {
-    if (aktywny) return;
+    if (active) return;
     untrack(() => {
-      void zapiszNazwe();
-      porzucWybor();
+      void saveName();
+      dropPick();
     });
   });
 
-  function porzucWybor() {
-    if (wybor) void wykonaj(api.gamePickDiscard(wybor.pickId));
-    wybor = null;
+  function dropPick() {
+    if (pick) void attempt(api.gamePickDiscard(pick.pickId));
+    pick = null;
   }
 
-  // --- widok (nowy: szkic; edycja: stan rdzenia) ---
-  const widokKolor = $derived(nowy ? kolor : (edytowany?.color ?? kolor));
-  const widokZIkony = $derived(nowy ? kolorZIkony : (edytowany?.iconColor ?? null));
-  const widokUrl = $derived(nowy ? (znak ? null : (wybor?.icon.url ?? null)) : (edytowany?.icon.url ?? null));
-  const widokZnak = $derived(nowy ? (znak ?? wybor?.icon.glyph ?? null) : (edytowany?.icon.glyph ?? null));
-  const wybranyZnak = $derived(widokUrl ? null : widokZnak);
-  const gra = $derived.by(() => {
-    if (nowy) return wybor ? { plik: wybor.exeName, folder: wybor.folderName } : null;
-    const czesci = edytowany?.exe?.split(/[\\/]/).filter(Boolean) ?? [];
-    return czesci.length ? { plik: czesci[czesci.length - 1], folder: czesci[czesci.length - 2] ?? '' } : null;
+  // --- view (new: the draft; editing: the core state) ---
+  const viewColor = $derived(isNew ? color : (edited?.color ?? color));
+  const viewIconColor = $derived(isNew ? iconColor : (edited?.iconColor ?? null));
+  const viewUrl = $derived(isNew ? (glyph ? null : (pick?.icon.url ?? null)) : (edited?.icon.url ?? null));
+  const viewGlyph = $derived(isNew ? (glyph ?? pick?.icon.glyph ?? null) : (edited?.icon.glyph ?? null));
+  const chosenGlyph = $derived(viewUrl ? null : viewGlyph);
+  const game = $derived.by(() => {
+    if (isNew) return pick ? { file: pick.exeName, folder: pick.folderName } : null;
+    const parts = edited?.exe?.split(/[\\/]/).filter(Boolean) ?? [];
+    return parts.length ? { file: parts[parts.length - 1], folder: parts[parts.length - 2] ?? '' } : null;
   });
-  const zGry = $derived(nowy ? !!wybor && znak === null : !!edytowany?.icon.url);
+  const fromGame = $derived(isNew ? !!pick && glyph === null : !!edited?.icon.url);
 
-  // --- zapis w edycji ---
-  async function zmien(patch: K.ProfilePatch): Promise<boolean> {
-    if (nowy || !edytowany) return false;
-    const ok = await wykonaj(api.profileUpdate(edytowany.id, patch).then(() => true));
-    if (ok) zapisano++;
+  // --- saving while editing ---
+  async function update(patch: K.ProfilePatch): Promise<boolean> {
+    if (isNew || !edited) return false;
+    const ok = await attempt(api.profileUpdate(edited.id, patch).then(() => true));
+    if (ok) saveCount++;
     return !!ok;
   }
 
-  function wpisanoNazwe() {
-    if (nowy) return;
-    clearTimeout(zegarNazwy);
-    zegarNazwy = setTimeout(zapiszNazwe, 500);
+  function nameTyped() {
+    if (isNew) return;
+    clearTimeout(nameTimer);
+    nameTimer = setTimeout(saveName, 500);
   }
 
-  async function zapiszNazwe() {
-    clearTimeout(zegarNazwy);
-    if (nowy || !profil) return;
-    const n = nazwa.trim();
-    if (n && n !== profil.name) await zmien({ name: n });
+  async function saveName() {
+    clearTimeout(nameTimer);
+    if (isNew || !profile) return;
+    const n = name.trim();
+    if (n && n !== profile.name) await update({ name: n });
   }
 
-  // wyjście z pola: pusta nazwa się nie zapisuje, więc wraca zapisana (pole nie zostaje puste)
-  async function skonczonoNazwe() {
-    await zapiszNazwe();
-    if (!nowy && profil && !nazwa.trim()) nazwa = profil.name;
+  // leaving the field: an empty name is not saved, so the saved one comes back (the field does not stay empty)
+  async function nameDone() {
+    await saveName();
+    if (!isNew && profile && !name.trim()) name = profile.name;
   }
 
-  function zmienKolor(k: K.ColorName) {
-    if (nowy) kolor = k;
-    else void zmien({ color: k });
+  function changeColor(k: K.ColorName) {
+    if (isNew) color = k;
+    else void update({ color: k });
   }
 
-  function zmienZnak(z: string) {
-    if (nowy) znak = z;
-    else void zmien({ glyph: z });
+  function changeGlyph(z: string) {
+    if (isNew) glyph = z;
+    else void update({ glyph: z });
   }
 
-  async function wskazGre(kind: K.GamePickKind) {
-    if (pracuje) return;
-    pracuje = true;
-    const w = await wykonaj(api.gamePick(kind));
-    pracuje = false;
+  async function pickGame(kind: K.GamePickKind) {
+    if (busy) return;
+    busy = true;
+    const w = await attempt(api.gamePick(kind));
+    busy = false;
     if (!w) return;
-    if (nowy) {
-      porzucWybor();
-      wybor = w;
-      nazwa = w.name;
-      kolor = w.iconColor;
-      kolorZIkony = w.iconColor;
-      znak = null;
+    if (isNew) {
+      dropPick();
+      pick = w;
+      name = w.name;
+      color = w.iconColor;
+      iconColor = w.iconColor;
+      glyph = null;
     } else {
-      const bezNazwy = !nazwa.trim();
-      if (bezNazwy) nazwa = w.name;
-      const ok = await zmien({ pickId: w.pickId, color: w.iconColor, ...(bezNazwy ? { name: w.name } : {}) });
-      // nieprzyjęta gra nie zostaje w plikach tymczasowych
-      if (!ok) void wykonaj(api.gamePickDiscard(w.pickId));
+      const noName = !name.trim();
+      if (noName) name = w.name;
+      const ok = await update({ pickId: w.pickId, color: w.iconColor, ...(noName ? { name: w.name } : {}) });
+      // a game that was not accepted does not stay in the temporary files
+      if (!ok) void attempt(api.gamePickDiscard(w.pickId));
     }
   }
 
-  async function utworz() {
-    if (pracuje) return;
-    pracuje = true;
-    const id = await wykonaj(
+  async function create() {
+    if (busy) return;
+    busy = true;
+    const id = await attempt(
       api.profileCreate({
-        name: nazwa.trim() || t('profile.default-name'),
-        color: kolor,
-        iconColor: kolorZIkony,
-        glyph: znak,
-        pickId: wybor?.pickId ?? null,
-        copyFromActive: zacznij === 'kopia',
+        name: name.trim() || t('profile.default-name'),
+        color,
+        iconColor,
+        glyph,
+        pickId: pick?.pickId ?? null,
+        copyFromActive: startFrom === 'copy',
       }),
     );
-    pracuje = false;
+    busy = false;
     if (id === undefined) return;
-    wybor = null; // ikona należy już do profilu
-    wroc();
+    pick = null; // the icon belongs to the profile now
+    back();
   }
 
-  async function duplikuj() {
-    if (!edytowany || pracuje) return;
-    pracuje = true;
-    const id = await wykonaj(api.profileDuplicate(edytowany.id));
-    pracuje = false;
-    if (id !== undefined) wroc();
+  async function duplicate() {
+    if (!edited || busy) return;
+    busy = true;
+    const id = await attempt(api.profileDuplicate(edited.id));
+    busy = false;
+    if (id !== undefined) back();
   }
 
-  async function usun() {
-    if (!edytowany || pracuje) return;
-    pracuje = true;
-    const ok = await wykonaj(api.profileRemove(edytowany.id).then(() => true));
-    pracuje = false;
-    if (ok) wroc();
+  async function remove() {
+    if (!edited || busy) return;
+    busy = true;
+    const ok = await attempt(api.profileRemove(edited.id).then(() => true));
+    busy = false;
+    if (ok) back();
   }
 </script>
 
-<Strona
-  tytul={nowy ? t('profile.title-new') : t('profile.title-edit')}
-  podpis={nowy ? (osoba?.name ?? '') : (edytowany?.name ?? '')}
+<Page
+  title={isNew ? t('profile.title-new') : t('profile.title-edit')}
+  subtitle={isNew ? (person?.name ?? '') : (edited?.name ?? '')}
 >
-  {#if nowy || edytowany}
-    <Karta tytul={t('profile.game')}>
-      {#if gra}
-        <div class="gra">
-          <span class="plik"><Ikona nazwa="plik" rozmiar={20} /></span>
-          <span class="gra-tekst">
-            <span class="gra-plik jedna-linia dane" title={gra.plik}>{gra.plik}</span>
-            {#if gra.folder}
-              <span class="gra-folder jedna-linia" title={gra.folder}>{t('profile.game-folder', { folder: gra.folder })}</span>
+  {#if isNew || edited}
+    <Card title={t('profile.game')}>
+      {#if game}
+        <div class="game">
+          <span class="file"><Icon name="file" size={20} /></span>
+          <span class="game-text">
+            <span class="game-file one-line wrap-anywhere" title={game.file}>{game.file}</span>
+            {#if game.folder}
+              <span class="game-folder one-line" title={game.folder}>{t('profile.game-folder', { folder: game.folder })}</span>
             {/if}
           </span>
-          <Przycisk napis={t('profile.change')} disabled={pracuje} onclick={() => wskazGre('folder')} />
+          <Button text={t('profile.change')} disabled={busy} onclick={() => pickGame('folder')} />
         </div>
-        {#if zGry}<p class="podpowiedz">{t('profile.from-game')}</p>{/if}
+        {#if fromGame}<p class="hint">{t('profile.from-game')}</p>{/if}
       {:else}
-        <p class="podpowiedz">{t('profile.browse-about')}</p>
-        <div class="rzad szerokie">
-          <Przycisk ikona="folder" napis={t('profile.browse-folder')} disabled={pracuje} onclick={() => wskazGre('folder')} />
-          <Przycisk
-            ikona="plik"
-            napis={t('profile.browse-file')}
+        <p class="hint">{t('profile.browse-about')}</p>
+        <div class="row wide">
+          <Button icon="folder" text={t('profile.browse-folder')} disabled={busy} onclick={() => pickGame('folder')} />
+          <Button
+            icon="file"
+            text={t('profile.browse-file')}
             title={t('profile.browse-hint')}
-            disabled={pracuje}
-            onclick={() => wskazGre('file')}
+            disabled={busy}
+            onclick={() => pickGame('file')}
           />
         </div>
       {/if}
-    </Karta>
+    </Card>
 
-    <Karta tytul={t('profile.name')}>
-      <div class="nazwa">
-        <IkonaProfilu kolor={widokKolor} znak={widokZnak} url={widokUrl} />
-        <div class="pole">
-          <Pole
-            bind:wartosc={nazwa}
-            etykietaDostepna={t('profile.name')}
-            podpowiedz={t('profile.name-example')}
-            oninput={wpisanoNazwe}
-            onblur={skonczonoNazwe}
-            onenter={skonczonoNazwe}
+    <Card title={t('profile.name')}>
+      <div class="name">
+        <ProfileIcon color={viewColor} glyph={viewGlyph} url={viewUrl} />
+        <div class="field">
+          <TextField
+            bind:value={name}
+            ariaLabel={t('profile.name')}
+            placeholder={t('profile.name-example')}
+            oninput={nameTyped}
+            onblur={nameDone}
+            onenter={nameDone}
           />
         </div>
       </div>
-      {#if !nowy && edytowany && stan.app.accountsEnabled}
-        <Przelacznik
-          wlaczony={edytowany.online}
-          tytul={t('profile.online')}
-          opis={t('profile.online-about')}
-          onzmiana={(v) => zmien({ online: v })}
+      {#if !isNew && edited && core.app.accountsEnabled}
+        <Switch
+          checked={edited.online}
+          title={t('profile.online')}
+          description={t('profile.online-about')}
+          onchange={(v) => update({ online: v })}
         />
       {/if}
-    </Karta>
+    </Card>
 
-    <Karta tytul={t('profile.color')}>
-      <Paleta wartosc={widokKolor} zIkony={widokZIkony} etykieta={t('profile.color')} onzmiana={zmienKolor} />
-    </Karta>
+    <Card title={t('profile.color')}>
+      <ColorPalette value={viewColor} fromIcon={viewIconColor} label={t('profile.color')} onchange={changeColor} />
+    </Card>
 
-    <Karta tytul={t('profile.icon')}>
-      <SiatkaIkon wartosc={wybranyZnak} etykieta={t('profile.icon')} onzmiana={zmienZnak} />
-    </Karta>
+    <Card title={t('profile.icon')}>
+      <IconGrid value={chosenGlyph} label={t('profile.icon')} onchange={changeGlyph} />
+    </Card>
 
-    {#if nowy}
-      <Karta tytul={t('profile.start-from')}>
-        <Segmentowy
-          etykieta={t('profile.start-from')}
-          bind:wartosc={zacznij}
-          opcje={[
-            { wartosc: 'kopia', napis: t('profile.start-copy') },
-            { wartosc: 'domyslne', napis: t('profile.start-default') },
+    {#if isNew}
+      <Card title={t('profile.start-from')}>
+        <SegmentedControl
+          label={t('profile.start-from')}
+          bind:value={startFrom}
+          options={[
+            { value: 'copy', label: t('profile.start-copy') },
+            { value: 'default', label: t('profile.start-default') },
           ]}
         />
-        <p class="podpowiedz warianty">
-          <span class:ukryty={zacznij !== 'kopia'}>{t('profile.start-about', { profil: aktywnyProfil?.name ?? '' })}</span>
-          <span class:ukryty={zacznij !== 'domyslne'}>{t('profile.start-default-about')}</span>
+        <p class="hint variants">
+          <span class:invisible={startFrom !== 'copy'}>{t('profile.start-about', { profil: activeProfile?.name ?? '' })}</span>
+          <span class:invisible={startFrom !== 'default'}>{t('profile.start-default-about')}</span>
         </p>
-      </Karta>
-      <Przycisk wariant="glowny" szeroki napis={t('profile.create')} disabled={pracuje} onclick={utworz} />
+      </Card>
+      <Button variant="primary" wide text={t('profile.create')} disabled={busy} onclick={create} />
     {:else}
-      <Zapis licznik={zapisano} />
-      <div class="rzad">
-        <Przycisk napis={t('profile.duplicate')} disabled={pracuje} onclick={duplikuj} />
-        {#if (wlasciciel?.profiles.length ?? 0) > 1}
-          <Przycisk wariant="potwierdz" napis={t('profile.remove')} disabled={pracuje} onclick={usun} />
+      <SaveStatus count={saveCount} />
+      <div class="row">
+        <Button text={t('profile.duplicate')} disabled={busy} onclick={duplicate} />
+        {#if (owner?.profiles.length ?? 0) > 1}
+          <Button variant="confirm" text={t('profile.remove')} disabled={busy} onclick={remove} />
         {/if}
       </div>
     {/if}
   {/if}
-</Strona>
+</Page>
 
 <style>
-  .podpowiedz { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
-  .rzad { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-  .rzad > :global(*) { flex: 1 1 160px; }
-  /* dłuższe napisy: w wąskim oknie jeden pod drugim zamiast ucinania */
-  .szerokie > :global(*) { flex-basis: 200px; }
+  .hint { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+  .row > :global(*) { flex: 1 1 160px; }
+  /* longer labels: in a narrow window one under the other instead of being cut */
+  .wide > :global(*) { flex-basis: 200px; }
 
-  .gra {
+  .game {
     display: grid;
     grid-template-columns: 38px minmax(0, 1fr) auto;
     gap: var(--sp-3);
     align-items: center;
   }
-  .plik {
+  .file {
     display: grid;
     place-items: center;
     width: 38px;
@@ -307,17 +307,17 @@
     background: var(--surface-2);
     color: var(--text-2);
   }
-  .gra-tekst { display: flex; flex-direction: column; min-width: 0; }
-  .gra-plik { font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
-  .gra-folder { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
+  .game-text { display: flex; flex-direction: column; min-width: 0; }
+  .game-file { font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
+  .game-folder { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
 
-  .nazwa { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
-  .pole { flex: 1; min-width: 0; }
-  /* długa nazwa gry w wąskim oknie: wielokropek, gdy pole nie ma fokusu */
-  .pole :global(input) { text-overflow: ellipsis; }
+  .name { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+  .field { flex: 1; min-width: 0; }
+  /* a long game name in a narrow window: an ellipsis while the field has no focus */
+  .field :global(input) { text-overflow: ellipsis; }
 
-  /* oba opisy w jednej komórce - zmiana wyboru nie zmienia wysokości karty */
-  .warianty { display: grid; }
-  .warianty > span { grid-area: 1 / 1; }
-  .ukryty { visibility: hidden; }
+  /* both descriptions in one cell: changing the choice does not change the card height */
+  .variants { display: grid; }
+  .variants > span { grid-area: 1 / 1; }
+  .invisible { visibility: hidden; }
 </style>

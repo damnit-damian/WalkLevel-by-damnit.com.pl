@@ -1,71 +1,71 @@
 <script lang="ts">
-  // Ustawienia > Konto i osoby: lista osób (wybór, edycja, dodawanie) i karta konta online
-  // wybranej osoby (docs/texts.md 10, 22.1).
-  import Karta from '../../lib/ui/card.svelte';
-  import Przycisk from '../../lib/ui/button.svelte';
-  import WierszWyboru from './select-row.svelte';
-  import WierszDodaj from './add-row.svelte';
-  import Awatar from './avatar.svelte';
-  import Rzad from './wrap-row.svelte';
-  import { t, tytulIPodpis } from '../../lib/texts';
-  import { stan, idz, wykonaj, NEW_PERSON_ID } from '../../lib/state.svelte';
+  // Settings > Account and people: the list of people (choose, edit, add) and the online account
+  // card of the chosen person (docs/texts.md 10, 22.1).
+  import Card from '../../lib/ui/card.svelte';
+  import Button from '../../lib/ui/button.svelte';
+  import SelectRow from './select-row.svelte';
+  import AddRow from './add-row.svelte';
+  import Avatar from './avatar.svelte';
+  import WrapRow from './wrap-row.svelte';
+  import { t, splitTitle } from '../../lib/texts';
+  import { core, go, attempt, NEW_PERSON_ID } from '../../lib/state.svelte';
   import * as api from '../../lib/api';
   import type { Person } from '../../lib/contract';
 
-  const osoby = $derived(stan.people.people);
-  const aktywna = $derived(osoby.find((o) => o.id === stan.people.activePersonId));
-  const karta = $derived(tytulIPodpis(t('account.card.title', { osoba: aktywna?.name ?? '' })));
+  const people = $derived(core.people.people);
+  const active = $derived(people.find((o) => o.id === core.people.activePersonId));
+  const card = $derived(splitTitle(t('account.card.title', { osoba: active?.name ?? '' })));
 
-  function opis(o: Person) {
-    const zm = { liczba: o.profiles.length, kroki: o.todaySteps, pseudonim: o.accountName ?? '' };
-    return o.hasAccount && o.accountName ? t('settings.people.row', zm) : t('settings.people.row-no-account', zm);
+  function describe(o: Person) {
+    const values = { liczba: o.profiles.length, kroki: o.todaySteps, pseudonim: o.accountName ?? '' };
+    return o.hasAccount && o.accountName ? t('settings.people.row', values) : t('settings.people.row-no-account', values);
   }
 </script>
 
-<Karta tytul={t('settings.people.title')}>
-  <p class="opis">{t('settings.people.about')}</p>
-  {#each osoby as o (o.id)}
-    <WierszWyboru
-      tytul={o.name}
-      opis={opis(o)}
-      wybrany={o.id === stan.people.activePersonId}
-      etykietaEdycji={t('settings.people.edit', { osoba: o.name })}
-      onwybierz={() => o.id !== stan.people.activePersonId && wykonaj(api.personSwitch(o.id))}
-      onedytuj={() => idz('person', { personId: o.id })}
+<Card title={t('settings.people.title')}>
+  <p class="description">{t('settings.people.about')}</p>
+  {#each people as o (o.id)}
+    <SelectRow
+      title={o.name}
+      description={describe(o)}
+      selected={o.id === core.people.activePersonId}
+      editLabel={t('settings.people.edit', { osoba: o.name })}
+      onselect={() => o.id !== core.people.activePersonId && attempt(api.personSwitch(o.id))}
+      onedit={() => go('person', { personId: o.id })}
     >
-      {#snippet poczatek()}<Awatar imie={o.name} kolor={o.color} />{/snippet}
-    </WierszWyboru>
+      {#snippet start()}<Avatar name={o.name} color={o.color} />{/snippet}
+    </SelectRow>
   {/each}
-  <WierszDodaj napis={t('settings.people.add')} onclick={() => idz('wizard', { wizardMode: 'add' })} />
-  {#if stan.account.enabled}
-    <WierszDodaj
-      napis={t('settings.people.add-with-account')}
-      onclick={() => idz('account', { accountMode: 'login', personId: NEW_PERSON_ID })}
+  <AddRow text={t('settings.people.add')} onclick={() => go('wizard', { wizardMode: 'add' })} />
+  {#if core.account.enabled}
+    <AddRow
+      text={t('settings.people.add-with-account')}
+      onclick={() => go('account', { accountMode: 'login', personId: NEW_PERSON_ID })}
     />
   {/if}
-</Karta>
+</Card>
 
-{#if stan.account.enabled}
-  <Karta tytul={karta.tytul} podpis={karta.podpis}>
-    {#if stan.account.loggedIn}
-      <div class="konto">
-        <span class="pseudonim dane">{stan.account.name}</span>
-        <span class="opis dane">{stan.account.email}</span>
+{#if core.account.enabled}
+  <Card title={card.title} subtitle={card.subtitle}>
+    {#if core.account.loggedIn}
+      <div class="account">
+        <span class="nickname wrap-anywhere">{core.account.name}</span>
+        <span class="description wrap-anywhere">{core.account.email}</span>
       </div>
-      {#if !stan.account.verified}<p class="opis">{t('account.email.unconfirmed')}</p>{/if}
-      <Przycisk szeroki napis={t('account.card.open')} onclick={() => idz('online')} />
+      {#if !core.account.verified}<p class="description">{t('account.email.unconfirmed')}</p>{/if}
+      <Button wide text={t('account.card.open')} onclick={() => go('online')} />
     {:else}
-      <p class="opis">{t('account.card.about')}</p>
-      <Rzad>
-        <Przycisk napis={t('account.card.sign-up')} onclick={() => idz('account', { accountMode: 'register' })} />
-        <Przycisk napis={t('account.card.sign-in')} onclick={() => idz('account', { accountMode: 'login' })} />
-      </Rzad>
+      <p class="description">{t('account.card.about')}</p>
+      <WrapRow>
+        <Button text={t('account.card.sign-up')} onclick={() => go('account', { accountMode: 'register' })} />
+        <Button text={t('account.card.sign-in')} onclick={() => go('account', { accountMode: 'login' })} />
+      </WrapRow>
     {/if}
-  </Karta>
+  </Card>
 {/if}
 
 <style>
-  .opis { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
-  .konto { display: flex; flex-direction: column; min-width: 0; }
-  .pseudonim { font-size: var(--fs-base); font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
+  .description { font-size: var(--fs-sm); color: var(--text-2); line-height: var(--lh-body); }
+  .account { display: flex; flex-direction: column; min-width: 0; }
+  .nickname { font-size: var(--fs-base); font-weight: var(--fw-semibold); line-height: var(--lh-tight); }
 </style>

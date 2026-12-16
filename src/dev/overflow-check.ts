@@ -1,36 +1,36 @@
-// „Nic nie wystaje” (docs/design.md 11.2): elementy wychodzące poza prawą krawędź albo
-// ucięte przez overflow bez wielokropka. Wołane przez test (tests-ui/check-views.ts) i dostępne
-// w konsoli przeglądarki jako window.wystaje() w atrapie.
+// "Nothing sticks out" (docs/design.md 11.2): elements past the right edge or clipped by overflow
+// without an ellipsis. Called by the test (tests-ui/check-views.ts) and available in the browser
+// console as window.overflowing() with the mock core.
 
-const opis = (el: Element) => {
-  const klasa = el.getAttribute('class')?.split(' ').find((k) => !k.startsWith('svelte-')) ?? '';
-  return `${el.tagName.toLowerCase()}${klasa ? '.' + klasa : ''} „${(el.textContent ?? '').trim().slice(0, 30)}”`;
+const describe = (el: Element) => {
+  const cls = el.getAttribute('class')?.split(' ').find((k) => !k.startsWith('svelte-')) ?? '';
+  return `${el.tagName.toLowerCase()}${cls ? '.' + cls : ''} "${(el.textContent ?? '').trim().slice(0, 30)}"`;
 };
 
-/** Lista problemów (pusta = w porządku). `granica` - prawa krawędź w px (domyślnie szerokość okna). */
-export function wystaje(korzen: Element = document.body, granica = window.innerWidth + 0.5): string[] {
-  const wyniki: string[] = [];
-  for (const el of korzen.querySelectorAll('*')) {
-    // niewidoczne (nieaktywne ekrany, display: none) i tylko dla czytników ekranu - pomijamy
-    if (!el.checkVisibility({ visibilityProperty: true }) || el.closest('.niewidoczne')) continue;
+/** List of problems (empty = fine). `limit` - right edge in px (window width by default). */
+export function overflowing(root: Element = document.body, limit = window.innerWidth + 0.5): string[] {
+  const problems: string[] = [];
+  for (const el of root.querySelectorAll('*')) {
+    // skip hidden elements (inactive screens, display: none) and screen-reader-only ones
+    if (!el.checkVisibility({ visibilityProperty: true }) || el.closest('.sr-only')) continue;
     const r = el.getBoundingClientRect();
     if (r.width === 0 && r.height === 0) continue;
-    if (r.right > granica) wyniki.push(`poza oknem: ${opis(el)} (${Math.round(r.right - granica)} px)`);
+    if (r.right > limit) problems.push(`outside the window: ${describe(el)} (${Math.round(r.right - limit)} px)`);
     if (!(el instanceof HTMLElement)) continue;
     const s = getComputedStyle(el);
-    const ucina = s.overflowX !== 'visible' && s.textOverflow !== 'ellipsis';
-    if (ucina && el.scrollWidth > el.clientWidth + 1) wyniki.push(`ucięte: ${opis(el)} (${el.scrollWidth - el.clientWidth} px)`);
+    const clips = s.overflowX !== 'visible' && s.textOverflow !== 'ellipsis';
+    if (clips && el.scrollWidth > el.clientWidth + 1) problems.push(`clipped: ${describe(el)} (${el.scrollWidth - el.clientWidth} px)`);
   }
-  wyniki.push(...nachodzi(korzen));
-  return wyniki;
+  problems.push(...overlapping(root));
+  return problems;
 }
 
-interface Linia { el: Element; tekst: Text; l: number; t: number; r: number; b: number }
+interface Line { el: Element; text: Text; l: number; t: number; r: number; b: number }
 
 /** Visible part of a text line: the line box cut by every ancestor that clips its overflow. */
-function przytnij(rect: DOMRect, el: Element, korzen: Element): Omit<Linia, 'el' | 'tekst'> | null {
+function clip(rect: DOMRect, el: Element, root: Element): Omit<Line, 'el' | 'text'> | null {
   let l = rect.left, t = rect.top, r = rect.right, b = rect.bottom;
-  for (let a: Element | null = el; a && a !== korzen.parentElement; a = a.parentElement) {
+  for (let a: Element | null = el; a && a !== root.parentElement; a = a.parentElement) {
     const s = getComputedStyle(a);
     if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
     const o = a.getBoundingClientRect();
@@ -41,32 +41,32 @@ function przytnij(rect: DOMRect, el: Element, korzen: Element): Omit<Linia, 'el'
 }
 
 /** Text drawn over other text: lines of two different text nodes that cover each other. */
-export function nachodzi(korzen: Element = document.body): string[] {
-  const linie: Linia[] = [];
-  const chodzik = document.createTreeWalker(korzen, NodeFilter.SHOW_TEXT);
-  for (let n = chodzik.nextNode() as Text | null; n; n = chodzik.nextNode() as Text | null) {
+export function overlapping(root: Element = document.body): string[] {
+  const lines: Line[] = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
     const el = n.parentElement;
     if (!el || !n.data.trim()) continue;
-    if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || el.closest('.niewidoczne')) continue;
-    const zakres = document.createRange();
-    zakres.selectNodeContents(n);
-    for (const rect of zakres.getClientRects()) {
-      const p = przytnij(rect, el, korzen);
-      if (p) linie.push({ el, tekst: n, ...p });
+    if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || el.closest('.sr-only')) continue;
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    for (const rect of range.getClientRects()) {
+      const p = clip(rect, el, root);
+      if (p) lines.push({ el, text: n, ...p });
     }
   }
-  const wyniki = new Set<string>();
-  for (let i = 0; i < linie.length; i++) {
-    for (let j = i + 1; j < linie.length; j++) {
-      const a = linie[i], b = linie[j];
-      if (a.tekst === b.tekst) continue;
+  const problems = new Set<string>();
+  for (let i = 0; i < lines.length; i++) {
+    for (let j = i + 1; j < lines.length; j++) {
+      const a = lines[i], b = lines[j];
+      if (a.text === b.text) continue;
       // a line box spans the font's ascent and descent (taller with accents from a fallback
       // font), so neighbouring lines touch; only the middle halves drawn over each other count
       const ia = (a.b - a.t) / 4, ib = (b.b - b.t) / 4;
       const w = Math.min(a.r, b.r) - Math.max(a.l, b.l);
       const h = Math.min(a.b - ia, b.b - ib) - Math.max(a.t + ia, b.t + ib);
-      if (w > 2 && h > 0) wyniki.add(`nachodzi: ${opis(a.el)} i ${opis(b.el)}`);
+      if (w > 2 && h > 0) problems.add(`overlaps: ${describe(a.el)} and ${describe(b.el)}`);
     }
   }
-  return [...wyniki];
+  return [...problems];
 }

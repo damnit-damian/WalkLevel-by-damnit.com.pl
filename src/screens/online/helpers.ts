@@ -1,92 +1,92 @@
-// Wspólne drobiazgi ekranów konta online (KontoOnline, ProfilOsoby, Logowanie): poziom -> ranga
-// i granice XP z definicji, daty po polsku, sprawdzanie pól konta jak w rdzeniu (check_*),
-// wywołanie komendy z błędem do pokazania przy polu albo pod formularzem (zamiast toastu).
+// Small shared pieces of the online account screens (online, user profile, sign-in): level ->
+// rank and XP bounds from the definitions, dates, account field checks matching the core (check_*),
+// and running a command whose error is shown at the field or under the form (instead of a toast).
 import type * as K from '../../lib/contract';
-import { jestBledemKomendy } from '../../lib/api';
+import { isCmdError } from '../../lib/api';
 import { t } from '../../lib/texts';
-import { data as formatDaty, liczba } from '../../lib/format';
+import { formatDate, num } from '../../lib/format';
 
-/** Ranga dla poziomu: ostatnia z `level <= poziom` (rangi w definicjach rosnąco). */
-export function rangaPoziomu(defs: K.LevelDefinitions, poziom: number): K.Rank | null {
-  let wynik: K.Rank | null = null;
-  for (const r of defs.ranks) if (r.level <= poziom) wynik = r;
-  return wynik ?? defs.ranks[0] ?? null;
+/** Rank for a level: the last one with `level <= level` (ranks in the definitions are ascending). */
+export function rankForLevel(defs: K.LevelDefinitions, level: number): K.Rank | null {
+  let result: K.Rank | null = null;
+  for (const r of defs.ranks) if (r.level <= level) result = r;
+  return result ?? defs.ranks[0] ?? null;
 }
 
-/** XP progu poziomu i następnego (na najwyższym oba równe). */
-export function granicePoziomu(defs: K.LevelDefinitions, poziom: number): { od: number; do: number } {
-  const od = defs.levelsXp[Math.max(0, poziom - 1)] ?? 0;
-  return { od, do: defs.levelsXp[poziom] ?? od };
+/** XP of the level threshold and of the next one (both equal at the top level). */
+export function levelBounds(defs: K.LevelDefinitions, level: number): { from: number; to: number } {
+  const from = defs.levelsXp[Math.max(0, level - 1)] ?? 0;
+  return { from, to: defs.levelsXp[level] ?? from };
 }
 
-/** „26.11.2026” z czasu UTC w sekundach (strefa komputera). */
-export function data(sekundy: number): string {
-  return formatDaty(new Date(sekundy * 1000));
+/** "26.11.2026" from UTC time in seconds (computer time zone). */
+export function utcDate(seconds: number): string {
+  return formatDate(new Date(seconds * 1000));
 }
 
-/** Wersja regulaminu „2026-11-01” -> „01.11.2026” (inne napisy bez zmian). */
-export function wersjaRegulaminu(wersja: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(wersja);
-  return m ? formatDaty(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : wersja;
+/** Terms version "2026-11-01" -> "01.11.2026" (other strings unchanged). */
+export function termsVersion(version: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(version);
+  return m ? formatDate(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : version;
 }
 
-/** „dziś”, „wczoraj”, „3 dni temu” - dni kalendarzowe. */
-export function kiedy(sekundy: number): string {
-  const dzien = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const dni = Math.round((dzien(new Date()) - dzien(new Date(sekundy * 1000))) / 86_400_000);
-  if (dni <= 0) return t('online-profile.earned-today');
-  if (dni === 1) return t('online-profile.earned-yesterday');
-  return t('leveling.achievement.days-ago', { dni });
+/** "today", "yesterday", "3 days ago", counted in calendar days. */
+export function daysAgo(seconds: number): string {
+  const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((dayStart(new Date()) - dayStart(new Date(seconds * 1000))) / 86_400_000);
+  if (days <= 0) return t('online-profile.earned-today');
+  if (days === 1) return t('online-profile.earned-yesterday');
+  return t('leveling.achievement.days-ago', { dni: days });
 }
 
-/** Dystans z jedną cyfrą po przecinku („12,3”). */
-export const km1 = (x: number) => liczba(x, 1);
+/** Distance with one decimal place ("12.3"). */
+export const km1 = (x: number) => num(x, 1);
 
 // ---------------------------------------------------------------------------
-// Pola konta (bieznia/konto check_* - rdzeń sprawdza to samo, tu tylko szybciej przy polu)
+// Account fields (the core runs the same check_*; here only to answer sooner at the field)
 // ---------------------------------------------------------------------------
 
-export function bladPseudonimu(nazwa: string, z: K.AccountRules): string {
-  if (nazwa !== nazwa.trim()) return t('account.error.nickname-spaces');
-  if (nazwa.length < z.nameMin || nazwa.length > z.nameMax) return t('account.error.nickname-length', { min: z.nameMin, max: z.nameMax });
-  if (!new RegExp(z.nameRe).test(nazwa)) return t('account.error.nickname-characters');
-  if (z.reservedNames.includes(nazwa.toLowerCase())) return t('account.error.nickname-reserved');
+export function nicknameError(name: string, rules: K.AccountRules): string {
+  if (name !== name.trim()) return t('account.error.nickname-spaces');
+  if (name.length < rules.nameMin || name.length > rules.nameMax) return t('account.error.nickname-length', { min: rules.nameMin, max: rules.nameMax });
+  if (!new RegExp(rules.nameRe).test(name)) return t('account.error.nickname-characters');
+  if (rules.reservedNames.includes(name.toLowerCase())) return t('account.error.nickname-reserved');
   return '';
 }
 
-export const bladEmaila = (email: string, z: K.AccountRules) =>
-  new RegExp(z.emailRe).test(email.trim()) ? '' : t('account.error.email');
+export const emailError = (email: string, rules: K.AccountRules) =>
+  new RegExp(rules.emailRe).test(email.trim()) ? '' : t('account.error.email');
 
-export const bladHasla = (haslo: string, z: K.AccountRules) =>
-  haslo.length >= z.passwordMin ? '' : t('account.error.password-short', { liczba: z.passwordMin });
+export const passwordError = (password: string, rules: K.AccountRules) =>
+  password.length >= rules.passwordMin ? '' : t('account.error.password-short', { liczba: rules.passwordMin });
 
 // ---------------------------------------------------------------------------
-// Komendy z błędem pokazywanym na ekranie
+// Commands with the error shown on the screen
 // ---------------------------------------------------------------------------
 
-export interface Wynik<T> {
+export interface CommandResult<T> {
   ok: boolean;
-  wynik?: T;
-  /** Komunikat ogólny (pod formularzem); pusty, gdy błąd dotyczy tylko pól albo go nie ma. */
-  blad: string;
-  /** Błędy pól z rdzenia (`invalid` z `fields`). */
-  pola: Record<string, string>;
+  value?: T;
+  /** General message (under the form); empty when the error is only about fields or there is none. */
+  error: string;
+  /** Field errors from the core (`invalid` with `fields`). */
+  fields: Record<string, string>;
 }
 
 /**
- * Wykonuje komendę i zwraca błąd do pokazania w miejscu (pole, linia pod przyciskiem) zamiast
- * toastu. `loggedOut` i `cancelled` bez komunikatu (rdzeń już powiedział swoje).
+ * Runs a command and returns the error to show in place (field, line under the button) instead of
+ * a toast. `loggedOut` and `cancelled` give no message (the core has already said its part).
  */
-export async function sprobuj<T>(obietnica: Promise<T>): Promise<Wynik<T>> {
+export async function tryCommand<T>(promise: Promise<T>): Promise<CommandResult<T>> {
   try {
-    return { ok: true, wynik: await obietnica, blad: '', pola: {} };
+    return { ok: true, value: await promise, error: '', fields: {} };
   } catch (e) {
-    if (!jestBledemKomendy(e)) {
+    if (!isCmdError(e)) {
       console.error(e);
-      return { ok: false, blad: t('common.unknown-error'), pola: {} };
+      return { ok: false, error: t('common.unknown-error'), fields: {} };
     }
-    const pola = e.fields ?? {};
-    const cichy = e.code === 'loggedOut' || e.code === 'cancelled';
-    return { ok: false, blad: cichy || Object.keys(pola).length ? '' : e.message, pola };
+    const fields = e.fields ?? {};
+    const quiet = e.code === 'loggedOut' || e.code === 'cancelled';
+    return { ok: false, error: quiet || Object.keys(fields).length ? '' : e.message, fields };
   }
 }

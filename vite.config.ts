@@ -2,10 +2,10 @@ import { fileURLToPath } from 'node:url';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vite';
 
-const wejscie = (plik: string) => fileURLToPath(new URL(plik, import.meta.url));
+const entry = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
-// Tauri 2: stały port (tauri.conf.json devUrl), bez czyszczenia konsoli (komunikaty cargo).
-// Trzy okna = trzy wejścia (docs/contract.md rozdz. 7): główne, powiadomienia nad grą, przycisk.
+// Tauri 2: a fixed port (tauri.conf.json devUrl), no console clearing (cargo messages).
+// Three windows = three entries (docs/contract.md chapter 7): main, notifications over the game, bubble.
 export default defineConfig({
   plugins: [svelte()],
   clearScreen: false,
@@ -15,9 +15,9 @@ export default defineConfig({
     target: 'es2023',
     rolldownOptions: {
       input: {
-        main: wejscie('./index.html'),
-        popup: wejscie('./popup.html'),
-        bubble: wejscie('./bubble.html'),
+        main: entry('./index.html'),
+        popup: entry('./popup.html'),
+        bubble: entry('./bubble.html'),
       },
     },
   },
