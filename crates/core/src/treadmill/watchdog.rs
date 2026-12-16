@@ -1,18 +1,19 @@
-//! Pilnowanie prędkości dla bieżni, które nie potwierdzają poleceń (KingSmith X21) - port
+//! Speed watchdog for treadmills that do not acknowledge commands (KingSmith X21); port of
 //! bieznia/sterowniki/pilnowanie.py.
 //!
-//! X21 po cichu gubi część poleceń prędkości. Czy posłuchał, widać dopiero w ramce z danymi:
-//! bez reakcji wysyłamy to samo polecenie jeszcze raz (najwyżej [`RESENDS`] razy), a taśmie,
-//! która już zmienia prędkość, dajemy czas na rozpędzenie.
+//! The X21 silently drops some speed commands. Whether it obeyed only shows in a data frame:
+//! with no reaction the same command is sent again (at most [`RESENDS`] times), and a belt
+//! that is already changing speed gets time to ramp.
 //!
-//! [`SpeedGuard`] nie wysyła sam - mówi, co wysłać, a sterownik po wysyłce zgłasza wynik
-//! przez [`SpeedGuard::sent`]. Dzięki temu działa w każdym sterowniku i w testach bez BLE:
+//! [`SpeedGuard`] does not send anything itself. It says what to send, and after sending the
+//! driver reports the result through [`SpeedGuard::sent`]. That way it works in every driver
+//! and in tests without BLE:
 //!
 //! ```ignore
 //! let kmh = guard.set(2.5, clock(), driver.belt_speed());
 //! let ok = send(kmh).await;
 //! guard.sent(ok, clock());
-//! // w poll():
+//! // in poll():
 //! if let Some(kmh) = guard.check(clock(), driver.belt_speed(), |v| caps.clamp(v)) {
 //!     let ok = send(kmh).await;
 //!     guard.sent(ok, clock());
@@ -23,11 +24,11 @@ use serde::{Deserialize, Serialize};
 
 pub const TOLERANCE: f64 = 0.15;
 pub const RESEND_S: f64 = 2.5;
-/// tyle najwyżej czekamy, gdy taśma już zmienia prędkość
+/// the longest wait while the belt is already changing speed
 pub const RAMP_S: f64 = 8.0;
 pub const RESENDS: u32 = 5;
 
-/// Liczniki poleceń prędkości jednego połączenia (do podsumowania w logu).
+/// Speed command counters for one connection (for the summary in the log).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpeedStats {
@@ -35,7 +36,7 @@ pub struct SpeedStats {
     pub ok: u64,
     pub failed: u64,
     pub resends: u64,
-    /// ile sekund od pierwszego wysłania do ramki z przyjętą prędkością
+    /// seconds from the first send to the frame showing the accepted speed
     pub latencies: Vec<f64>,
 }
 
@@ -45,7 +46,7 @@ struct Pending {
     speed_at_send: f64,
 }
 
-/// Pilnowanie zadanej prędkości (patrz opis modułu).
+/// Keeps the belt at the requested speed (see the module docs).
 #[derive(Debug, Clone)]
 pub struct SpeedGuard {
     pub stats: SpeedStats,
@@ -78,24 +79,25 @@ impl SpeedGuard {
         }
     }
 
-    /// Pilnowana prędkość (None po stopie).
+    /// The enforced speed (None after a stop).
     pub fn target(&self) -> Option<f64> {
         self.target
     }
 
-    /// Taśma posłuchała (albo się poddaliśmy) - pilot może zmieniać prędkość bez walki.
+    /// The belt obeyed (or the guard gave up), so the remote can change the speed without a
+    /// fight.
     pub fn confirmed(&self) -> bool {
         self.confirmed
     }
 
-    /// Stop taśmy: zadanej prędkości już nie pilnujemy.
+    /// Belt stop: the requested speed is no longer enforced.
     pub fn reset(&mut self) {
         self.target = None;
         self.confirmed = true;
     }
 
-    /// Nowa prędkość docelowa. Zwraca prędkość do wysłania od razu; po wysyłce wołaj
-    /// [`SpeedGuard::sent`]. `reading` - ostatnia ramka bieżni (prędkość, czas).
+    /// New target speed. Returns the speed to send right away; call [`SpeedGuard::sent`]
+    /// after sending. `reading` is the latest treadmill frame (speed, time).
     pub fn set(&mut self, kmh: f64, now: f64, reading: Option<(f64, f64)>) -> f64 {
         if self.target != Some(kmh) || self.confirmed {
             self.stats.sent += 1;
@@ -113,7 +115,8 @@ impl SpeedGuard {
         kmh
     }
 
-    /// Wynik wysyłki z [`SpeedGuard::set`] albo [`SpeedGuard::check`]. Zwraca `ok`.
+    /// Result of a send requested by [`SpeedGuard::set`] or [`SpeedGuard::check`]. Returns
+    /// `ok`.
     pub fn sent(&mut self, ok: bool, now: f64) -> bool {
         let Some(pending) = self.pending.take() else {
             return ok;
@@ -127,9 +130,9 @@ impl SpeedGuard {
         ok
     }
 
-    /// Czy taśma posłuchała? Bez reakcji zwraca prędkość do ponownego wysłania (potem
-    /// [`SpeedGuard::sent`]). `reachable` - prędkość, którą taśma naprawdę pojedzie (np. 0 km/h
-    /// przy bieżni, która jedzie najwolniej 1,0).
+    /// Did the belt obey? With no reaction, returns the speed to send again (then call
+    /// [`SpeedGuard::sent`]). `reachable` maps to the speed the belt will actually run at
+    /// (e.g. 0 km/h on a treadmill whose slowest speed is 1.0).
     pub fn check(
         &mut self,
         now: f64,
@@ -143,7 +146,7 @@ impl SpeedGuard {
         let (speed, at) = reading?;
         let want = reachable(target);
         if (speed - want).abs() <= TOLERANCE {
-            self.confirmed = true; // od teraz pilot może zmieniać prędkość bez walki
+            self.confirmed = true; // from now on the remote can change the speed freely
             let took = at - self.first_sent_at;
             self.stats.ok += 1;
             self.stats.latencies.push(took);
@@ -154,7 +157,7 @@ impl SpeedGuard {
             return None;
         }
         if speed <= 0.0 || at <= self.sent_at || now - self.sent_at < RESEND_S {
-            return None; // taśma stoi albo nie ma jeszcze świeżej ramki
+            return None; // the belt is stopped or there is no fresh frame yet
         }
         let start = self.speed_at_send;
         let moving = (speed - start) * (want - start) > 0.0;
@@ -180,48 +183,49 @@ impl SpeedGuard {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Hamowanie po stopie (0.6.2, zgłoszenie Velczera, KS-NACH-X21C)
+// Braking after a stop (0.6.2, reported by Velczer, KS-NACH-X21C)
 // ---------------------------------------------------------------------------------------------
 
-/// Prędkość nie spada od tylu sekund (od stopu albo od ostatniego spadku) - stop ponawiamy.
+/// The speed has not dropped for this many seconds (since the stop or the last drop), so the
+/// stop is resent.
 pub const BRAKE_NO_DROP_S: f64 = 3.5;
-/// Taśma po tylu sekundach od pierwszego stopu wciąż jedzie - alarm.
+/// The belt is still moving this many seconds after the first stop: alarm.
 pub const BRAKE_MAX_S: f64 = 15.0;
-/// Poniżej tej prędkości (km/h) taśma stoi.
+/// Below this speed (km/h) the belt is stopped.
 pub const STOPPED_KMH: f64 = 0.05;
-/// Mniejsza zmiana prędkości to szum odczytu, nie spadek.
+/// A smaller speed change is reading noise, not a drop.
 const DROP_KMH: f64 = 0.05;
 
-/// Co widać po poleceniu stopu.
+/// What is observed after a stop command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Braking {
-    /// taśma stoi (runState 0 albo prędkość 0)
+    /// the belt is stopped (runState 0 or speed 0)
     Stopped,
-    /// prędkość spada albo czekamy na pierwsze ramki - spokojnie dalej
+    /// the speed is dropping or the first frames have not arrived yet; keep waiting
     Slowing,
-    /// prędkość nie spada od [`BRAKE_NO_DROP_S`] - wysłać stop jeszcze raz
+    /// the speed has not dropped for [`BRAKE_NO_DROP_S`]; send the stop again
     Stuck,
-    /// po [`BRAKE_MAX_S`] taśma wciąż jedzie - alarm
+    /// the belt is still moving after [`BRAKE_MAX_S`]: alarm
     TooLong,
 }
 
-/// Przebieg hamowania po stopie. X21C hamuje 3,5 › 3,0 › 2,0 › 1,0 km/h z runState 1 do
-/// samego końca - spadająca prędkość jest potwierdzeniem, że bieżnia posłuchała.
+/// Braking progress after a stop. The X21C brakes 3.5 › 3.0 › 2.0 › 1.0 km/h with runState 1
+/// until the very end, so a falling speed confirms that the treadmill obeyed.
 #[derive(Debug, Clone)]
 pub struct BrakeWatch {
     no_drop_s: f64,
     max_s: f64,
     began: f64,
-    /// ostatni stop albo ostatni spadek prędkości
+    /// the last stop or the last speed drop
     calm_since: f64,
     last_at: f64,
     last_kmh: Option<f64>,
-    /// prędkości kolejnych ramek (do dziennika)
+    /// speeds of successive frames (for the log)
     trace: Vec<f64>,
 }
 
 impl BrakeWatch {
-    /// Stop wysłany w chwili `now`; `reading` - ostatnia ramka sprzed stopu (prędkość, czas).
+    /// Stop sent at `now`; `reading` is the last frame before the stop (speed, time).
     pub fn new(now: f64, reading: Option<(f64, f64)>) -> Self {
         Self {
             no_drop_s: BRAKE_NO_DROP_S,
@@ -234,19 +238,20 @@ impl BrakeWatch {
         }
     }
 
-    /// Inne granice niż [`BRAKE_NO_DROP_S`] i [`BRAKE_MAX_S`] (testy sterownika je skracają).
+    /// Limits other than [`BRAKE_NO_DROP_S`] and [`BRAKE_MAX_S`] (driver tests shorten them).
     pub fn with_limits(mut self, no_drop_s: f64, max_s: f64) -> Self {
         self.no_drop_s = no_drop_s;
         self.max_s = max_s;
         self
     }
 
-    /// Stop wysłany jeszcze raz - znowu dajemy taśmie czas na reakcję.
+    /// The stop was sent again, so the belt gets time to react once more.
     pub fn resent(&mut self, now: f64) {
         self.calm_since = now;
     }
 
-    /// Ramka z bieżni (prędkość, czas ramki); ta sama ramka drugi raz nic nie zmienia.
+    /// Frame from the treadmill (speed, frame time); feeding the same frame twice changes
+    /// nothing.
     pub fn feed(&mut self, kmh: f64, at: f64) {
         if at <= self.last_at {
             return;
@@ -259,7 +264,7 @@ impl BrakeWatch {
         self.trace.push(kmh);
     }
 
-    /// Stan w chwili `now`; `running` - runState z bieżni (None - nie wiadomo).
+    /// State at `now`; `running` is the treadmill's runState (None = unknown).
     pub fn state(&self, now: f64, running: Option<bool>) -> Braking {
         let fresh = self.last_at >= self.began;
         if running == Some(false) || (fresh && self.last_kmh.is_some_and(|k| k <= STOPPED_KMH)) {
@@ -273,7 +278,7 @@ impl BrakeWatch {
         }
     }
 
-    /// „3.5 › 3.0 › 2.0 › 1.0 › 0.0 km/h w 6.1 s” (do dziennika).
+    /// "3.5 › 3.0 › 2.0 › 1.0 › 0.0 km/h w 6.1 s" (for the log).
     pub fn describe(&self, now: f64) -> String {
         let mut speeds: Vec<String> = Vec::new();
         for kmh in &self.trace {
@@ -292,23 +297,26 @@ impl BrakeWatch {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Prędkość sprzed zatrzymania (0.6.2, Chodzenie)
+// Speed before the stop (0.6.2, Walking mode)
 // ---------------------------------------------------------------------------------------------
 
-/// Tyle sekund ta sama prędkość = tempo, którym osoba szła (a nie chwila hamowania).
+/// The same speed held this many seconds is the pace the person walked at (rather than a
+/// moment of braking).
 pub const PLATEAU_S: f64 = 3.0;
-/// Pamiętamy tyle sekund odczytów.
+/// How many seconds of readings are kept.
 const RESUME_HISTORY_S: f64 = 90.0;
 
-/// Ostatnia prędkość taśmy sprzed zatrzymania. KingSmith po starcie z aplikacji rusza
-/// z prędkością startową z aplikacji producenta (np. 1 km/h) zamiast tej sprzed stopu - w trybie
-/// Chodzenie postać by stała. Po starcie z aplikacji worker wysyła tę prędkość raz.
+/// The last belt speed before a stop. After a start from the app, KingSmith runs at the start
+/// speed set in the manufacturer's app (e.g. 1 km/h) instead of the speed before the stop, and
+/// in Walking mode the character would stand still. After a start from the app the worker
+/// sends this speed once.
 #[derive(Debug, Clone, Default)]
 pub struct ResumeSpeed {
-    /// (czas ramki, km/h) jadącej taśmy, rosnąco
+    /// (frame time, km/h) of the moving belt, ascending
     history: Vec<(f64, f64)>,
     last_at: f64,
-    /// stop z aplikacji: prędkość ustalona w chwili stopu (hamowanie jej nie zmienia)
+    /// stop from the app: the speed fixed at the moment of the stop (braking does not change
+    /// it)
     locked: Option<f64>,
     resume: Option<f64>,
 }
@@ -321,7 +329,7 @@ impl ResumeSpeed {
         }
     }
 
-    /// Ramka z bieżni (prędkość, czas ramki).
+    /// Frame from the treadmill (speed, frame time).
     pub fn observe(&mut self, kmh: f64, at: f64) {
         if at <= self.last_at {
             return;
@@ -332,28 +340,29 @@ impl ResumeSpeed {
             self.history.retain(|(t, _)| at - t <= RESUME_HISTORY_S);
             return;
         }
-        // taśma stanęła (stop z aplikacji albo pilotem)
+        // the belt stopped (from the app or with the remote)
         if let Some(v) = self.locked.take().or_else(|| plateau(&self.history)) {
             self.resume = Some(v);
         }
         self.history.clear();
     }
 
-    /// Stop z aplikacji: zapamiętaj tempo teraz, zanim hamowanie je zmieni.
+    /// Stop from the app: remember the pace now, before braking changes it.
     pub fn stop_requested(&mut self) {
         if let Some(v) = plateau(&self.history) {
             self.locked = Some(v);
         }
     }
 
-    /// Prędkość do ustawienia po starcie (None - nie znamy, zostaje jak dziś).
+    /// Speed to set after the start (None = unknown, the start speed stays as it is).
     pub fn target(&self) -> Option<f64> {
         self.resume.or(self.locked)
     }
 }
 
-/// Tempo przed końcowym hamowaniem: idąc od końca po malejącym przebiegu (wstecz rosnącym),
-/// pierwsza prędkość trzymana co najmniej [`PLATEAU_S`]; bez takiej - szczyt przed spadkiem.
+/// Pace before the final braking: walking back from the end along the falling run (rising
+/// when read backwards), the first speed held for at least [`PLATEAU_S`]; without one, the
+/// peak before the drop.
 fn plateau(history: &[(f64, f64)]) -> Option<f64> {
     let mut end = history.len();
     let mut peak: Option<f64> = None;
@@ -368,7 +377,7 @@ fn plateau(history: &[(f64, f64)]) -> Option<f64> {
         }
         peak = Some(peak.map_or(v, |p| p.max(v)));
         if start > 0 && history[start - 1].1 < v - DROP_KMH {
-            break; // wcześniej było wolniej - to szczyt przed hamowaniem
+            break; // it was slower before, so this is the peak before braking
         }
         end = start;
     }
@@ -379,7 +388,7 @@ fn plateau(history: &[(f64, f64)]) -> Option<f64> {
 mod tests {
     use super::*;
 
-    /// Jak X21 z logu testera: część poleceń prędkości przepada bez śladu.
+    /// Like the X21 in the tester's log: some speed commands vanish without a trace.
     struct ForgetfulBelt {
         calls: Vec<f64>,
         ignore: u32,
@@ -420,7 +429,7 @@ mod tests {
 
     fn step(guard: &mut SpeedGuard, belt: &mut ForgetfulBelt, clock: &mut f64, seconds: f64) {
         *clock += seconds;
-        belt.at = *clock; // świeża ramka z danymi
+        belt.at = *clock; // fresh data frame
         if let Some(kmh) = guard.check(*clock, belt.reading(), |v| v) {
             let ok = belt.send(kmh);
             guard.sent(ok, *clock);
@@ -435,12 +444,12 @@ mod tests {
         set(&mut guard, &mut belt, 2.5, clock);
         assert_eq!(belt.calls, [2.5]);
         step(&mut guard, &mut belt, &mut clock, 1.0);
-        assert_eq!(belt.calls, [2.5]); // za wcześnie na ponowienie
+        assert_eq!(belt.calls, [2.5]); // too early to resend
         step(&mut guard, &mut belt, &mut clock, 2.0);
-        assert_eq!(belt.calls, [2.5, 2.5]); // taśma nie drgnęła - ponowione
+        assert_eq!(belt.calls, [2.5, 2.5]); // the belt did not budge, so it was resent
         step(&mut guard, &mut belt, &mut clock, 3.0);
         assert!(guard.confirmed());
-        belt.speed = 3.5; // pilot zmienia prędkość - aplikacja z nim nie walczy
+        belt.speed = 3.5; // the remote changes the speed and the app does not fight it
         step(&mut guard, &mut belt, &mut clock, 5.0);
         assert_eq!(belt.calls.len(), 2);
         assert_eq!((guard.stats.ok, guard.stats.resends), (1, 1));
@@ -465,11 +474,12 @@ mod tests {
         let mut belt = ForgetfulBelt::new(1);
         let mut guard = SpeedGuard::new();
         set(&mut guard, &mut belt, 2.5, clock);
-        belt.speed = 1.8; // taśma już przyspiesza
+        belt.speed = 1.8; // the belt is already speeding up
         step(&mut guard, &mut belt, &mut clock, 3.0);
         assert_eq!(belt.calls, [2.5]);
     }
-    // Nagrany przebieg KS-NACH-X21C (zgłoszenie Velczera): ramki co ok. 2 s, runState 1 do końca.
+    // Recorded KS-NACH-X21C braking (reported by Velczer): frames about every 2 s, runState 1
+    // until the end.
     const X21C_BRAKING: [(f64, f64); 5] = [
         (100.4, 3.5),
         (102.4, 3.0),
@@ -506,7 +516,7 @@ mod tests {
         assert_eq!(w.state(3.6, Some(true)), Braking::Stuck);
         w.resent(3.6);
         assert_eq!(w.state(4.0, Some(true)), Braking::Slowing);
-        // spada, ale bardzo wolno - po 15 s alarm mimo spadków
+        // dropping, but very slowly: alarm after 15 s despite the drops
         let mut kmh = 3.5;
         for i in 5..=16 {
             kmh -= 0.1;
@@ -515,14 +525,14 @@ mod tests {
         assert_eq!(w.state(14.9, Some(true)), Braking::Slowing);
         assert_eq!(w.state(15.0, Some(true)), Braking::TooLong);
         assert_eq!(w.state(15.0, Some(false)), Braking::Stopped);
-        // stara ramka z zerem sprzed stopu nie jest potwierdzeniem
+        // an old zero-speed frame from before the stop is not a confirmation
         let old = BrakeWatch::new(10.0, Some((0.0, 9.0)));
         assert_eq!(old.state(10.5, Some(true)), Braking::Slowing);
     }
 
     #[test]
     fn resume_speed_is_the_walking_pace_before_braking() {
-        // pilot: szła 3,3 km/h, potem hamowanie X21C
+        // remote: walking at 3.3 km/h, then X21C braking
         let mut r = ResumeSpeed::new();
         assert_eq!(r.target(), None);
         for i in 0..10 {
@@ -532,19 +542,19 @@ mod tests {
             r.observe(kmh, at);
         }
         assert_eq!(r.target(), Some(3.3));
-        // stop z aplikacji: tempo ustalone od razu, hamowanie go nie zmienia
+        // stop from the app: the pace is fixed right away and braking does not change it
         let mut r = ResumeSpeed::new();
         for i in 0..6 {
             r.observe(3.0, f64::from(i) * 2.0);
         }
-        r.observe(3.2, 12.0); // pilotem chwilę przed stopem
+        r.observe(3.2, 12.0); // changed with the remote just before the stop
         r.stop_requested();
         assert_eq!(r.target(), Some(3.2));
         for (i, kmh) in [2.5, 1.0, 1.0, 1.0, 0.0].into_iter().enumerate() {
             r.observe(kmh, 14.0 + i as f64 * 2.0);
         }
         assert_eq!(r.target(), Some(3.2));
-        // szybkie wahania bez tempa trzymanego 3 s - szczyt przed spadkiem
+        // quick swings with no pace held for 3 s give the peak before the drop
         assert_eq!(
             plateau(&[(0.0, 1.0), (1.0, 2.5), (2.0, 2.0), (3.0, 1.5)]),
             Some(2.5)

@@ -1,5 +1,5 @@
-//! Zgodność z Pythonem: wyniki z tools/fixtures/protokoly.py (prawdziwa
-//! implementacja 0.5.x) porównane z rdzeniem w Rust dla tych samych danych.
+//! Python parity: results from tools/fixtures/protokoly.py (the real 0.5.x implementation)
+//! compared with the Rust core on the same data.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -18,8 +18,8 @@ fn fixture(name: &str) -> Value {
         "{}/tests/fixtures/protocols/{name}",
         env!("CARGO_MANIFEST_DIR")
     );
-    let text = std::fs::read_to_string(&path).expect("fixtura");
-    serde_json::from_str(&text).expect("JSON fixtury")
+    let text = std::fs::read_to_string(&path).expect("fixture");
+    serde_json::from_str(&text).expect("fixture JSON")
 }
 
 fn bytes(value: &Value) -> Vec<u8> {
@@ -27,7 +27,7 @@ fn bytes(value: &Value) -> Vec<u8> {
 }
 
 fn f(value: &Value) -> f64 {
-    value.as_f64().expect("liczba")
+    value.as_f64().expect("number")
 }
 
 fn opt_f(value: &Value) -> Option<f64> {
@@ -37,9 +37,9 @@ fn opt_f(value: &Value) -> Option<f64> {
 fn strings(value: &Value) -> Vec<String> {
     value
         .as_array()
-        .expect("lista")
+        .expect("list")
         .iter()
-        .map(|v| v.as_str().expect("tekst").to_string())
+        .map(|v| v.as_str().expect("text").to_string())
         .collect()
 }
 
@@ -80,13 +80,13 @@ fn profile_py(p: Option<&ModelProfile>) -> Value {
     })
 }
 
-/// Równe z dokładnością do ostatniego bitu: serde_json bez funkcji "float_roundtrip" czyta
-/// długie liczby (np. 7.7524999999999995) z błędem 1 ULP. Wszystko inne musi być identyczne.
+/// Equal up to the last bit: serde_json without the "float_roundtrip" feature reads long
+/// numbers (e.g. 7.7524999999999995) with a 1 ULP error. Everything else must be identical.
 fn near(a: f64, b: f64) -> bool {
     a == b || (a - b).abs() <= 2.0 * f64::EPSILON * a.abs().max(b.abs())
 }
 
-/// Liczby porównujemy jako f64 (Python zapisuje 15.0, Rust może mieć 15).
+/// Numbers are compared as f64 (Python writes 15.0, Rust may have 15).
 fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Number(x), Value::Number(y)) => match (x.as_f64(), y.as_f64()) {
@@ -116,8 +116,8 @@ fn assert_same(actual: &Value, expected: &Value, what: &str) {
 fn kingsmith_encode_decode_match_python() {
     let data = fixture("kingsmith.json");
     for case in data["encode"].as_array().expect("encode") {
-        let text = case["text"].as_str().expect("tekst");
-        let table = case["table"].as_str().expect("tablica");
+        let text = case["text"].as_str().expect("text");
+        let table = case["table"].as_str().expect("table");
         assert_eq!(
             ks::encode(text, table),
             Some(bytes(&case["hex"])),
@@ -128,7 +128,7 @@ fn kingsmith_encode_decode_match_python() {
     assert!(cases.len() > 300);
     for case in cases {
         let frame = bytes(&case["hex"]);
-        for (table, expected) in case["texts"].as_object().expect("teksty") {
+        for (table, expected) in case["texts"].as_object().expect("texts") {
             let expected = expected.as_str().map(str::to_string);
             assert_eq!(
                 ks::decode(&frame, table),
@@ -143,7 +143,7 @@ fn kingsmith_encode_decode_match_python() {
 #[test]
 fn kingsmith_base64_padding_matches_python() {
     let data = fixture("kingsmith.json");
-    let cases = data["decode_padding"].as_array().expect("dopełnienie");
+    let cases = data["decode_padding"].as_array().expect("padding");
     assert!(cases.len() > 700);
     for case in cases {
         let frame = bytes(&case["hex"]);
@@ -160,11 +160,11 @@ fn kingsmith_base64_padding_matches_python() {
 fn kingsmith_replies_drive_state_like_python() {
     let data = fixture("x21-trace.json");
     let mut telemetry = ks::Telemetry::new(&ks::table_order("KS-HDSY-X21C"));
-    for step in data["handle"].as_array().expect("odpowiedzi") {
-        let text = step["text"].as_str().expect("tekst");
+    for step in data["handle"].as_array().expect("responses") {
+        let text = step["text"].as_str().expect("text");
         let reading = telemetry.handle(text, f(&step["t"]));
-        // Python oddawał ostatnie kroki przy każdej ramce; ramka 0.6 niesie tylko obecne
-        // pole (kroki sprzed ramki są w `last_steps`)
+        // Python returned the last steps with every frame; a 0.6 frame carries only the
+        // fields present (steps from before the frame are in `last_steps`)
         let actual: Vec<Value> = reading
             .iter()
             .map(|r| json!([r.speed_kmh, telemetry.last_steps]))
@@ -193,7 +193,7 @@ fn kingsmith_replies_drive_state_like_python() {
 fn kingsmith_texts_match_python() {
     let data = fixture("kingsmith.json");
     for case in data["known"].as_array().expect("known") {
-        let text = case["text"].as_str().expect("tekst");
+        let text = case["text"].as_str().expect("text");
         assert_eq!(
             ks::is_known_reply(text),
             case["known"].as_bool().expect("bool"),
@@ -201,7 +201,7 @@ fn kingsmith_texts_match_python() {
         );
     }
     for case in data["props"].as_array().expect("props") {
-        let text = case["text"].as_str().expect("tekst");
+        let text = case["text"].as_str().expect("text");
         let actual: serde_json::Map<String, Value> = ks::parse_props(text)
             .into_iter()
             .map(|(k, v)| {
@@ -220,12 +220,12 @@ fn kingsmith_texts_match_python() {
     for case in data["speed_command"].as_array().expect("speed") {
         assert_eq!(
             ks::speed_command(f(&case["kmh"])),
-            case["command"].as_str().expect("tekst"),
+            case["command"].as_str().expect("text"),
             "{case}"
         );
     }
     for case in data["table_order"].as_array().expect("order") {
-        let order: Vec<String> = ks::table_order(case["name"].as_str().expect("nazwa"))
+        let order: Vec<String> = ks::table_order(case["name"].as_str().expect("name"))
             .iter()
             .map(|s| s.to_string())
             .collect();
@@ -244,7 +244,7 @@ fn kingsmith_codec_matches_python() {
         };
         let start: Vec<&str> = start.iter().map(String::as_str).collect();
         let mut codec = Codec::new(&start);
-        for step in scenario["steps"].as_array().expect("kroki") {
+        for step in scenario["steps"].as_array().expect("steps") {
             if step["op"] == "next" {
                 codec.try_next_table();
             } else {
@@ -260,11 +260,11 @@ fn kingsmith_codec_matches_python() {
                     "{step}"
                 );
                 assert_eq!(codec.locked(), step["locked"].as_bool().expect("bool"));
-                assert_eq!(codec.describe(), step["describe"].as_str().expect("tekst"));
+                assert_eq!(codec.describe(), step["describe"].as_str().expect("text"));
             }
             assert_eq!(
                 codec.table(),
-                step["table"].as_str().expect("tablica"),
+                step["table"].as_str().expect("table"),
                 "{step}"
             );
             let candidates: Vec<String> =
@@ -277,9 +277,9 @@ fn kingsmith_codec_matches_python() {
 #[test]
 fn kingsmith_frame_buffer_matches_python() {
     let data = fixture("kingsmith.json");
-    for feeds in data["frame_buffer"].as_array().expect("bufory") {
+    for feeds in data["frame_buffer"].as_array().expect("buffers") {
         let mut fb = FrameBuffer::new();
-        for feed in feeds.as_array().expect("porcje") {
+        for feed in feeds.as_array().expect("chunks") {
             let frames: Vec<String> = fb
                 .feed(&bytes(&feed["hex"]))
                 .iter()
@@ -294,22 +294,22 @@ fn kingsmith_frame_buffer_matches_python() {
 fn x21_trace_is_received_like_python() {
     let data = fixture("x21-trace.json");
     let registry = ProfileRegistry::builtin();
-    let name = data["device_name"].as_str().expect("nazwa");
+    let name = data["device_name"].as_str().expect("name");
     let profile = registry.profile_for(name, Some(DriverKind::KingSmith));
     let order = ks::Telemetry::order_for(name, profile.and_then(|p| p.option_str("table")));
     let mut telemetry = ks::Telemetry::new(&order);
     let channel = "00011234-0000-1000-8000-00805f9b34fb";
-    for event in data["events"].as_array().expect("zdarzenia") {
+    for event in data["events"].as_array().expect("events") {
         let now = f(&event["t"]);
         let readings = telemetry.feed(channel, &bytes(&event["hex"]), now);
         let actual: Vec<Value> = readings
             .iter()
             .map(|r| json!({"t": now, "speed": r.speed_kmh, "steps": telemetry.last_steps}))
             .collect();
-        assert_same(&json!(actual), &event["readings"], "odczyty");
+        assert_same(&json!(actual), &event["readings"], "readings");
         assert_eq!(
             telemetry.codec.table(),
-            event["table"].as_str().expect("tablica")
+            event["table"].as_str().expect("table")
         );
         assert_eq!(telemetry.run_state, event["run_state"].as_i64());
         assert_eq!(telemetry.control_mode, event["control_mode"].as_i64());
@@ -362,7 +362,7 @@ fn ftms_frames_and_commands_match_python() {
     for case in data["firmware"].as_array().expect("firmware") {
         assert_eq!(
             ftms::decode_firmware(&bytes(&case["hex"])),
-            case["text"].as_str().expect("tekst"),
+            case["text"].as_str().expect("text"),
             "{case}"
         );
     }
@@ -380,16 +380,16 @@ fn ftms_frames_and_commands_match_python() {
             "{case}"
         );
     }
-    for case in data["responses"].as_array().expect("odpowiedzi") {
+    for case in data["responses"].as_array().expect("responses") {
         let actual = ftms::parse_response(&bytes(&case["hex"])).map(|(a, b)| vec![a, b]);
-        assert_same(&json!(actual), &case["result"], "odpowiedź");
+        assert_same(&json!(actual), &case["result"], "response");
     }
-    for case in data["ranges"].as_array().expect("zakresy") {
+    for case in data["ranges"].as_array().expect("ranges") {
         let raw = bytes(&case["hex"]);
         let speed = ftms::decode_speed_range(&raw).map(|(a, b, c)| vec![a, b, c]);
         let incline = ftms::decode_incline_range(&raw).map(|(a, b, c)| vec![a, b, c]);
-        assert_same(&json!(speed), &case["speed"], "zakres prędkości");
-        assert_same(&json!(incline), &case["incline"], "zakres nachylenia");
+        assert_same(&json!(speed), &case["speed"], "speed range");
+        assert_same(&json!(incline), &case["incline"], "incline range");
     }
     let commands = &data["commands"];
     assert_eq!(
@@ -407,12 +407,12 @@ fn urevo_trace_drives_state_like_python() {
     let registry = ProfileRegistry::builtin();
     let profile = registry
         .profile_for("URTM054", Some(DriverKind::Ftms))
-        .expect("profil 5L");
+        .expect("5L profile");
     let mut caps = profile.apply(&ftms::DEFAULT_CAPS);
-    caps.steps = false; // jak w fixturze: sprawdzamy przełączenie po pierwszej ramce z krokami
+    caps.steps = false; // as in the fixture: checks the switch after the first frame with steps
     let mut telemetry = ftms::Telemetry::new(caps);
     let mut speeds = Vec::new();
-    for event in data["events"].as_array().expect("zdarzenia") {
+    for event in data["events"].as_array().expect("events") {
         let now = f(&event["t"]);
         let raw = bytes(&event["hex"]);
         let readings: Vec<Value> = if event["kind"] == "data" {
@@ -428,20 +428,20 @@ fn urevo_trace_drives_state_like_python() {
             telemetry.on_status(&raw);
             vec![]
         };
-        assert_same(&json!(readings), &event["readings"], "odczyty");
+        assert_same(&json!(readings), &event["readings"], "readings");
         assert_eq!(telemetry.running, event["running"].as_bool(), "{event}");
         let belt = telemetry.last_speed.map(|(s, t)| vec![s, t]);
-        assert_same(&json!(belt), &event["belt_speed"], "prędkość taśmy");
+        assert_same(&json!(belt), &event["belt_speed"], "belt speed");
         assert_eq!(
             telemetry.capabilities.steps,
             event["steps_cap"].as_bool().expect("bool")
         );
     }
-    // jak test_urevo_trace_drives_state_like_the_real_session w Pythonie
+    // like test_urevo_trace_drives_state_like_the_real_session in Python
     for speed in [1.0, 1.5, 2.5, 4.0] {
         assert!(speeds.contains(&speed));
     }
-    let after = speeds.iter().position(|s| *s == 4.0).expect("4,0");
+    let after = speeds.iter().position(|s| *s == 4.0).expect("4.0");
     assert!(speeds[after..].contains(&2.8) && speeds.last() == Some(&0.0));
     assert_eq!(telemetry.running, Some(false));
     assert_eq!(
@@ -450,7 +450,7 @@ fn urevo_trace_drives_state_like_python() {
     );
 }
 
-// --- profile i możliwości -----------------------------------------------------------------------
+// --- profiles and capabilities ------------------------------------------------------------------
 
 #[test]
 fn profiles_match_python() {
@@ -462,7 +462,7 @@ fn profiles_match_python() {
             &case["profile"],
             &case["input"].to_string(),
         );
-        // komunikat trafia do użytkownika przy dodawaniu profilu z pliku
+        // the message reaches the user when a profile is added from a file
         if let Some(message) = case["error"].as_str() {
             let actual = parsed.err().map(|e| e.to_string());
             assert_eq!(actual.as_deref(), Some(message), "{}", case["input"]);
@@ -470,9 +470,9 @@ fn profiles_match_python() {
     }
     let registry = ProfileRegistry::builtin();
     let all: Vec<Value> = registry.all().iter().map(|p| profile_py(Some(p))).collect();
-    assert_same(&json!(all), &data["all"], "wszystkie profile");
+    assert_same(&json!(all), &data["all"], "all profiles");
     for case in data["lookup"].as_array().expect("lookup") {
-        let name = case["name"].as_str().expect("nazwa");
+        let name = case["name"].as_str().expect("name");
         assert_same(
             &profile_py(registry.profile_for(name, None)),
             &case["any"],
@@ -501,7 +501,7 @@ fn profiles_match_python() {
             case["looks_like"].as_bool().expect("bool")
         );
     }
-    for case in data["services"].as_array().expect("usługi") {
+    for case in data["services"].as_array().expect("services") {
         let uuids = strings(&case["uuids"]);
         assert_eq!(
             looks_like_treadmill(&registry, None, &uuids),
@@ -511,7 +511,7 @@ fn profiles_match_python() {
     assert_same(
         &caps_py(&known_capabilities(&registry, "x", true)),
         &data["simulator_caps"],
-        "symulator",
+        "simulator",
     );
     assert_same(
         &caps_py(&ks::DEFAULT_CAPS),
@@ -522,23 +522,23 @@ fn profiles_match_python() {
     assert_same(
         &caps_py(&Capabilities::DEFAULT),
         &data["default_caps"],
-        "domyślne",
+        "default",
     );
 }
 
-/// Folder dodatkowych profili: te same pliki, ta sama lista co `all_profiles()` w Pythonie
-/// (fixtura z Windows: `*.json` bez wielkości liter, kolejność plików jak `sorted(Path)`).
+/// Folder of extra profiles: the same files give the same list as `all_profiles()` in Python
+/// (fixture from Windows: case-insensitive `*.json`, file order like `sorted(Path)`).
 #[cfg(windows)]
 #[test]
 fn user_profile_folder_loads_like_python() {
     let data = fixture("profiles.json");
-    let dir = tempfile::tempdir().expect("folder");
-    for (name, hex) in data["user_dir"]["files"].as_object().expect("pliki") {
-        std::fs::write(dir.path().join(name), bytes(hex)).expect("zapis");
+    let dir = tempfile::tempdir().expect("temp dir");
+    for (name, hex) in data["user_dir"]["files"].as_object().expect("files") {
+        std::fs::write(dir.path().join(name), bytes(hex)).expect("write");
     }
     let registry = ProfileRegistry::load(dir.path());
     let all: Vec<Value> = registry.all().iter().map(|p| profile_py(Some(p))).collect();
-    assert_same(&json!(all), &data["user_dir"]["all"], "folder profili");
+    assert_same(&json!(all), &data["user_dir"]["all"], "profile folder");
 }
 
 #[test]
@@ -546,26 +546,26 @@ fn capabilities_match_python() {
     let data = fixture("capabilities.json");
     let caps = [Capabilities::DEFAULT, ftms::DEFAULT_CAPS, ks::DEFAULT_CAPS];
     for (c, expected) in caps.iter().zip(data["caps"].as_array().expect("caps")) {
-        assert_same(&caps_py(c), expected, "możliwości");
+        assert_same(&caps_py(c), expected, "capabilities");
     }
     for case in data["clamp"].as_array().expect("clamp") {
-        let c = &caps[case["caps"].as_u64().expect("indeks") as usize];
+        let c = &caps[case["caps"].as_u64().expect("index") as usize];
         assert_eq!(c.clamp(f(&case["kmh"])), f(&case["out"]), "{case}");
     }
-    for case in data["with_range"].as_array().expect("zakresy") {
-        let c = &caps[case["caps"].as_u64().expect("indeks") as usize];
-        let r = case["range"].as_array().expect("zakres");
+    for case in data["with_range"].as_array().expect("ranges") {
+        let c = &caps[case["caps"].as_u64().expect("index") as usize];
+        let r = case["range"].as_array().expect("range");
         let out = c.with_range(f(&r[0]), f(&r[1]), f(&r[2]));
         assert_same(&caps_py(&out), &case["out"], "with_range");
     }
 }
 
-// --- pilnowanie i symulator ---------------------------------------------------------------------
+// --- watchdog and simulator ---------------------------------------------------------------------
 
 #[test]
 fn watchdog_scenarios_match_python() {
     let caps = ks::DEFAULT_CAPS;
-    for scenario in fixture("watchdog.json").as_array().expect("scenariusze") {
+    for scenario in fixture("watchdog.json").as_array().expect("scenarios") {
         let outcomes = strings(&scenario["outcomes"]);
         let mut speed = f(&scenario["start_speed"]);
         let mut at = 0.0;
@@ -581,8 +581,8 @@ fn watchdog_scenarios_match_python() {
             outcome != "fail"
         };
         let reading = |speed: f64, at: f64| (at != 0.0).then_some((speed, at));
-        let ops = scenario["ops"].as_array().expect("operacje");
-        let steps = scenario["steps"].as_array().expect("kroki");
+        let ops = scenario["ops"].as_array().expect("operations");
+        let steps = scenario["steps"].as_array().expect("steps");
         for (op, step) in ops.iter().zip(steps) {
             match op["op"].as_str().expect("op") {
                 "set" => {
@@ -616,19 +616,20 @@ fn watchdog_scenarios_match_python() {
             );
             let s = &guard.stats;
             let stats = json!([s.sent, s.ok, s.failed, s.resends, s.latencies]);
-            assert_same(&stats, &step["stats"], "liczniki");
+            assert_same(&stats, &step["stats"], "counters");
         }
-        assert_same(&json!(calls), &scenario["calls"], "polecenia");
+        assert_same(&json!(calls), &scenario["calls"], "commands");
     }
 }
 
 #[tokio::test]
 async fn simulator_scenarios_match_python() {
-    for scenario in fixture("simulator.json").as_array().expect("scenariusze") {
+    for scenario in fixture("simulator.json").as_array().expect("scenarios") {
         let clock = Arc::new(AtomicU64::new(0f64.to_bits()));
         let readings = Arc::new(Mutex::new(Vec::new()));
         let sink_readings = readings.clone();
-        let sink: FrameCallback = Arc::new(move |r| sink_readings.lock().expect("odczyty").push(r));
+        let sink: FrameCallback =
+            Arc::new(move |r| sink_readings.lock().expect("readings").push(r));
         let tick = clock.clone();
         let now: Clock = Arc::new(move || f64::from_bits(tick.load(Ordering::SeqCst)));
         let caps = Capabilities {
@@ -637,26 +638,26 @@ async fn simulator_scenarios_match_python() {
         };
         let sim = SimulatorDriver::new(sink, now, caps);
         sim.start().await.expect("start");
-        let steps = scenario["steps"].as_array().expect("kroki");
+        let steps = scenario["steps"].as_array().expect("steps");
         for (op, step) in scenario["ops"]
             .as_array()
-            .expect("operacje")
+            .expect("operations")
             .iter()
             .zip(steps)
         {
             match op["op"].as_str().expect("op") {
                 "start_belt" => {
-                    let result = sim.start_belt().await.expect("start taśmy");
-                    assert_eq!(result.as_str(), op["result"].as_str().expect("wynik"));
+                    let result = sim.start_belt().await.expect("belt start");
+                    assert_eq!(result.as_str(), op["result"].as_str().expect("result"));
                 }
                 "stop_belt" => {
                     sim.stop_belt(true).await.expect("stop");
                 }
                 "set_speed" => {
-                    let ok = sim.set_speed(f(&op["kmh"])).await.expect("prędkość");
-                    assert_eq!(ok, op["result"].as_bool().expect("wynik"));
+                    let ok = sim.set_speed(f(&op["kmh"])).await.expect("speed");
+                    assert_eq!(ok, op["result"].as_bool().expect("result"));
                 }
-                "remote" => sim.remote(op["steps"].as_i64().expect("kroki") as i32),
+                "remote" => sim.remote(op["steps"].as_i64().expect("steps") as i32),
                 _ => {
                     let t = f64::from_bits(clock.load(Ordering::SeqCst)) + f(&op["dt"]);
                     clock.store(t.to_bits(), Ordering::SeqCst);
@@ -664,9 +665,9 @@ async fn simulator_scenarios_match_python() {
                 }
             }
             let state = sim.state();
-            let count = readings.lock().expect("odczyty").len() as u64;
-            assert_eq!(count, step["readings"].as_u64().expect("odczyty"), "{op}");
-            // kroki: 0.6 ma kadencję 40 + 14·v (docs/analysis-distance.md, R9), Python 60 + 15·v
+            let count = readings.lock().expect("readings").len() as u64;
+            assert_eq!(count, step["readings"].as_u64().expect("readings"), "{op}");
+            // steps: 0.6 has a cadence of 40 + 14·v (docs/analysis-distance.md, R9), Python 60 + 15·v
             let floats = [
                 (state.speed, &step["speed"]),
                 (state.target, &step["target"]),
@@ -683,24 +684,24 @@ async fn simulator_scenarios_match_python() {
                 "{op}"
             );
             let belt = sim.belt_speed().map(|(s, t)| vec![s, t]);
-            assert_same(&json!(belt), &step["belt_speed"], "prędkość taśmy");
+            assert_same(&json!(belt), &step["belt_speed"], "belt speed");
             let counts = sim.counts();
             let actual =
                 json!({"commands": counts.commands, "acks": counts.acks, "frames": counts.frames});
-            assert_same(&actual, &step["counts"], "liczniki");
+            assert_same(&actual, &step["counts"], "counters");
         }
         let actual: Vec<Value> = readings
             .lock()
-            .expect("odczyty")
+            .expect("readings")
             .iter()
             .map(|r| json!(r.speed_kmh))
             .collect();
         let expected: Vec<Value> = scenario["readings"]
             .as_array()
-            .expect("odczyty")
+            .expect("readings")
             .iter()
             .map(|r| r[0].clone())
             .collect();
-        assert_same(&json!(actual), &json!(expected), "odczyty");
+        assert_same(&json!(actual), &json!(expected), "readings");
     }
 }

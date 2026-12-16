@@ -1,7 +1,7 @@
-//! Przypadki testowe z docs/analysis-distance.md (rozdział 6): dystans i czas ruchu (I1-I14),
-//! kadencja (K1-K6) i sesja (S1-S10) - w tym odtworzenie prawdziwych zapisów: X21
-//! (`x21-frames.txt`), wycinek Urevo (`urevo-5l-frames.txt`) i pełna 37-minutowa sesja Urevo
-//! z bluetooth.log (`urevo-5l-session-37min.txt`).
+//! Test cases from docs/analysis-distance.md (chapter 6): distance and time in motion (I1-I14),
+//! cadence (K1-K6) and session (S1-S10), including replays of real recordings: X21
+//! (`x21-frames.txt`), an Urevo excerpt (`urevo-5l-frames.txt`) and a full 37-minute Urevo
+//! session from bluetooth.log (`urevo-5l-session-37min.txt`).
 
 use std::sync::{Arc, Mutex};
 
@@ -16,12 +16,12 @@ fn recording(name: &str) -> Vec<(f64, Vec<String>)> {
         "{}/tests/fixtures/protocols/{name}",
         env!("CARGO_MANIFEST_DIR")
     );
-    let text = std::fs::read_to_string(&path).expect("nagranie");
+    let text = std::fs::read_to_string(&path).expect("recording");
     text.lines()
         .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
         .map(|l| {
             let mut parts = l.split_whitespace();
-            let t = parts.next().and_then(|t| t.parse().ok()).expect("czas");
+            let t = parts.next().and_then(|t| t.parse().ok()).expect("time");
             (t, parts.map(String::from).collect())
         })
         .collect()
@@ -50,7 +50,7 @@ fn close(a: f64, b: f64, tol: f64) -> bool {
     (a - b).abs() <= tol
 }
 
-/// Taśma ze „sprawdzonymi” licznikami jak Urevo: dystans co 10 m, kroki, czas co 1 s.
+/// A belt with "verified" counters like Urevo: distance every 10 m, steps, time every 1 s.
 struct Belt {
     t: f64,
     m: f64,
@@ -86,7 +86,7 @@ impl Belt {
         }
     }
 
-    /// Taśma jedzie `kmh` przez `dt`, kroki z kadencją `cadence` na minutę.
+    /// The belt runs at `kmh` for `dt`, with steps at `cadence` per minute.
     fn advance(&mut self, kmh: f64, cadence: f64, dt: f64) {
         self.t += dt;
         self.m += kmh / 3.6 * dt;
@@ -97,7 +97,7 @@ impl Belt {
     }
 }
 
-// --- 6.3. Dystans i czas ruchu -----------------------------------------------------------
+// --- 6.3. Distance and time in motion ---------------------------------------------------
 
 #[test]
 fn i1_constant_speed_without_counter() {
@@ -148,7 +148,7 @@ fn i4_braking_counts_to_the_last_meter() {
 
 #[test]
 fn i5_i6_integral_is_clamped_to_counter() {
-    // długi odstęp ramek (telemetry_s 100) - jeden odcinek całki i jeden przyrost licznika
+    // a long gap between frames (telemetry_s 100): one integral segment and one counter step
     let spec = TelemetrySpec {
         telemetry_s: 100.0,
         ..ftms_spec()
@@ -176,7 +176,7 @@ fn i7_gap_is_filled_from_treadmill_counters() {
     assert!(close(meter.totals().distance_m, 10.0, 1e-9));
     assert!(close(meter.totals().moving_s, 10.0, 1e-9));
     for _ in 0..49 {
-        belt.advance(3.6, 90.0, 1.0); // przerwa w połączeniu: bieżnia liczy dalej
+        belt.advance(3.6, 90.0, 1.0); // connection gap: the treadmill keeps counting
     }
     meter.feed(&belt.frame(3.6));
     let totals = meter.totals();
@@ -221,7 +221,7 @@ fn i11_standing_belt_counts_nothing() {
     assert_eq!(meter.totals().moving_s, 0.0);
 }
 
-/// Ramki X21 z zapisu (tablica v5) przez część odbiorczą KingSmith.
+/// X21 frames from a recording (table v5) through the KingSmith receiving side.
 fn x21_frames() -> Vec<TelemetryFrame> {
     let mut rx = ks::Telemetry::new(&["v5"]);
     let channel = "00011234-0000-1000-8000-00805f9b34fb";
@@ -250,7 +250,7 @@ fn i12_x21_recording_replay() {
     assert!(close(totals.moving_s, 166.7, 1.0), "{totals:?}");
 }
 
-/// Pełna sesja Urevo z 2026-11-24 (2208 ramek Treadmill Data).
+/// Full Urevo session from 24.11.2026 (2208 Treadmill Data frames).
 fn urevo_session() -> Vec<TelemetryFrame> {
     let mut rx = ftms::Telemetry::new(ftms::DEFAULT_CAPS);
     recording("urevo-5l-session-37min.txt")
@@ -273,9 +273,9 @@ fn i13_full_urevo_session_replay() {
     assert!(close(totals.distance_m, 1910.0, 1.0), "{totals:?}");
     assert!(close(totals.moving_s, 2193.0, 5.0), "{totals:?}");
     let stride = totals.distance_m / totals.steps as f64;
-    assert!(close(stride, 0.62, 0.01), "krok {stride}");
+    assert!(close(stride, 0.62, 0.01), "stride {stride}");
     let cadence = totals.steps as f64 / (totals.moving_s / 60.0);
-    assert!(close(cadence, 83.7, 0.5), "kadencja {cadence}");
+    assert!(close(cadence, 83.7, 0.5), "cadence {cadence}");
 }
 
 #[test]
@@ -301,7 +301,7 @@ fn i14_urevo_excerpt_pause_keeps_counters() {
                 rx.on_status(&raw);
                 paused |= raw.first() == Some(&ftms::STATUS_STOPPED);
             }
-            _ => {} // polecenia aplikacji - tylko kontekst
+            _ => {} // app commands, context only
         }
     }
     assert_eq!(max_speed, 4.0);
@@ -314,9 +314,9 @@ fn i14_urevo_excerpt_pause_keeps_counters() {
     }
 }
 
-// --- 6.4. Kadencja --------------------------------------------------------------------------
+// --- 6.4. Cadence ----------------------------------------------------------------------------
 
-/// X21: kroki +3 co 2 s.
+/// X21: steps +3 every 2 s.
 fn x21_steps(meter: &mut Meter, until: u32, heartbeats: bool) {
     for i in 0..=until / 2 {
         let t = f64::from(i) * 2.0;
@@ -337,21 +337,21 @@ fn x21_steps(meter: &mut Meter, until: u32, heartbeats: bool) {
 fn k1_k2_k3_k6_cadence_window() {
     let mut meter = Meter::new(ks_spec());
     x21_steps(&mut meter, 20, false);
-    let k1 = meter.cadence(20.0).expect("kadencja");
+    let k1 = meter.cadence(20.0).expect("cadence");
     assert!(close(k1, 90.0, 1.0), "{k1}");
     let mut short = Meter::new(ks_spec());
     x21_steps(&mut short, 4, false);
-    assert_eq!(short.cadence(4.0), None); // K2: za krótko
+    assert_eq!(short.cadence(4.0), None); // K2: too short
     for t in [21.0, 22.0, 23.0] {
         meter.feed(&TelemetryFrame {
             steps: Some(30),
             ..speed_frame(t, 0.0)
         });
     }
-    assert_eq!(meter.cadence(24.0), None); // K3: taśma stoi
+    assert_eq!(meter.cadence(24.0), None); // K3: belt stopped
     let mut with_hb = Meter::new(ks_spec());
     x21_steps(&mut with_hb, 20, true);
-    assert_eq!(with_hb.cadence(20.0), Some(k1)); // K6: sygnały życia bez wpływu
+    assert_eq!(with_hb.cadence(20.0), Some(k1)); // K6: heartbeats have no effect
 }
 
 #[test]
@@ -365,7 +365,7 @@ fn k4_counter_reset_does_not_freeze_cadence() {
         });
         steps += 1.5;
     }
-    steps = 0.0; // bieżnia wyzerowała licznik
+    steps = 0.0; // the treadmill reset its counter
     for t in 21..=40 {
         meter.feed(&TelemetryFrame {
             steps: Some(steps as u64),
@@ -373,7 +373,7 @@ fn k4_counter_reset_does_not_freeze_cadence() {
         });
         steps += 1.5;
     }
-    let cadence = meter.cadence(40.0).expect("kadencja");
+    let cadence = meter.cadence(40.0).expect("cadence");
     assert!((85.0..=95.0).contains(&cadence), "{cadence}");
 }
 
@@ -395,13 +395,13 @@ fn k5_urevo_cadence_at_constant_speed() {
             since = None;
         }
     }
-    let cadence = found.expect("60 s przy 2,5 km/h");
+    let cadence = found.expect("60 s at 2.5 km/h");
     assert!(close(cadence, 74.0, 3.0), "{cadence}");
 }
 
-// --- 6.5. Sesja -----------------------------------------------------------------------------
+// --- 6.5. Session ---------------------------------------------------------------------------
 
-/// Tracker z ręcznym zegarem (ten sam dla sesji i ramek) i bazą w pamięci.
+/// Tracker with a manual clock (shared by the session and the frames) and an in-memory database.
 struct Day {
     clock: Arc<Mutex<f64>>,
     tracker: SessionTracker,
@@ -412,11 +412,11 @@ impl Day {
     fn new(start: f64) -> Self {
         let clock = Arc::new(Mutex::new(start));
         let c = clock.clone();
-        let mut tracker = SessionTracker::with_clock(Box::new(move || *c.lock().expect("zegar")));
-        let history = History::open_in_memory().expect("baza");
+        let mut tracker = SessionTracker::with_clock(Box::new(move || *c.lock().expect("clock")));
+        let history = History::open_in_memory().expect("database");
         tracker
             .set_owner(&history, "p1", "Ala", "g1", "PEAK")
-            .expect("osoba");
+            .expect("person");
         tracker.set_spec(ftms_spec());
         Self {
             clock,
@@ -426,20 +426,20 @@ impl Day {
     }
 
     fn set_time(&self, t: f64) {
-        *self.clock.lock().expect("zegar") = t;
+        *self.clock.lock().expect("clock") = t;
     }
 
     fn feed(&mut self, frame: TelemetryFrame) {
         self.set_time(frame.t);
-        self.tracker.feed(&self.history, &frame).expect("ramka");
+        self.tracker.feed(&self.history, &frame).expect("frame");
     }
 
     fn tick(&mut self, t: f64) {
         self.set_time(t);
-        self.tracker.tick(&self.history).expect("tik");
+        self.tracker.tick(&self.history).expect("tick");
     }
 
-    /// Chód `seconds` przy `kmh`, ramka co sekundę.
+    /// Walk for `seconds` at `kmh`, one frame per second.
     fn walk(&mut self, belt: &mut Belt, kmh: f64, seconds: u32) {
         for _ in 0..seconds {
             self.feed(belt.frame(kmh));
@@ -449,7 +449,10 @@ impl Day {
     }
 
     fn saved(&self) -> Vec<walklevel_core::model::Session> {
-        let mut all = self.history.sessions(0.0, None, None, None).expect("sesje");
+        let mut all = self
+            .history
+            .sessions(0.0, None, None, None)
+            .expect("sessions");
         all.sort_by(|a, b| a.start.total_cmp(&b.start));
         all
     }
@@ -469,11 +472,7 @@ fn s1_session_ends_after_standing_and_end_is_last_move() {
     assert_eq!(saved.len(), 1);
     let s = &saved[0];
     assert!(close(s.distance_km * 1000.0, 208.3, 10.0), "{s:?}");
-    assert!(
-        close(s.end, last_frame + 1.0, 1e-9),
-        "koniec {}",
-        s.end - T0
-    );
+    assert!(close(s.end, last_frame + 1.0, 1e-9), "end {}", s.end - T0);
 }
 
 #[test]
@@ -485,7 +484,7 @@ fn s2_session_does_not_hang_without_data() {
     for i in 1..=121 {
         day.tick(last + f64::from(i));
         if i < 119 {
-            assert!(day.tracker.current().is_some(), "za wcześnie ({i} s)");
+            assert!(day.tracker.current().is_some(), "too early ({i} s)");
         }
     }
     assert!(day.tracker.current().is_none());
@@ -497,18 +496,14 @@ fn s3_data_after_hours_starts_a_new_session() {
     let mut day = Day::new(T0);
     let mut belt = Belt::new(T0);
     day.walk(&mut belt, 3.0, 120);
-    belt.t += 3.0 * 3600.0; // utrata połączenia na 3 h (bez tików)
-    belt.m += 5000.0; // bieżnia jechała z kimś innym
+    belt.t += 3.0 * 3600.0; // connection lost for 3 h (no ticks)
+    belt.m += 5000.0; // the treadmill ran with someone else
     belt.steps += 6000.0;
     day.walk(&mut belt, 3.0, 120);
-    day.tracker.finish(&day.history).expect("koniec");
+    day.tracker.finish(&day.history).expect("finish");
     let saved = day.saved();
     assert_eq!(saved.len(), 2);
-    assert!(
-        saved[1].steps < 200,
-        "bez fantomowych kroków: {}",
-        saved[1].steps
-    );
+    assert!(saved[1].steps < 200, "no phantom steps: {}", saved[1].steps);
     assert!(saved[0].end - saved[0].start < 200.0);
 }
 
@@ -516,10 +511,10 @@ fn s3_data_after_hours_starts_a_new_session() {
 fn s4_s6_s9_new_tracker_and_running_counters_start_from_zero() {
     let mut day = Day::new(T0);
     let mut belt = Belt::new(T0);
-    belt.base = (390, 808, 763); // trening na bieżni zaczął się wcześniej
+    belt.base = (390, 808, 763); // the workout on the treadmill started earlier
     day.walk(&mut belt, 3.0, 61);
-    let s = day.tracker.current().expect("sesja");
-    assert!(close(s.steps as f64, 82.0, 2.0), "kroki {}", s.steps); // nie 891
+    let s = day.tracker.current().expect("session");
+    assert!(close(s.steps as f64, 82.0, 2.0), "steps {}", s.steps); // not 891
     assert!(
         close(s.distance_km * 1000.0, 50.0, 1.0),
         "{}",
@@ -538,9 +533,9 @@ fn s5_pause_with_kept_counters_is_one_session() {
     let mut day = Day::new(T0);
     let mut belt = Belt::new(T0);
     day.walk(&mut belt, 3.0, 120);
-    day.walk(&mut belt, 0.0, 100); // pauza, liczniki zachowane
+    day.walk(&mut belt, 0.0, 100); // pause, counters kept
     day.walk(&mut belt, 3.0, 120);
-    day.tracker.finish(&day.history).expect("koniec");
+    day.tracker.finish(&day.history).expect("finish");
     let saved = day.saved();
     assert_eq!(saved.len(), 1);
     let want = belt.steps as i64;
@@ -558,13 +553,13 @@ fn s7_person_change_splits_steps_without_loss() {
     day.walk(&mut belt, 3.0, 90);
     day.tracker
         .set_owner(&day.history, "p2", "Bartek", "g1", "PEAK")
-        .expect("osoba");
+        .expect("person");
     day.walk(&mut belt, 3.0, 90);
-    day.tracker.finish(&day.history).expect("koniec");
+    day.tracker.finish(&day.history).expect("finish");
     let saved = day.saved();
     assert_eq!(saved.len(), 2);
     let sum: i64 = saved.iter().map(|s| s.steps).sum();
-    let counter = (belt.steps - 82.0 / 60.0) as i64; // ostatnia ramka sprzed ostatniego kroku
+    let counter = (belt.steps - 82.0 / 60.0) as i64; // the last frame came before the last step
     assert!(close(sum as f64, counter as f64, 2.0), "{sum} vs {counter}");
 }
 
@@ -574,14 +569,14 @@ fn s8_treadmill_without_step_counter() {
     let mut belt = Belt::new(T0);
     belt.with_steps = false;
     day.walk(&mut belt, 3.0, 601);
-    let s = day.tracker.current().expect("sesja").clone();
+    let s = day.tracker.current().expect("session").clone();
     assert_eq!(s.steps, 0);
     assert!(
         close(s.distance_km * 1000.0, 500.0, 10.0),
         "{}",
         s.distance_km
     );
-    assert_eq!(day.tracker.live(belt.t).steps, None); // kafelek „–”
+    assert_eq!(day.tracker.live(belt.t).steps, None); // tile shows "–"
 }
 
 #[test]
@@ -590,7 +585,7 @@ fn s10_short_session_without_steps_is_not_saved() {
     let mut belt = Belt::new(T0);
     belt.with_steps = false;
     day.walk(&mut belt, 1.0, 5);
-    day.tracker.finish(&day.history).expect("koniec");
+    day.tracker.finish(&day.history).expect("finish");
     assert!(day.saved().is_empty());
 }
 
@@ -606,7 +601,7 @@ fn source_change_resets_counters_c9() {
                 ..SessionSource::default()
             },
         )
-        .expect("symulator");
+        .expect("simulator");
     day.walk(&mut sim, 3.0, 60);
     day.tracker
         .set_source(
@@ -617,11 +612,11 @@ fn source_change_resets_counters_c9() {
                 ..SessionSource::default()
             },
         )
-        .expect("bieżnia");
+        .expect("treadmill");
     let mut belt = Belt::new(sim.t + 1.0);
     belt.base = (2000, 3000, 900);
     day.walk(&mut belt, 3.0, 3);
-    let s = day.tracker.current().expect("sesja bieżni");
-    assert!(s.steps <= 5, "bez +2950: {}", s.steps);
+    let s = day.tracker.current().expect("treadmill session");
+    assert!(s.steps <= 5, "no +2950: {}", s.steps);
     assert_eq!(s.source, "bieznia");
 }

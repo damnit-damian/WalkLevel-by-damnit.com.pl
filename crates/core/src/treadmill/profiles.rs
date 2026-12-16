@@ -1,14 +1,15 @@
-//! Profile modeli bieżni - DANE (JSON), nie kod (port bieznia/sterowniki/profile.py
-//! i bieznia/sterowniki/pobieranie.py).
+//! Treadmill model profiles are DATA (JSON), never code (port of bieznia/sterowniki/profile.py
+//! and bieznia/sterowniki/pobieranie.py).
 //!
-//! Profil mówi, jak rozpoznać model po nazwie Bluetooth, którym modułem z nim rozmawiać i czym
-//! różni się od ustawień domyślnych modułu (zakres prędkości, odliczanie, pauza...). Wbudowane
-//! są wkompilowane z assets/profile/, dodatkowe (np. pobrane) leżą w `<dane>/profile/`.
-//! Profil nigdy nie zawiera kodu - nowe sterowniki przychodzą zwykłą aktualizacją aplikacji.
+//! A profile says how to recognise a model by its Bluetooth name, which module talks to it and
+//! how it differs from the module defaults (speed range, countdown, pause...). Built-in profiles
+//! are compiled in from assets/profile/, extra ones (e.g. downloaded) live in
+//! `<data>/profile/`. A profile never contains code; new drivers arrive with a regular app
+//! update.
 //!
-//! Pobieranie: lista modeli (indeks.json) i pliki profili leżą w repozytorium aplikacji na
-//! GitHubie. Pobieramy wyłącznie przez HTTPS z raw.githubusercontent.com, każdy plik
-//! sprawdzamy sumą SHA-256 z listy, rozmiarem i pełną walidacją profilu.
+//! Download: the model list (indeks.json) and the profile files live in the app's GitHub
+//! repository. We download only over HTTPS from raw.githubusercontent.com and check every file
+//! against the SHA-256 from the list, its size and a full profile validation.
 
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -23,13 +24,13 @@ use super::contract::{Capabilities, DriverKind};
 use crate::compat::{is_space, truthy};
 
 pub const FORMAT: i64 = 1;
-/// Moduły, które profil może wskazać.
+/// Modules a profile can point to.
 pub const DRIVERS: [&str; 2] = ["kingsmith", "ftms"];
 pub const SOURCE_BUILTIN: &str = "wbudowany";
 pub const SOURCE_USER: &str = "dodatkowy";
 pub const SOURCE_DOWNLOADED: &str = "pobrany";
 
-/// Wbudowane profile (nazwa pliku, treść) w kolejności nazw plików.
+/// Built-in profiles (file name, content), ordered by file name.
 pub const BUILTIN: [(&str, &str); 5] = [
     (
         "kingsmith-x21.json",
@@ -52,10 +53,10 @@ pub const BUILTIN: [(&str, &str); 5] = [
         include_str!("../../assets/profile/urevo.json"),
     ),
 ];
-/// Lista wbudowanych profili z sumami (ta sama, co w repozytorium do pobierania).
+/// List of built-in profiles with checksums (the same as in the download repository).
 pub const BUILTIN_INDEX: &str = include_str!("../../assets/profile/indeks.json");
 
-/// Plik profilu nie spełnia formatu - pomijamy go (z wpisem w logu).
+/// The profile file does not match the format; it is skipped (with a log entry).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{0}")]
 pub struct ProfileError(pub String);
@@ -64,7 +65,7 @@ fn err<T>(message: impl Into<String>) -> Result<T, ProfileError> {
     Err(ProfileError(message.into()))
 }
 
-/// Możliwości, które profil zmienia względem domyślnych modułu (None = bez zmian).
+/// Capabilities the profile changes relative to the module defaults (None = unchanged).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CapabilityOverrides {
@@ -80,7 +81,7 @@ pub struct CapabilityOverrides {
     pub min_command_gap_s: Option<f64>,
 }
 
-/// Pola liczbowe i ich dozwolone zakresy (jak _LIMITS w Pythonie).
+/// Numeric fields and their allowed ranges (like _LIMITS in Python).
 const FLOAT_FIELDS: [(&str, f64, f64); 7] = [
     ("speed_min", 0.1, 30.0),
     ("speed_max", 0.5, 30.0),
@@ -115,7 +116,7 @@ impl CapabilityOverrides {
         })
     }
 
-    /// Możliwości modułu poprawione profilem.
+    /// Module capabilities adjusted by the profile.
     pub fn apply(&self, base: &Capabilities) -> Capabilities {
         Capabilities {
             speed_min: self.speed_min.unwrap_or(base.speed_min),
@@ -132,7 +133,7 @@ impl CapabilityOverrides {
         }
     }
 
-    /// Ustawione pola jako (klucz JSON, wartość), posortowane po kluczu.
+    /// Set fields as (JSON key, value), sorted by key.
     pub fn entries(&self) -> Vec<(&'static str, Value)> {
         let mut copy = *self;
         let mut out: Vec<(&'static str, Value)> = Vec::new();
@@ -151,35 +152,35 @@ impl CapabilityOverrides {
     }
 }
 
-/// Profil modelu bieżni.
+/// A treadmill model profile.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelProfile {
     pub id: String,
     pub name: String,
     pub driver: DriverKind,
-    /// początki nazw Bluetooth (wielkość liter bez znaczenia)
+    /// Bluetooth name prefixes (case-insensitive)
     #[serde(rename = "match")]
     pub match_prefixes: Vec<String>,
     pub capabilities: CapabilityOverrides,
-    /// ustawienia modułu, np. tablica szyfru ("table": "v7") - tylko proste wartości
+    /// module settings, e.g. the cipher table ("table": "v7"); simple values only
     pub options: BTreeMap<String, Value>,
     /// "wbudowany" | "dodatkowy" | "pobrany"
     pub source: String,
 }
 
 impl ModelProfile {
-    /// Możliwości modułu poprawione tym profilem.
+    /// Module capabilities adjusted by this profile.
     pub fn apply(&self, base: &Capabilities) -> Capabilities {
         self.capabilities.apply(base)
     }
 
-    /// Opcja tekstowa (np. "table").
+    /// A text option (e.g. "table").
     pub fn option_str(&self, key: &str) -> Option<&str> {
         self.options.get(key).and_then(Value::as_str)
     }
 
-    /// Długość najdłuższego pasującego początku nazwy (0 = nie pasuje).
+    /// Length of the longest matching name prefix (0 = no match).
     pub fn matches(&self, device_name: &str) -> usize {
         let upper = device_name.to_uppercase();
         self.match_prefixes
@@ -191,8 +192,9 @@ impl ModelProfile {
     }
 }
 
-/// `repr()` wartości JSON w Pythonie (do komunikatów): None/True/False, teksty w apostrofach
-/// (w cudzysłowie, gdy zawierają tylko apostrof), listy i słowniki ze spacją po przecinku.
+/// Python's `repr()` of a JSON value (for messages): None/True/False, strings in single quotes
+/// (double quotes when they contain only a single quote), lists and dicts with a space after
+/// each comma.
 fn py_repr(value: Option<&Value>) -> String {
     match value {
         None | Some(Value::Null) => "None".into(),
@@ -247,7 +249,7 @@ fn py_float_repr(value: f64) -> String {
     }
 }
 
-/// Liczba JSON (bez true/false) jako f64.
+/// A JSON number (not true/false) as f64.
 fn json_number(value: &Value) -> Option<f64> {
     match value {
         Value::Number(n) => n.as_f64(),
@@ -255,7 +257,7 @@ fn json_number(value: &Value) -> Option<f64> {
     }
 }
 
-/// Sprawdza profil i zwraca go albo błąd z opisem (jak parse_profile w Pythonie).
+/// Validates a profile and returns it or a descriptive error (like parse_profile in Python).
 pub fn parse_profile(data: &Value, source: &str) -> Result<ModelProfile, ProfileError> {
     let Some(obj) = data.as_object() else {
         return err("profil musi być obiektem JSON");
@@ -381,13 +383,13 @@ fn parse_capability(
     Ok(())
 }
 
-/// Profil z bajtów pliku JSON.
+/// A profile from the bytes of a JSON file.
 pub fn parse_profile_bytes(data: &[u8], source: &str) -> Result<ModelProfile, ProfileError> {
     let value: Value = serde_json::from_slice(data).map_err(|e| ProfileError(e.to_string()))?;
     parse_profile(&value, source)
 }
 
-/// Klucz sortowania nazw plików jak `sorted(Path)` w Pythonie: na Windows bez wielkości liter.
+/// File name sort key like Python's `sorted(Path)`: case-insensitive on Windows.
 fn file_sort_key(name: &str) -> String {
     if cfg!(windows) {
         name.to_lowercase()
@@ -396,8 +398,8 @@ fn file_sort_key(name: &str) -> String {
     }
 }
 
-/// Pliki *.json z folderu (bez indeks.json), posortowane jak w Pythonie. Wzorzec `*.json` jak
-/// glob w pathlib: pasuje też sama ".json", a na Windows wielkość liter nie ma znaczenia.
+/// *.json files in a folder (except indeks.json), sorted as in Python. The `*.json` pattern
+/// works like a pathlib glob: a bare ".json" matches too, and case does not matter on Windows.
 fn json_files(directory: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(directory) else {
         return Vec::new();
@@ -421,15 +423,16 @@ fn json_files(directory: &Path) -> Vec<PathBuf> {
 }
 
 fn merge(found: &mut Vec<ModelProfile>, profile: ModelProfile) {
-    // ten sam id zastępuje wcześniejszy w tym samym miejscu (jak słownik w Pythonie)
+    // the same id replaces the earlier one in place (like a Python dict)
     match found.iter_mut().find(|p| p.id == profile.id) {
         Some(slot) => *slot = profile,
         None => found.push(profile),
     }
 }
 
-/// Wszystkie znane profile: wbudowane + z folderu danych (ten sam id w danych zastępuje
-/// wbudowany). Odpowiednik `all_profiles()` / `profile_for()` z Pythona.
+/// All known profiles: built-in plus those from the data folder (the same id in the data
+/// folder replaces the built-in one). Counterpart of `all_profiles()` / `profile_for()` in
+/// Python.
 #[derive(Debug, Clone)]
 pub struct ProfileRegistry {
     user_dir: Option<PathBuf>,
@@ -437,7 +440,7 @@ pub struct ProfileRegistry {
 }
 
 impl ProfileRegistry {
-    /// Tylko wbudowane profile (bez folderu danych).
+    /// Built-in profiles only (no data folder).
     pub fn builtin() -> Self {
         let mut registry = Self {
             user_dir: None,
@@ -447,7 +450,7 @@ impl ProfileRegistry {
         registry
     }
 
-    /// Wbudowane i dodatkowe z `user_dir` (zwykle `<folder danych>/profile`).
+    /// Built-in profiles plus extra ones from `user_dir` (usually `<data folder>/profile`).
     pub fn load(user_dir: impl Into<PathBuf>) -> Self {
         let mut registry = Self {
             user_dir: Some(user_dir.into()),
@@ -457,12 +460,12 @@ impl ProfileRegistry {
         registry
     }
 
-    /// Folder dodatkowych profili.
+    /// Folder with extra profiles.
     pub fn user_dir(&self) -> Option<&Path> {
         self.user_dir.as_deref()
     }
 
-    /// Wczytuje profile od nowa (po pobraniu, dodaniu albo usunięciu pliku).
+    /// Reloads the profiles (after a download, or after a file is added or removed).
     pub fn reload(&mut self) {
         let mut found = Vec::new();
         for (file, text) in BUILTIN {
@@ -493,7 +496,7 @@ impl ProfileRegistry {
         &self.profiles
     }
 
-    /// Najlepiej pasujący profil (najdłuższy początek nazwy), opcjonalnie tylko dla modułu.
+    /// The best matching profile (longest name prefix), optionally limited to one module.
     pub fn profile_for(
         &self,
         device_name: &str,
@@ -512,7 +515,7 @@ impl ProfileRegistry {
         best.map(|(_, p)| p)
     }
 
-    // --- pobieranie i pliki ------------------------------------------------------------
+    // --- download and files ------------------------------------------------------------
 
     fn saved_bytes(&self, profile_id: &str) -> Option<Vec<u8>> {
         let same_id = |raw: &[u8]| {
@@ -539,8 +542,9 @@ impl ProfileRegistry {
         self.user_dir.clone().ok_or(DownloadError::NoUserDir)
     }
 
-    /// Nowe i zmienione profile z repozytorium do folderu dodatkowych profili. Wołać w wątku
-    /// w tle (pobieranie blokuje). `base_url` - zwykle [`default_base_url`].
+    /// Downloads new and changed profiles from the repository into the extra profiles folder.
+    /// Call it on a background thread (the download blocks). `base_url` is usually
+    /// [`default_base_url`].
     pub fn download(
         &mut self,
         fetcher: &dyn Fetcher,
@@ -591,7 +595,8 @@ impl ProfileRegistry {
         Ok(result)
     }
 
-    /// Profil z pliku (np. od autora albo innego użytkownika) - po pełnym sprawdzeniu.
+    /// Installs a profile from a file (e.g. from the author or another user) after a full
+    /// check.
     pub fn install_from_file(&mut self, path: &Path) -> Result<ModelProfile, DownloadError> {
         let user_dir = self.require_user_dir()?;
         let data = std::fs::read(path).map_err(|_| DownloadError::Unreadable)?;
@@ -608,7 +613,7 @@ impl ProfileRegistry {
         Ok(found)
     }
 
-    /// Usuwa dodatkowy profil (wbudowanego nie da się usunąć - wraca jego wersja).
+    /// Removes an extra profile (a built-in one cannot be removed; its own version comes back).
     pub fn remove_user_profile(&mut self, profile_id: &str) -> bool {
         let mut removed = false;
         if let Some(dir) = &self.user_dir {
@@ -627,7 +632,7 @@ impl ProfileRegistry {
     }
 }
 
-// --- pobieranie ---------------------------------------------------------------------------
+// --- download -----------------------------------------------------------------------------
 
 pub const REPOSITORY: &str = "damnit-damian/WalkLevel-by-damnit.com.pl";
 pub const BRANCH: &str = "main";
@@ -637,12 +642,12 @@ pub const ALLOWED_HOSTS: [&str; 1] = ["raw.githubusercontent.com"];
 pub const MAX_BYTES: usize = 32 * 1024;
 pub const TIMEOUT_S: u64 = 15;
 
-/// Adres folderu profili w repozytorium (gałąź main).
+/// URL of the profile folder in the repository (main branch).
 pub fn default_base_url() -> String {
     format!("https://raw.githubusercontent.com/{REPOSITORY}/{BRANCH}/crates/core/assets/profile")
 }
 
-/// Błąd pobierania albo dodawania profilu - komunikat dla użytkownika.
+/// Error while downloading or adding a profile, with a message for the user.
 #[derive(Debug, thiserror::Error)]
 pub enum DownloadError {
     #[error("{}", crate::texts::t("models.reason.address", &[]))]
@@ -673,41 +678,41 @@ pub enum DownloadError {
     Write(std::io::Error),
 }
 
-/// Wynik pobierania profili.
+/// Result of a profile download.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DownloadResult {
-    /// nazwy nowych modeli
+    /// names of new models
     pub added: Vec<String>,
     pub updated: Vec<String>,
-    /// już były (wbudowane albo pobrane wcześniej)
+    /// already present (built in or downloaded earlier)
     pub same: usize,
-    /// pliki, które nie przeszły sprawdzenia
+    /// files that failed the check
     pub rejected: Vec<String>,
 }
 
-/// Odpowiedź serwera: adres po przekierowaniach i treść (najwyżej `MAX_BYTES + 1` bajtów).
+/// Server response: the URL after redirects and the body (at most `MAX_BYTES + 1` bytes).
 #[derive(Debug, Clone)]
 pub struct Fetched {
     pub final_url: String,
     pub body: Vec<u8>,
 }
 
-/// Błąd pobrania jednego adresu.
+/// Error fetching a single URL.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FetchError {
-    /// odpowiedź HTTP z błędem (np. 404)
+    /// HTTP error response (e.g. 404)
     Status(u16),
-    /// brak połączenia, przekroczony czas
+    /// no connection or timed out
     Network,
 }
 
-/// Pobieranie przez HTTP (w aplikacji [`HttpFetcher`], w testach podróbka bez sieci).
+/// HTTP download ([`HttpFetcher`] in the app, a fake without network in tests).
 pub trait Fetcher {
     fn fetch(&self, url: &str) -> Result<Fetched, FetchError>;
 }
 
-/// Pobieranie przez reqwest (blokujące - tylko poza wątkiem tokio, np. w spawn_blocking).
+/// Download through reqwest (blocking, so only off the tokio threads, e.g. in spawn_blocking).
 pub struct HttpFetcher {
     client: reqwest::blocking::Client,
     max_bytes: usize,
@@ -718,7 +723,7 @@ impl HttpFetcher {
         Self::with_limit("Bieznia-profile", MAX_BYTES).ok_or(DownloadError::Offline)
     }
 
-    /// Inny nagłówek User-Agent i limit treści (pakiety języków są większe od profili).
+    /// Custom User-Agent header and body limit (language packs are larger than profiles).
     pub fn with_limit(user_agent: &str, max_bytes: usize) -> Option<Self> {
         let client = reqwest::blocking::Client::builder()
             .user_agent(user_agent)
@@ -774,7 +779,7 @@ fn get(fetcher: &dyn Fetcher, url: &str) -> Result<Vec<u8>, DownloadError> {
     Ok(fetched.body)
 }
 
-/// Suma treści niezależna od końców linii (git na Windows potrafi zamienić LF na CRLF).
+/// Content checksum independent of line endings (git on Windows may turn LF into CRLF).
 pub fn sha256(data: &[u8]) -> String {
     let mut normalized = Vec::with_capacity(data.len());
     let mut i = 0;
@@ -789,7 +794,7 @@ pub fn sha256(data: &[u8]) -> String {
     hex::encode(Sha256::digest(&normalized))
 }
 
-/// `str(x)` z Pythona dla wartości z listy modeli.
+/// Python's `str(x)` for values from the model list.
 fn py_str(value: &Value) -> String {
     match value {
         Value::String(s) => s.clone(),
@@ -808,7 +813,7 @@ fn parse_index(data: &[u8]) -> Result<Vec<(String, String)>, DownloadError> {
     if !format_ok {
         return Err(DownloadError::BadIndex);
     }
-    // Python iteruje po `index["profile"]`: pusty obiekt albo pusty tekst = pusta lista
+    // Python iterates over `index["profile"]`: an empty object or empty string is an empty list
     let empty = Vec::new();
     let list = match obj.get("profile") {
         Some(Value::Array(list)) => list,
@@ -836,7 +841,7 @@ fn parse_index(data: &[u8]) -> Result<Vec<(String, String)>, DownloadError> {
     Ok(entries)
 }
 
-/// Równość jak `json.loads(a) == json.loads(b)` w Pythonie (1 == 1.0 == true).
+/// Equality like Python's `json.loads(a) == json.loads(b)` (1 == 1.0 == true).
 fn json_equal(a: &Value, b: &Value) -> bool {
     let number = |v: &Value| match v {
         Value::Bool(b) => Some(f64::from(u8::from(*b))),
@@ -869,7 +874,7 @@ fn json_bytes_equal(a: &[u8], b: &[u8]) -> bool {
     }
 }
 
-/// Lista modeli dla plików (nazwa, treść) - jak build_index w Pythonie.
+/// Model list for the files (name, content), like build_index in Python.
 pub fn build_index(files: &[(String, Vec<u8>)]) -> Value {
     let mut sorted: Vec<&(String, Vec<u8>)> = files.iter().filter(|(n, _)| n != INDEX).collect();
     sorted.sort_by_cached_key(|(name, _)| file_sort_key(name));
@@ -880,7 +885,8 @@ pub fn build_index(files: &[(String, Vec<u8>)]) -> Value {
     serde_json::json!({"format": INDEX_FORMAT, "profile": profile})
 }
 
-/// Zapisuje indeks.json dla profili z folderu (po zmianie profili w repozytorium).
+/// Writes indeks.json for the profiles in a folder (after the profiles in the repository
+/// change).
 pub fn write_index(directory: &Path) -> std::io::Result<PathBuf> {
     let mut files = Vec::new();
     for path in json_files(directory) {
@@ -943,38 +949,38 @@ mod tests {
 
     #[test]
     fn user_profile_overrides_builtin() {
-        let dir = tempfile::tempdir().expect("folder");
+        let dir = tempfile::tempdir().expect("temp dir");
         std::fs::write(
-            dir.path().join("moj.json"),
-            r#"{"format": 1, "id": "urevo-spacewalk-5l", "name": "Mój 5L", "driver": "ftms",
+            dir.path().join("mine.json"),
+            r#"{"format": 1, "id": "urevo-spacewalk-5l", "name": "My 5L", "driver": "ftms",
                 "match": ["URTM054"], "capabilities": {"speed_max": 4.0}}"#,
         )
-        .expect("zapis");
-        std::fs::write(dir.path().join("zepsuty.json"), "{nie json").expect("zapis");
+        .expect("write");
+        std::fs::write(dir.path().join("broken.json"), "{not json").expect("write");
         let registry = ProfileRegistry::load(dir.path());
-        let found = registry.profile_for("URTM054", None).expect("profil");
+        let found = registry.profile_for("URTM054", None).expect("profile");
         assert_eq!(
             (found.name.as_str(), found.source.as_str()),
-            ("Mój 5L", SOURCE_USER)
+            ("My 5L", SOURCE_USER)
         );
         assert_eq!(found.apply(&Capabilities::DEFAULT).speed_max, 4.0);
     }
 
     #[test]
     fn index_file_round_trip() {
-        let dir = tempfile::tempdir().expect("folder");
+        let dir = tempfile::tempdir().expect("temp dir");
         for (name, text) in BUILTIN {
-            std::fs::write(dir.path().join(name), text).expect("zapis");
+            std::fs::write(dir.path().join(name), text).expect("write");
         }
-        let path = write_index(dir.path()).expect("indeks");
-        let written = std::fs::read_to_string(path).expect("odczyt");
+        let path = write_index(dir.path()).expect("index");
+        let written = std::fs::read_to_string(path).expect("read");
         assert_eq!(
             written.replace("\r\n", "\n"),
             BUILTIN_INDEX.replace("\r\n", "\n")
         );
     }
 
-    /// Lista modeli jak `_parse_index` w Pythonie (fixtura z tools/fixtures).
+    /// Model list parsed like `_parse_index` in Python (fixture from tools/fixtures).
     #[test]
     fn index_parsing_matches_python() {
         let path = concat!(
@@ -982,7 +988,7 @@ mod tests {
             "/tests/fixtures/protocols/profiles.json"
         );
         let data: Value =
-            serde_json::from_str(&std::fs::read_to_string(path).expect("fixtura")).expect("JSON");
+            serde_json::from_str(&std::fs::read_to_string(path).expect("fixture")).expect("JSON");
         let cases = data["index"].as_array().expect("index");
         assert!(cases.len() > 30);
         for case in cases {
@@ -994,7 +1000,7 @@ mod tests {
             let mut expected = case.clone();
             if let Some(obj) = expected.as_object_mut() {
                 obj.remove("hex");
-                // komunikat z 0.5.2 w brzmieniu 0.6.0 (docs/texts.md, models.*)
+                // a 0.5.2 message in its 0.6.0 wording (docs/texts.md, models.*)
                 if let Some(Value::String(e)) = obj.get_mut("error") {
                     *e = crate::texts::from_052(e, &["models."]);
                 }
