@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard, Once};
 
 use serde_json::{Value, json};
 use walklevel_core::account::{
-    self, Account, Accounts, DELETED_ELSEWHERE, HttpReply, HttpRequest, AccountErrorKind,
+    self, Account, AccountErrorKind, Accounts, DELETED_ELSEWHERE, HttpReply, HttpRequest,
     MemoryStore, SyncTarget, TokenStore, Transport, TransportError,
 };
 use walklevel_core::history::{self, History, Session};

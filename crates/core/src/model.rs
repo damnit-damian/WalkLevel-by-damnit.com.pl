@@ -42,7 +42,11 @@ pub struct Session {
 
 impl Session {
     pub fn avg_kmh(&self) -> f64 {
-        if self.active_s > 0.0 { self.distance_km / (self.active_s / 3600.0) } else { 0.0 }
+        if self.active_s > 0.0 {
+            self.distance_km / (self.active_s / 3600.0)
+        } else {
+            0.0
+        }
     }
 }
 
@@ -57,6 +61,10 @@ pub struct Totals {
 
 impl Totals {
     pub fn avg_kmh(&self) -> f64 {
-        if self.active_s > 0.0 { self.distance_km / (self.active_s / 3600.0) } else { 0.0 }
+        if self.active_s > 0.0 {
+            self.distance_km / (self.active_s / 3600.0)
+        } else {
+            0.0
+        }
     }
 }

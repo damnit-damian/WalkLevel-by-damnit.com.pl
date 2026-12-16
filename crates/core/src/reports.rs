@@ -1002,7 +1002,10 @@ pub fn mailto_link(description: &str, report_name: &str, version: &str) -> Strin
     let subject = t("report.email.subject", &[("version", version)]);
     let body = t(
         "report.email.body",
-        &[("description", py_strip(description)), ("file", report_name)],
+        &[
+            ("description", py_strip(description)),
+            ("file", report_name),
+        ],
     ) + "\n";
     format!(
         "mailto:{CONTACT}?subject={}&body={}",

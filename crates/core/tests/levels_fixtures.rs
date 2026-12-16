@@ -457,7 +457,10 @@ fn server_file_matches_app_definitions() {
         let text = std::fs::read_to_string(docs.join(name)).expect(name);
         serde_json::from_str(&text).expect("json")
     };
-    let (srv, app) = (read("definitions-v2-server.json"), read("definitions-v2.json"));
+    let (srv, app) = (
+        read("definitions-v2-server.json"),
+        read("definitions-v2.json"),
+    );
     let d = Definitions::builtin().expect("built-in definitions");
     assert_eq!(srv["wersja"], Value::from(d.version));
     assert_eq!(srv["xp_za_km"], Value::from(d.xp_per_km));

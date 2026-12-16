@@ -562,11 +562,7 @@ impl App {
         } else {
             let kmh = texts::kmh(target);
             let (w, r) = (self.walk_key.name.as_str(), self.run_key.name.as_str());
-            let vars = [
-                ("kmh", kmh.as_str()),
-                ("walk_key", w),
-                ("run_key", r),
-            ];
+            let vars = [("kmh", kmh.as_str()), ("walk_key", w), ("run_key", r)];
             match direction.as_str() {
                 "gamepad" => {
                     let idle = frame.pad_step == 0 && settings.pad_idle != PadIdle::Slow;

@@ -448,10 +448,7 @@ pub fn problem_with(
         let reason = if key.same_key(slower) {
             t("key.reason.slower", &[("slower_key", &slower.label())])
         } else if key.same_key(faster) {
-            t(
-                "key.reason.faster",
-                &[("faster_key", &faster.label())],
-            )
+            t("key.reason.faster", &[("faster_key", &faster.label())])
         } else if let Some(reason) = lookup(RESERVED, (key.scan, key.extended)) {
             t(reason, &[])
         } else {
