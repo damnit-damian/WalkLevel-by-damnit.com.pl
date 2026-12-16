@@ -1,32 +1,32 @@
-//! Token konta w Menedżerze poświadczeń Windows (chroniony przez DPAPI dla tego konta
-//! Windows) - port bieznia/konto/sejf.py.
+//! Account token in the Windows Credential Manager (protected by DPAPI for this Windows
+//! account) - port of bieznia/konto/sejf.py.
 //!
-//! Nigdy w plikach z danymi, w kopii danych ani w logach. Hasła nie zapisujemy wcale - tylko
-//! token, który serwer może unieważnić (zmiana hasła = wylogowanie wszędzie). Poza Windows
-//! (i w testach) token żyje tylko w pamięci ([`MemoryStore`]).
+//! Never in data files, in the data backup or in logs. The password is never stored at all, only
+//! the token, which the server can invalidate (a password change = logged out everywhere). Outside Windows
+//! (and in tests) the token lives only in memory ([`MemoryStore`]).
 //!
-//! Cel dla osoby: `Bieznia/konto/<id osoby>`; wersja z jednym kontem używała samego
-//! `Bieznia/konto` - token stamtąd przenosi [`super::Accounts`] przy wczytaniu (kontrakt 8.4).
+//! Target for a person: `Bieznia/konto/<person id>`; the single-account version used just
+//! `Bieznia/konto`, and [`super::Accounts`] moves the token from there on load (contract 8.4).
 
 use std::io;
 use std::sync::{Arc, Mutex, PoisonError};
 
-/// Cel wersji z jednym kontem (i przedrostek celów osób).
+/// Target of the single-account version (and the prefix of the people's targets).
 pub const TARGET: &str = "Bieznia/konto";
-/// Najdłuższy token mieszczący się w poświadczeniu (CRED_MAX_CREDENTIAL_BLOB_SIZE = 5 * 512).
+/// The longest token that fits in a credential (CRED_MAX_CREDENTIAL_BLOB_SIZE = 5 * 512).
 pub const MAX_BLOB: usize = 2560;
-/// Nazwa użytkownika poświadczenia (jak w 0.5.x); opis - account.vault.about w docs/texts.md.
+/// User name of the credential (as in 0.5.x); the description is account.vault.about in docs/texts.md.
 pub const USER_NAME: &str = "bieznia";
 
-/// Miejsce na token jednego konta.
+/// Place for the token of one account.
 pub trait TokenStore: Send + Sync {
-    /// Zapisany token ("" - brak).
+    /// The stored token ("" when there is none).
     fn get(&self) -> String;
     fn set(&self, token: &str) -> io::Result<()>;
     fn clear(&self);
 }
 
-/// Token tylko w pamięci (do zamknięcia aplikacji).
+/// Token only in memory (until the app closes).
 #[derive(Debug, Default)]
 pub struct MemoryStore {
     token: Mutex<String>,
@@ -59,7 +59,7 @@ impl TokenStore for MemoryStore {
     }
 }
 
-/// Cel w Menedżerze poświadczeń dla osoby (pusta osoba - cel wersji z jednym kontem).
+/// Credential Manager target for a person (an empty person means the single-account target).
 pub fn vault_target(person: &str) -> String {
     if person.is_empty() {
         TARGET.to_string()
@@ -68,7 +68,7 @@ pub fn vault_target(person: &str) -> String {
     }
 }
 
-/// Sejf dla celu: Menedżer poświadczeń na Windows, inaczej pamięć.
+/// Vault for a target: the Credential Manager on Windows, memory otherwise.
 pub fn default_store(target: &str) -> Arc<dyn TokenStore> {
     #[cfg(windows)]
     {
@@ -81,8 +81,8 @@ pub fn default_store(target: &str) -> Arc<dyn TokenStore> {
     }
 }
 
-/// Menedżer poświadczeń Windows (CredWriteW / CredReadW / CredDeleteW), typ GENERIC,
-/// trwałość LOCAL_MACHINE, token jako UTF-8.
+/// Windows Credential Manager (CredWriteW / CredReadW / CredDeleteW), GENERIC type,
+/// LOCAL_MACHINE persistence, the token as UTF-8.
 #[cfg(windows)]
 #[derive(Debug, Clone)]
 pub struct WindowsStore {
@@ -102,7 +102,7 @@ impl WindowsStore {
     }
 }
 
-/// Napis UTF-16 zakończony zerem.
+/// Zero-terminated UTF-16 string.
 #[cfg(windows)]
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
@@ -118,16 +118,16 @@ impl TokenStore for WindowsStore {
 
         let target = wide(&self.target);
         let mut found: *mut CREDENTIALW = std::ptr::null_mut();
-        // SAFETY: `target` to napis UTF-16 zakończony zerem żyjący do końca wywołania;
-        // `found` to poprawny wskaźnik na miejsce na wynik.
+        // SAFETY: `target` is a zero-terminated UTF-16 string that lives until the end of the call;
+        // `found` is a valid pointer to a place for the result.
         let read =
             unsafe { CredReadW(PCWSTR(target.as_ptr()), CRED_TYPE_GENERIC, None, &mut found) };
         if read.is_err() || found.is_null() {
             return String::new();
         }
-        // SAFETY: CredReadW się powiodło, więc `found` wskazuje na strukturę przydzieloną przez
-        // system; blob ma `CredentialBlobSize` bajtów (albo jest pusty). Kopiujemy bajty przed
-        // zwolnieniem pamięci przez CredFree, potem już jej nie dotykamy.
+        // SAFETY: CredReadW succeeded, so `found` points to a structure allocated by the
+        // system; the blob has `CredentialBlobSize` bytes (or is empty). The bytes are copied before
+        // CredFree releases the memory, which is not touched afterwards.
         unsafe {
             let cred = &*found;
             let token = if cred.CredentialBlob.is_null() || cred.CredentialBlobSize == 0 {
@@ -170,8 +170,8 @@ impl TokenStore for WindowsStore {
             UserName: PWSTR(user.as_mut_ptr()),
             ..Default::default()
         };
-        // SAFETY: wszystkie wskaźniki w `cred` wskazują na bufory (`target`, `comment`, `user`,
-        // `blob`) żyjące do końca tej funkcji; system tylko je czyta i kopiuje.
+        // SAFETY: all pointers in `cred` point to buffers (`target`, `comment`, `user`,
+        // `blob`) that live until the end of this function; the system only reads and copies them.
         unsafe { CredWriteW(&cred, 0) }.map_err(|e| io::Error::other(format!("CredWriteW: {e}")))
     }
 
@@ -180,8 +180,8 @@ impl TokenStore for WindowsStore {
         use windows::core::PCWSTR;
 
         let target = wide(&self.target);
-        // SAFETY: `target` to napis UTF-16 zakończony zerem żyjący do końca wywołania. Brak
-        // poświadczenia (ERROR_NOT_FOUND) to też dobry wynik - pomijamy błąd.
+        // SAFETY: `target` is a zero-terminated UTF-16 string that lives until the end of the call. A missing
+        // credential (ERROR_NOT_FOUND) is a good result too, so the error is ignored.
         let _ = unsafe { CredDeleteW(PCWSTR(target.as_ptr()), CRED_TYPE_GENERIC, None) };
     }
 }
@@ -206,11 +206,11 @@ mod tests {
         assert_eq!(store.get(), "");
     }
 
-    /// Prawdziwy Menedżer poświadczeń: zapis, odczyt, usunięcie (cel testowy z losową
-    /// nazwą, sprzątany na końcu). Ręcznie: `cargo test -p walklevel-core -- --ignored vault`.
+    /// The real Credential Manager: write, read, delete (a test target with a random
+    /// name, cleaned up at the end). By hand: `cargo test -p walklevel-core -- --ignored vault`.
     #[cfg(windows)]
     #[test]
-    #[ignore = "dotyka Menedżera poświadczeń bieżącego użytkownika Windows"]
+    #[ignore = "touches the current Windows user's Credential Manager"]
     fn windows_store_round_trip() {
         let target = format!("WalkLevel-test/{}", uuid::Uuid::new_v4().simple());
         let store = WindowsStore::new(&target);
@@ -220,6 +220,6 @@ mod tests {
         assert!(store.set(&"x".repeat(MAX_BLOB + 1)).is_err());
         store.clear();
         assert_eq!(store.get(), "");
-        store.clear(); // drugie usunięcie nie szkodzi
+        store.clear(); // a second delete does no harm
     }
 }

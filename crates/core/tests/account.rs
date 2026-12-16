@@ -1,6 +1,6 @@
-//! Konto online: logowanie, sejf na token, wysyłka i synchronizacja sesji - na wirtualnym
-//! serwerze (port FakeServer z tests/test_konto.py, rozszerzony o trasę synchronizacji
-//! z docs/sync.md). Bez sieci i bez Menedżera poświadczeń.
+//! Online account: login, the token vault, session upload and sync, against a virtual
+//! server (port of FakeServer from tests/test_konto.py, extended with the sync route
+//! from docs/sync.md). No network and no Credential Manager.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -16,7 +16,7 @@ use walklevel_core::history::{self, History, Session};
 const BASE: &str = "https://bieznia.example.pl";
 const PASSWORD: &str = "dlugie-haslo-123";
 
-// --- wirtualny serwer ----------------------------------------------------------------------
+// --- virtual server ----------------------------------------------------------------------------
 
 #[derive(Debug, Clone)]
 struct User {
@@ -40,35 +40,35 @@ struct Logged {
 struct State {
     users: BTreeMap<String, User>,
     tokens: HashMap<String, String>,
-    /// (użytkownik, uuid) -> (sesja, numer zmiany)
+    /// (user, uuid) -> (session, change number)
     sessions: BTreeMap<(String, String), (Value, u64)>,
-    /// (użytkownik, uuid) -> (usunięto, numer zmiany)
+    /// (user, uuid) -> (deleted at, change number)
     tombstones: BTreeMap<(String, String), (f64, u64)>,
     seq: u64,
     requests: Vec<Logged>,
     too_old: bool,
     terms_current: String,
-    /// `poziomy` w GET regulamin: od tej wersji serwer zapisuje pola gier ("" - jeszcze nie)
+    /// `poziomy` in GET regulamin: from this version the server stores game fields ("": not yet)
     terms_games: String,
-    /// opis dla znajomych (PATCH profil `opis`)
+    /// description for friends (PATCH profil `opis`)
     description: String,
     issued: u64,
     offline: bool,
-    /// serwer bez trasy synchronizacji (404)
+    /// server without the sync route (404)
     no_sync: bool,
     /// GET profil answers 401 (token refused right after login)
     profile_401: bool,
-    /// kursory starsze niż ta zmiana -> 410 (nagrobki już skasowane)
+    /// cursors older than this change -> 410 (tombstones already purged)
     purged_before: u64,
-    /// najwięcej zmian na stronę (prawdziwy serwer: limit 1-500)
+    /// the most changes per page (the real server: limit 1-500)
     page_size: usize,
-    /// te kursory -> 410 (jak `purged_before`, ale nowe kursory z tych samych zmian są dobre)
+    /// these cursors -> 410 (like `purged_before`, but new cursors from the same changes are fine)
     expired: Vec<String>,
-    /// tyle jeszcze stron synchronizacji, potem brak sieci (przerwane pobieranie)
+    /// this many more sync pages, then no network (an interrupted download)
     sync_pages_left: Option<usize>,
 }
 
-/// Zachowuje się jak PocketBase z trasami /api/bieznia/* z uzgodnionego kontraktu.
+/// Behaves like PocketBase with the /api/bieznia/* routes from the agreed contract.
 #[derive(Clone, Default)]
 struct FakeServer(Arc<Mutex<State>>);
 
@@ -96,7 +96,7 @@ impl FakeServer {
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
-        self.0.lock().expect("stan serwera")
+        self.0.lock().expect("server state")
     }
 
     fn transport(&self) -> Arc<dyn Transport> {
@@ -209,7 +209,7 @@ impl FakeServer {
                 .map(|u| u.id.clone());
             return match found {
                 Some(id) => Self::auth(&mut st, &url, &id),
-                None => error(&url, 400, "Failed to authenticate."), // jak PocketBase
+                None => error(&url, 400, "Failed to authenticate."), // like PocketBase
             };
         }
         let Some(uid) = uid else {
@@ -233,7 +233,7 @@ impl FakeServer {
             if let Some(u) = st.users.get_mut(&uid) {
                 u.password = b("password");
             }
-            st.tokens.clear(); // zmiana hasła unieważnia wszystkie tokeny
+            st.tokens.clear(); // a password change invalidates all tokens
             return Self::auth(&mut st, &url, &uid);
         }
         if path == "/api/bieznia/profil" && method == "GET" {
@@ -252,11 +252,11 @@ impl FakeServer {
             return reply(&url, 200, mine);
         }
         if path == "/api/bieznia/profil" && method == "PATCH" {
-            if let Some(opis) = body.get("opis").and_then(Value::as_str) {
-                if opis.chars().count() > 40 {
+            if let Some(description) = body.get("opis").and_then(Value::as_str) {
+                if description.chars().count() > 40 {
                     return error(&url, 400, "Opis może mieć najwyżej 40 znaków.");
                 }
-                st.description = opis.to_string();
+                st.description = description.to_string();
             }
             if let Some(terms) = body.get("regulamin") {
                 if terms.as_str() != Some(st.terms_current.as_str()) {
@@ -309,12 +309,12 @@ impl FakeServer {
             return reply(&url, 204, Value::Null);
         }
         if path == "/api/bieznia/wyslij-potwierdzenie" {
-            let stan = if user.verified {
+            let status = if user.verified {
                 "potwierdzony"
             } else {
                 "wyslano"
             };
-            return reply(&url, 200, json!({ "stan": stan }));
+            return reply(&url, 200, json!({ "stan": status }));
         }
         if path == "/api/bieznia/stan" {
             return reply(&url, 204, Value::Null);
@@ -359,7 +359,7 @@ impl FakeServer {
             );
         }
         if path == "/api/bieznia/osoby" {
-            // stara wersja serwera zwraca samą listę
+            // an old server version returns a bare list
             return reply(
                 &url,
                 200,
@@ -405,7 +405,7 @@ impl FakeServer {
 
     fn upload(st: &mut State, url: &str, uid: &str, body: &Value) -> HttpReply {
         let sessions = body["sesje"].as_array().cloned().unwrap_or_default();
-        assert!(sessions.len() <= 100, "paczka większa niż 100 sesji");
+        assert!(sessions.len() <= 100, "batch larger than 100 sessions");
         let mut rejected = Vec::new();
         let mut skipped = Vec::new();
         let mut saved = 0;
@@ -425,7 +425,7 @@ impl FakeServer {
                     .get(&key)
                     .is_some_and(|(old, _)| at(old) >= at(&s))
                 {
-                    // serwer nadpisuje tylko NOWSZĄ wersją (kontrakt serwera kont)
+                    // the server only overwrites with a NEWER version (the account server contract)
                     skipped.push(json!(uuid));
                     continue;
                 }
@@ -487,12 +487,12 @@ impl FakeServer {
             .last()
             .map(|(seq, _, _)| format!("c{seq}"))
             .unwrap_or(given);
-        let sesje: Vec<Value> = items.iter().filter(|i| !i.2).map(|i| i.1.clone()).collect();
-        let usuniete: Vec<Value> = items.iter().filter(|i| i.2).map(|i| i.1.clone()).collect();
+        let sessions: Vec<Value> = items.iter().filter(|i| !i.2).map(|i| i.1.clone()).collect();
+        let deleted: Vec<Value> = items.iter().filter(|i| i.2).map(|i| i.1.clone()).collect();
         reply(
             url,
             200,
-            json!({"sesje": sesje, "usuniete": usuniete, "kursor": cursor, "wiecej": more}),
+            json!({"sesje": sessions, "usuniete": deleted, "kursor": cursor, "wiecej": more}),
         )
     }
 }
@@ -516,7 +516,7 @@ impl Transport for FakeServer {
     }
 }
 
-// --- pomocnicze ----------------------------------------------------------------------------
+// --- helpers ---------------------------------------------------------------------------------
 
 fn standalone(server: &FakeServer, dir: &Path) -> (Account, Arc<MemoryStore>) {
     let store = Arc::new(MemoryStore::new());
@@ -526,17 +526,17 @@ fn standalone(server: &FakeServer, dir: &Path) -> (Account, Arc<MemoryStore>) {
         &dir.join("konto.json"),
         server.transport(),
     )
-    .expect("konto");
+    .expect("account");
     (account, store)
 }
 
 fn signed_in(account: &mut Account, person: &str) {
     account
         .register("KOD-START", "ola@example.pl", PASSWORD, "Ola_77", person)
-        .expect("rejestracja");
+        .expect("register");
 }
 
-/// Krótka nazwa sesji w teście -> 32 znaki hex jak prawdziwe id.
+/// Short session name in a test -> 32 hex characters like a real id.
 fn hexid(sid: &str) -> String {
     if sid.len() == 32 {
         return sid.to_string();
@@ -568,12 +568,12 @@ fn session(sid: &str, person: &str) -> Session {
 }
 
 fn save(h: &History, mut s: Session) -> Session {
-    h.save(&mut s).expect("zapis sesji");
+    h.save(&mut s).expect("save session");
     s
 }
 
 fn open_history(dir: &Path) -> History {
-    History::open(&dir.join("h.db")).expect("historia")
+    History::open(&dir.join("h.db")).expect("history")
 }
 
 fn now() -> f64 {
@@ -586,7 +586,7 @@ fn stores() -> (Vault, account::StoreFor) {
     let made: Vault = Arc::default();
     let inner = made.clone();
     let store_for: account::StoreFor = Box::new(move |person: &str| {
-        let mut m = inner.lock().expect("sejf");
+        let mut m = inner.lock().expect("vault");
         let s = m
             .entry(person.to_string())
             .or_insert_with(|| Arc::new(MemoryStore::new()))
@@ -599,7 +599,7 @@ fn stores() -> (Vault, account::StoreFor) {
 fn vault_get(vault: &Vault, person: &str) -> String {
     vault
         .lock()
-        .expect("sejf")
+        .expect("vault")
         .get(person)
         .map(|s| s.get())
         .unwrap_or_default()
@@ -611,11 +611,11 @@ fn accounts(server: &FakeServer, path: &Path) -> (Accounts, Vault) {
     (accounts, vault)
 }
 
-// --- logowanie, rejestracja, sejf --------------------------------------------------------------
+// --- login, registration, vault ------------------------------------------------------------------
 
 #[test]
 fn register_login_and_token_only_in_vault() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let (mut account, store) = standalone(&server, dir.path());
     signed_in(&mut account, "p1");
@@ -624,21 +624,21 @@ fn register_login_and_token_only_in_vault() {
         server.state().users["u1"].terms,
         json!(account::TERMS_VERSION)
     );
-    let saved = std::fs::read_to_string(dir.path().join("konto.json")).expect("plik");
-    assert!(!saved.contains("tok-") && !saved.contains("dlugie-haslo")); // ani token, ani hasło
+    let saved = std::fs::read_to_string(dir.path().join("konto.json")).expect("file");
+    assert!(!saved.contains("tok-") && !saved.contains("dlugie-haslo")); // neither the token nor the password
     assert!(store.get().starts_with("tok-"));
-    let last = server.state().requests.last().cloned().expect("żądanie");
+    let last = server.state().requests.last().cloned().expect("request");
     let version = last
         .headers
         .iter()
         .find(|(n, _)| n == "X-Bieznia-Wersja")
         .map(|(_, v)| v.clone());
-    assert_eq!(version.as_deref(), Some(walklevel_core::version())); // wersja w każdym żądaniu
+    assert_eq!(version.as_deref(), Some(walklevel_core::version())); // the version in every request
 }
 
 #[test]
 fn register_uses_terms_version_from_server() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     server.state().terms_current = "2026-11-26".into();
     server.state().terms_games = "2026-11-26".into();
@@ -650,39 +650,39 @@ fn register_uses_terms_version_from_server() {
 
 #[test]
 fn bad_input_never_reaches_the_server() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let (mut account, _) = standalone(&server, dir.path());
     let e = account
         .register("KOD-START", "ola@example.pl", PASSWORD, "x", "p1")
-        .expect_err("zły pseudonim");
+        .expect_err("bad pseudonym");
     assert!(e.message.contains("Pseudonim") && e.kind == KontoErrorKind::Invalid);
     assert!(e.fields.contains_key("name"));
     let e = account
         .register("", "ola@example.pl", PASSWORD, "Ola_77", "p1")
-        .expect_err("bez kodu");
+        .expect_err("no code");
     assert!(e.message.contains("kod") && e.fields.contains_key("code"));
     assert_eq!(server.requests(), 0);
 }
 
 #[test]
 fn expired_token_logs_out_without_retry_loop() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let (mut account, store) = standalone(&server, dir.path());
     signed_in(&mut account, "p1");
-    server.state().tokens.clear(); // serwer unieważnił tokeny
+    server.state().tokens.clear(); // the server invalidated the tokens
     let before = server.requests();
-    let e = account.refresh().expect_err("wygasło");
+    let e = account.refresh().expect_err("expired");
     assert!(e.is_logged_out());
     assert_eq!(server.requests(), before + 1);
     assert!(!account.state.logged_in() && store.get().is_empty());
-    assert_eq!(account.state.person, "p1"); // osoba zostaje
+    assert_eq!(account.state.person, "p1"); // the person stays
 }
 
 #[test]
 fn any_route_with_401_logs_the_account_out() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let (mut account, _) = standalone(&server, dir.path());
     signed_in(&mut account, "p1");
@@ -691,7 +691,7 @@ fn any_route_with_401_logs_the_account_out() {
     save(&h, session("a", "p1"));
     let e = account.upload(&h, None, now()).expect_err("401");
     assert!(e.is_logged_out() && !account.state.logged_in());
-    // bez tokenu nie pytamy serwera wcale
+    // without a token the server is not asked at all
     let before = server.requests();
     assert_eq!(account.upload(&h, None, now()).ok(), Some(0));
     assert!(account.client_mut().friends().is_err());
@@ -700,28 +700,28 @@ fn any_route_with_401_logs_the_account_out() {
 
 #[test]
 fn delete_account_needs_password() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let (mut account, store) = standalone(&server, dir.path());
     signed_in(&mut account, "p1");
     assert!(account.delete_account("").is_err());
     assert!(account.delete_account("zle-haslo-000").is_err());
     assert!(!server.state().users.is_empty() && account.state.logged_in());
-    account.delete_account(PASSWORD).expect("usunięcie");
+    account.delete_account(PASSWORD).expect("remove");
     assert!(server.state().users.is_empty() && !account.state.logged_in());
     assert!(store.get().is_empty());
 }
 
 #[test]
 fn server_can_demand_newer_app() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let (mut account, _) = standalone(&server, dir.path());
     signed_in(&mut account, "p1");
     server.state().too_old = true;
     let e = account.client_mut().friends().expect_err("426");
     assert!(e.is_update_required() && e.message.contains("Zaktualizuj"));
-    assert!(account.state.logged_in()); // 426 nie wylogowuje
+    assert!(account.state.logged_in()); // 426 does not log out
 }
 
 struct Elsewhere;
@@ -754,17 +754,17 @@ fn only_https_and_no_redirect_to_other_hosts() {
             .as_deref(),
         Some("http://127.0.0.1:8090")
     );
-    let mut client = account::Client::new(BASE, "", Arc::new(Elsewhere)).expect("klient");
+    let mut client = account::Client::new(BASE, "", Arc::new(Elsewhere)).expect("client");
     let e = client
         .login("a@b.pl", &"x".repeat(12))
-        .expect_err("inny host");
+        .expect_err("other host");
     assert!(e.message.contains("bezpieczeństwa"));
     assert!(client.token().is_empty());
 }
 
 #[test]
 fn no_connection_gives_friendly_message() {
-    let mut client = account::Client::new(BASE, "", Arc::new(Offline)).expect("klient");
+    let mut client = account::Client::new(BASE, "", Arc::new(Offline)).expect("client");
     let e = client
         .login("a@b.pl", &"x".repeat(12))
         .expect_err("offline");
@@ -794,63 +794,63 @@ fn request_bodies_and_tokens_are_not_logged() {
         let _ = log::set_logger(&LOGGER);
         log::set_max_level(log::LevelFilter::Debug);
     });
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let (mut account, _) = standalone(&server, dir.path());
     signed_in(&mut account, "p1");
-    account.refresh().expect("odświeżenie");
-    let text = LOGGER.0.lock().expect("logi").join("\n");
+    account.refresh().expect("refresh");
+    let text = LOGGER.0.lock().expect("logs").join("\n");
     assert!(!text.contains("dlugie-haslo") && !text.contains("tok-"));
-    assert!(text.contains("rejestracja -> 200")); // tylko ścieżka i kod
+    assert!(text.contains("rejestracja -> 200")); // only the path and the code
     assert!(!format!("{:?}", account.client()).contains("tok-"));
 }
 
 #[test]
 fn builtin_pocketbase_errors_are_polish_and_wrong_code_is_refused() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let (mut account, _) = standalone(&server, dir.path());
     let e = account
         .register("ZLY-KOD", "ola@example.pl", PASSWORD, "Ola_77", "p1")
-        .expect_err("zły kod");
+        .expect_err("wrong code");
     assert!(e.message.contains("Kod zaproszenia") && !account.state.logged_in());
     signed_in(&mut account, "p1");
     let e = account
         .login("ola@example.pl", "zle-haslo-000", "p1")
-        .expect_err("złe hasło");
+        .expect_err("wrong password");
     assert_eq!(e.message, "Nieprawidłowy e-mail lub hasło.");
-    assert!(account.state.logged_in()); // nieudane logowanie nie wylogowuje
+    assert!(account.state.logged_in()); // a failed login does not log out
 }
 
 #[test]
 fn change_password_keeps_session_with_new_token() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let (mut account, store) = standalone(&server, dir.path());
     signed_in(&mut account, "p1");
     let old = store.get();
     account
         .change_password(PASSWORD, "nowe-dlugie-haslo-9")
-        .expect("zmiana hasła");
+        .expect("change password");
     assert!(store.get() != old && account.client().token() == store.get());
-    assert!(account.client_mut().friends().is_ok()); // nowy token działa
+    assert!(account.client_mut().friends().is_ok()); // the new token works
     let e = account
         .change_password("nowe-dlugie-haslo-9", "krotkie")
-        .expect_err("za krótkie");
+        .expect_err("too short");
     assert!(e.message.contains("Hasło"));
 }
 
 #[test]
 fn refresh_takes_profile_settings_from_server_and_verification() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let (mut account, _) = standalone(&server, dir.path());
     signed_in(&mut account, "p1");
-    account.refresh().expect("odświeżenie");
+    account.refresh().expect("refresh");
     assert_eq!(account.state.profile_visibility, "publiczny");
     assert_eq!(account.send_verification().ok().as_deref(), Some("wyslano"));
     assert_eq!(account.check_verified().ok(), Some(false));
-    server.state().users.get_mut("u1").expect("u1").verified = true; // kliknięty link
+    server.state().users.get_mut("u1").expect("u1").verified = true; // link clicked
     assert_eq!(account.check_verified().ok(), Some(true));
     assert_eq!(
         account.send_verification().ok().as_deref(),
@@ -858,7 +858,7 @@ fn refresh_takes_profile_settings_from_server_and_verification() {
     );
     account
         .remind_password("ktos@example.pl")
-        .expect("przypomnienie");
+        .expect("reminder");
     assert!(
         server
             .paths()
@@ -868,20 +868,20 @@ fn refresh_takes_profile_settings_from_server_and_verification() {
 
 #[test]
 fn profile_settings_and_rename_go_to_server() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let (mut account, _) = standalone(&server, dir.path());
     signed_in(&mut account, "p1");
     assert!(account.rename("x").is_err());
-    account.rename("Ola Nowa").expect("pseudonim");
+    account.rename("Ola Nowa").expect("pseudonym");
     assert_eq!(server.state().users["u1"].name, "Ola Nowa");
     assert_eq!(account.state.name, "Ola Nowa");
     account
         .set_profile_visibility("ukryty")
-        .expect("widoczność");
-    account.set_games_visibility("ja").expect("gry");
+        .expect("visibility");
+    account.set_games_visibility("ja").expect("games");
     assert!(account.set_games_visibility("nikt").is_err());
-    let last = server.state().requests.last().cloned().expect("żądanie");
+    let last = server.state().requests.last().cloned().expect("request");
     assert_eq!(last.body, json!({"widocznosc_gier": "ja"}));
     let reread = account::load_state(&dir.path().join("konto.json"));
     assert_eq!(reread.profile_visibility, "ukryty");
@@ -890,39 +890,39 @@ fn profile_settings_and_rename_go_to_server() {
 
 #[test]
 fn online_routes_return_server_data() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let (mut account, _) = standalone(&server, dir.path());
     signed_in(&mut account, "p1");
     let c = account.client_mut();
-    assert_eq!(c.friends().expect("znajomi")[0]["name"], "Kot_Bury");
+    assert_eq!(c.friends().expect("friends")[0]["name"], "Kot_Bury");
     assert_eq!(
-        c.invitations().expect("zaproszenia")["przychodzace"][0]["id"],
+        c.invitations().expect("invitations")["przychodzace"][0]["id"],
         "z1"
     );
     for scope in account::RANKING_SCOPES {
         assert_eq!(c.ranking(scope).expect("ranking")[1]["ja"], true);
-        assert_eq!(c.stats(scope).expect("statystyki")["zakres"], scope);
+        assert_eq!(c.stats(scope).expect("statistics")["zakres"], scope);
     }
     assert!(c.ranking("rok").is_err());
-    let people = c.people(" Mara ", 0).expect("osoby");
+    let people = c.people(" Mara ", 0).expect("people");
     assert_eq!(people["osoby"][0]["name"], "Maraton_Max");
-    assert_eq!(people["strona"], 0); // jak w 0.5.x: strona z wywołania
+    assert_eq!(people["strona"], 0); // as in 0.5.x: the page from the call
     assert_eq!(
-        c.profile("u9").expect("profil")["bieznia_model"],
+        c.profile("u9").expect("profile")["bieznia_model"],
         "Urevo SpaceWalk 5L"
     );
-    assert_eq!(c.registration_code().expect("kod")["kod"], "NOWY-1234");
+    assert_eq!(c.registration_code().expect("code")["kod"], "NOWY-1234");
     assert_eq!(
-        c.invite_by_name(" Kot Bury ").expect("zaproś")["osoba"]["name"],
+        c.invite_by_name(" Kot Bury ").expect("invite")["osoba"]["name"],
         "Kot Bury"
     );
     assert!(c.invite_by_name("nikt").is_err());
-    assert_eq!(c.invite_user("u7").expect("zaproś")["stan"], "oczekuje");
-    c.answer_invitation("z1", true).expect("przyjmij");
-    c.answer_invitation("z/1", false).expect("odrzuć");
-    c.withdraw_invitation("z2").expect("wycofaj");
-    c.remove_friend("u9").expect("usuń");
+    assert_eq!(c.invite_user("u7").expect("invite")["stan"], "oczekuje");
+    c.answer_invitation("z1", true).expect("accept");
+    c.answer_invitation("z/1", false).expect("reject");
+    c.withdraw_invitation("z2").expect("withdraw");
+    c.remove_friend("u9").expect("remove");
     let paths = server.paths();
     for p in [
         "/api/bieznia/zaproszenie/z1/przyjmij",
@@ -942,9 +942,9 @@ fn online_routes_return_server_data() {
     assert!(sent.is_some());
     let file = account
         .export_my_data(dir.path(), "20261126-120000")
-        .expect("eksport");
+        .expect("export");
     assert!(file.ends_with("dane/moje-dane-konto-20261126-120000.json"));
-    let text = std::fs::read_to_string(file).expect("plik");
+    let text = std::fs::read_to_string(file).expect("file");
     assert!(text.starts_with("{\n \"konto\""));
 }
 
@@ -966,28 +966,28 @@ fn walk() -> account::LiveWalk {
 
 #[test]
 fn live_state_only_when_not_invisible() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let (mut account, _) = standalone(&server, dir.path());
     signed_in(&mut account, "p1");
-    assert_eq!(account.state.live_status, "niewidoczny"); // domyślnie wyłączony
+    assert_eq!(account.state.live_status, "niewidoczny"); // off by default
     let before = server.requests();
-    account.live(&walk()).expect("na żywo");
-    assert_eq!(server.requests(), before); // niewidoczny - nic nie idzie
-    account.set_live_status("wszystko").expect("włącz");
+    account.live(&walk()).expect("live");
+    assert_eq!(server.requests(), before); // invisible: nothing goes out
+    account.set_live_status("wszystko").expect("turn on");
     assert!(account.state.live);
-    account.live(&walk()).expect("na żywo");
-    let last = server.state().requests.last().cloned().expect("żądanie");
+    account.live(&walk()).expect("live");
+    let last = server.state().requests.last().cloned().expect("request");
     assert_eq!(last.method, "PUT");
-    // bez regulaminu z grami - tylko pola sprzed 0.6.2
+    // without the terms with games: only the fields from before 0.6.2
     assert_eq!(
         last.body,
         json!({"kmh": 3.2, "kroki": 840, "ruch_s": 600, "sesja_uuid": "abc"})
     );
     assert!(account.set_live_status("zle").is_err());
-    account.set_live_status("niewidoczny").expect("wyłącz");
+    account.set_live_status("niewidoczny").expect("turn off");
     assert!(!account.state.live);
-    let last = server.state().requests.last().cloned().expect("żądanie");
+    let last = server.state().requests.last().cloned().expect("request");
     assert_eq!(
         (last.method.as_str(), last.path.as_str()),
         ("DELETE", "/api/bieznia/stan")
@@ -1004,15 +1004,15 @@ fn live_body_has_distance_mode_and_game_only_with_consent_and_status() {
                "dystans_km": 1.525, "tryb": "gra", "gra_id": "0a1b2c3d4e",
                "gra": "World of Warcraft", "gra_publiczna": true})
     );
-    // „Pokazuj tylko, że chodzę”: tryb i dystans tak, gra nie
+    // "Pokazuj tylko, że chodzę": mode and distance yes, game no
     let only = account::api::live_body(&w, true, false);
     assert_eq!(only["tryb"], "gra");
     assert!(only.get("gra_id").is_none() && only.get("gra").is_none());
     assert!(only.get("gra_publiczna").is_none());
-    // bez zgody na regulamin z grami - nic nowego
+    // without consent to the terms with games: nothing new
     let old = account::api::live_body(&w, false, true);
     assert!(old.get("dystans_km").is_none() && old.get("tryb").is_none());
-    // trening bez gry, dystans w zakresie 0..300, zły id gry pomijany
+    // training without a game, distance in the 0..300 range, a bad game id is skipped
     let mut t = walk();
     t.mode = "trening".into();
     t.distance_km = 999.0;
@@ -1044,7 +1044,7 @@ fn live_status_migrates_from_live_switch_and_description_round_trips() {
     assert_eq!((st.live_status.as_str(), st.live), ("chodze", true));
     let st =
         account::AccountState::from_value(&json!({"live": true, "live_status": "niewidoczny"}));
-    assert!(!st.live); // status wygrywa, `live` dla 0.5.x idzie za nim
+    assert!(!st.live); // the status wins, `live` for 0.5.x follows it
     let mut st = account::AccountState::default();
     st.set_live_status("chodze");
     st.description = "Do Mordoru".into();
@@ -1055,37 +1055,37 @@ fn live_status_migrates_from_live_switch_and_description_round_trips() {
     );
     assert_eq!(account::AccountState::from_value(&v), st);
     let off = serde_json::to_value(account::AccountState::default()).expect("json");
-    assert!(off.get("live_status").is_none()); // domyślny plik jak w 0.5.x
+    assert!(off.get("live_status").is_none()); // the default file as in 0.5.x
 }
 
 #[test]
 fn description_is_patched_checked_and_read_back() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let (mut account, _) = standalone(&server, dir.path());
     signed_in(&mut account, "p1");
     account
         .set_description("  Cel:   5 km dziennie ")
-        .expect("opis");
+        .expect("description");
     assert_eq!(account.state.description, "Cel: 5 km dziennie");
     assert_eq!(server.state().description, "Cel: 5 km dziennie");
     let long = "x".repeat(41);
     let before = server.requests();
-    let e = account.set_description(&long).expect_err("za długi");
+    let e = account.set_description(&long).expect_err("too long");
     assert_eq!(e.message, "Opis może mieć najwyżej 40 znaków.");
-    assert_eq!(server.requests(), before); // nie poszło na serwer
-    account.set_description("").expect("czyści");
+    assert_eq!(server.requests(), before); // it did not go to the server
+    account.set_description("").expect("clear");
     assert_eq!(server.state().description, "");
     server.state().description = "Z innego komputera".into();
-    account.refresh().expect("odświeżenie");
+    account.refresh().expect("refresh");
     assert_eq!(account.state.description, "Z innego komputera");
 }
 
-// --- wysyłka -------------------------------------------------------------------------------
+// --- upload ------------------------------------------------------------------------------------
 
 #[test]
 fn upload_is_idempotent_and_sends_only_linked_person() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let h = open_history(dir.path());
     save(&h, session("a", "p1"));
@@ -1098,29 +1098,29 @@ fn upload_is_idempotent_and_sends_only_linked_person() {
     signed_in(&mut account, "p1");
     assert_eq!(account.pending_uploads(&h, now()).ok(), Some(2));
     assert_eq!(account.upload(&h, None, now()).ok(), Some(2));
-    assert_eq!(server.session_count(), 2); // bez p2 i symulatora
-    let sent = server.session(&uuid_of("a")).expect("sesja a");
+    assert_eq!(server.session_count(), 2); // without p2 and the simulator
+    let sent = server.session(&uuid_of("a")).expect("session a");
     let text = sent.to_string();
     assert!(!text.contains("profil_nazwa") && !text.contains("Cyberpunk") && !text.contains("Ola"));
     assert_eq!(sent["widocznosc"], "znajomi");
-    assert_eq!(account.upload(&h, None, now()).ok(), Some(0)); // nic nowego
-    let mut changed = h.session(&hexid("a")).expect("baza").expect("sesja");
+    assert_eq!(account.upload(&h, None, now()).ok(), Some(0)); // nothing new
+    let mut changed = h.session(&hexid("a")).expect("database").expect("session");
     changed.steps += 10;
-    save(&h, changed); // sesja trwa dalej - zmieniona idzie jeszcze raz (upsert)
+    save(&h, changed); // the session goes on: the changed one goes again (upsert)
     assert_eq!(account.upload(&h, None, now()).ok(), Some(1));
 }
 
 #[test]
 fn hidden_session_goes_private_and_visibility_change_resends() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let h = open_history(dir.path());
     save(&h, session("a", "p1"));
     save(&h, session("b", "p1"));
     let (mut account, _) = standalone(&server, dir.path());
     signed_in(&mut account, "p1");
-    account.upload(&h, None, now()).expect("wysyłka");
-    h.set_hidden_online(&hexid("a"), true).expect("ukryj");
+    account.upload(&h, None, now()).expect("upload");
+    h.set_hidden_online(&hexid("a"), true).expect("hide");
     assert_eq!(account.upload(&h, None, now()).ok(), Some(1));
     assert_eq!(
         server.session(&uuid_of("a")).expect("a")["widocznosc"],
@@ -1128,16 +1128,16 @@ fn hidden_session_goes_private_and_visibility_change_resends() {
     );
     let before = server.session(&uuid_of("b")).expect("b")["zmieniono_utc_s"]
         .as_f64()
-        .expect("czas");
+        .expect("time");
     let at = now() + 10.0;
     account
         .set_visibility(&h, "publiczna", at)
-        .expect("widoczność");
+        .expect("visibility");
     assert!(account.set_visibility(&h, "wszyscy", at).is_err());
     assert_eq!(account.upload(&h, None, now()).ok(), Some(2));
-    // serwer nadpisuje tylko nowszą wersją - zmiana widoczności idzie z nowszym czasem
+    // the server only overwrites with a newer version, so the visibility change goes with a newer time
     let b = server.session(&uuid_of("b")).expect("b");
-    assert!(b["zmieniono_utc_s"].as_f64().expect("czas") > before);
+    assert!(b["zmieniono_utc_s"].as_f64().expect("time") > before);
     assert_eq!(
         server.session(&uuid_of("b")).expect("b")["widocznosc"],
         "publiczna"
@@ -1150,7 +1150,7 @@ fn hidden_session_goes_private_and_visibility_change_resends() {
 
 #[test]
 fn no_upload_without_login_or_when_turned_off() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let h = open_history(dir.path());
     save(&h, session("a", "p1"));
@@ -1158,7 +1158,7 @@ fn no_upload_without_login_or_when_turned_off() {
     assert_eq!(account.upload(&h, None, now()).ok(), Some(0));
     assert_eq!(server.requests(), 0);
     signed_in(&mut account, "p1");
-    account.set_upload(false).expect("wyłącz");
+    account.set_upload(false).expect("turn off");
     assert_eq!(account.upload(&h, None, now()).ok(), Some(0));
 }
 
@@ -1168,7 +1168,7 @@ fn uuid_goes_lowercase_with_dashes_and_rejected_do_not_loop() {
         account::canonical_uuid("0192ABCD0000700080000000000000AA"),
         "0192abcd-0000-7000-8000-0000000000aa"
     );
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let h = open_history(dir.path());
     save(&h, session(&format!("{:032x}", 1), "p1"));
@@ -1177,13 +1177,13 @@ fn uuid_goes_lowercase_with_dashes_and_rejected_do_not_loop() {
     save(&h, bad);
     let (mut account, _) = standalone(&server, dir.path());
     signed_in(&mut account, "p1");
-    assert_eq!(account.upload(&h, None, now()).ok(), Some(1)); // zła sesja nie wywraca paczki
-    assert_eq!(account.upload(&h, None, now()).ok(), Some(0)); // i nie wraca w kółko
+    assert_eq!(account.upload(&h, None, now()).ok(), Some(1)); // a bad session does not sink the batch
+    assert_eq!(account.upload(&h, None, now()).ok(), Some(0)); // and does not come back in a loop
 }
 
 #[test]
 fn upload_goes_in_batches_of_100() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let h = open_history(dir.path());
     for i in 0..250 {
@@ -1203,7 +1203,7 @@ fn upload_goes_in_batches_of_100() {
 
 #[test]
 fn rejected_session_is_retried_after_a_day() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let h = open_history(dir.path());
     let mut bad = session(&format!("{:032x}", 2), "p1");
@@ -1213,27 +1213,27 @@ fn rejected_session_is_retried_after_a_day() {
     signed_in(&mut account, "p1");
     let t = now();
     assert_eq!(account.upload(&h, None, t).ok(), Some(0));
-    assert!(h.unsent("p1", t).expect("kolejka").is_empty()); // nie zaraz
-    assert!(h.rejected().expect("odrzucone")[&bad.id].contains("zakresem"));
+    assert!(h.unsent("p1", t).expect("queue").is_empty()); // not right away
+    assert!(h.rejected().expect("rejected")[&bad.id].contains("zakresem"));
     let later = t + account::REJECTED_RETRY_S + 60.0;
     let ids: Vec<String> = h
         .unsent("p1", later)
-        .expect("kolejka")
+        .expect("queue")
         .into_iter()
         .map(|s| s.id)
         .collect();
-    assert_eq!(ids, vec![bad.id.clone()]); // po dobie
+    assert_eq!(ids, vec![bad.id.clone()]); // after a day
     let mut fixed = bad.clone();
     fixed.steps = 900;
-    save(&h, fixed); // albo od razu, gdy sesja się zmieni
-    assert_eq!(h.unsent("p1", now()).expect("kolejka").len(), 1);
+    save(&h, fixed); // or right away when the session changes
+    assert_eq!(h.unsent("p1", now()).expect("queue").len(), 1);
     assert_eq!(account.upload(&h, None, now()).ok(), Some(1));
-    assert!(h.rejected().expect("odrzucone").is_empty());
+    assert!(h.rejected().expect("rejected").is_empty());
 }
 
 #[test]
 fn walking_offline_uploads_everything_when_internet_returns() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let h = open_history(dir.path());
     let (mut account, _) = standalone(&server, dir.path());
@@ -1243,21 +1243,21 @@ fn walking_offline_uploads_everything_when_internet_returns() {
     let b = save(&h, session("b", "p1"));
     let e = account.upload(&h, None, now()).expect_err("offline");
     assert_eq!(e.kind, KontoErrorKind::Offline);
-    assert!(account.state.logged_in()); // brak sieci nie wylogowuje
-    assert_eq!(h.unsent("p1", now()).expect("kolejka").len(), 2);
-    let mut walking = b.clone(); // sesja trwała dalej, nadal bez sieci
+    assert!(account.state.logged_in()); // no network does not log out
+    assert_eq!(h.unsent("p1", now()).expect("queue").len(), 2);
+    let mut walking = b.clone(); // the session went on, still without network
     walking.steps = 1500;
     save(&h, walking);
     assert!(account.upload(&h, None, now()).is_err());
     server.state().offline = false;
     assert_eq!(account.upload(&h, None, now()).ok(), Some(2));
-    assert_eq!(server.session(&uuid_of("b")).expect("b")["kroki"], 1500); // najnowszy stan
+    assert_eq!(server.session(&uuid_of("b")).expect("b")["kroki"], 1500); // the latest state
     assert_eq!(account.upload(&h, None, now()).ok(), Some(0));
 }
 
 #[test]
 fn game_fields_go_only_after_accepting_current_terms_name_always() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let h = open_history(dir.path());
     let mut s1 = session("a", "p1");
@@ -1272,20 +1272,20 @@ fn game_fields_go_only_after_accepting_current_terms_name_always() {
     let (mut account, _) = standalone(&server, dir.path());
     signed_in(&mut account, "p1");
     let shared = |pid: &str| pid == "aaaaaaaaaa";
-    account.upload(&h, Some(&shared), now()).expect("wysyłka");
+    account.upload(&h, Some(&shared), now()).expect("upload");
     let a = server.session(&uuid_of("a")).expect("a");
     for key in ["gra", "gra_id", "tryb", "gra_publiczna"] {
-        assert!(a.get(key).is_none(), "{key} przed akceptacją regulaminu");
+        assert!(a.get(key).is_none(), "{key} before accepting the terms");
     }
     server.state().terms_current = "2026-11-26".into();
     server.state().terms_games = "2026-11-26".into();
-    account.refresh().expect("odświeżenie");
+    account.refresh().expect("refresh");
     assert!(account.state.terms_outdated() && !account.state.games_allowed());
-    // bez akceptacji nowej wersji dalej nic o grach
+    // without accepting the new version still nothing about games
     let mut s3 = session("c", "p1");
     s3.profile = "aaaaaaaaaa".into();
     save(&h, s3);
-    account.upload(&h, Some(&shared), now()).expect("wysyłka");
+    account.upload(&h, Some(&shared), now()).expect("upload");
     assert!(
         server
             .session(&uuid_of("c"))
@@ -1293,11 +1293,11 @@ fn game_fields_go_only_after_accepting_current_terms_name_always() {
             .get("gra")
             .is_none()
     );
-    account.accept_terms().expect("akceptacja");
+    account.accept_terms().expect("accept");
     assert!(account.state.games_allowed());
     account
         .upload(&h, Some(&shared), now() + 10.0)
-        .expect("wysyłka");
+        .expect("upload");
     let a = server.session(&uuid_of("a")).expect("a");
     assert_eq!(
         (a["gra"].clone(), a["gra_id"].clone(), a["tryb"].clone()),
@@ -1305,7 +1305,7 @@ fn game_fields_go_only_after_accepting_current_terms_name_always() {
     );
     assert_eq!(a["gra_publiczna"], true);
     let b = server.session(&uuid_of("b")).expect("b");
-    // nazwa gry zawsze (widzi ją tylko właściciel), przełącznik profilu = gra_publiczna
+    // the game name always (only the owner sees it), the profile switch = gra_publiczna
     assert_eq!(
         (b["gra"].clone(), b["gra_id"].clone(), b["tryb"].clone()),
         (json!("Tajna gra"), json!("bbbbbbbbbb"), json!("trening"))
@@ -1315,7 +1315,7 @@ fn game_fields_go_only_after_accepting_current_terms_name_always() {
 
 #[test]
 fn accepting_new_terms_resends_whole_history_once_newer_in_batches() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let h = open_history(dir.path());
     for i in 0..150 {
@@ -1323,28 +1323,28 @@ fn accepting_new_terms_resends_whole_history_once_newer_in_batches() {
         s.profile = "aaaaaaaaaa".into();
         save(&h, s);
     }
-    // sesja z innego komputera bez znanej gry - nie idzie jeszcze raz (nic tu o niej nowego)
+    // a session from another computer without a known game does not go again (nothing new about it here)
     let mut other = session("obcy", "p1");
     other.profile = String::new();
     other.profile_name = "gra z innego komputera".into();
     other.updated = 50.0;
-    h.upsert_from_server(&other, false).expect("pobrana");
+    h.upsert_from_server(&other, false).expect("downloaded");
     let (mut account, _) = standalone(&server, dir.path());
     signed_in(&mut account, "p1");
     let shared = |_: &str| true;
     assert_eq!(account.upload(&h, Some(&shared), now()).ok(), Some(150));
     let before = server
         .session(&uuid_of(&format!("{:032x}", 1)))
-        .expect("sesja")["zmieniono_utc_s"]
+        .expect("session")["zmieniono_utc_s"]
         .as_f64()
-        .expect("czas");
-    // serwer bez pól gier (`poziomy` puste) - nic jeszcze raz
+        .expect("time");
+    // a server without game fields (`poziomy` empty): nothing goes again
     assert!(!account.state.games_allowed() && !account.state.resend_due());
     assert_eq!(account.upload(&h, Some(&shared), now()).ok(), Some(0));
     server.state().terms_current = "2026-11-26".into();
     server.state().terms_games = "2026-11-26".into();
-    account.refresh().expect("odświeżenie");
-    account.accept_terms().expect("akceptacja");
+    account.refresh().expect("refresh");
+    account.accept_terms().expect("accept");
     server.state().requests.clear();
     let at = now() + 10.0;
     assert_eq!(account.upload(&h, Some(&shared), at).ok(), Some(150));
@@ -1354,25 +1354,25 @@ fn accepting_new_terms_resends_whole_history_once_newer_in_batches() {
         .iter()
         .filter(|r| r.method == "POST" && r.path == "/api/bieznia/sesje")
         .count();
-    assert_eq!(posts, 2); // paczki po 100
+    assert_eq!(posts, 2); // batches of 100
     let s = server
         .session(&uuid_of(&format!("{:032x}", 1)))
-        .expect("sesja");
+        .expect("session");
     assert_eq!(s["zmieniono_utc_s"].as_f64(), Some(at));
     assert!(at > before && s["gra_id"] == "aaaaaaaaaa");
     assert!(server.session(&uuid_of("obcy")).is_none());
     assert_eq!(account.state.resent_terms, "2026-11-26");
-    // raz na wersję regulaminu, także po ponownym otwarciu konta
+    // once per terms version, also after reopening the account
     assert_eq!(account.upload(&h, Some(&shared), at + 10.0).ok(), Some(0));
     let saved = account::load_state(&dir.path().join("konto.json"));
     assert_eq!(saved.resent_terms, "2026-11-26");
 }
 
-// --- wiele osób ----------------------------------------------------------------------------
+// --- several people ------------------------------------------------------------------------------
 
 #[test]
 fn each_person_has_own_account_and_vault_entry() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let path = dir.path().join("konto.json");
     let (vault, store_for) = stores();
@@ -1386,24 +1386,24 @@ fn each_person_has_own_account_and_vault_entry() {
     let mut names: Vec<String> = accs.logged_in().map(|a| a.state.name.clone()).collect();
     names.sort();
     assert_eq!(names, ["Ala", "Bob"]);
-    assert_ne!(vault_get(&vault, "p1"), vault_get(&vault, "p2")); // osobne tokeny
+    assert_ne!(vault_get(&vault, "p1"), vault_get(&vault, "p2")); // separate tokens
     let uid = accs.get("p2").state.user_id.clone();
     assert_eq!(accs.person_of(&uid), "p2");
-    // to samo konto dla innej osoby - zajęte przez p2; dla p2 i obcego konta - wolne
+    // the same account for another person is taken by p2; for p2 and a stranger's account it is free
     assert_eq!(accs.taken_by(&uid, "p1").as_deref(), Some("p2"));
     assert_eq!(accs.taken_by(&uid, "p2"), None);
     assert_eq!(accs.taken_by("obcy", "p1"), None);
     assert_eq!(account::load_states(&path).len(), 2);
-    // po restarcie - te same sejfy
+    // after a restart: the same vaults
     let shared = vault.clone();
     let again_store: account::StoreFor = Box::new(move |person: &str| {
-        shared.lock().expect("sejf")[person].clone() as Arc<dyn TokenStore>
+        shared.lock().expect("vault")[person].clone() as Arc<dyn TokenStore>
     });
     let mut again = Accounts::with_parts(BASE, &path, server.transport(), again_store, None);
     let mut people: Vec<String> = again.logged_in().map(|a| a.state.person.clone()).collect();
     people.sort();
     assert_eq!(people, ["p1", "p2"]);
-    again.forget_person("p1").expect("usunięcie osoby");
+    again.forget_person("p1").expect("remove person");
     let left: Vec<String> = again.logged_in().map(|a| a.state.person.clone()).collect();
     assert_eq!(left, ["p2"]);
     assert!(vault_get(&vault, "p1").is_empty());
@@ -1412,33 +1412,33 @@ fn each_person_has_own_account_and_vault_entry() {
 
 #[test]
 fn without_remember_login_lasts_until_closing() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let path = dir.path().join("konto.json");
     let (mut accs, vault) = accounts(&server, &path);
     let acc = accs.get("p1");
     acc.state.remember = false;
     acc.register("KOD-START", "a@example.pl", PASSWORD, "Ala", "p1")
-        .expect("rejestracja");
+        .expect("register");
     assert!(!acc.client().token().is_empty() && vault_get(&vault, "p1").is_empty());
     let (again, _) = accounts(&server, &path);
     assert_eq!(again.logged_in().count(), 0);
-    // „Zapamiętaj” włączone później - token trafia do sejfu
+    // "Zapamiętaj" turned on later: the token goes to the vault
     let acc = accs.get("p1");
-    acc.set_remember(true).expect("zapamiętaj");
+    acc.set_remember(true).expect("remember");
     assert!(vault_get(&vault, "p1").starts_with("tok-"));
 }
 
 #[test]
 fn new_person_login_attaches_to_new_person() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let (mut accs, vault) = accounts(&server, &dir.path().join("k.json"));
     let mut temp = accs.blank();
     temp.register("KOD-START", "a@example.pl", PASSWORD, "Ala", "")
-        .expect("rejestracja");
-    assert!(!dir.path().join("k.json").exists()); // konto tymczasowe nic nie zapisuje
-    let attached = accs.attach(temp, "nowa").expect("przypięcie");
+        .expect("register");
+    assert!(!dir.path().join("k.json").exists()); // a temporary account saves nothing
+    let attached = accs.attach(temp, "nowa").expect("attach");
     assert_eq!(attached.state.person, "nowa");
     let token = attached.client().token().to_string();
     assert_eq!(token, vault_get(&vault, "nowa"));
@@ -1448,13 +1448,13 @@ fn new_person_login_attaches_to_new_person() {
 
 #[test]
 fn single_account_file_from_previous_version_moves_over() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let path = dir.path().join("konto.json");
     let old = json!({"user_id": "u1", "name": "Ala", "email": "a@example.pl", "person": "p1"});
-    std::fs::write(&path, old.to_string()).expect("plik");
+    std::fs::write(&path, old.to_string()).expect("file");
     let legacy = Arc::new(MemoryStore::new());
-    legacy.set("tok-stary").expect("sejf");
+    legacy.set("tok-stary").expect("vault");
     let (vault, store_for) = stores();
     let accs = Accounts::with_parts(
         BASE,
@@ -1471,18 +1471,18 @@ fn single_account_file_from_previous_version_moves_over() {
 
 #[test]
 fn account_without_token_in_vault_counts_as_logged_out() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let path = dir.path().join("konto.json");
     let old = json!({"wersja": 2, "konta": [{"user_id": "u1", "name": "Ala", "person": "p1"}]});
-    std::fs::write(&path, old.to_string()).expect("plik");
+    std::fs::write(&path, old.to_string()).expect("file");
     let (accs, _) = accounts(&server, &path);
     assert_eq!(accs.logged_in().count(), 0);
 }
 
 #[test]
 fn bad_or_empty_server_address_disables_accounts() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     for base in ["", "http://bieznia.example.pl"] {
         let (store_for_vault, store_for) = stores();
@@ -1498,7 +1498,7 @@ fn bad_or_empty_server_address_disables_accounts() {
     }
 }
 
-// --- synchronizacja (docs/sync.md) ------------------------------------------------------
+// --- sync (docs/sync.md) ---------------------------------------------------------------------------
 
 struct Computer {
     data: PathBuf,
@@ -1513,7 +1513,7 @@ struct Computer {
 
 impl Computer {
     fn new(server: &FakeServer, person: &str, name: &str) -> Self {
-        let dir = tempfile::tempdir().expect("katalog");
+        let dir = tempfile::tempdir().expect("folder");
         let data = dir.path().to_path_buf();
         let history = open_history(&data);
         let (vault, store_for) = stores();
@@ -1549,7 +1549,7 @@ impl Computer {
         self.accounts
             .get(&person)
             .sync(&self.history, &target, at)
-            .expect("synchronizacja")
+            .expect("sync")
     }
 
     fn sync(&mut self) -> account::SyncReport {
@@ -1561,7 +1561,7 @@ impl Computer {
         self.accounts
             .get(&person)
             .upload(&self.history, None, now())
-            .expect("wysyłka")
+            .expect("upload")
     }
 
     fn walk(&self, sid: &str, steps: i64) -> Session {
@@ -1574,7 +1574,7 @@ impl Computer {
     fn steps_of(&self, sid: &str) -> Option<i64> {
         self.history
             .session(&hexid(sid))
-            .expect("baza")
+            .expect("database")
             .map(|s| s.steps)
     }
 }
@@ -1586,11 +1586,11 @@ fn two_computers() -> (FakeServer, Computer, Computer) {
     let person_a = a.person.clone();
     a.account()
         .register("KOD-START", "ola@example.pl", PASSWORD, "Ola_77", &person_a)
-        .expect("rejestracja");
+        .expect("register");
     let person_b = b.person.clone();
     b.account()
         .login("ola@example.pl", PASSWORD, &person_b)
-        .expect("logowanie");
+        .expect("login");
     (server, a, b)
 }
 
@@ -1600,12 +1600,16 @@ fn two_computers_with_one_account_see_the_same_sessions() {
     a.walk("s1", 1000);
     a.walk("s2", 2000);
     assert_eq!(a.upload(), 2);
-    assert_eq!(a.sync().saved, 0); // własne sesje - lokalna wersja ta sama
+    assert_eq!(a.sync().saved, 0); // own sessions: the local version is the same
 
-    // B pobiera sesje z A: osoba B, nazwa gry nieznana lokalnie
+    // B downloads sessions from A: person B, game name unknown locally
     let report = b.sync();
     assert!(report.full && report.saved == 2 && report.changed());
-    let got = b.history.session(&hexid("s1")).expect("baza").expect("s1");
+    let got = b
+        .history
+        .session(&hexid("s1"))
+        .expect("database")
+        .expect("s1");
     assert_eq!(
         (got.person.as_str(), got.person_name.as_str()),
         ("pb", "Ola w pracy")
@@ -1618,8 +1622,8 @@ fn two_computers_with_one_account_see_the_same_sessions() {
         (got.steps, got.mode.as_str(), got.source.as_str()),
         (1000, "gra", "bieznia")
     );
-    // pobranych nie odsyłamy
-    assert!(b.history.unsent("pb", now()).expect("kolejka").is_empty());
+    // downloaded sessions are not sent back
+    assert!(b.history.unsent("pb", now()).expect("queue").is_empty());
     let posts_before = server
         .paths()
         .iter()
@@ -1632,7 +1636,7 @@ fn two_computers_with_one_account_see_the_same_sessions() {
         .filter(|p| p.as_str() == "/api/bieznia/sesje")
         .count();
     assert_eq!(posts_before, posts_after);
-    // nic nowego: ten sam kursor, nic nie zapisane
+    // nothing new: the same cursor, nothing saved
     let cursor = b.account().state.sync_cursor.clone();
     assert!(!cursor.is_empty());
     let again = b.sync();
@@ -1641,15 +1645,19 @@ fn two_computers_with_one_account_see_the_same_sessions() {
     let file = std::fs::read_to_string(b.data.join(account::STATE_FILE)).expect("konto.json");
     assert!(file.contains("\"sync_cursor\"") && !file.contains("tok-"));
 
-    // A zmienia sesję - B dostaje nową wersję
-    let mut s1 = a.history.session(&hexid("s1")).expect("baza").expect("s1");
+    // A changes a session, B gets the new version
+    let mut s1 = a
+        .history
+        .session(&hexid("s1"))
+        .expect("database")
+        .expect("s1");
     s1.steps = 1500;
     save(&a.history, s1);
     assert_eq!(a.upload(), 1);
     assert_eq!(b.sync().saved, 1);
     assert_eq!(b.steps_of("s1"), Some(1500));
 
-    // B dochodzi do sesji z B - A ją dostaje
+    // B adds a session from B, A gets it
     b.walk("s3", 3000);
     assert_eq!(b.upload(), 1);
     assert_eq!(a.sync().saved, 1);
@@ -1657,21 +1665,21 @@ fn two_computers_with_one_account_see_the_same_sessions() {
     assert_eq!(
         a.history
             .session(&hexid("s3"))
-            .expect("baza")
+            .expect("database")
             .expect("s3")
             .person,
         "pa"
     );
 
-    // B usuwa sesję (lokalnie i z konta) - A usuwa ją po nagrobku
-    b.history.delete(&hexid("s3")).expect("usunięcie");
+    // B deletes a session (locally and from the account), A deletes it after the tombstone
+    b.history.delete(&hexid("s3")).expect("remove");
     b.account()
         .delete_session(&hexid("s3"))
-        .expect("usunięcie z konta");
+        .expect("remove from account");
     let report = a.sync();
     assert_eq!((report.saved, report.deleted), (0, 1));
     assert_eq!(a.steps_of("s3"), None);
-    assert_eq!(b.sync().deleted, 0); // B już jej nie ma
+    assert_eq!(b.sync().deleted, 0); // B no longer has it
 }
 
 #[test]
@@ -1680,24 +1688,28 @@ fn stale_queue_of_deleted_session_is_removed_not_retried() {
     a.walk("s2", 2000);
     assert_eq!(a.upload(), 1);
     b.sync();
-    // B usuwa, A jeszcze o tym nie wie i wysyła zmienioną wersję (stara kolejka)
-    b.history.delete(&hexid("s2")).expect("usunięcie");
+    // B deletes, A does not know yet and uploads a changed version (an old queue)
+    b.history.delete(&hexid("s2")).expect("remove");
     b.account()
         .delete_session(&hexid("s2"))
-        .expect("usunięcie z konta");
-    let mut s2 = a.history.session(&hexid("s2")).expect("baza").expect("s2");
+        .expect("remove from account");
+    let mut s2 = a
+        .history
+        .session(&hexid("s2"))
+        .expect("database")
+        .expect("s2");
     s2.steps = 2100;
     save(&a.history, s2);
     assert_eq!(a.upload(), 0);
-    assert_eq!(a.steps_of("s2"), None); // usunięta lokalnie
-    assert!(a.history.rejected().expect("odrzucone").is_empty()); // bez ponawiania
+    assert_eq!(a.steps_of("s2"), None); // deleted locally
+    assert!(a.history.rejected().expect("rejected").is_empty()); // no retries
     assert!(
         a.history
             .unsent("pa", now() + 2.0 * account::REJECTED_RETRY_S)
-            .expect("kolejka")
+            .expect("queue")
             .is_empty()
     );
-    assert_eq!(a.sync().deleted, 0); // nagrobek - już jej nie ma
+    assert_eq!(a.sync().deleted, 0); // tombstone: it is already gone
 }
 
 #[test]
@@ -1706,15 +1718,19 @@ fn local_newer_version_wins_over_older_from_server() {
     a.walk("s1", 1000);
     a.upload();
     b.sync();
-    // B zmienia lokalnie (nowsza), zanim A coś wyśle; serwer ma starszą
-    let mut s1 = b.history.session(&hexid("s1")).expect("baza").expect("s1");
+    // B changes it locally (newer) before A sends anything; the server has an older one
+    let mut s1 = b
+        .history
+        .session(&hexid("s1"))
+        .expect("database")
+        .expect("s1");
     s1.steps = 1200;
     save(&b.history, s1);
-    // pełne pobranie od nowa (kursor wyczyszczony) - starsza wersja z serwera nie wygrywa
+    // a full download from the start (cursor cleared): the older version from the server does not win
     b.account().state.sync_cursor.clear();
     assert_eq!(b.sync().saved, 0);
     assert_eq!(b.steps_of("s1"), Some(1200));
-    assert_eq!(b.history.unsent("pb", now()).expect("kolejka").len(), 1); // pójdzie na serwer
+    assert_eq!(b.history.unsent("pb", now()).expect("queue").len(), 1); // it will go to the server
     assert_eq!(b.upload(), 1);
     assert_eq!(a.sync().saved, 1);
     assert_eq!(a.steps_of("s1"), Some(1200));
@@ -1726,9 +1742,9 @@ fn known_game_keeps_local_profile_and_unknown_named_game_becomes_profile() {
     server.state().terms_current = "2026-11-26".into();
     server.state().terms_games = "2026-11-26".into();
     for c in [&mut a, &mut b] {
-        c.account().refresh().expect("odświeżenie");
+        c.account().refresh().expect("refresh");
         let person = c.person.clone();
-        c.accounts.get(&person).accept_terms().expect("regulamin");
+        c.accounts.get(&person).accept_terms().expect("terms");
     }
     let mut s = session("g1", "pa");
     s.profile = "aaaaaaaaaa".into();
@@ -1752,7 +1768,7 @@ fn known_game_keeps_local_profile_and_unknown_named_game_becomes_profile() {
     a.accounts
         .get(&person)
         .upload(&a.history, Some(&shared), now())
-        .expect("wysyłka");
+        .expect("upload");
     b.profiles
         .insert("aaaaaaaaaa".into(), "Cyberpunk (laptop)".into());
     let report = b.sync();
@@ -1761,8 +1777,8 @@ fn known_game_keeps_local_profile_and_unknown_named_game_becomes_profile() {
         let s = b
             .history
             .session(&hexid(sid))
-            .expect("baza")
-            .expect("sesja");
+            .expect("database")
+            .expect("session");
         (s.profile, s.profile_name, s.mode)
     };
     let game =
@@ -1771,7 +1787,7 @@ fn known_game_keeps_local_profile_and_unknown_named_game_becomes_profile() {
     assert_eq!(g("g2"), game("cccccccccc", "Wiedźmin 3", "gra"));
     assert_eq!(g("g3"), game("cccccccccc", "Wiedźmin 3", "trening"));
     assert_eq!(g("g4"), game("dddddddddd", "Prywatna gra", "gra"));
-    // nowe profile do założenia: bez powtórzeń, bez znanej gry, z przełącznikiem z serwera
+    // new profiles to create: no repeats, no known game, with the switch from the server
     assert_eq!(
         report.new_games,
         vec![
@@ -1799,9 +1815,9 @@ fn terms_accepted_on_other_computer_also_resend_history_here() {
     assert_eq!(b.upload(), 1);
     server.state().terms_current = "2026-11-26".into();
     server.state().terms_games = "2026-11-26".into();
-    a.account().refresh().expect("odświeżenie");
-    a.account().accept_terms().expect("regulamin");
-    b.account().refresh().expect("odświeżenie"); // akceptacja przyszła z serwera
+    a.account().refresh().expect("refresh");
+    a.account().accept_terms().expect("terms");
+    b.account().refresh().expect("refresh"); // the acceptance came from the server
     assert!(b.account().state.games_allowed());
     let shared = |_: &str| true;
     let person = b.person.clone();
@@ -1809,7 +1825,7 @@ fn terms_accepted_on_other_computer_also_resend_history_here() {
         .accounts
         .get(&person)
         .upload(&b.history, Some(&shared), now() + 10.0)
-        .expect("wysyłka");
+        .expect("upload");
     assert_eq!(sent, 1);
     let w = server.session(&uuid_of("w1")).expect("w1");
     assert_eq!(
@@ -1842,12 +1858,12 @@ fn session_from_server_game_and_mode_rules() {
         (s.profile, s.profile_name, s.mode)
     };
     let x = |id: &str, name: &str, mode: &str| (id.to_string(), name.to_string(), mode.to_string());
-    // po gra_id - lokalna nazwa profilu
+    // by gra_id: the local profile name
     assert_eq!(
         from(&remote("aaaaaaaaaa", "Inna", "gra"), None),
         x("aaaaaaaaaa", "Cyberpunk", "gra")
     );
-    // nieznany gra_id z nazwą - ten sam id, nazwa z serwera (pojedyncze spacje)
+    // unknown gra_id with a name: the same id, the name from the server (single spaces)
     assert_eq!(
         from(
             &remote("cccccccccc", " Nowa   gra ", "trening"),
@@ -1855,17 +1871,17 @@ fn session_from_server_game_and_mode_rules() {
         ),
         x("cccccccccc", "Nowa gra", "trening")
     );
-    // bez gier z serwera (sprzed regulaminu): profil i tryb lokalnej sesji
+    // no games from the server (from before the terms): the profile and mode of the local session
     assert_eq!(
         from(&remote("", "", ""), Some(&local)),
         x("bbbbbbbbbb", "Lokalna", "trening")
     );
-    // gra_id bez nazwy i bez lokalnej sesji - ten id, „gra z innego komputera”
+    // gra_id without a name and without a local session: this id, "gra z innego komputera"
     assert_eq!(
         from(&remote("cccccccccc", "", "gra"), None),
         x("cccccccccc", account::sync::OTHER_COMPUTER_GAME, "gra")
     );
-    // zły format gra_id - jak brak
+    // a bad gra_id format counts as missing
     assert_eq!(
         from(&remote("../zle", "Gra", ""), None),
         x("", "Gra", "gra")
@@ -1874,7 +1890,7 @@ fn session_from_server_game_and_mode_rules() {
         from(&remote("", "", ""), None),
         x("", account::sync::OTHER_COMPUTER_GAME, "gra")
     );
-    // tryb z serwera wygrywa z lokalnym
+    // the mode from the server wins over the local one
     assert_eq!(from(&remote("", "", "gra"), Some(&local)).2, "gra");
 }
 
@@ -1909,8 +1925,8 @@ fn old_server_without_sync_route_is_skipped_quietly() {
     assert!(report.unsupported && !report.changed());
     let before = server.requests();
     assert!(b.sync().unsupported);
-    assert_eq!(server.requests(), before); // dalej nie pytamy
-    assert_eq!(a.upload(), 0); // wysyłka działa dalej (nic nowego)
+    assert_eq!(server.requests(), before); // still not asking
+    assert_eq!(a.upload(), 0); // uploads still work (nothing new)
 }
 
 #[test]
@@ -1931,20 +1947,20 @@ fn expired_cursor_downloads_all_and_drops_sent_sessions_missing_on_server() {
     a.walk("s2", 2000);
     a.upload();
     b.sync();
-    // serwer usunął s2 dawno, nagrobek już skasowany (90 dni) - B tego nie widział
+    // the server deleted s2 long ago, the tombstone is already purged (90 days); B did not see it
     {
         let mut st = server.state();
         st.sessions.retain(|(_, uuid), _| *uuid != uuid_of("s2"));
         st.purged_before = 1000;
     }
-    b.walk("s9", 900); // niewysłana - zostaje
-    let later = now() + 3600.0; // zapisane dawno (nie „przed chwilą”)
+    b.walk("s9", 900); // unsent: it stays
+    let later = now() + 3600.0; // saved long ago (not "a moment ago")
     let report = b.sync_at(later);
     assert!(report.full && report.deleted == 1);
     assert_eq!(b.steps_of("s2"), None);
     assert_eq!(b.steps_of("s1"), Some(1000));
     assert_eq!(b.steps_of("s9"), Some(900));
-    assert_eq!(b.upload(), 1); // niewysłana idzie na serwer
+    assert_eq!(b.upload(), 1); // the unsent one goes to the server
 }
 
 #[test]
@@ -1957,7 +1973,7 @@ fn just_sent_sessions_survive_expired_cursor_recovery() {
     b.upload();
     {
         let mut st = server.state();
-        st.sessions.retain(|(_, uuid), _| *uuid != uuid_of("s5")); // jeszcze nie oddana
+        st.sessions.retain(|(_, uuid), _| *uuid != uuid_of("s5")); // not returned yet
         st.purged_before = 1000;
     }
     let report = b.sync();
@@ -1976,15 +1992,15 @@ fn logout_and_other_account_clear_the_cursor() {
     assert!(b.account().state.sync_cursor.is_empty());
     let file = std::fs::read_to_string(b.data.join(account::STATE_FILE)).expect("konto.json");
     assert!(!file.contains("sync_cursor"));
-    // sync bez logowania - nic
+    // sync without a login: nothing
     let before = server.requests();
     assert_eq!(b.sync(), account::SyncReport::default());
     assert_eq!(server.requests(), before);
-    // logowanie innym kontem też zaczyna od zera
+    // logging in with another account also starts from zero
     let person_b = b.person.clone();
     b.account()
         .login("ola@example.pl", PASSWORD, &person_b)
-        .expect("logowanie");
+        .expect("login");
     b.sync();
     let other = b.account();
     other
@@ -1995,7 +2011,7 @@ fn logout_and_other_account_clear_the_cursor() {
             "Inny_1",
             &person_b,
         )
-        .expect("inne konto");
+        .expect("other account");
     assert!(other.state.sync_cursor.is_empty());
 }
 
@@ -2022,12 +2038,16 @@ fn sessions_of_other_local_person_are_not_touched() {
     let (_server, mut a, mut b) = two_computers();
     a.walk("s1", 1000);
     a.upload();
-    // ta sama sesja u innej osoby na B (np. z kopii danych)
+    // the same session for another person on B (e.g. from a data backup)
     let mut copy = session("s1", "ktos-inny");
     copy.steps = 7;
     save(&b.history, copy);
     assert_eq!(b.sync().saved, 0);
-    let kept = b.history.session(&hexid("s1")).expect("baza").expect("s1");
+    let kept = b
+        .history
+        .session(&hexid("s1"))
+        .expect("database")
+        .expect("s1");
     assert_eq!((kept.person.as_str(), kept.steps), ("ktos-inny", 7));
 }
 
@@ -2045,7 +2065,7 @@ fn interrupted_recovery_after_expired_cursor_is_finished_next_time() {
         st.sessions.retain(|(_, uuid), _| *uuid != uuid_of("r3"));
         st.expired = vec![stale.clone()];
         st.page_size = 2;
-        st.sync_pages_left = Some(2); // 410 i pierwsza strona, druga już bez sieci
+        st.sync_pages_left = Some(2); // 410 and the first page, the second one already without network
     }
     let later = now() + 3600.0;
     let person = b.person.clone();
@@ -2057,9 +2077,9 @@ fn interrupted_recovery_after_expired_cursor_is_finished_next_time() {
         .accounts
         .get(&person)
         .sync(&b.history, &target, later)
-        .expect_err("bez sieci");
+        .expect_err("no network");
     assert_eq!(e.kind, KontoErrorKind::Offline);
-    // nic nie usunięte, stary kursor został - następna synchronizacja znów dostanie 410
+    // nothing removed, the old cursor stayed: the next sync gets 410 again
     assert_eq!(b.steps_of("r3"), Some(103));
     assert_eq!(b.account().state.sync_cursor, stale);
     server.state().sync_pages_left = None;
@@ -2068,7 +2088,7 @@ fn interrupted_recovery_after_expired_cursor_is_finished_next_time() {
     assert_eq!(b.steps_of("r3"), None);
     assert_eq!(b.steps_of("r0"), Some(100));
     assert_ne!(b.account().state.sync_cursor, stale);
-    // dalej zwykłe pobieranie od nowego kursora
+    // then a normal download from the new cursor
     let again = b.sync_at(later);
     assert!(!again.full && !again.changed());
 }
@@ -2079,8 +2099,12 @@ fn session_changed_after_sending_survives_expired_cursor_recovery() {
     a.walk("s1", 1000);
     a.upload();
     b.sync();
-    // B zmienia pobraną sesję (jeszcze nie wysłana), a serwer jej już nie ma
-    let mut s1 = b.history.session(&hexid("s1")).expect("baza").expect("s1");
+    // B changes a downloaded session (not sent yet), and the server no longer has it
+    let mut s1 = b
+        .history
+        .session(&hexid("s1"))
+        .expect("database")
+        .expect("s1");
     s1.steps = 1100;
     save(&b.history, s1);
     {
@@ -2090,7 +2114,7 @@ fn session_changed_after_sending_survives_expired_cursor_recovery() {
     }
     let report = b.sync_at(now() + 3600.0);
     assert_eq!(report.deleted, 0);
-    assert_eq!(b.steps_of("s1"), Some(1100)); // niewysłana wersja zostaje i pójdzie
+    assert_eq!(b.steps_of("s1"), Some(1100)); // the unsent version stays and will go
     assert_eq!(b.upload(), 1);
 }
 
@@ -2101,18 +2125,18 @@ fn session_hidden_on_one_computer_stays_hidden_on_the_other() {
     a.walk("s2", 2000);
     a.history
         .set_hidden_online(&hexid("s1"), true)
-        .expect("ukryj");
+        .expect("hide");
     a.upload();
     assert_eq!(b.sync().saved, 2);
-    let hidden = b.history.hidden_online().expect("ukryte");
+    let hidden = b.history.hidden_online().expect("hidden");
     assert!(hidden.contains(&hexid("s1")) && !hidden.contains(&hexid("s2")));
-    assert!(b.history.unsent("pb", now()).expect("kolejka").is_empty()); // bez odsyłania
-    // zmiana widoczności na B wysyła wszystko jeszcze raz - ukryta zostaje prywatna
+    assert!(b.history.unsent("pb", now()).expect("queue").is_empty()); // nothing is sent back
+    // a visibility change on B sends everything again, the hidden one stays private
     let person = b.person.clone();
     b.accounts
         .get(&person)
         .set_visibility(&b.history, "publiczna", now() + 10.0)
-        .expect("widoczność");
+        .expect("visibility");
     assert_eq!(b.upload(), 2);
     assert_eq!(
         server.session(&uuid_of("s1")).expect("s1")["widocznosc"],
@@ -2130,16 +2154,16 @@ fn games_need_server_levels_version_and_accepted_terms_not_older() {
         terms: "2026-11-26".into(),
         ..account::AccountState::default()
     };
-    assert!(!st.games_allowed()); // serwer jeszcze nie przyjmuje pól gier
+    assert!(!st.games_allowed()); // the server does not accept game fields yet
     st.terms_games = "2026-11-26".into();
     assert!(st.games_allowed() && st.resend_due());
     st.terms = "2026-11-25".into();
-    assert!(!st.games_allowed()); // zaakceptowana starsza wersja
+    assert!(!st.games_allowed()); // an older version accepted
     st.terms = "2027-01-10".into();
-    assert!(st.games_allowed()); // nowsza też wystarcza
+    assert!(st.games_allowed()); // a newer one is enough too
     st.resent_terms = "2027-01-10".into();
-    assert!(!st.resend_due()); // historia już poszła z grami
-    // zapis i odczyt z konto.json
+    assert!(!st.resend_due()); // the history already went with games
+    // saving and reading konto.json
     let v = serde_json::to_value(&st).expect("json");
     assert_eq!(v["terms_games"], "2026-11-26");
     assert_eq!(account::AccountState::from_value(&v), st);
@@ -2147,7 +2171,7 @@ fn games_need_server_levels_version_and_accepted_terms_not_older() {
 
 #[test]
 fn levels_version_comes_from_terms_route_on_register_and_refresh() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     server.state().terms_current = "2026-11-26".into();
     let (mut account, _) = standalone(&server, dir.path());
@@ -2155,15 +2179,15 @@ fn levels_version_comes_from_terms_route_on_register_and_refresh() {
     assert_eq!(account.state.terms_games, "");
     assert!(!account.state.games_allowed());
     server.state().terms_games = "2026-11-26".into();
-    account.refresh().expect("odświeżenie");
+    account.refresh().expect("refresh");
     assert_eq!(account.state.terms_games, "2026-11-26");
     assert!(account.state.games_allowed());
-    // logowanie na drugim komputerze: od razu, bez czekania na odświeżenie
-    let dir2 = tempfile::tempdir().expect("katalog");
+    // login on the second computer: right away, without waiting for a refresh
+    let dir2 = tempfile::tempdir().expect("folder");
     let (mut other, _) = standalone(&server, dir2.path());
     other
         .login("ola@example.pl", PASSWORD, "p2")
-        .expect("logowanie");
+        .expect("login");
     assert_eq!(other.state.terms_games, "2026-11-26");
     assert_eq!(other.state.terms, "2026-11-26");
     assert!(other.state.games_allowed());
@@ -2171,21 +2195,27 @@ fn levels_version_comes_from_terms_route_on_register_and_refresh() {
 
 #[test]
 fn skipped_sessions_count_as_sent_without_loop() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let h = open_history(dir.path());
     let s = save(&h, session("a", "p1"));
     let (mut account, _) = standalone(&server, dir.path());
     signed_in(&mut account, "p1");
     assert_eq!(account.upload(&h, None, now()).ok(), Some(1));
-    // na serwerze nowsza wersja z innego komputera; tu ta sama sesja wraca do kolejki
-    let uid = server.state().users.keys().next().cloned().expect("konto");
+    // the server has a newer version from another computer; here the same session goes back to the queue
+    let uid = server
+        .state()
+        .users
+        .keys()
+        .next()
+        .cloned()
+        .expect("account");
     let key = (uid, uuid_of("a"));
-    server.state().sessions.get_mut(&key).expect("sesja").0["zmieniono_utc_s"] =
+    server.state().sessions.get_mut(&key).expect("session").0["zmieniono_utc_s"] =
         json!(s.updated + 100.0);
-    h.forget_sent().expect("kolejka");
-    assert_eq!(account.upload(&h, None, now()).ok(), Some(1)); // pominięta = wysłana
-    assert_eq!(account.upload(&h, None, now()).ok(), Some(0)); // bez pętli
+    h.forget_sent().expect("queue");
+    assert_eq!(account.upload(&h, None, now()).ok(), Some(1)); // skipped = sent
+    assert_eq!(account.upload(&h, None, now()).ok(), Some(0)); // no loop
     assert_eq!(
         server.session(&uuid_of("a")).expect("a")["zmieniono_utc_s"],
         json!(s.updated + 100.0)
@@ -2194,18 +2224,18 @@ fn skipped_sessions_count_as_sent_without_loop() {
 
 #[test]
 fn hiding_one_session_online_sends_it_newer() {
-    let dir = tempfile::tempdir().expect("katalog");
+    let dir = tempfile::tempdir().expect("folder");
     let server = FakeServer::new();
     let h = open_history(dir.path());
     let s = save(&h, session("a", "p1"));
     let (mut account, _) = standalone(&server, dir.path());
     signed_in(&mut account, "p1");
-    account.upload(&h, None, now()).expect("wysyłka");
-    h.set_hidden_online(&hexid("a"), true).expect("ukryj");
+    account.upload(&h, None, now()).expect("upload");
+    h.set_hidden_online(&hexid("a"), true).expect("hide");
     assert_eq!(account.upload(&h, None, now()).ok(), Some(1));
     let a = server.session(&uuid_of("a")).expect("a");
     assert_eq!(a["widocznosc"], "prywatna");
-    assert!(a["zmieniono_utc_s"].as_f64().expect("czas") > s.updated);
+    assert!(a["zmieniono_utc_s"].as_f64().expect("time") > s.updated);
 }
 
 fn sessions_of_user(server: &FakeServer, uid: &str) -> usize {
@@ -2227,7 +2257,7 @@ fn new_account_gets_sessions_sent_to_previous_account_and_410_keeps_them() {
     a.account().logout();
     a.account()
         .register("KOD-START", "inny@example.pl", PASSWORD, "Inny_1", &person)
-        .expect("inne konto");
+        .expect("other account");
     let uid = a.account().state.user_id.clone();
     a.sync();
     assert_eq!(a.upload(), 2, "history goes to the new account");
@@ -2246,31 +2276,31 @@ fn unhiding_on_one_computer_reaches_the_other() {
     a.walk("s1", 1000);
     a.history
         .set_hidden_online(&hexid("s1"), true)
-        .expect("ukryj");
+        .expect("hide");
     a.upload();
     b.sync();
     assert!(
         b.history
             .hidden_online()
-            .expect("baza")
+            .expect("database")
             .contains(&hexid("s1"))
     );
     a.history
         .set_hidden_online(&hexid("s1"), false)
-        .expect("odkryj");
+        .expect("unhide");
     assert_eq!(a.upload(), 1);
     b.sync();
     assert!(
         !b.history
             .hidden_online()
-            .expect("baza")
+            .expect("database")
             .contains(&hexid("s1"))
     );
     let pb = b.person.clone();
     b.accounts
         .get(&pb)
         .set_visibility(&b.history, "publiczna", now() + 10.0)
-        .expect("widoczność");
+        .expect("visibility");
     b.upload();
     assert_eq!(
         server.session(&uuid_of("s1")).expect("s1")["widocznosc"],

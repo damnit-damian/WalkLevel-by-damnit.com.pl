@@ -1,5 +1,5 @@
-//! Testy zgłoszeń: porównanie z fixturami z Pythona (tools/fixtures/zgloszenia.py)
-//! i testy przeniesione z tests/test_zgloszenia.py.
+//! Report tests: comparison with fixtures from Python (tools/fixtures/zgloszenia.py)
+//! and tests carried over from tests/test_zgloszenia.py.
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -19,54 +19,54 @@ const FIXTURE: &str = concat!(
     "/tests/fixtures/reports/reports.json"
 );
 
-/// Komunikat z fixtury 0.5.2 w brzmieniu 0.6.0 (docs/texts.md, report.*).
+/// A message from a 0.5.2 fixture in its 0.6.0 wording (docs/texts.md, report.*).
 fn old(message: &str) -> String {
     crate::texts::from_052(message, &["report."])
 }
 
 fn fixture() -> Value {
-    let text = fs::read_to_string(FIXTURE).expect("fixtura zgłoszeń");
-    serde_json::from_str(&text).expect("JSON fixtury")
+    let text = fs::read_to_string(FIXTURE).expect("reports fixture");
+    serde_json::from_str(&text).expect("fixture JSON")
 }
 
 fn b64(value: &Value) -> Vec<u8> {
     base64::engine::general_purpose::STANDARD
-        .decode(value.as_str().expect("tekst base64"))
+        .decode(value.as_str().expect("base64 text"))
         .expect("base64")
 }
 
 fn s(value: &Value) -> &str {
-    value.as_str().expect("tekst")
+    value.as_str().expect("text")
 }
 
 fn ts(value: &Value) -> f64 {
-    local_timestamp(s(value)).expect("data lokalna")
+    local_timestamp(s(value)).expect("local date")
 }
 
 fn set_mtime(path: &Path, at: f64) {
-    let file = File::options().write(true).open(path).expect("plik");
+    let file = File::options().write(true).open(path).expect("file");
     file.set_modified(UNIX_EPOCH + Duration::from_secs_f64(at))
-        .expect("czas modyfikacji");
+        .expect("modification time");
 }
 
-/// Pliki z fixtury: nazwa (względna), treść base64, wiek w sekundach względem `now`.
+/// Files from the fixture: name (relative), base64 content, age in seconds relative to `now`.
 fn write_files(root: &Path, files: &Value, now: f64) {
-    for f in files.as_array().expect("lista plików") {
+    for f in files.as_array().expect("file list") {
         let path = root.join(s(&f["name"]));
         fs::create_dir_all(path.parent().expect("folder")).expect("folder");
-        fs::write(&path, b64(&f["data"])).expect("zapis");
-        set_mtime(&path, now - f["ago_s"].as_f64().expect("wiek"));
+        fs::write(&path, b64(&f["data"])).expect("save");
+        set_mtime(&path, now - f["ago_s"].as_f64().expect("age"));
     }
 }
 
 fn zip_entries(path: &Path) -> BTreeMap<String, Vec<u8>> {
-    let mut archive = zip::ZipArchive::new(File::open(path).expect("paczka")).expect("zip");
+    let mut archive = zip::ZipArchive::new(File::open(path).expect("bundle")).expect("zip");
     let mut out = BTreeMap::new();
     for i in 0..archive.len() {
-        let mut entry = archive.by_index(i).expect("wpis");
+        let mut entry = archive.by_index(i).expect("entry");
         let mut data = Vec::new();
-        entry.read_to_end(&mut data).expect("odczyt");
-        out.insert(entry.name().expect("nazwa").to_string(), data);
+        entry.read_to_end(&mut data).expect("read");
+        out.insert(entry.name().expect("name").to_string(), data);
     }
     out
 }
@@ -81,7 +81,7 @@ fn info(description: &str, contact: &str, period_s: f64) -> ReportInfo {
     }
 }
 
-// --- zgodność z Pythonem (fixtury) -----------------------------------------------------
+// --- compatibility with Python (fixtures) -----------------------------------------------------
 
 #[test]
 fn constants_match_python() {
@@ -92,14 +92,14 @@ fn constants_match_python() {
     assert_eq!(c["max_report_bytes"].as_u64(), Some(MAX_REPORT_BYTES));
     let limits: Vec<u64> = c["tail_limits"]
         .as_array()
-        .expect("limity")
+        .expect("limits")
         .iter()
         .filter_map(Value::as_u64)
         .collect();
     assert_eq!(limits, TAIL_LIMITS);
     let periods: Vec<(u64, String)> = c["periods"]
         .as_array()
-        .expect("okresy")
+        .expect("periods")
         .iter()
         .map(|p| (p[0].as_u64().expect("s"), s(&p[1]).to_string()))
         .collect();
@@ -110,12 +110,12 @@ fn constants_match_python() {
 #[test]
 fn scrub_matches_python() {
     let fx = fixture();
-    for case in fx["scrub"].as_array().expect("przypadki") {
+    for case in fx["scrub"].as_array().expect("cases") {
         let out = scrub(&b64(&case["input"]), s(&case["keep"]), s(&case["home"]));
         assert_eq!(
             String::from_utf8_lossy(&out),
             String::from_utf8_lossy(&b64(&case["output"])),
-            "wejście: {}",
+            "input: {}",
             String::from_utf8_lossy(&b64(&case["input"]))
         );
     }
@@ -127,7 +127,7 @@ fn tail_since_matches_python() {
     let now = ts(&fx["now"]);
     for (i, case) in fx["tail_since"]
         .as_array()
-        .expect("przypadki")
+        .expect("cases")
         .iter()
         .enumerate()
     {
@@ -144,21 +144,16 @@ fn tail_since_matches_python() {
 fn summary_matches_python() {
     let fx = fixture();
     let now = ts(&fx["now"]);
-    for (i, case) in fx["summary"]
-        .as_array()
-        .expect("przypadki")
-        .iter()
-        .enumerate()
-    {
+    for (i, case) in fx["summary"].as_array().expect("cases").iter().enumerate() {
         let dir = tempfile::tempdir().expect("tmp");
         write_files(dir.path(), &case["files"], now);
         let paths: Vec<PathBuf> = case["files"]
             .as_array()
-            .expect("pliki")
+            .expect("files")
             .iter()
             .map(|f| dir.path().join(s(&f["name"])))
             .collect();
-        let out = summary_text(&paths, ts(&case["since"])).expect("podsumowanie");
+        let out = summary_text(&paths, ts(&case["since"])).expect("summary");
         assert_eq!(out, s(&case["output"]), "przypadek {i}");
     }
 }
@@ -170,16 +165,16 @@ fn recent_logs_match_python() {
     let set = &fx["recent_logs"][0];
     let dir = tempfile::tempdir().expect("tmp");
     write_files(dir.path(), &set["files"], now);
-    for case in set["cases"].as_array().expect("przypadki") {
-        let period = case["period_s"].as_f64().expect("okres");
+    for case in set["cases"].as_array().expect("cases") {
+        let period = case["period_s"].as_f64().expect("period");
         let found: Vec<String> = recent_logs(dir.path(), now, period)
-            .expect("logi")
+            .expect("logs")
             .iter()
             .map(|p| file_name(p))
             .collect();
         let expected: Vec<&str> = case["output"]
             .as_array()
-            .expect("nazwy")
+            .expect("names")
             .iter()
             .map(s)
             .collect();
@@ -192,32 +187,37 @@ fn reports_match_python() {
     let fx = fixture();
     let now = ts(&fx["now"]);
     let home = s(&fx["home"]);
-    for (i, case) in fx["reports"].as_array().expect("paczki").iter().enumerate() {
+    for (i, case) in fx["reports"]
+        .as_array()
+        .expect("bundles")
+        .iter()
+        .enumerate()
+    {
         let dir = tempfile::tempdir().expect("tmp");
         write_files(dir.path(), &case["files"], now);
-        // 0.5.x read the settings file from 0.2; today they come from wspolne in osoby.json
+        // 0.5.x read the settings file from 0.2; today they come from "wspolne" in osoby.json
         let old = dir.path().join("dane").join("ustawienia.json");
         let old_settings = fs::read(&old)
             .ok()
             .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
         if let Some(settings) = &old_settings {
             let store = serde_json::json!({"wspolne": settings}).to_string();
-            fs::write(dir.path().join("dane").join("osoby.json"), store).expect("osoby");
+            fs::write(dir.path().join("dane").join("osoby.json"), store).expect("people");
         }
         let _ = fs::remove_file(&old);
         let report = info(
             s(&case["description"]),
             s(&case["contact"]),
-            case["period_s"].as_f64().expect("okres"),
+            case["period_s"].as_f64().expect("period"),
         );
         let folders = ReportFolders::in_root(dir.path());
-        let path = build_report_at(&folders, &report, now, MAX_REPORT_BYTES, home).expect("paczka");
+        let path = build_report_at(&folders, &report, now, MAX_REPORT_BYTES, home).expect("bundle");
         assert!(path.starts_with(&folders.out));
         let mut entries = zip_entries(&path);
         let json: Value = serde_json::from_slice(&entries.remove("zgloszenie.json").expect("json"))
             .expect("json");
         let mut expected = BTreeMap::new();
-        for (name, data) in case["entries"].as_object().expect("wpisy") {
+        for (name, data) in case["entries"].as_object().expect("entries") {
             if name != "zgloszenie.json" {
                 expected.insert(name.clone(), b64(data));
             }
@@ -226,8 +226,7 @@ fn reports_match_python() {
             let got = entries.remove("dane/ustawienia.json");
             match &old_settings {
                 Some(settings) => {
-                    let got: Value =
-                        serde_json::from_slice(&got.expect("ustawienia")).expect("json");
+                    let got: Value = serde_json::from_slice(&got.expect("settings")).expect("json");
                     assert_eq!(
                         &got,
                         settings,
@@ -235,13 +234,13 @@ fn reports_match_python() {
                         String::from_utf8_lossy(&raw)
                     );
                 }
-                None => assert!(got.is_none(), "paczka {i}"), // unreadable - not sent
+                None => assert!(got.is_none(), "bundle {i}"), // unreadable - not sent
             }
         }
         assert_eq!(
             entries.keys().collect::<Vec<_>>(),
             expected.keys().collect::<Vec<_>>(),
-            "paczka {i}"
+            "bundle {i}"
         );
         for (name, data) in &expected {
             assert_eq!(
@@ -253,19 +252,19 @@ fn reports_match_python() {
         for key in ["opis", "kontakt", "wersja", "okres_logow_h"] {
             assert_eq!(json[key], case["info"][key], "paczka {i}, pole {key}");
         }
-        let keys: Vec<&String> = json.as_object().expect("obiekt").keys().collect();
+        let keys: Vec<&String> = json.as_object().expect("object").keys().collect();
         let python_keys: Vec<&str> = case["info_keys"]
             .as_array()
-            .expect("klucze")
+            .expect("keys")
             .iter()
             .map(s)
             .filter(|k| *k != "python")
             .collect();
         let mut sorted = python_keys.clone();
         sorted.sort();
-        assert_eq!(keys, sorted, "paczka {i}");
-        // zapis bajt w bajt jak json.dumps(ensure_ascii=False, indent=2) - bez pola "python",
-        // z czasem i systemem z tego uruchomienia
+        assert_eq!(keys, sorted, "bundle {i}");
+        // written byte for byte like json.dumps(ensure_ascii=False, indent=2), without the "python" field,
+        // with the time and system of this run
         let raw = String::from_utf8(zip_entries(&path)["zgloszenie.json"].clone()).expect("utf8");
         let python_raw = String::from_utf8(b64(&case["entries"]["zgloszenie.json"])).expect("utf8");
         let python_json: Value = serde_json::from_str(&python_raw).expect("json");
@@ -279,15 +278,15 @@ fn reports_match_python() {
                 &format!("\"windows\": \"{}\"", s(&python_json["windows"])),
                 "\"windows\": \"Windows-test\"",
             );
-        assert_eq!(raw, expected_raw, "paczka {i}");
+        assert_eq!(raw, expected_raw, "bundle {i}");
     }
 }
 
 #[test]
 fn py_float_matches_python_repr() {
     let fx = fixture();
-    for case in fx["floats"].as_array().expect("liczby") {
-        let value = case["value"].as_f64().expect("liczba");
+    for case in fx["floats"].as_array().expect("numbers") {
+        let value = case["value"].as_f64().expect("number");
         assert_eq!(py_float(value), s(&case["repr"]), "{value:e}");
     }
     assert_eq!(py_float(f64::NAN), "nan");
@@ -297,10 +296,10 @@ fn py_float_matches_python_repr() {
 #[test]
 fn device_address_matches_python() {
     let fx = fixture();
-    for case in fx["device_address"].as_array().expect("ustawienia") {
+    for case in fx["device_address"].as_array().expect("settings") {
         let dir = tempfile::tempdir().expect("tmp");
         let path = dir.path().join("ustawienia.json");
-        fs::write(&path, b64(&case["settings"])).expect("zapis");
+        fs::write(&path, b64(&case["settings"])).expect("save");
         assert_eq!(
             device_address(&path),
             s(&case["output"]),
@@ -315,11 +314,11 @@ fn device_address_matches_python() {
 #[test]
 fn https_check_matches_python_urlparse() {
     let fx = fixture();
-    for case in fx["https"].as_array().expect("adresy") {
+    for case in fx["https"].as_array().expect("addresses") {
         let endpoint = s(&case["endpoint"]);
         assert_eq!(
             is_https(endpoint),
-            case["https"].as_bool().expect("tak/nie"),
+            case["https"].as_bool().expect("bool"),
             "{endpoint:?}"
         );
     }
@@ -340,7 +339,7 @@ fn multipart_and_fields_match_python() {
     let (body, content_type) = multipart_body(&fields, name, &report, boundary);
     assert_eq!(body, b64(&send["multipart"]["body"]));
     assert_eq!(content_type, s(&send["multipart"]["content_type"]));
-    for case in send["fields"].as_array().expect("pola") {
+    for case in send["fields"].as_array().expect("fields") {
         let fields = form_fields(
             s(&case["description"]),
             s(&case["contact"]),
@@ -362,11 +361,11 @@ fn multipart_and_fields_match_python() {
 fn server_replies_match_python() {
     let fx = fixture();
     let send = &fx["send"];
-    for case in send["replies"].as_array().expect("odpowiedzi") {
+    for case in send["replies"].as_array().expect("replies") {
         assert_eq!(json_field(&b64(&case["body"]), "id"), s(&case["id"]));
     }
-    for case in send["errors"].as_array().expect("błędy") {
-        let status = u16::try_from(case["status"].as_u64().expect("kod")).expect("kod");
+    for case in send["errors"].as_array().expect("errors") {
+        let status = u16::try_from(case["status"].as_u64().expect("code")).expect("code");
         assert_eq!(
             http_error(status, &b64(&case["body"])).to_string(),
             old(s(&case["message"])),
@@ -376,18 +375,18 @@ fn server_replies_match_python() {
     assert_eq!(network_error().to_string(), old(s(&send["network"])));
     let dir = tempfile::tempdir().expect("tmp");
     let report = dir.path().join("a.zip");
-    fs::write(&report, b"PK").expect("zapis");
+    fs::write(&report, b"PK").expect("save");
     let err = send_report(&report, "http://example.com/z", "x", "", None, "0.6.0")
-        .expect_err("tylko https");
+        .expect_err("https only");
     assert_eq!(err.to_string(), old(s(&send["not_https"])));
 }
 
 #[test]
 fn mailto_matches_python() {
-    // 0.6.0: temat i treść w nowym brzmieniu (report.email.*), kodowanie jak w Pythonie
+    // 0.6.0: subject and body in the new wording (report.email.*), encoded as in Python
     let fx = fixture();
-    for case in fx["mailto"].as_array().expect("linki") {
-        let version = fx["version"].as_str().expect("wersja");
+    for case in fx["mailto"].as_array().expect("links") {
+        let version = fx["version"].as_str().expect("version");
         let (description, report) = (s(&case["description"]), s(&case["report"]));
         let subject = crate::texts::t("report.email.subject", &[("wersja", version)]);
         let body = crate::texts::t(
@@ -407,7 +406,7 @@ fn mailto_matches_python() {
     }
 }
 
-/// Usuwa czas na początku linii ("   0.03s ") - zależy od szybkości komputera.
+/// Removes the time at the start of a line ("   0.03s "), which depends on the computer's speed.
 fn without_stamp(line: &str) -> String {
     let trimmed = line.trim_start();
     if let Some((num, rest)) = trimmed.split_once("s ")
@@ -422,7 +421,7 @@ fn without_stamp(line: &str) -> String {
 #[test]
 fn diagnostics_text_matches_python() {
     let fx = fixture();
-    for sc in fx["diagnostics"].as_array().expect("scenariusze") {
+    for sc in fx["diagnostics"].as_array().expect("scenarios") {
         let mut r = DiagnosticReport::new("0.6.0", "10.0", "btleplug");
         r.scan_started();
         if sc["boom"].as_bool() == Some(true) {
@@ -430,14 +429,14 @@ fn diagnostics_text_matches_python() {
         } else {
             let devices: Vec<ScannedDevice> = sc["devices"]
                 .as_array()
-                .expect("urządzenia")
+                .expect("devices")
                 .iter()
                 .map(|d| {
                     let local = d["local_name"].as_str().filter(|n| !n.is_empty());
                     let name = local.or(d["name"].as_str()).map(str::to_string);
                     let uuids: Vec<String> = d["uuids"]
                         .as_array()
-                        .expect("usługi")
+                        .expect("services")
                         .iter()
                         .map(|u| s(u).to_string())
                         .collect();
@@ -450,11 +449,11 @@ fn diagnostics_text_matches_python() {
                         service_uuids: uuids,
                         manufacturer_data: d["mfr"]
                             .as_array()
-                            .expect("producent")
+                            .expect("manufacturer")
                             .iter()
                             .map(|m| {
                                 (
-                                    s(&m[0]).parse().expect("firma"),
+                                    s(&m[0]).parse().expect("company"),
                                     hex::decode(s(&m[1])).expect("hex"),
                                 )
                             })
@@ -478,17 +477,17 @@ fn diagnostics_text_matches_python() {
                     if sc["gone"].as_bool() == Some(true) {
                         r.device_gone();
                     } else {
-                        let services = sc["services"].as_array().expect("usługi");
+                        let services = sc["services"].as_array().expect("services");
                         let chars = |svc: &Value| -> Vec<(String, Vec<String>, String)> {
                             svc["chars"]
                                 .as_array()
-                                .expect("charakterystyki")
+                                .expect("characteristics")
                                 .iter()
                                 .map(|c| {
                                     (
                                         s(&c[0]).to_string(),
                                         c[1].as_array()
-                                            .expect("właściwości")
+                                            .expect("properties")
                                             .iter()
                                             .map(|p| s(p).to_string())
                                             .collect(),
@@ -540,21 +539,21 @@ fn diagnostics_text_matches_python() {
         let ours: Vec<String> = text.split('\n').skip(2).map(without_stamp).collect();
         let python: Vec<String> = sc["lines"]
             .as_array()
-            .expect("linie")
+            .expect("lines")
             .iter()
             .map(|l| without_stamp(s(l)))
             .collect();
         assert_eq!(ours, python, "scenariusz {}", s(&sc["name"]));
         if cfg!(windows) {
             let dir = tempfile::tempdir().expect("tmp");
-            let path = r.save(&dir.path().join("d.txt")).expect("zapis");
-            let raw = fs::read(&path).expect("odczyt");
+            let path = r.save(&dir.path().join("d.txt")).expect("save");
+            let raw = fs::read(&path).expect("read");
             let crlf = raw.windows(2).filter(|w| w == b"\r\n").count();
             let lf = raw.iter().filter(|&&b| b == b'\n').count();
             assert_eq!(
                 crlf == lf,
                 sc["crlf"].as_bool().expect("crlf"),
-                "końce linii"
+                "line endings"
             );
         }
     }
@@ -588,13 +587,13 @@ fn diagnostics_header_kingsmith_and_save() {
     let dir = tempfile::tempdir().expect("tmp");
     let path = diagnostics::report_path(&dir.path().join("logs"));
     assert!(file_name(&path).starts_with("diagnostyka-"));
-    r.save(&path).expect("zapis");
-    let saved = fs::read_to_string(&path).expect("odczyt");
+    r.save(&path).expect("save");
+    let saved = fs::read_to_string(&path).expect("read");
     assert_eq!(saved.replace("\r\n", "\n"), text);
     assert_eq!(saved.contains("\r\n"), cfg!(windows));
 }
 
-// --- testy przeniesione z tests/test_zgloszenia.py ---------------------------------------
+// --- tests carried over from tests/test_zgloszenia.py -----------------------------------------
 
 fn make_data(root: &Path) {
     let logs = root.join("logs");
@@ -607,14 +606,14 @@ fn make_data(root: &Path) {
     let mut big = vec![b'A'; MAX_LOG_BYTES as usize + 500];
     big.extend_from_slice(b"OSTATNIE");
     fs::write(logs.join("bluetooth.log"), big).expect("log");
-    fs::write(logs.join("diagnostyka-20260101-100000.txt"), "stary").expect("raport");
-    fs::write(logs.join("diagnostyka-20260102-100000.txt"), "nowy").expect("raport");
-    fs::create_dir(root.join("dane")).expect("dane");
+    fs::write(logs.join("diagnostyka-20260101-100000.txt"), "stary").expect("report");
+    fs::write(logs.join("diagnostyka-20260102-100000.txt"), "nowy").expect("report");
+    fs::create_dir(root.join("dane")).expect("data");
     fs::write(
         root.join("dane").join("ustawienia.json"),
         r#"{"run_on": 1.1, "device_address": "11:22:33:44:55:66"}"#,
     )
-    .expect("ustawienia 0.2");
+    .expect("0.2 settings");
     fs::write(
         root.join("dane").join("osoby.json"),
         r#"{"wersja": 1, "aktywna": "o1",
@@ -623,8 +622,8 @@ fn make_data(root: &Path) {
                 "profile": [{"id": "g1", "nazwa": "Tajna Gra", "exe": "C:/Gry/tajna.exe",
                     "ustawienia": {"run_on": 6.3}}]}]}"#,
     )
-    .expect("osoby");
-    fs::write(root.join("prywatny.txt"), "nie wysyłać").expect("prywatny");
+    .expect("people");
+    fs::write(root.join("prywatny.txt"), "nie wysyłać").expect("private file");
 }
 
 #[test]
@@ -633,7 +632,7 @@ fn report_contains_only_logs_and_settings() {
     make_data(dir.path());
     let folders = ReportFolders::in_root(dir.path());
     let path =
-        build_report(&folders, &info("Bieżnia się rozłącza", "nick#1", RECENT_S)).expect("paczka");
+        build_report(&folders, &info("Bieżnia się rozłącza", "nick#1", RECENT_S)).expect("bundle");
     let entries = zip_entries(&path);
     assert_eq!(
         entries.keys().map(String::as_str).collect::<Vec<_>>(),
@@ -641,7 +640,7 @@ fn report_contains_only_logs_and_settings() {
             "dane/ustawienia.json",
             "logs/bieznia.log",
             "logs/bluetooth.log",
-            "logs/diagnostyka-20260102-100000.txt", // tylko najnowszy raport
+            "logs/diagnostyka-20260102-100000.txt", // only the latest report
             "podsumowanie.txt",
             "zgloszenie.json",
         ]
@@ -673,7 +672,7 @@ fn own_treadmill_address_from_osoby_json_is_not_masked() {
     )
     .expect("log");
     let folders = ReportFolders::in_root(dir.path());
-    let path = build_report(&folders, &info("Bieżnia się rozłącza", "", RECENT_S)).expect("paczka");
+    let path = build_report(&folders, &info("Bieżnia się rozłącza", "", RECENT_S)).expect("bundle");
     let text = String::from_utf8(zip_entries(&path)["logs/bieznia.log"].clone()).expect("utf8");
     assert!(text.contains("AA:BB:CC:DD:EE:FF"), "{text}");
     assert!(!text.contains("11:22:33:44:55:66"), "{text}");
@@ -686,7 +685,7 @@ fn report_works_without_any_logs() {
         &ReportFolders::in_root(dir.path()),
         &info("pusto", "", RECENT_S),
     )
-    .expect("paczka");
+    .expect("bundle");
     assert_eq!(
         zip_entries(&path).keys().collect::<Vec<_>>(),
         ["zgloszenie.json"]
@@ -700,7 +699,7 @@ fn only_https_endpoint() {
         &ReportFolders::in_root(dir.path()),
         &info("x", "", RECENT_S),
     )
-    .expect("paczka");
+    .expect("bundle");
     let err = send_report(
         &path,
         "http://example.com/zgloszenia",
@@ -719,7 +718,7 @@ fn only_https_endpoint() {
 fn multipart_body_layout() {
     let (body, content_type) =
         multipart_body(&[("opis", "błąd".to_string())], "a.zip", b"PK123", "abc");
-    let boundary = content_type.split("boundary=").nth(1).expect("granica");
+    let boundary = content_type.split("boundary=").nth(1).expect("boundary");
     assert!(body.starts_with(format!("--{boundary}\r\n").as_bytes()));
     let text = String::from_utf8_lossy(&body);
     assert!(text.contains("name=\"opis\"\r\n\r\nbłąd\r\n"));
@@ -731,7 +730,7 @@ fn multipart_body_layout() {
 fn mailto_link_is_encoded() {
     let link = mailto_link("Nie działa & stop", "zgloszenie-1.zip", "0.6.0");
     assert!(link.starts_with("mailto:kontakt@damnit.com.pl?subject="));
-    assert!(!link.split("body=").nth(1).expect("treść").contains('&'));
+    assert!(!link.split("body=").nth(1).expect("body").contains('&'));
     assert!(link.contains("zgloszenie-1.zip"));
 }
 
@@ -757,13 +756,13 @@ fn report_adds_recent_rotated_logs_and_summary() {
         &ReportFolders::in_root(dir.path()),
         &info("test", "", RECENT_S),
     )
-    .expect("paczka");
+    .expect("bundle");
     let entries = zip_entries(&path);
     let summary = String::from_utf8(entries["podsumowanie.txt"].clone()).expect("utf8");
     assert!(entries.contains_key("logs/bluetooth.log.1"));
-    assert!(!entries.contains_key("logs/bluetooth.log.2")); // starszy niż 6 godzin
+    assert!(!entries.contains_key("logs/bluetooth.log.2")); // older than 6 hours
     assert!(summary.contains("Start: przyjęty") && summary.contains("Podsumowanie sesji"));
-    assert!(!summary.contains("Okno gotowe")); // tylko ważne zdarzenia
+    assert!(!summary.contains("Okno gotowe")); // only important events
     assert!(summary.contains("polecenia przyjęte: 1") && summary.contains("bez reakcji: 1"));
 }
 
@@ -778,27 +777,27 @@ fn report_hides_profile_path_and_other_bluetooth_devices() {
         format!("plik {home}/AppData/x.txt\nmoja AA:BB:CC:DD:EE:FF obca 11-22-33-44-55-66\n"),
     )
     .expect("log");
-    fs::create_dir(dir.path().join("dane")).expect("dane");
+    fs::create_dir(dir.path().join("dane")).expect("data");
     fs::write(
         dir.path().join("dane").join("osoby.json"),
         r#"{"wspolne": {"device_address": "aa:bb:cc:dd:ee:ff"}}"#,
     )
-    .expect("osoby");
+    .expect("people");
     let path = build_report(
         &ReportFolders::in_root(dir.path()),
         &info("x", "", RECENT_S),
     )
-    .expect("paczka");
+    .expect("bundle");
     let text = String::from_utf8(zip_entries(&path)["logs/bieznia.log"].clone()).expect("utf8");
     if home.chars().count() > 3 {
         assert!(!text.contains(&home) && text.contains("%USERPROFILE%/AppData"));
     }
-    assert!(text.contains("AA:BB:CC:DD:EE:FF")); // wybrana bieżnia zostaje
+    assert!(text.contains("AA:BB:CC:DD:EE:FF")); // the chosen treadmill stays
     assert!(!text.contains("11-22-33-44-55-66") && text.contains("XX:XX:XX:XX:XX:XX"));
 }
 
 fn private_data(dir: &Path) {
-    fs::create_dir_all(dir).expect("dane");
+    fs::create_dir_all(dir).expect("data");
     fs::write(
         dir.join("osoby.json"),
         r#"{"wspolne": {}, "osoby": [
@@ -806,14 +805,14 @@ fn private_data(dir: &Path) {
                 {"id": "p1", "nazwa": "Domyślny"}, {"id": "p2", "nazwa": "Wow Forever"}]},
             {"id": "f6e5d4c3b2", "nazwa": "Gracz", "profile": []}]}"#,
     )
-    .expect("osoby");
+    .expect("people");
     fs::write(
         dir.join("konto.json"),
         r#"{"wersja": 2, "konta": [
             {"user_id": "u8a7b6c5d4e3f21", "name": "Kasztan_77", "email": "ola.k@example.com", "person": "a1b2c3d4e5"},
             {"user_id": "", "name": "StaryNick", "email": "stary@example.org", "person": ""}]}"#,
     )
-    .expect("konto");
+    .expect("account");
 }
 
 #[test]
@@ -900,7 +899,7 @@ fn report_masks_personal_data_in_logs() {
         &ReportFolders::in_root(dir.path()),
         &info("opis problemu", "ola.k@example.com", RECENT_S),
     )
-    .expect("paczka");
+    .expect("bundle");
     let entries = zip_entries(&path);
     for name in ["logs/bieznia.log", "podsumowanie.txt"] {
         let text = String::from_utf8(entries[name].clone()).expect("utf8");
@@ -932,9 +931,9 @@ fn summary_uses_levels_and_event_ids() {
          2026-11-27 10:00:10 INFO    bieznia.ble: Start: przyjęty po 1.6 s (próba 1)\n",
     )
     .expect("log");
-    let since = local_timestamp("2026-11-27 09:00:00").expect("czas");
-    let text = summary_text(&[log], since).expect("podsumowanie");
-    let (head, body) = text.split_once("\n\n").expect("nagłówek");
+    let since = local_timestamp("2026-11-27 09:00:00").expect("time");
+    let text = summary_text(&[log], since).expect("summary");
+    let (head, body) = text.split_once("\n\n").expect("header");
     assert_eq!(
         head,
         "polecenia przyjęte: 3 · bez reakcji: 1 · rozłączenia: 1 · błędy: 1"
@@ -953,7 +952,7 @@ fn summary_uses_levels_and_event_ids() {
     assert!(!body.contains("znajomi") && !body.contains("Panel") && !body.contains("[some-event]"));
 }
 
-/// Bajty, które się nie kompresują (xorshift - bez dodatkowych bibliotek).
+/// Bytes that do not compress (xorshift, no extra libraries).
 fn noise(len: usize) -> Vec<u8> {
     let mut x: u64 = 0x9E37_79B9_7F4A_7C15;
     (0..len)
@@ -974,13 +973,13 @@ fn too_big_report_uses_shorter_log_tails() {
     fs::write(logs.join("bieznia.log"), noise(MAX_LOG_BYTES as usize)).expect("log");
     let folders = ReportFolders::in_root(dir.path());
     let report = info("x", "", RECENT_S);
-    let path = build_report_at(&folders, &report, now_s(), 500_000, &home_dir()).expect("paczka");
-    assert!(fs::metadata(&path).expect("rozmiar").len() <= 500_000);
-    fs::remove_file(&path).expect("usunięcie");
+    let path = build_report_at(&folders, &report, now_s(), 500_000, &home_dir()).expect("bundle");
+    assert!(fs::metadata(&path).expect("size").len() <= 500_000);
+    fs::remove_file(&path).expect("remove");
     let err =
-        build_report_at(&folders, &report, now_s(), 50_000, &home_dir()).expect_err("za duża");
+        build_report_at(&folders, &report, now_s(), 50_000, &home_dir()).expect_err("too large");
     assert!(err.to_string().contains("za duża"));
-    assert!(fs::read_dir(&folders.out).expect("folder").next().is_none()); // usunięta
+    assert!(fs::read_dir(&folders.out).expect("folder").next().is_none()); // removed
 }
 
 #[test]
@@ -991,7 +990,7 @@ fn report_takes_only_the_chosen_period() {
     let now = now_s();
     let stamp = |ago: f64| {
         chrono::DateTime::from_timestamp((now - ago) as i64, 0)
-            .expect("czas")
+            .expect("time")
             .with_timezone(&Local)
             .format("%Y-%m-%d %H:%M:%S")
             .to_string()
@@ -1007,37 +1006,37 @@ fn report_takes_only_the_chosen_period() {
     )
     .expect("log");
     let folders = ReportFolders::in_root(dir.path());
-    let one_hour = build_report(&folders, &info("x", "", 3600.0)).expect("paczka");
+    let one_hour = build_report(&folders, &info("x", "", 3600.0)).expect("bundle");
     let entries = zip_entries(&one_hour);
     let text = String::from_utf8(entries["logs/bieznia.log"].clone()).expect("utf8");
     let json: Value = serde_json::from_slice(&entries["zgloszenie.json"]).expect("json");
     assert!(text.contains("swieze") && text.contains("Traceback"));
     assert!(!text.contains("piec godzin") && !text.contains("stare"));
     assert_eq!(json["okres_logow_h"].as_f64(), Some(1.0));
-    fs::remove_file(&one_hour).expect("usunięcie");
-    let week = build_report(&folders, &info("x", "", 7.0 * 86400.0)).expect("paczka");
+    fs::remove_file(&one_hour).expect("remove");
+    let week = build_report(&folders, &info("x", "", 7.0 * 86400.0)).expect("bundle");
     let text = String::from_utf8(zip_entries(&week)["logs/bieznia.log"].clone()).expect("utf8");
     assert!(text.contains("stare"));
 }
 
-/// Lokalny serwer HTTP na 127.0.0.1 (bez sieci): jedna odpowiedź, oddaje surowe żądanie.
+/// Local HTTP server on 127.0.0.1 (no network): one reply, hands back the raw request.
 fn local_server(status: &'static str, body: &'static str) -> (String, mpsc::Receiver<Vec<u8>>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("port");
     let url = format!(
         "http://{}/zgloszenie",
-        listener.local_addr().expect("adres")
+        listener.local_addr().expect("address")
     );
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
-        let (stream, _) = listener.accept().expect("połączenie");
-        let mut reader = BufReader::new(stream.try_clone().expect("strumień"));
+        let (stream, _) = listener.accept().expect("connection");
+        let mut reader = BufReader::new(stream.try_clone().expect("stream"));
         let mut head = Vec::new();
         let mut length = 0usize;
         loop {
             let mut line = String::new();
-            reader.read_line(&mut line).expect("nagłówek");
+            reader.read_line(&mut line).expect("header");
             if let Some(v) = line.to_ascii_lowercase().strip_prefix("content-length:") {
-                length = v.trim().parse().expect("długość");
+                length = v.trim().parse().expect("length");
             }
             head.extend_from_slice(line.as_bytes());
             if line == "\r\n" || line.is_empty() {
@@ -1045,14 +1044,14 @@ fn local_server(status: &'static str, body: &'static str) -> (String, mpsc::Rece
             }
         }
         let mut data = vec![0; length];
-        reader.read_exact(&mut data).expect("treść");
+        reader.read_exact(&mut data).expect("body");
         head.extend_from_slice(&data);
         let mut stream = stream;
         let reply = format!(
             "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
             body.len()
         );
-        stream.write_all(reply.as_bytes()).expect("odpowiedź");
+        stream.write_all(reply.as_bytes()).expect("reply");
         let _ = tx.send(head);
     });
     (url, rx)
@@ -1060,7 +1059,7 @@ fn local_server(status: &'static str, body: &'static str) -> (String, mpsc::Rece
 
 fn send_local(url: &str, period_s: Option<f64>, report: &Path) -> Result<String, ReportError> {
     let fields = form_fields("opis", "", period_s, "0.6.0");
-    let file = fs::read(report).expect("paczka");
+    let file = fs::read(report).expect("bundle");
     let (body, content_type) = multipart_body(&fields, &file_name(report), &file, "granica");
     post(url, body, &content_type, "0.6.0")
 }
@@ -1072,11 +1071,11 @@ fn send_report_returns_number_and_maps_errors() {
         &ReportFolders::in_root(dir.path()),
         &info("x", "", RECENT_S),
     )
-    .expect("paczka");
+    .expect("bundle");
 
     let (url, rx) = local_server("200 OK", r#"{"id": "42"}"#);
-    assert_eq!(send_local(&url, None, &path).expect("wysyłka"), "42");
-    let request = String::from_utf8_lossy(&rx.recv().expect("żądanie")).into_owned();
+    assert_eq!(send_local(&url, None, &path).expect("upload"), "42");
+    let request = String::from_utf8_lossy(&rx.recv().expect("request")).into_owned();
     assert!(request.starts_with("POST /zgloszenie"));
     assert!(
         request
@@ -1089,11 +1088,11 @@ fn send_report_returns_number_and_maps_errors() {
 
     let (url, rx) = local_server("200 OK", "{}");
     assert_eq!(
-        send_local(&url, Some(6.0 * 3600.0), &path).expect("wysyłka"),
+        send_local(&url, Some(6.0 * 3600.0), &path).expect("upload"),
         ""
     );
-    let request = String::from_utf8_lossy(&rx.recv().expect("żądanie")).into_owned();
-    assert!(request.contains("name=\"okres\"\r\n\r\n6\r\n")); // okres w godzinach
+    let request = String::from_utf8_lossy(&rx.recv().expect("request")).into_owned();
+    assert!(request.contains("name=\"okres\"\r\n\r\n6\r\n")); // period in hours
 
     let (url, _rx) = local_server("400 Bad Request", r#"{"message": "Brak opisu."}"#);
     let err = send_local(&url, None, &path).expect_err("400");
@@ -1113,8 +1112,8 @@ fn send_report_returns_number_and_maps_errors() {
             .contains("Zapisz paczkę")
     );
 
-    // 307 jak w urllib: bez ponownego wysłania paczki, błąd z kodem (nagłówek Location
-    // doklejony do linii statusu)
+    // 307 as in urllib: the bundle is not sent again, an error with the code (the Location header
+    // appended to the status line)
     let (url, _rx) = local_server(
         "307 Temporary Redirect\r\nLocation: /gdzie-indziej",
         r#"{"message": ""}"#,
@@ -1124,13 +1123,13 @@ fn send_report_returns_number_and_maps_errors() {
         "Serwer nie przyjął zgłoszenia. Zapisz paczkę na dysk i wyślij ją e-mailem. (kod 307)"
     );
 
-    // nikt nie słucha na porcie - komunikat o internecie
+    // nobody listens on the port: the internet message
     let closed = TcpListener::bind("127.0.0.1:0").expect("port");
-    let url = format!("http://{}/z", closed.local_addr().expect("adres"));
+    let url = format!("http://{}/z", closed.local_addr().expect("address"));
     drop(closed);
     assert_eq!(
         send_local(&url, None, &path)
-            .expect_err("brak serwera")
+            .expect_err("no server")
             .to_string(),
         network_error().to_string()
     );
@@ -1169,6 +1168,6 @@ fn python_rounding_and_float_repr() {
     assert_eq!(py_float(2.5), "2.5");
     let hours = |p: f64| form_fields("x", "", Some(p), "v").pop().map(|f| f.1);
     assert_eq!(hours(5400.0).as_deref(), Some("2"));
-    assert_eq!(hours(9000.0).as_deref(), Some("2")); // 2.5 -> 2 jak round() w Pythonie
+    assert_eq!(hours(9000.0).as_deref(), Some("2")); // 2.5 -> 2 like round() in Python
     assert_eq!(hours(600.0).as_deref(), Some("1"));
 }

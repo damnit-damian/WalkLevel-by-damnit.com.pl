@@ -1,10 +1,10 @@
-//! Historia kroków: sesje osób i profili gier w lokalnej bazie SQLite (dane/historia.db).
-//! Port bieznia/historia.py - ta sama baza (schemat 5), te same wyniki zapytań.
+//! Step history: sessions of people and game profiles in a local SQLite database (dane/historia.db).
+//! Port of bieznia/historia.py: the same database (schema 5) and the same query results.
 //!
-//! Sesja trwa od pierwszego ruchu taśmy do 2 minut bez ruchu (albo zmiany osoby, profilu,
-//! bieżni, trybu albo zamknięcia aplikacji) - patrz [`SessionTracker`]. Czasy w sekundach UTC,
-//! dni i godziny liczone w strefie użytkownika. Wersja schematu w `PRAGMA user_version`;
-//! starsze bazy (0.3.x bez wersji, 2, 3, 4) przechodzą migrację bez utraty sesji.
+//! A session lasts from the first belt movement until 2 minutes without movement (or a change of
+//! person, profile, treadmill, mode, or closing the app), see [`SessionTracker`]. Times are UTC seconds,
+//! days and hours are counted in the user's time zone. The schema version lives in `PRAGMA user_version`;
+//! older databases (0.3.x without a version, 2, 3, 4) are migrated without losing sessions.
 
 mod tracker;
 
@@ -26,22 +26,22 @@ use serde::{Deserialize, Serialize};
 pub use crate::model::{Session, Totals};
 pub use tracker::{Clock, LiveStats, SessionTracker};
 
-/// Ścieżka bazy względem folderu danych (%LOCALAPPDATA%\Bieznia).
+/// Database path relative to the data folder (%LOCALAPPDATA%\Bieznia).
 pub const DB_FILE: &str = "dane/historia.db";
-/// Tyle sekund bez ruchu kończy sesję.
+/// This many seconds without movement ends a session.
 pub const IDLE_END_S: f64 = 120.0;
-/// Co tyle sekund bieżąca sesja trafia na dysk.
+/// The current session is written to disk every this many seconds.
 pub const SAVE_EVERY_S: f64 = 60.0;
-/// Krótsze sesje bez kroków nie trafiają do historii (przypadkowy ruch taśmy).
+/// Shorter sessions without steps stay out of the history (accidental belt movement).
 pub const MIN_SESSION_S: f64 = 10.0;
-/// Podpis wyników usuniętej osoby.
+/// Label for the results of a deleted person.
 pub const DELETED_PERSON: &str = "Usunięte osoby";
-/// 3: wysłane i ukryte online; 4: tryb, osiągnięcia, poziom; 5: odrzucone.
+/// 3: sent and hidden online; 4: mode, achievements, level; 5: rejected.
 pub const SCHEMA_VERSION: i64 = 5;
 pub const VISIBILITY: [&str; 3] = ["prywatna", "znajomi", "publiczna"];
 
-/// Kolumny tabeli `sesje` w kolejności pól [`Session`]. Wersja z 0.3.x miała pierwsze
-/// dziesięć, a czasy nazywały się start / koniec.
+/// Columns of the `sesje` table in [`Session`] field order. The 0.3.x version had the first
+/// ten, and the times were called start / koniec.
 const COLUMNS: [(&str, &str); 20] = [
     ("id", "TEXT PRIMARY KEY"),
     ("osoba", "TEXT NOT NULL"),
@@ -62,7 +62,7 @@ const COLUMNS: [(&str, &str); 20] = [
     ("widocznosc", "TEXT NOT NULL DEFAULT 'prywatna'"),
     ("strefa_min", "INTEGER NOT NULL DEFAULT 0"),
     ("zmieniono_utc_s", "REAL NOT NULL DEFAULT 0"),
-    ("tryb", "TEXT NOT NULL DEFAULT 'gra'"), // gra albo trening (tryb Trening, bez gry)
+    ("tryb", "TEXT NOT NULL DEFAULT 'gra'"), // gra or trening (Training mode, no game)
 ];
 
 static SELECT: LazyLock<String> = LazyLock::new(|| {
@@ -76,7 +76,7 @@ static INSERT: LazyLock<String> = LazyLock::new(|| {
     format!("INTO sesje ({}) VALUES ({marks})", names.join(", "))
 });
 
-/// Ten sam tekst co SCHEMA w Pythonie (sqlite_master w obu wersjach jest identyczny).
+/// The same text as SCHEMA in Python (sqlite_master is identical in both versions).
 static SCHEMA: LazyLock<String> = LazyLock::new(|| {
     let cols: Vec<String> = COLUMNS.iter().map(|(n, k)| format!("{n} {k}")).collect();
     format!(
@@ -114,7 +114,7 @@ CREATE TABLE IF NOT EXISTS poziom_osoby (
     )
 });
 
-/// Błędy historii.
+/// History errors.
 #[derive(Debug, thiserror::Error)]
 pub enum HistoryError {
     #[error("baza historii: {0}")]
@@ -129,7 +129,7 @@ pub enum HistoryError {
 
 pub type Result<T> = std::result::Result<T, HistoryError>;
 
-/// Skąd sesja: bieżnia (model, sterownik, profil, firmware) albo symulator.
+/// Where a session comes from: a treadmill (model, driver, profile, firmware) or the simulator.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionSource {
@@ -138,7 +138,7 @@ pub struct SessionSource {
     pub profile: String,
     pub firmware: String,
     pub app_version: String,
-    /// "bieznia" albo "symulator"
+    /// "bieznia" or "symulator"
     pub source: String,
 }
 
@@ -155,7 +155,7 @@ impl Default for SessionSource {
     }
 }
 
-/// Po czym grupować kroki: profil gry albo osoba.
+/// What to group steps by: game profile or person.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum GroupKey {
@@ -173,9 +173,9 @@ impl GroupKey {
     }
 }
 
-/// Zakres ekranu historii: dziś, ten tydzień (od poniedziałku), ten miesiąc (od 1. dnia),
-/// wszystko - okresy kalendarzowe w strefie komputera (0.6.2: jak rankingi na serwerze, które
-/// liczą tydzień i miesiąc kalendarzowo; wcześniej 7 i 30 ostatnich dni).
+/// History screen range: today, this week (from Monday), this month (from the 1st),
+/// everything. Calendar periods in the computer's time zone (0.6.2: like the server rankings,
+/// which count weeks and months by the calendar; before that the last 7 and 30 days).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum HistoryRange {
@@ -187,8 +187,8 @@ pub enum HistoryRange {
 }
 
 impl HistoryRange {
-    /// Pierwszy dzień okresu, w którym leży `today`: ten sam dzień, poniedziałek tego tygodnia,
-    /// 1. dzień miesiąca; `None` - wszystko.
+    /// First day of the period containing `today`: the same day, Monday of this week,
+    /// the 1st of the month; `None` for everything.
     pub fn first_day(self, today: NaiveDate) -> Option<NaiveDate> {
         match self {
             HistoryRange::Day => Some(today),
@@ -200,7 +200,7 @@ impl HistoryRange {
         }
     }
 
-    /// Początek zakresu: lokalna północ pierwszego dnia okresu (0 dla "wszystko").
+    /// Start of the range: local midnight of the first day of the period (0 for "everything").
     pub fn since(self, now: f64) -> Result<f64> {
         self.since_in(&Local, now)
     }
@@ -211,9 +211,9 @@ impl HistoryRange {
             .map_or(0.0, |first| local_midnight(tz, first)))
     }
 
-    /// Dni wykresu "Kroki dziennie": pierwszy dzień i liczba słupków. Ten tydzień - pn-nd,
-    /// ten miesiąc - cały miesiąc (dni po dziś puste), dziś (wykres godzinowy, tu tylko na
-    /// wszelki wypadek) - ostatnie 7 dni, wszystko - ostatnie 30 dni.
+    /// Days of the "Steps per day" chart: the first day and the number of bars. This week: Mon-Sun,
+    /// this month: the whole month (days after today are empty), today (an hourly chart, here only
+    /// just in case): the last 7 days, everything: the last 30 days.
     pub fn chart_span(self, now: f64) -> Result<(NaiveDate, i64)> {
         self.chart_span_in(&Local, now)
     }
@@ -234,26 +234,26 @@ impl HistoryRange {
         })
     }
 
-    /// Dla "dziś" wykres jest godzinowy ([`History::by_hour`]).
+    /// For "today" the chart is hourly ([`History::by_hour`]).
     pub fn hourly(self) -> bool {
         self == HistoryRange::Day
     }
 }
 
-/// Krótki odcisk zawartości historii - czy widok trzeba zbudować od nowa.
+/// A short fingerprint of the history contents: whether the view has to be rebuilt.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryStamp {
     pub count: i64,
     pub steps: i64,
-    /// najpóźniejszy koniec sesji
+    /// the latest session end
     pub last_end: f64,
 }
 
-/// Kroki w przedziałach (dzień "RRRR-MM-DD" albo godzina "HH") z podziałem na nazwy.
+/// Steps in buckets (a day "YYYY-MM-DD" or an hour "HH") split by name.
 pub type StepSeries = Vec<(String, BTreeMap<String, i64>)>;
 
-/// Bieżący czas uniksowy w sekundach.
+/// Current Unix time in seconds.
 pub fn now_unix() -> f64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -261,19 +261,19 @@ pub fn now_unix() -> f64 {
         .unwrap_or(0.0)
 }
 
-/// UUID wersji 7 jako 32 znaki hex (sortuje się po czasie, ponowna wysyłka nie dubluje).
+/// Version 7 UUID as 32 hex characters (sorts by time, so a repeated upload makes no duplicate).
 pub fn uuid7() -> String {
     uuid::Uuid::now_v7().simple().to_string()
 }
 
-/// Strefa czasowa w chwili `at` (minuty od UTC) - dni liczone jak u użytkownika.
+/// Time zone at `at` (minutes from UTC), so days are counted as the user sees them.
 pub fn utc_offset_min(at: f64) -> i64 {
     to_local(&Local, at)
         .map(|d| i64::from(d.offset().fix().local_minus_utc()).div_euclid(60))
         .unwrap_or(0)
 }
 
-/// Nowa sesja z domyślnymi polami jak w Pythonie (bieżnia, prywatna, tryb gra).
+/// New session with default fields as in Python (treadmill, private, game mode).
 pub fn new_session(
     id: &str,
     person: &str,
@@ -307,7 +307,7 @@ pub fn new_session(
     }
 }
 
-/// Przepisuje do sesji dane bieżni (model, sterownik, profil, firmware, wersja, źródło).
+/// Copies treadmill data into the session (model, driver, profile, firmware, version, source).
 pub fn apply_source(s: &mut Session, src: &SessionSource) {
     s.device_model.clone_from(&src.model);
     s.driver.clone_from(&src.driver);
@@ -317,7 +317,7 @@ pub fn apply_source(s: &mut Session, src: &SessionSource) {
     s.source.clone_from(&src.source);
 }
 
-/// Schemat bazy do [`SCHEMA_VERSION`]. Baza z 0.3.x (bez wersji) zachowuje wszystkie sesje.
+/// Brings the database schema to [`SCHEMA_VERSION`]. A 0.3.x database (no version) keeps all sessions.
 fn migrate(db: &Connection) -> Result<()> {
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     if version >= SCHEMA_VERSION {
@@ -365,14 +365,14 @@ fn migrate(db: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// Lokalna baza historii (jedno połączenie SQLite, tryb WAL).
+/// Local history database (one SQLite connection, WAL mode).
 #[derive(Debug)]
 pub struct History {
     db: Connection,
 }
 
 impl History {
-    /// Otwiera (albo tworzy) bazę pod `path` i przenosi ją do bieżącego schematu.
+    /// Opens (or creates) the database at `path` and migrates it to the current schema.
     pub fn open(path: &Path) -> Result<Self> {
         if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
             std::fs::create_dir_all(parent)?;
@@ -380,12 +380,12 @@ impl History {
         Self::init(Connection::open(path)?)
     }
 
-    /// Baza w pamięci (testy, podgląd bez zapisu na dysk).
+    /// In-memory database (tests, a preview without writing to disk).
     pub fn open_in_memory() -> Result<Self> {
         Self::init(Connection::open_in_memory()?)
     }
 
-    /// Ścieżka bazy w folderze danych.
+    /// Database path in the data folder.
     pub fn default_path(data_dir: &Path) -> PathBuf {
         data_dir.join("dane").join("historia.db")
     }
@@ -396,7 +396,7 @@ impl History {
         Ok(Self { db })
     }
 
-    /// Zapisuje (albo zastępuje) sesję; ustawia `updated` na bieżący czas.
+    /// Saves (or replaces) a session; sets `updated` to the current time.
     pub fn save(&self, s: &mut Session) -> Result<()> {
         s.updated = now_unix();
         self.db.execute(
@@ -406,7 +406,7 @@ impl History {
         Ok(())
     }
 
-    /// Import: dodaje sesje, których jeszcze nie ma (po id). Zwraca liczbę nowych.
+    /// Import: adds sessions that are not there yet (by id). Returns the number of new ones.
     pub fn merge(&self, sessions: &[Session]) -> Result<usize> {
         let before = self.count()?;
         let tx = self.db.unchecked_transaction()?;
@@ -420,11 +420,11 @@ impl History {
         Ok(self.count()?.saturating_sub(before))
     }
 
-    // --- konto online (opcjonalne) ------------------------------------------------------
+    // --- online account (optional) ------------------------------------------------------------
 
-    /// Sesje osoby powiązanej z kontem, których serwer jeszcze nie ma albo które się
-    /// zmieniły od wysyłki. Bez sesji z symulatora. Odrzucona przez serwer czeka do terminu
-    /// ponowienia, chyba że sama się zmieniła. Od najstarszej.
+    /// Sessions of the person linked to the account that the server does not have yet or that
+    /// changed since the upload. No simulator sessions. A session rejected by the server waits until
+    /// its retry time unless it changed itself. Oldest first.
     pub fn unsent(&self, person: &str, now: f64) -> Result<Vec<Session>> {
         let sql = format!(
             "{} WHERE osoba = ? AND zrodlo = 'bieznia' AND NOT EXISTS (\
@@ -438,8 +438,8 @@ impl History {
         self.query_sessions(&sql, &[Value::from(person.to_owned()), Value::Real(now)])
     }
 
-    /// Odrzucone przez serwer (sesja, powód): bez pętli wysyłek, ale z ponowieniem po
-    /// `retry_at`. Powód skracany do 200 znaków.
+    /// Rejected by the server (session, reason): no upload loop, but a retry after
+    /// `retry_at`. The reason is cut to 200 characters.
     pub fn mark_rejected(&self, rejected: &[(&Session, &str)], retry_at: f64) -> Result<()> {
         let tx = self.db.unchecked_transaction()?;
         {
@@ -453,14 +453,14 @@ impl History {
         Ok(())
     }
 
-    /// Odrzucone sesje: id -> powód.
+    /// Rejected sessions: id -> reason.
     pub fn rejected(&self) -> Result<HashMap<String, String>> {
         let mut st = self.db.prepare("SELECT id, powod FROM odrzucone")?;
         let rows = st.query_map([], |r| Ok((text(r, 0)?, text(r, 1)?)))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Serwer przyjął te sesje (w wersji z ich `updated`).
+    /// The server accepted these sessions (in the version with their `updated`).
     pub fn mark_sent(&self, sessions: &[Session]) -> Result<()> {
         let tx = self.db.unchecked_transaction()?;
         {
@@ -477,7 +477,7 @@ impl History {
         Ok(())
     }
 
-    /// Inne konto, wylogowanie albo zmiana widoczności - wszystko pójdzie od nowa.
+    /// Another account, logging out or a visibility change: everything gets uploaded again.
     pub fn forget_sent(&self) -> Result<()> {
         let tx = self.db.unchecked_transaction()?;
         tx.execute("DELETE FROM wyslane", [])?;
@@ -499,12 +499,12 @@ impl History {
         Ok(())
     }
 
-    /// Sesje osoby z profilem gry (z bieżni) do ponownej wysyłki w nowszej wersji:
-    /// `zmieniono_utc_s` = `now`, więc [`History::unsent`] znów je zwróci, a serwer, który
-    /// zostawia nowszą wersję, je nadpisze (nowy regulamin, przełącznik „Pokazuj tę grę”).
-    /// `profile` - tylko sesje tego profilu. Sesje bez profilu (pobrane z innego komputera
-    /// bez znanej gry) zostają: tu nie ma o nich nic nowego, a nowszy czas nadpisałby na
-    /// serwerze pełniejszą wersję z ich komputera. Zwraca liczbę oznaczonych.
+    /// The person's sessions with a game profile (from a treadmill) to upload again in a newer version:
+    /// `zmieniono_utc_s` = `now`, so [`History::unsent`] returns them again and the server, which
+    /// keeps the newer version, overwrites them (new terms, the "Show this game" switch).
+    /// `profile`: only sessions of that profile. Sessions without a profile (downloaded from another
+    /// computer with no known game) stay as they are: there is nothing new about them here, and a newer
+    /// time would overwrite the fuller version from their computer on the server. Returns how many were marked.
     pub fn mark_for_resend(&self, person: &str, profile: Option<&str>, now: f64) -> Result<usize> {
         let n = self.db.execute(
             "UPDATE sesje SET zmieniono_utc_s = ?1 WHERE osoba = ?2 AND zrodlo = 'bieznia' \
@@ -514,8 +514,8 @@ impl History {
         Ok(n)
     }
 
-    /// Wszystkie sesje osoby z bieżni do ponownej wysyłki w nowszej wersji (zmiana widoczności
-    /// konta dotyczy każdej sesji, także pobranych z innego komputera). Zwraca liczbę oznaczonych.
+    /// All of the person's treadmill sessions to upload again in a newer version (an account visibility
+    /// change affects every session, also those downloaded from another computer). Returns how many were marked.
     pub fn mark_all_for_resend(&self, person: &str, now: f64) -> Result<usize> {
         let n = self.db.execute(
             "UPDATE sesje SET zmieniono_utc_s = ?1 WHERE osoba = ?2 AND zrodlo = 'bieznia' \
@@ -525,16 +525,16 @@ impl History {
         Ok(n)
     }
 
-    /// Id sesji ukrytych online.
+    /// Ids of sessions hidden online.
     pub fn hidden_online(&self) -> Result<HashSet<String>> {
         let mut st = self.db.prepare("SELECT id FROM ukryte_online")?;
         let rows = st.query_map([], |r| text(r, 0))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Ukryta sesja zostaje u Ciebie, a online jest prywatna (nikt jej nie widzi).
-    /// Zmiana wymusza ponowną wysyłkę tej sesji w nowszej wersji (`zmieniono_utc_s` = teraz -
-    /// serwer nadpisuje tylko nowszą).
+    /// A hidden session stays with you, and online it is private (nobody sees it).
+    /// A change forces this session to be uploaded again in a newer version (`zmieniono_utc_s` = now,
+    /// the server only overwrites with a newer one).
     pub fn set_hidden_online(&self, session_id: &str, hidden: bool) -> Result<()> {
         let tx = self.db.unchecked_transaction()?;
         if hidden {
@@ -554,9 +554,9 @@ impl History {
         Ok(())
     }
 
-    // --- poziomy i osiągnięcia ----------------------------------------------------------
+    // --- levels and achievements --------------------------------------------------------------
 
-    /// Zdobyte osiągnięcia osoby (id -> czas zdobycia). Raz zapisanych nie usuwamy.
+    /// The person's earned achievements (id -> time earned). Once stored they are never removed.
     pub fn earned(&self, person: &str) -> Result<HashMap<String, f64>> {
         let mut st = self
             .db
@@ -565,7 +565,7 @@ impl History {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Dopisuje zdobyte osiągnięcia (już zapisane zostają bez zmian).
+    /// Adds earned achievements (those already stored stay unchanged).
     pub fn add_earned(
         &self,
         person: &str,
@@ -583,7 +583,7 @@ impl History {
         Ok(())
     }
 
-    /// Ostatni poziom pokazany osobie (None - jeszcze nigdy: pierwsze liczenie z historii).
+    /// The last level shown to the person (None: never yet, the first count from history).
     pub fn shown_level(&self, person: &str) -> Result<Option<i64>> {
         Ok(self
             .db
@@ -607,7 +607,7 @@ impl History {
         Ok(self.db.query_row("PRAGMA user_version", [], |r| r.get(0))?)
     }
 
-    /// Odcisk zawartości (liczba sesji, kroki, ostatni koniec).
+    /// Contents fingerprint (session count, steps, last end).
     pub fn version(&self) -> Result<HistoryStamp> {
         Ok(self.db.query_row(
             "SELECT COUNT(*), COALESCE(SUM(kroki), 0), COALESCE(MAX(koniec_utc_s), 0) FROM sesje",
@@ -629,8 +629,8 @@ impl History {
         Ok(usize::try_from(n).unwrap_or(0))
     }
 
-    /// Sesje od `since` (start), opcjonalnie jednej osoby, od najnowszej. `limit` (Some(0)
-    /// to bez limitu) działa przed filtrem `profiles` - jak w Pythonie.
+    /// Sessions since `since` (start), optionally of one person, newest first. `limit` (Some(0)
+    /// means no limit) applies before the `profiles` filter, as in Python.
     pub fn sessions(
         &self,
         since: f64,
@@ -655,13 +655,13 @@ impl History {
         Ok(out)
     }
 
-    /// Suma kroków, dystansu i czasu ruchu od `since`.
+    /// Sum of steps, distance and movement time since `since`.
     pub fn totals(&self, since: f64, person: Option<&str>) -> Result<Totals> {
         Ok(sum(&self.sessions(since, person, None, None)?))
     }
 
-    /// Kroki dziennie z ostatnich `days` dni (do dziś włącznie): [(dzień, {nazwa: kroki})].
-    /// Nazwy w dniu posortowane alfabetycznie (w Pythonie: kolejność sesji od najnowszej).
+    /// Steps per day for the last `days` days (up to and including today): [(day, {name: steps})].
+    /// Names within a day sorted alphabetically (in Python: session order, newest first).
     pub fn by_day(
         &self,
         days: i64,
@@ -687,7 +687,7 @@ impl History {
         self.days_from_in(tz, first, days, person, key)
     }
 
-    /// Kroki dzień po dniu od `first` przez `days` dni (dni przyszłe - puste słupki).
+    /// Steps day by day from `first` for `days` days (future days are empty bars).
     pub fn days_from(
         &self,
         first: NaiveDate,
@@ -731,8 +731,8 @@ impl History {
         Ok(out)
     }
 
-    /// Kroki dzisiaj godzina po godzinie: [("HH", {nazwa: kroki})]. Sesja przez kilka
-    /// godzin dzieli kroki proporcjonalnie do czasu w każdej godzinie.
+    /// Today's steps hour by hour: [("HH", {name: steps})]. A session spanning several
+    /// hours splits its steps in proportion to the time in each hour.
     pub fn by_hour(&self, person: Option<&str>, key: GroupKey, now: f64) -> Result<StepSeries> {
         self.by_hour_in(&Local, person, key, now)
     }
@@ -759,7 +759,7 @@ impl History {
                 let share = if end - s.start < 1.0 {
                     s.steps
                 } else {
-                    // round() w Pythonie: połówki do parzystej
+                    // Python's round(): halves to even
                     (s.steps as f64 * overlap / span).round_ties_even() as i64
                 };
                 if share != 0 {
@@ -774,8 +774,8 @@ impl History {
             .collect())
     }
 
-    /// [(nazwa, Totals)] od `since`, od największej liczby kroków (przy remisie kolejność
-    /// pierwszego wystąpienia wśród sesji od najnowszej).
+    /// [(name, Totals)] since `since`, most steps first (ties keep the order of
+    /// first appearance among sessions, newest first).
     pub fn by_group(
         &self,
         since: f64,
@@ -798,7 +798,7 @@ impl History {
         Ok(rows)
     }
 
-    /// Jedna sesja po id.
+    /// One session by id.
     pub fn session(&self, session_id: &str) -> Result<Option<Session>> {
         Ok(self
             .db
@@ -806,7 +806,7 @@ impl History {
             .optional()?)
     }
 
-    /// Usuwa sesję z historii (i ślady wysyłki - nic po niej nie zostaje).
+    /// Removes a session from the history (and its upload traces, so nothing of it is left).
     pub fn delete(&self, session_id: &str) -> Result<()> {
         let tx = self.db.unchecked_transaction()?;
         tx.execute("DELETE FROM sesje WHERE id = ?", [session_id])?;
@@ -826,7 +826,7 @@ impl History {
             .is_some())
     }
 
-    /// Usunięta osoba: jej wyniki zostają, podpisane jako „Usunięte osoby”.
+    /// A deleted person: their results stay, labelled "Usunięte osoby".
     pub fn forget_person(&self, person: &str) -> Result<()> {
         self.db.execute(
             "UPDATE sesje SET osoba_nazwa = ? WHERE osoba = ?",
@@ -835,7 +835,7 @@ impl History {
         Ok(())
     }
 
-    /// Czyści historię (sesje, osiągnięcia, poziom) jednej osoby albo wszystkich (None).
+    /// Clears the history (sessions, achievements, level) of one person or of everyone (None).
     pub fn clear(&self, person: Option<&str>) -> Result<()> {
         let tx = self.db.unchecked_transaction()?;
         match person {
@@ -874,8 +874,8 @@ fn sum(ss: &[Session]) -> Totals {
     }
 }
 
-/// Suma liczb jak `sum()` w Pythonie 3.12+ (algorytm Neumaiera) - wynik co do bitu ten sam.
-/// Zwykłe dodawanie po kolei różni się od Pythona na ostatnich bitach.
+/// Sum of numbers like `sum()` in Python 3.12+ (Neumaier's algorithm), the same result to the bit.
+/// Plain sequential addition differs from Python in the last bits.
 fn py_sum(xs: impl IntoIterator<Item = f64>) -> f64 {
     let (mut total, mut c) = (0.0_f64, 0.0_f64);
     for x in xs {
@@ -943,7 +943,7 @@ fn from_row(r: &Row) -> rusqlite::Result<Session> {
     })
 }
 
-// SQLite ma typy dynamiczne - odczyt wyrozumiały, żeby żadna stara sesja nie przepadła.
+// SQLite has dynamic types, so reading is lenient and no old session gets lost.
 
 fn text(r: &Row, i: usize) -> rusqlite::Result<String> {
     Ok(match r.get_ref(i)? {
@@ -978,10 +978,10 @@ fn int(r: &Row, i: usize) -> rusqlite::Result<i64> {
     })
 }
 
-// --- czas lokalny (jak datetime.fromtimestamp w Pythonie) ---------------------------------
+// --- local time (like datetime.fromtimestamp in Python) -------------------------------------
 
-/// Jak datetime.fromtimestamp: mikrosekundy zaokrąglane połówkami do parzystej
-/// (23:59:59.9999996 to już następny dzień).
+/// Like datetime.fromtimestamp: microseconds rounded half to even
+/// (23:59:59.9999996 is already the next day).
 fn to_local<Tz: TimeZone>(tz: &Tz, ts: f64) -> Result<DateTime<Tz>> {
     if !ts.is_finite() {
         return Err(HistoryError::Time(ts));
@@ -1004,9 +1004,9 @@ fn local_date<Tz: TimeZone>(tz: &Tz, ts: f64) -> Result<NaiveDate> {
     Ok(to_local(tz, ts)?.date_naive())
 }
 
-/// Lokalna północ dnia jako czas uniksowy (jak datetime.combine(d, min.time()).timestamp():
-/// przy podwójnej godzinie wcześniejsza, przy brakującej - przesunięcie sprzed zmiany,
-/// czyli chwila samej zmiany czasu; port local_to_seconds z CPythona dla fold=0).
+/// Local midnight of a day as Unix time (like datetime.combine(d, min.time()).timestamp():
+/// on a repeated hour the earlier one, on a missing hour the offset from before the change,
+/// i.e. the moment of the change itself; a port of local_to_seconds from CPython for fold=0).
 fn local_midnight<Tz: TimeZone>(tz: &Tz, day: NaiveDate) -> f64 {
     let midnight = day.and_time(NaiveTime::MIN);
     match tz.from_local_datetime(&midnight) {
@@ -1029,7 +1029,7 @@ fn local_midnight<Tz: TimeZone>(tz: &Tz, day: NaiveDate) -> f64 {
     }
 }
 
-/// `n` dni przed `day` (ujemne `n` - po), bez paniki przy wyjściu poza zakres dat.
+/// `n` days before `day` (negative `n`: after), with no panic when leaving the date range.
 fn days_before(day: NaiveDate, n: i64) -> Result<NaiveDate> {
     TimeDelta::try_days(n)
         .and_then(|d| day.checked_sub_signed(d))
@@ -1040,15 +1040,15 @@ fn iso(d: NaiveDate) -> String {
     d.format("%Y-%m-%d").to_string()
 }
 
-// --- synchronizacja z serwerem (konto online, docs/sync.md) ------------------------------
+// --- sync with the server (online account, docs/sync.md) ------------------------------------
 
 impl History {
-    /// Sesja pobrana z serwera: zastępuje lokalną, gdy jej `updated` (zmieniono_utc_s z
-    /// serwera) jest większe; przy równości albo starszej zostaje lokalna. Zapisana wersja
-    /// jest oznaczona jako wysłana (pobranych nie odsyłamy) i znika z odrzuconych. Czas
-    /// `updated` zostaje ten z serwera (inaczej niż w [`History::save`]). `hide_online` -
-    /// zapisana wersja trafia też do ukrytych online (bez wymuszania ponownej wysyłki, inaczej
-    /// niż [`History::set_hidden_online`]). Zwraca, czy historia się zmieniła.
+    /// A session downloaded from the server replaces the local one when its `updated` (zmieniono_utc_s from
+    /// the server) is greater; when equal or older the local one stays. The saved version
+    /// is marked as sent (downloaded sessions are not sent back) and leaves the rejected list. The
+    /// `updated` time stays the server's (unlike in [`History::save`]). `hide_online`: the
+    /// saved version also goes to hidden online (without forcing a new upload, unlike
+    /// [`History::set_hidden_online`]). Returns whether the history changed.
     /// A saved version that is not private on the server is no longer hidden online.
     pub fn upsert_from_server(&self, s: &Session, hide_online: bool) -> Result<bool> {
         // write lock up front: a read snapshot cannot be upgraded after another commit
@@ -1075,7 +1075,7 @@ impl History {
             }
         }
         if newer || local == Some(s.updated) {
-            // ta wersja jest już na serwerze - nie wysyłać jej z powrotem
+            // this version is already on the server, do not send it back
             tx.execute(
                 "INSERT INTO wyslane VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET \
                  zmieniono_utc_s = MAX(zmieniono_utc_s, excluded.zmieniono_utc_s)",
@@ -1086,8 +1086,8 @@ impl History {
         Ok(newer)
     }
 
-    /// Nagrobek z serwera (sesja usunięta na innym komputerze): usuwa sesję z historii,
-    /// kolejki wysyłki, odrzuconych i ukrytych online. Zwraca, czy sesja tu była.
+    /// Tombstone from the server (a session deleted on another computer): removes the session from the
+    /// history, the upload queue, the rejected list and hidden online. Returns whether the session was here.
     pub fn delete_from_server(&self, session_id: &str) -> Result<bool> {
         let tx = self.db.unchecked_transaction()?;
         let removed = tx.execute("DELETE FROM sesje WHERE id = ?", [session_id])?;
@@ -1098,9 +1098,9 @@ impl History {
         Ok(removed > 0)
     }
 
-    /// Wysłane sesje osoby w bieżącej wersji: id -> `updated` sesji w historii (do pełnego
-    /// pobrania po 410: czego serwer już nie ma, a było wysłane - usunąć). Sesja zmieniona
-    /// po wysyłce liczy się jako niewysłana - tu jej nie ma (zostaje i pójdzie na serwer).
+    /// The person's sessions sent in the current version: id -> the session's `updated` in the history (for a
+    /// full download after 410: what the server no longer has but was sent gets removed). A session changed
+    /// after the upload counts as unsent and is not here (it stays and goes to the server).
     pub fn sent_ids(&self, person: &str) -> Result<HashMap<String, f64>> {
         let mut st = self.db.prepare(
             "SELECT s.id, s.zmieniono_utc_s FROM sesje s JOIN wyslane w ON w.id = s.id \

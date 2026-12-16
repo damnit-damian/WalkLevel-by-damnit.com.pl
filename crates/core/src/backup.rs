@@ -1,17 +1,17 @@
-//! Kopia danych: eksport i import osób, profili gier i wyników (plik .bieznia = ZIP z JSON).
-//! Port bieznia/kopia.py - ten sam format pliku (wersja 2), odczyt także wersji 1 z 0.3.x.
+//! Data backup: export and import of people, game profiles and results (a .bieznia file = ZIP with JSON).
+//! Port of bieznia/kopia.py: the same file format (version 2), and version 1 from 0.3.x is read too.
 //!
-//! Eksport z filtrami: które osoby i ich profile, ustawienia i profile, wyniki (od daty), logi.
-//! Import: podgląd pliku ([`read`]), te same filtry, konflikt osoby: połącz albo dodaj jako nową.
-//! Przed importem kopia obecnych danych (dane/kopie/przed-importem-...), do przywrócenia.
-//! Plik z zewnątrz jest sprawdzany: rozmiar, nazwy w archiwum, ikony tylko PNG.
+//! Export with filters: which people and their profiles, settings and profiles, results (from a date), logs.
+//! Import: file preview ([`read`]), the same filters, a person conflict: merge or add as new.
+//! Before an import the current data is backed up (dane/kopie/przed-importem-...) and can be restored.
+//! A file from outside is checked: size, names in the archive, icons only as PNG.
 //!
-//! Zawartość pliku:
-//! - `manifest.json` - `format`, `wersja`, `aplikacja`, `utworzono`, `zawartosc{ustawienia, wyniki, logi}`,
-//! - `osoby.json` - `{"osoby": [...]}` w formacie osoby.json (bez ustawień: profile tylko z id,
-//!   nazwą i kolorem, pusty wygląd),
-//! - `historia.jsonl` - wiersz = obiekt z kolumnami tabeli `sesje` (jak `json.dumps` w Pythonie),
-//! - `ikony/<nazwa>.png`, `logi/<plik>.log` (końcówki logów).
+//! File contents:
+//! - `manifest.json`: `format`, `wersja`, `aplikacja`, `utworzono`, `zawartosc{ustawienia, wyniki, logi}`,
+//! - `osoby.json`: `{"osoby": [...]}` in the osoby.json format (without settings: profiles only with id,
+//!   name and color, an empty look),
+//! - `historia.jsonl`: one line = an object with the columns of the `sesje` table (like `json.dumps` in Python),
+//! - `ikony/<name>.png`, `logi/<file>.log` (log tails).
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -26,7 +26,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-// liczby z wartości JSON jak float()/int() w Pythonie (napis z liczbą też - jak SQLite REAL)
+// numbers from JSON values like float()/int() in Python (a string with a number too, like SQLite REAL)
 use crate::compat::{py_float as json_f64, py_int as json_i64};
 
 use crate::history::{History, HistoryError, VISIBILITY, new_session};
@@ -37,35 +37,35 @@ use crate::store::{
 use crate::texts::t;
 
 pub const FORMAT: &str = "bieznia-kopia";
-/// 2: sesje z bieżnią, źródłem i widocznością, czasy *_utc_s
+/// 2: sessions with treadmill, source and visibility, *_utc_s times
 pub const FORMAT_VERSION: i64 = 2;
 pub const SUFFIX: &str = ".bieznia";
-/// Większych plików kopii nie otwieramy.
+/// Larger backup files are not opened.
 pub const MAX_FILE_BYTES: u64 = 50 * 1024 * 1024;
-/// Z każdego logu trafia do kopii tylko końcówka.
+/// Only the tail of each log goes into the backup.
 pub const MAX_LOG_BYTES: u64 = 2_000_000;
 pub const PNG_MAGIC: &[u8] = b"\x89PNG\r\n\x1a\n";
-/// Folder kopii sprzed importu (w dane/kopie) zaczyna się od tego.
+/// The folder of the pre-import backup (in dane/kopie) starts with this.
 pub const BEFORE_IMPORT: &str = "przed-importem-";
-/// Ochrona przed „bombą ZIP”: więcej po rozpakowaniu wszystkich czytanych plików razem
-/// (manifest, osoby, historia, ikony) to uszkodzona kopia.
+/// Protection against a "ZIP bomb": more than this after unpacking all the read files together
+/// (manifest, people, history, icons) means a damaged backup.
 const MAX_UNPACKED_BYTES: u64 = 256 * 1024 * 1024;
 
-/// Jedyne nazwy dozwolone w archiwum (jak SAFE_NAME w 0.5.x).
-/// Wzorce są stałe; gdyby się nie skompilowały, nic nie przechodzi (bezpieczniej).
+/// The only names allowed in the archive (like SAFE_NAME in 0.5.x).
+/// The patterns are constant; if they failed to compile, nothing would pass (the safer way).
 static SAFE_NAME: LazyLock<Option<Regex>> = LazyLock::new(|| {
     Regex::new(r"^(manifest\.json|osoby\.json|historia\.jsonl|ikony/[\w-]+\.png|logi/[\w.-]+)$")
         .ok()
 });
 
-/// Id profilu, pod którym wolno zapisać ikonę `<id>.png` (bez ścieżek z pliku kopii).
+/// Profile id under which the `<id>.png` icon may be saved (no paths from the backup file).
 static SAFE_ID: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^[\w-]+$").ok());
 
 fn matches(re: &LazyLock<Option<Regex>>, text: &str) -> bool {
     re.as_ref().is_some_and(|r| r.is_match(text))
 }
 
-/// Błąd kopii. [`BackupError::Invalid`] niesie komunikat dla użytkownika (CopyError w 0.5.x).
+/// Backup error. [`BackupError::Invalid`] carries a message for the user (CopyError in 0.5.x).
 #[derive(Debug, thiserror::Error)]
 pub enum BackupError {
     #[error("{0}")]
@@ -93,23 +93,23 @@ fn damaged<E: std::fmt::Display>(err: E) -> BackupError {
     invalid(&t("backup.error.corrupt", &[]))
 }
 
-// --- eksport ----------------------------------------------------------------------------------
+// --- export -------------------------------------------------------------------------------------
 
-/// Co zapisać w kopii.
+/// What to save in the backup.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExportChoice {
-    /// osoba -> wybrane id profili (`None` = wszystkie profile); osób spoza mapy nie ma w kopii
+    /// person -> chosen profile ids (`None` = all profiles); people outside the map are not in the backup
     pub people: BTreeMap<String, Option<HashSet<String>>>,
-    /// ustawienia sterowania, wygląd i ikony profili
+    /// control settings, look and profile icons
     pub settings: bool,
     pub results: bool,
     pub logs: bool,
-    /// wyniki od tej chwili (start sesji, sekundy UTC); 0 = wszystkie
+    /// results from this moment (session start, UTC seconds); 0 = all
     pub since: f64,
 }
 
 impl ExportChoice {
-    /// Wybór z domyślnymi polami jak w 0.5.x: ustawienia i wyniki, bez logów, wszystkie sesje.
+    /// Choice with default fields as in 0.5.x: settings and results, no logs, all sessions.
     pub fn new(people: BTreeMap<String, Option<HashSet<String>>>) -> Self {
         Self {
             people,
@@ -121,9 +121,9 @@ impl ExportChoice {
     }
 }
 
-/// Początek zakresu wyników z kontraktu (`ExportRange`: `all` | `year` | `month`) dla
-/// [`ExportChoice::since`]: lokalna północ 365 albo 30 dni temu (jak export_choice w 0.5.x),
-/// inny zakres - wszystkie wyniki (0).
+/// Start of the results range from the contract (`ExportRange`: `all` | `year` | `month`) for
+/// [`ExportChoice::since`]: local midnight 365 or 30 days ago (like export_choice in 0.5.x),
+/// any other range means all results (0).
 pub fn range_since(range: &str) -> f64 {
     range_since_on(range, Local::now().date_naive(), &Local)
 }
@@ -140,8 +140,8 @@ fn range_since_on<Tz: TimeZone>(range: &str, today: NaiveDate, tz: &Tz) -> f64 {
     let midnight = day.and_time(NaiveTime::MIN);
     match tz.from_local_datetime(&midnight).earliest() {
         Some(t) => t.timestamp() as f64,
-        // północ wypada w przeskoku zegara 00:00 -> 01:00 (rzadkie strefy): chwila zmiany
-        // czasu, czyli 01:00 po zmianie (jak datetime.timestamp() dla fold=0)
+        // midnight falls into a clock jump 00:00 -> 01:00 (rare time zones): the moment of the
+        // change, i.e. 01:00 after it (like datetime.timestamp() for fold=0)
         None => tz
             .from_local_datetime(&(midnight + chrono::Duration::hours(1)))
             .earliest()
@@ -149,22 +149,22 @@ fn range_since_on<Tz: TimeZone>(range: &str, today: NaiveDate, tz: &Tz) -> f64 {
     }
 }
 
-/// Liczby do podsumowania eksportu (na żywo przy zaznaczaniu i po zapisie).
+/// Numbers for the export summary (live while ticking boxes and after saving).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportSummary {
     pub people: u32,
     pub profiles: u32,
     pub sessions: u32,
-    /// rozmiar zapisanego pliku (0 w samym podsumowaniu)
+    /// size of the saved file (0 in the summary alone)
     pub bytes: u64,
 }
 
-/// Osoba wybrana do kopii z wybranymi profilami.
+/// A person chosen for the backup with the chosen profiles.
 struct Selected<'a> {
     person: &'a Person,
     profiles: Vec<&'a Profile>,
-    /// wszystkie profile osoby - wtedy też sesje profili już usuniętych
+    /// all of the person's profiles, and then also the sessions of profiles already deleted
     all_profiles: bool,
 }
 
@@ -194,8 +194,8 @@ fn selected_sessions(
     since: f64,
     sel: &Selected,
 ) -> Result<Vec<Session>, HistoryError> {
-    // Cała osoba: wszystkie jej sesje, także profili usuniętych wcześniej (w 0.5.x takie sesje
-    // po cichu wypadały z pełnej kopii).
+    // A whole person: all their sessions, also of profiles deleted earlier (in 0.5.x such sessions
+    // silently dropped out of a full backup).
     if sel.all_profiles {
         return history.sessions(since, Some(&sel.person.id), None, None);
     }
@@ -207,7 +207,7 @@ fn count(n: usize) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
 }
 
-/// Ile osób, profili i sesji trafi do kopii (profile tylko z ustawieniami, sesje tylko z wynikami).
+/// How many people, profiles and sessions go into the backup (profiles only with settings, sessions only with results).
 pub fn summarize(
     store: &Store,
     history: Option<&History>,
@@ -235,7 +235,7 @@ pub fn summarize(
     })
 }
 
-/// Osoba w formacie osoby.json (`P` - pełny profil albo skrót bez ustawień).
+/// A person in the osoby.json format (`P`: a full profile or a short one without settings).
 #[derive(Debug, Clone, Serialize)]
 struct PersonJson<P> {
     id: String,
@@ -264,42 +264,52 @@ impl<P> PersonJson<P> {
     }
 }
 
-/// Profil w kopii: pełny albo (bez ustawień) tylko id, nazwa i kolor.
+/// A profile in the backup: full, or (without settings) only id, name and color.
 #[derive(Serialize)]
 #[serde(untagged)]
 enum ProfileOut<'a> {
     Full(&'a Profile),
     Short {
         id: &'a str,
-        nazwa: &'a str,
-        kolor: &'a str,
+        #[serde(rename = "nazwa")]
+        name: &'a str,
+        #[serde(rename = "kolor")]
+        color: &'a str,
     },
 }
 
 #[derive(Serialize)]
 struct PeopleFile<P> {
-    osoby: Vec<PersonJson<P>>,
+    #[serde(rename = "osoby")]
+    people: Vec<PersonJson<P>>,
 }
 
 #[derive(Serialize)]
 struct Manifest<'a> {
     format: &'a str,
-    wersja: i64,
-    aplikacja: &'a str,
-    utworzono: String,
-    zawartosc: Content,
+    #[serde(rename = "wersja")]
+    version: i64,
+    #[serde(rename = "aplikacja")]
+    app: &'a str,
+    #[serde(rename = "utworzono")]
+    created: String,
+    #[serde(rename = "zawartosc")]
+    content: Content,
 }
 
 #[derive(Serialize)]
 struct Content {
-    ustawienia: bool,
-    wyniki: bool,
-    logi: bool,
+    #[serde(rename = "ustawienia")]
+    settings: bool,
+    #[serde(rename = "wyniki")]
+    results: bool,
+    #[serde(rename = "logi")]
+    logs: bool,
 }
 
-/// Zapis kopii do pliku `out` (ZIP). `logs_dir` - folder logs/ (do zaznaczenia „logi”).
-/// Archiwum powstaje obok jako `<out>.tmp` i dopiero gotowe zastępuje `out` - błąd w trakcie
-/// nie zostawia uciętego pliku kopii (ani nie psuje poprzedniej kopii pod tą nazwą).
+/// Writes the backup to the `out` file (ZIP). `logs_dir`: the logs/ folder (for the "logi" checkbox).
+/// The archive is built next to it as `<out>.tmp` and replaces `out` only when finished, so an error
+/// midway leaves no truncated backup file (and does not damage an earlier backup under that name).
 pub fn export(
     store: &Store,
     history: Option<&History>,
@@ -324,7 +334,7 @@ pub fn export(
     let written = write_archive(store, history, choice, &people, &tmp, logs_dir)
         .and_then(|()| fs::rename(&tmp, out).map_err(BackupError::from));
     if let Err(e) = written {
-        // sprzątanie po nieudanym zapisie; brak pliku tymczasowego to nie błąd
+        // cleanup after a failed write; a missing temporary file is not an error
         let _ = fs::remove_file(&tmp);
         return Err(e);
     }
@@ -341,7 +351,7 @@ pub fn export(
     Ok(summary)
 }
 
-/// Zawartość kopii zapisana do pliku `path`.
+/// Backup contents written to the file `path`.
 fn write_archive(
     store: &Store,
     history: Option<&History>,
@@ -357,13 +367,13 @@ fn write_archive(
 
     let manifest = Manifest {
         format: FORMAT,
-        wersja: FORMAT_VERSION,
-        aplikacja: crate::paths::app_version(),
-        utworzono: Local::now().format("%Y-%m-%dT%H:%M:%S").to_string(),
-        zawartosc: Content {
-            ustawienia: choice.settings,
-            wyniki: choice.results,
-            logi: choice.logs,
+        version: FORMAT_VERSION,
+        app: crate::paths::app_version(),
+        created: Local::now().format("%Y-%m-%dT%H:%M:%S").to_string(),
+        content: Content {
+            settings: choice.settings,
+            results: choice.results,
+            logs: choice.logs,
         },
     };
     zip.start_file("manifest.json", options)?;
@@ -382,8 +392,8 @@ fn write_archive(
                 } else {
                     ProfileOut::Short {
                         id: &pr.id,
-                        nazwa: &pr.name,
-                        kolor: &pr.color,
+                        name: &pr.name,
+                        color: &pr.color,
                     }
                 }
             })
@@ -405,7 +415,7 @@ fn write_archive(
                 continue;
             }
             let name = format!("ikony/{}", icon_key(icon));
-            // nazwa, której odczyt by nie przyjął, albo ta sama ikona drugi raz - pomijamy
+            // a name the reader would not accept, or the same icon a second time: skip it
             if !matches(&SAFE_NAME, &name) {
                 log::warn!("Eksport: pomijam ikonę o nazwie {icon}");
                 continue;
@@ -417,7 +427,7 @@ fn write_archive(
         }
     }
     zip.start_file("osoby.json", options)?;
-    let people_file = PeopleFile { osoby: people_out };
+    let people_file = PeopleFile { people: people_out };
     zip.write_all(store::to_json_indent(&people_file, b" ")?.as_bytes())?;
 
     if choice.results
@@ -447,7 +457,7 @@ fn write_archive(
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
             let name = format!("logi/{name}");
-            // nazwa, której odczyt by nie przyjął (np. ze spacją), zepsułaby całą kopię
+            // a name the reader would not accept (e.g. with a space) would break the whole backup
             if !matches(&SAFE_NAME, &name) {
                 log::warn!("Eksport: pomijam log {name}");
                 continue;
@@ -460,7 +470,7 @@ fn write_archive(
     Ok(())
 }
 
-/// Ostatnie `max` bajtów pliku.
+/// The last `max` bytes of a file.
 fn tail(path: &Path, max: u64) -> io::Result<Vec<u8>> {
     let mut file = File::open(path)?;
     let len = file.metadata()?.len();
@@ -472,7 +482,7 @@ fn tail(path: &Path, max: u64) -> io::Result<Vec<u8>> {
     Ok(buf)
 }
 
-/// Nazwa ikony w archiwum: `<nazwa pliku bez rozszerzenia>.png`.
+/// Icon name in the archive: `<file name without extension>.png`.
 fn icon_key(icon_file: &str) -> String {
     let stem = Path::new(icon_file)
         .file_stem()
@@ -481,35 +491,52 @@ fn icon_key(icon_file: &str) -> String {
     format!("{stem}.png")
 }
 
-// --- sesje w historia.jsonl --------------------------------------------------------------
+// --- sessions in historia.jsonl ------------------------------------------------------------
 
-/// Wiersz historia.jsonl: kolumny tabeli `sesje` w ich kolejności (kontrakt z 0.5.x).
+/// A historia.jsonl line: the columns of the `sesje` table in their order (the contract with 0.5.x).
 #[derive(Serialize)]
 struct SessionRow<'a> {
     id: &'a str,
-    osoba: &'a str,
-    osoba_nazwa: &'a str,
-    profil: &'a str,
-    profil_nazwa: &'a str,
+    #[serde(rename = "osoba")]
+    person: &'a str,
+    #[serde(rename = "osoba_nazwa")]
+    person_name: &'a str,
+    #[serde(rename = "profil")]
+    profile: &'a str,
+    #[serde(rename = "profil_nazwa")]
+    profile_name: &'a str,
     start_utc_s: f64,
-    koniec_utc_s: f64,
-    kroki: i64,
-    dystans_km: f64,
-    ruch_s: f64,
-    bieznia_model: &'a str,
-    sterownik: &'a str,
-    bieznia_profil: &'a str,
+    #[serde(rename = "koniec_utc_s")]
+    end_utc_s: f64,
+    #[serde(rename = "kroki")]
+    steps: i64,
+    #[serde(rename = "dystans_km")]
+    distance_km: f64,
+    #[serde(rename = "ruch_s")]
+    active_s: f64,
+    #[serde(rename = "bieznia_model")]
+    device_model: &'a str,
+    #[serde(rename = "sterownik")]
+    driver: &'a str,
+    #[serde(rename = "bieznia_profil")]
+    device_profile: &'a str,
     firmware: &'a str,
-    wersja_aplikacji: &'a str,
-    zrodlo: &'a str,
-    widocznosc: &'a str,
-    strefa_min: i64,
-    zmieniono_utc_s: f64,
-    tryb: &'a str,
+    #[serde(rename = "wersja_aplikacji")]
+    app_version: &'a str,
+    #[serde(rename = "zrodlo")]
+    source: &'a str,
+    #[serde(rename = "widocznosc")]
+    visibility: &'a str,
+    #[serde(rename = "strefa_min")]
+    tz_offset_min: i64,
+    #[serde(rename = "zmieniono_utc_s")]
+    updated_utc_s: f64,
+    #[serde(rename = "tryb")]
+    mode: &'a str,
 }
 
-/// JSON jak `json.dumps(obj)` w Pythonie: separatory ", " i ": ", znaki spoza ASCII
-/// jako \uXXXX, liczby zmiennoprzecinkowe jak `repr(float)`.
+/// JSON like `json.dumps(obj)` in Python: ", " and ": " separators, non-ASCII characters
+/// as \uXXXX, floats like `repr(float)`.
 struct PyCompact;
 
 impl serde_json::ser::Formatter for PyCompact {
@@ -548,38 +575,38 @@ impl serde_json::ser::Formatter for PyCompact {
     }
 }
 
-/// Jeden wiersz historia.jsonl (bez znaku końca linii), bajt w bajt jak w 0.5.x.
+/// One historia.jsonl line (without the line ending), byte for byte as in 0.5.x.
 pub fn session_to_json(s: &Session) -> Result<String, serde_json::Error> {
     let row = SessionRow {
         id: &s.id,
-        osoba: &s.person,
-        osoba_nazwa: &s.person_name,
-        profil: &s.profile,
-        profil_nazwa: &s.profile_name,
+        person: &s.person,
+        person_name: &s.person_name,
+        profile: &s.profile,
+        profile_name: &s.profile_name,
         start_utc_s: s.start,
-        koniec_utc_s: s.end,
-        kroki: s.steps,
-        dystans_km: s.distance_km,
-        ruch_s: s.active_s,
-        bieznia_model: &s.device_model,
-        sterownik: &s.driver,
-        bieznia_profil: &s.device_profile,
+        end_utc_s: s.end,
+        steps: s.steps,
+        distance_km: s.distance_km,
+        active_s: s.active_s,
+        device_model: &s.device_model,
+        driver: &s.driver,
+        device_profile: &s.device_profile,
         firmware: &s.firmware,
-        wersja_aplikacji: &s.app_version,
-        zrodlo: &s.source,
-        widocznosc: &s.visibility,
-        strefa_min: s.tz_offset_min,
-        zmieniono_utc_s: s.updated,
-        tryb: &s.mode,
+        app_version: &s.app_version,
+        source: &s.source,
+        visibility: &s.visibility,
+        tz_offset_min: s.tz_offset_min,
+        updated_utc_s: s.updated,
+        mode: &s.mode,
     };
     let mut buf = Vec::new();
     let mut ser = serde_json::Serializer::with_formatter(&mut buf, PyCompact);
     row.serialize(&mut ser)?;
-    // formatter pisze same znaki ASCII
+    // the formatter writes only ASCII characters
     Ok(String::from_utf8_lossy(&buf).into_owned())
 }
 
-/// Tekst z wartości JSON (napis albo liczba); `None` = zły typ.
+/// Text from a JSON value (a string or a number); `None` = wrong type.
 fn json_text(v: &Value) -> Option<String> {
     match v {
         Value::String(s) => Some(s.clone()),
@@ -592,9 +619,9 @@ fn json_text(v: &Value) -> Option<String> {
 /// More steps than anyone walks in one session (24 h at 250 steps a minute is 360 000).
 pub const MAX_SESSION_STEPS: i64 = 1_000_000;
 
-/// Sesja z historia.jsonl dowolnej wersji kopii (brakujące pola - domyślne). Wersja 1 (0.3.x)
-/// miała dziesięć pól, a czasy pod nazwami start / koniec. `None` - brak wymaganego pola
-/// (pierwsze siedem) albo wartość złego typu, a non-finite number or steps out of range.
+/// A session from historia.jsonl of any backup version (missing fields get defaults). Version 1 (0.3.x)
+/// had ten fields, and the times were named start / koniec. `None`: a required field is missing
+/// (the first seven), a value has the wrong type, a number is non-finite or the steps are out of range.
 pub fn session_from_json(d: &Map<String, Value>) -> Option<Session> {
     // SQLite would store NaN as NULL, which the import silently drops
     let json_f64 = |v: &Value| json_f64(v).filter(|f| f.is_finite());
@@ -643,7 +670,7 @@ pub fn session_from_json(d: &Map<String, Value>) -> Option<Session> {
             *field = json_text(v)?;
         }
     }
-    // nieznana widoczność (także brak) - prywatna
+    // unknown visibility (also a missing one) means private
     if let Some(v) = get("widocznosc") {
         s.visibility = json_text(v).unwrap_or_default();
     }
@@ -653,9 +680,9 @@ pub fn session_from_json(d: &Map<String, Value>) -> Option<Session> {
     Some(s)
 }
 
-// --- odczyt pliku ---------------------------------------------------------------------------
+// --- reading the file ---------------------------------------------------------------------------
 
-/// Podgląd pliku kopii (bez zmian w danych).
+/// Backup file preview (no changes to the data).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Preview {
     pub path: PathBuf,
@@ -664,12 +691,12 @@ pub struct Preview {
     pub has_results: bool,
     pub people: Vec<Person>,
     pub sessions: Vec<Session>,
-    /// `<nazwa>.png` -> zawartość (tylko prawdziwe PNG)
+    /// `<name>.png` -> contents (only real PNGs)
     pub icons: BTreeMap<String, Vec<u8>>,
 }
 
 impl Preview {
-    /// Sesje jednej osoby z pliku.
+    /// Sessions of one person from the file.
     pub fn sessions_of(&self, person_id: &str) -> Vec<&Session> {
         self.sessions
             .iter()
@@ -678,8 +705,8 @@ impl Preview {
     }
 }
 
-/// Jeden plik z archiwum. `budget` - ile bajtów wolno jeszcze rozpakować (wspólny limit
-/// dla całego pliku kopii, zmniejszany o każdy przeczytany plik).
+/// One file from the archive. `budget`: how many bytes may still be unpacked (a shared limit
+/// for the whole backup file, reduced by every file read).
 fn entry<R: Read + Seek>(
     zip: &mut zip::ZipArchive<R>,
     name: &str,
@@ -705,7 +732,7 @@ fn json_object(bytes: &[u8]) -> Result<Map<String, Value>, BackupError> {
     }
 }
 
-/// Tekst wartości jak `str(x)` w Pythonie.
+/// Text of a value like `str(x)` in Python.
 fn py_str(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
@@ -716,8 +743,8 @@ fn py_str(v: &Value) -> String {
     }
 }
 
-/// Sprawdza i wczytuje plik kopii (bez zmian w danych). Zły plik - [`BackupError::Invalid`]
-/// z komunikatem dla użytkownika.
+/// Checks and loads a backup file (no changes to the data). A bad file gives [`BackupError::Invalid`]
+/// with a message for the user.
 pub fn read(path: &Path) -> Result<Preview, BackupError> {
     let missing = || invalid(&t("backup.error.no-file", &[]));
     let meta = fs::metadata(path).map_err(|_| missing())?;
@@ -791,23 +818,23 @@ pub fn read(path: &Path) -> Result<Preview, BackupError> {
     })
 }
 
-// --- import -----------------------------------------------------------------------------------
+// --- import -------------------------------------------------------------------------------------
 
-/// Co zaimportować z pliku.
+/// What to import from the file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ImportChoice {
-    /// osoby z pliku do zaimportowania
+    /// people from the file to import
     pub people: HashSet<String>,
     pub settings: bool,
     pub results: bool,
-    /// osoba istnieje, ale dodać ją jako nową (zamiast łączyć)
+    /// the person exists but should be added as new (instead of merged)
     pub new_person: HashSet<String>,
-    /// przy łączeniu nie zmieniać ustawień moich profili o tej samej nazwie
+    /// when merging, do not change the settings of my profiles with the same name
     pub keep_my_settings: bool,
 }
 
 impl ImportChoice {
-    /// Wybór z domyślnymi polami jak w 0.5.x: ustawienia i wyniki, łączenie osób.
+    /// Choice with default fields as in 0.5.x: settings and results, merging people.
     pub fn new(people: HashSet<String>) -> Self {
         Self {
             people,
@@ -819,7 +846,7 @@ impl ImportChoice {
     }
 }
 
-/// Wynik importu (pola jak `ImportReport` w docs/contract.md).
+/// Import result (fields as `ImportReport` in docs/contract.md).
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportReport {
@@ -828,11 +855,11 @@ pub struct ImportReport {
     pub profiles_added: u32,
     pub profiles_updated: u32,
     pub sessions_added: u32,
-    /// folder kopii sprzed importu
+    /// folder of the pre-import backup
     pub backup: Option<PathBuf>,
 }
 
-/// Folder kopii (dane/kopie) obok osoby.json.
+/// Backup folder (dane/kopie) next to osoby.json.
 fn backups_dir(store_path: &Path) -> PathBuf {
     store_path
         .parent()
@@ -840,7 +867,7 @@ fn backups_dir(store_path: &Path) -> PathBuf {
         .join(BACKUP_DIR)
 }
 
-/// Kopia danych sprzed importu: osoby.json, historia.db (SQLite backup API) i ikony.
+/// Backup of the data before an import: osoby.json, historia.db (SQLite backup API) and icons.
 pub fn backup_current(store: &Store, history_path: &Path) -> Result<PathBuf, BackupError> {
     let stamp = Local::now().format("%Y%m%d-%H%M%S");
     let folder = backups_dir(store.path()).join(format!("{BEFORE_IMPORT}{stamp}"));
@@ -862,7 +889,7 @@ pub fn backup_current(store: &Store, history_path: &Path) -> Result<PathBuf, Bac
     Ok(folder)
 }
 
-/// Najnowsza kopia sprzed importu w `data_files`/kopie (`data_files` = folder z osoby.json).
+/// The latest pre-import backup in `data_files`/kopie (`data_files` = the folder with osoby.json).
 pub fn latest_backup(data_files: &Path) -> Option<PathBuf> {
     let dir = data_files.join(BACKUP_DIR);
     fs::read_dir(dir)
@@ -873,8 +900,8 @@ pub fn latest_backup(data_files: &Path) -> Option<PathBuf> {
         .max()
 }
 
-/// Przywraca kopię sprzed importu (aplikacja wczytuje potem dane od nowa). Baza historii
-/// jest nadpisywana przez SQLite backup API - otwarte połączenia widzą nową zawartość.
+/// Restores the pre-import backup (the app then reloads the data). The history database
+/// is overwritten through the SQLite backup API, so open connections see the new contents.
 /// The database goes first: when it fails, osoby.json still matches the history.
 pub fn restore(folder: &Path, store_path: &Path, history_path: &Path) -> Result<(), BackupError> {
     let people = fs::read(folder.join(store::STORE_FILE))?;
@@ -906,7 +933,7 @@ pub fn restore(folder: &Path, store_path: &Path, history_path: &Path) -> Result<
     Ok(())
 }
 
-/// Kopia folderu z podfolderami (istniejące pliki są nadpisywane).
+/// Copy of a folder with subfolders (existing files are overwritten).
 fn copy_tree(src: &Path, dst: &Path) -> io::Result<()> {
     fs::create_dir_all(dst)?;
     for item in fs::read_dir(src)? {
@@ -921,7 +948,7 @@ fn copy_tree(src: &Path, dst: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// Zapisuje ikonę profilu z pliku kopii jako `<id profilu>.png`; `None` - brak ikony w kopii.
+/// Saves a profile icon from the backup file as `<profile id>.png`; `None`: no icon in the backup.
 fn save_icon(
     preview: &Preview,
     icons_dir: &Path,
@@ -934,7 +961,7 @@ fn save_icon(
     let Some(data) = preview.icons.get(&icon_key(icon)) else {
         return Ok(None);
     };
-    // id pochodzi z pliku kopii - bez ścieżek poza folder ikon
+    // the id comes from the backup file, so no paths outside the icons folder
     if !matches(&SAFE_ID, profile_id) {
         log::warn!("Import: pomijam ikonę profilu o nietypowym id");
         return Ok(None);
@@ -945,7 +972,7 @@ fn save_icon(
     Ok(Some(name))
 }
 
-/// Wolna nazwa: „Ala”, a gdy zajęta - „Ala 2”, „Ala 3”...
+/// A free name: "Ala", and when taken "Ala 2", "Ala 3"...
 fn unique(name: &str, taken: &[String]) -> String {
     if !taken.iter().any(|t| t == name) {
         return name.to_string();
@@ -957,14 +984,14 @@ fn unique(name: &str, taken: &[String]) -> String {
     format!("{name} {i}")
 }
 
-/// Import z podglądu: najpierw kopia obecnych danych ([`backup_current`]), potem osoby
-/// (połączenie z istniejącą albo dodanie jako nowej), profile, ikony i sesje. Aktywna osoba
-/// się nie zmienia. Zasady jak w 0.5.x:
-/// - łączenie: profil o nowej nazwie jest dodawany (z nowym id, gdy id zajęte), profil o tej
-///   samej nazwie dostaje ustawienia, kolor i ikonę z pliku (chyba że `keep_my_settings`),
-/// - nowa osoba: wolna nazwa („Ala 2”); gdy jej id już jest - nowe id osoby, profili i sesji;
-///   bez ustawień w pliku - sam profil Domyślny,
-/// - sesje dochodzą tylko te, których jeszcze nie ma (po id).
+/// Import from a preview: first a backup of the current data ([`backup_current`]), then people
+/// (merged with an existing one or added as new), profiles, icons and sessions. The active person
+/// does not change. Rules as in 0.5.x:
+/// - merging: a profile with a new name is added (with a new id when the id is taken), a profile with
+///   the same name gets the settings, color and icon from the file (unless `keep_my_settings`),
+/// - a new person: a free name ("Ala 2"); when their id already exists, new ids for the person, profiles and sessions;
+///   without settings in the file only the Default profile,
+/// - only sessions that are not there yet are added (by id).
 pub fn apply_import(
     store: &mut Store,
     history: &History,
@@ -1041,7 +1068,7 @@ pub fn apply_import(
     Ok(report)
 }
 
-/// Łączenie profili istniejącej osoby z profilami z pliku (po nazwie).
+/// Merging an existing person's profiles with the profiles from the file (by name).
 fn merge_profiles(
     target: &mut Vec<Profile>,
     src: &Person,
@@ -1050,7 +1077,7 @@ fn merge_profiles(
     keep_my_settings: bool,
     report: &mut ImportReport,
 ) -> Result<(), BackupError> {
-    // nazwa -> indeks (przy powtórzonej nazwie ostatni), tylko profile sprzed importu
+    // name -> index (the last one for a repeated name), only profiles from before the import
     let by_name: HashMap<String, usize> = target
         .iter()
         .enumerate()
@@ -1085,7 +1112,7 @@ fn merge_profiles(
     Ok(())
 }
 
-/// Osoba z pliku dodawana jako nowa (z jej sesjami po ewentualnej zmianie id).
+/// A person from the file added as new (with their sessions after a possible id change).
 fn new_person(
     src: &Person,
     preview: &Preview,
@@ -1096,7 +1123,7 @@ fn new_person(
     let mut person = PersonJson::with_profiles(src, src.profiles().to_vec());
     let mut sessions: Vec<Session> = preview.sessions_of(&src.id).into_iter().cloned().collect();
     if people.iter().any(|p| p.id == person.id) {
-        // ta sama osoba jako nowa - wszystko z nowymi id
+        // the same person as new: everything with new ids
         person.id = store::new_id();
         let mut remap = HashMap::new();
         for pr in &mut person.profiles {
@@ -1132,12 +1159,12 @@ fn new_person(
     Ok((person, sessions))
 }
 
-/// Domyślna nazwa pliku kopii: bieznia-kopia-RRRR-MM-DD.bieznia.
+/// Default backup file name: bieznia-kopia-YYYY-MM-DD.bieznia.
 pub fn default_name() -> String {
     format!("bieznia-kopia-{}{SUFFIX}", Local::now().format("%Y-%m-%d"))
 }
 
-/// Opis pliku w podglądzie importu.
+/// File description in the import preview.
 pub fn describe(preview: &Preview) -> String {
     let profiles: usize = preview.people.iter().map(|p| p.profiles().len()).sum();
     format!(

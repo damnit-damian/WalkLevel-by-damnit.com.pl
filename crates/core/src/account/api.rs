@@ -1,17 +1,17 @@
-//! Klient serwera kont (PocketBase + trasy /api/bieznia/*) - port bieznia/konto/api.py.
+//! Account server client (PocketBase + /api/bieznia/* routes) - port of bieznia/konto/api.py.
 //!
-//! Bezpieczeństwo po stronie klienta (jak w 0.5.x):
-//! - tylko HTTPS ze zwykłą weryfikacją certyfikatu (http wyłącznie do 127.0.0.1/localhost -
-//!   serwer testowy na tym komputerze), przekierowanie na inny host przerywa żądanie,
-//! - token tylko w nagłówku Authorization, nigdy w adresie; hasło nie jest nigdzie zapisywane,
-//! - treści żądań i odpowiedzi nie trafiają do logów (tylko metoda, ścieżka, kod i czas),
-//! - 401 = sesja wygasła -> [`KontoErrorKind::LoggedOut`] (token czyszczony, bez ponawiania),
-//! - 426 = serwer wymaga nowszej aplikacji -> [`KontoErrorKind::UpdateRequired`],
-//! - nagłówek X-Bieznia-Wersja w każdym żądaniu.
+//! Client-side security (as in 0.5.x):
+//! - HTTPS only with normal certificate verification (http only to 127.0.0.1/localhost,
+//!   a test server on this computer); a redirect to another host aborts the request,
+//! - the token only in the Authorization header, never in the address; the password is never stored,
+//! - request and response bodies never reach the logs (only method, path, code and time),
+//! - 401 = the session expired -> [`KontoErrorKind::LoggedOut`] (token cleared, no retry),
+//! - 426 = the server needs a newer app -> [`KontoErrorKind::UpdateRequired`],
+//! - the X-Bieznia-Wersja header in every request.
 //!
-//! Sieć jest BLOKUJĄCA (`reqwest::blocking`, jak aktualizacje i zgłoszenia): metody klienta
-//! i konta wołamy z wątku roboczego (`spawn_blocking` albo osobny wątek), nigdy wewnątrz
-//! zadania tokio. Transport to cecha [`Transport`] - testy podstawiają atrapę serwera.
+//! The network is BLOCKING (`reqwest::blocking`, like updates and problem reports): client
+//! and account methods are called from a worker thread (`spawn_blocking` or a separate thread), never
+//! inside a tokio task. The transport is the [`Transport`] trait, so tests plug in a fake server.
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::Read;
@@ -25,13 +25,13 @@ use super::{KontoError, KontoErrorKind};
 use crate::compat::{quote, truthy};
 use crate::texts::t;
 
-/// Limit czasu połączenia i odpowiedzi (sekundy).
+/// Timeout for connecting and for the response (seconds).
 pub const TIMEOUT_S: u64 = 15;
-/// Najdłuższa odpowiedź serwera.
+/// The longest server response.
 pub const MAX_RESPONSE: usize = 2 * 1024 * 1024;
-/// Sesji w jednym żądaniu (limit treści serwera: 64 KB).
+/// Sessions per request (the server's body limit: 64 KB).
 pub const BATCH: usize = 100;
-/// Zakresy rankingu i statystyk (wartości jak na serwerze).
+/// Ranking and statistics ranges (values as on the server).
 pub const RANKING_SCOPES: [&str; 4] = ["tydzien", "miesiac", "razem", "poziom"];
 
 fn bad_format() -> String {
@@ -46,19 +46,19 @@ fn offline() -> String {
 
 // --- transport -------------------------------------------------------------------------------
 
-/// Żądanie HTTP przygotowane przez [`Client`].
+/// HTTP request prepared by [`Client`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct HttpRequest {
     /// "GET", "POST", "PUT", "PATCH", "DELETE"
     pub method: String,
-    /// pełny adres (z parametrami zapytania)
+    /// full address (with query parameters)
     pub url: String,
     pub headers: Vec<(String, String)>,
     pub body: Option<Vec<u8>>,
 }
 
 impl HttpRequest {
-    /// Wartość nagłówka (bez względu na wielkość liter nazwy).
+    /// Header value (the name is matched ignoring case).
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()
@@ -67,28 +67,28 @@ impl HttpRequest {
     }
 }
 
-/// Odpowiedź HTTP z dowolnym kodem (także błędu) - kod ocenia [`Client`].
+/// HTTP response with any code (errors too); [`Client`] judges the code.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HttpReply {
     pub status: u16,
-    /// adres po przekierowaniach
+    /// address after redirects
     pub url: String,
-    /// treść (najwyżej [`MAX_RESPONSE`] + 1 bajtów)
+    /// body (at most [`MAX_RESPONSE`] + 1 bytes)
     pub body: Vec<u8>,
 }
 
-/// Brak połączenia, przekroczony czas, błąd TLS itp. (szczegół tylko do logów).
+/// No connection, a timeout, a TLS error and so on (the detail only goes to the logs).
 #[derive(Debug, Clone, thiserror::Error)]
 #[error("{0}")]
 pub struct TransportError(pub String);
 
-/// Wysyłka żądań - w aplikacji [`ReqwestTransport`], w testach atrapa serwera.
+/// Sends requests: [`ReqwestTransport`] in the app, a fake server in tests.
 pub trait Transport: Send + Sync {
     fn send(&self, request: &HttpRequest) -> Result<HttpReply, TransportError>;
 }
 
-/// Prawdziwy transport: `reqwest::blocking` (rustls). Klient powstaje przy pierwszym
-/// żądaniu (czyli już w wątku roboczym), więc samo utworzenie kont nie dotyka sieci.
+/// The real transport: `reqwest::blocking` (rustls). The client is created on the first
+/// request (that is, already in a worker thread), so creating the accounts alone does not touch the network.
 #[derive(Default)]
 pub struct ReqwestTransport {
     client: OnceLock<Result<reqwest::blocking::Client, String>>,
@@ -102,8 +102,8 @@ impl ReqwestTransport {
     fn client(&self) -> Result<&reqwest::blocking::Client, TransportError> {
         self.client
             .get_or_init(|| {
-                // przekierowanie tylko w obrębie tego samego hosta; na inny host - stop
-                // (odpowiedź 3xx, którą Client odrzuca)
+                // a redirect only within the same host; to another host it stops
+                // (a 3xx response, which Client rejects)
                 let redirects = reqwest::redirect::Policy::custom(|attempt| {
                     let first = attempt.previous().first().and_then(|u| u.host_str());
                     if first != attempt.url().host_str() || attempt.previous().len() > 10 {
@@ -150,10 +150,10 @@ impl Transport for ReqwestTransport {
     }
 }
 
-// --- adres i komunikaty ----------------------------------------------------------------------
+// --- address and messages ---------------------------------------------------------------------
 
-/// Adres serwera: https (http tylko do 127.0.0.1/localhost). Zwraca adres bez spacji
-/// i końcowych ukośników.
+/// Server address: https (http only to 127.0.0.1/localhost). Returns the address without spaces
+/// and trailing slashes.
 pub fn check_base_url(url: &str) -> Result<String, KontoError> {
     let url = url.trim().trim_end_matches('/');
     let https_only = || KontoError::invalid(&t("account.error.address-https", &[]));
@@ -193,8 +193,8 @@ fn standard_message(status: u16) -> Option<String> {
     })
 }
 
-/// `Accept-Language` dla serwera kont: język na ekranie, potem polski (dotąd jedyny język
-/// komunikatów serwera).
+/// `Accept-Language` for the account server: the language on screen, then Polish (so far the only
+/// language of server messages).
 fn accept_language() -> String {
     let shown = crate::texts::language();
     if shown == "pl" {
@@ -204,8 +204,8 @@ fn accept_language() -> String {
     }
 }
 
-/// Nasz tekst dla stałego kodu błędu z serwera (`code` w odpowiedzi, klucz
-/// `account.server.<code>` w kebab-case) - wtedy język komunikatu nie zależy od serwera.
+/// Our text for a fixed error code from the server (`code` in the response, key
+/// `account.server.<code>` in kebab-case), so the message language does not depend on the server.
 fn coded_message(body: &Value) -> Option<String> {
     let code = body.get("code")?.as_str()?;
     let valid = !code.is_empty()
@@ -217,8 +217,8 @@ fn coded_message(body: &Value) -> Option<String> {
     (valid && crate::texts::has(&key)).then(|| t(&key, &[]))
 }
 
-/// Komunikat z serwera albo nasz - nigdy surowy błąd. Trasy /api/bieznia/* mówią po polsku
-/// (`{message}`); wbudowane trasy PocketBase po angielsku - te mapujemy po kodzie.
+/// A message from the server or our own, never a raw error. The /api/bieznia/* routes speak Polish
+/// (`{message}`); built-in PocketBase routes speak English, so those are mapped by code.
 pub fn friendly(status: u16, body: &Value, path: &str) -> String {
     let mut body = body;
     if !path.starts_with("/api/bieznia/") {
@@ -250,7 +250,7 @@ pub fn friendly(status: u16, body: &Value, path: &str) -> String {
     }
 }
 
-/// Błędy pól z PocketBase (`{data: {email: {message}}}`) - do podpowiedzi przy polach.
+/// Field errors from PocketBase (`{data: {email: {message}}}`), for hints next to the fields.
 pub fn field_errors(payload: &Value) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     if let Some(data) = payload.get("data").and_then(Value::as_object) {
@@ -263,9 +263,9 @@ pub fn field_errors(payload: &Value) -> BTreeMap<String, String> {
     out
 }
 
-// --- dane z serwera --------------------------------------------------------------------------
+// --- data from the server ---------------------------------------------------------------------
 
-/// Użytkownik z rekordu PocketBase.
+/// User from a PocketBase record.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct User {
     pub id: String,
@@ -285,45 +285,45 @@ impl User {
     }
 }
 
-/// Token i użytkownik po zalogowaniu, rejestracji, odświeżeniu albo zmianie hasła.
+/// Token and user after login, registration, refresh or a password change.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Auth {
     pub token: String,
     pub user: User,
 }
 
-/// Zmiany profilu (PATCH /api/bieznia/profil) - tylko podane pola.
+/// Profile changes (PATCH /api/bieznia/profil): only the given fields.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ProfilePatch {
     pub name: Option<String>,
-    /// widoczność profilu: ukryty / znajomi / publiczny
+    /// profile visibility: hidden / friends / public
     pub visibility: Option<String>,
-    /// zaakceptowana wersja regulaminu
+    /// accepted terms version
     pub terms: Option<String>,
-    /// kto widzi podział na gry: ja / znajomi / wszyscy
+    /// who sees the split by games: me / friends / everyone
     pub games_visibility: Option<String>,
-    /// opis dla znajomych (do 40 znaków; "" czyści)
+    /// description for friends (up to 40 characters; "" clears it)
     pub description: Option<String>,
 }
 
-/// Obowiązujący regulamin (`GET regulamin`).
+/// Terms currently in force (`GET regulamin`).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Terms {
     pub version: String,
-    /// `poziomy`: wersja, od której serwer zapisuje pola gier i pokazuje poziomy ("" - jeszcze nie)
+    /// `poziomy`: the version from which the server stores game fields and shows levels ("": not yet)
     pub games: String,
 }
 
-/// Odpowiedź na wysyłkę sesji.
+/// Response to a session upload.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct UploadReply {
-    /// uuid -> powód
+    /// uuid -> reason
     pub rejected: HashMap<String, String>,
-    /// serwer ma nowszą albo tę samą wersję (`pominiete`)
+    /// the server has a newer or the same version (`pominiete`)
     pub skipped: usize,
 }
 
-/// Sesja z serwera (trasa synchronizacji, docs/sync.md). `uuid` z kreskami.
+/// A session from the server (the sync route, docs/sync.md). `uuid` with dashes.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RemoteSession {
     pub uuid: String,
@@ -341,11 +341,11 @@ pub struct RemoteSession {
     pub visibility: String,
     pub tz_offset_min: i64,
     pub updated: f64,
-    /// "" (przed regulaminem z grami = "gra"), "gra", "trening"
+    /// "" (before the terms with games = "gra"), "gra", "trening"
     pub mode: String,
     pub game_id: String,
     pub game: String,
-    /// nazwa gry widoczna dla innych (przełącznik „Pokazuj tę grę na koncie online”)
+    /// game name visible to others (the "Pokazuj tę grę na koncie online" switch)
     pub game_public: bool,
 }
 
@@ -375,38 +375,38 @@ impl RemoteSession {
     }
 }
 
-/// Nagrobek: sesja usunięta na serwerze.
+/// Tombstone: a session deleted on the server.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Tombstone {
     pub uuid: String,
     pub deleted_at: f64,
 }
 
-/// Jedna strona zmian z serwera.
+/// One page of changes from the server.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ChangesPage {
     pub sessions: Vec<RemoteSession>,
     pub deleted: Vec<Tombstone>,
-    /// nieprzezroczysty kursor do następnego pytania
+    /// opaque cursor for the next request
     pub cursor: String,
-    /// od razu pytać dalej
+    /// ask again right away
     pub more: bool,
 }
 
-/// Tekst pola (liczby i inne wartości jak `str()` w Pythonie; brak/null - pusty).
-/// Dystans bieżącej sesji w stanie na żywo: serwer przyjmuje 0..300 km.
+/// Text of a field (numbers and other values like `str()` in Python; missing/null gives empty).
+/// Distance of the current session in the live state: the server accepts 0..300 km.
 pub const LIVE_DISTANCE_MAX_KM: f64 = 300.0;
 
-/// Ciało `PUT /api/bieznia/stan` - pełna migawka. `games` (regulamin z grami): także
-/// `dystans_km` i `tryb`; `show_game` (status „Pokazuj grę i tempo”) - dla sesji z profilem gry
-/// `gra_id`, `gra` i `gra_publiczna` (nazwę inni widzą tylko przy przełączniku profilu).
+/// Body of `PUT /api/bieznia/stan`, a full snapshot. `games` (terms with games): also
+/// `dystans_km` and `tryb`; `show_game` (the "Pokazuj grę i tempo" status): for a session with a game profile
+/// `gra_id`, `gra` and `gra_publiczna` (others see the name only with the profile switch on).
 pub fn live_body(walk: &super::LiveWalk, games: bool, show_game: bool) -> Value {
     let mut body = json!({
         "kmh": (walk.kmh * 10.0).round() / 10.0,
         "kroki": walk.steps,
         "ruch_s": walk.active_s.trunc() as i64,
-        // jak przy wysyłce sesji: postać z kreskami (lokalnie id to 32 znaki hex) - serwer
-        // odrzucał stan na żywo z 0.6.0 („Nieprawidłowy identyfikator sesji”)
+        // as in session uploads: the form with dashes (locally the id is 32 hex characters); the server
+        // rejected the live state from 0.6.0 ("Nieprawidłowy identyfikator sesji")
         "sesja_uuid": super::canonical_uuid(&walk.session_id),
     });
     if !games {
@@ -653,10 +653,10 @@ fn write_lines(lines: Vec<(log::Level, String)>) {
     }
 }
 
-// --- klient ----------------------------------------------------------------------------------
+// --- client ------------------------------------------------------------------------------------
 
-/// Klient serwera kont. Tani w klonowaniu (wspólny transport) - aplikacja może wziąć kopię
-/// i pytać serwer bez trzymania blokady konta.
+/// Account server client. Cheap to clone (shared transport), so the app can take a copy
+/// and ask the server without holding the account lock.
 #[derive(Clone)]
 pub struct Client {
     base: String,
@@ -667,7 +667,7 @@ pub struct Client {
 
 impl std::fmt::Debug for Client {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        // bez tokenu w logach i komunikatach
+        // no token in logs and messages
         f.debug_struct("Client")
             .field("base", &self.base)
             .field("token", &if self.token.is_empty() { "" } else { "***" })
@@ -691,8 +691,8 @@ impl Client {
         })
     }
 
-    /// Klient wyłączonego konta online (adres zastępczy jak w 0.5.x - nic na niego nie idzie,
-    /// bo konto bez adresu serwera nie jest używane).
+    /// Client of a disabled online account (a placeholder address as in 0.5.x; nothing goes to it,
+    /// because an account without a server address is not used).
     pub(crate) fn disabled(transport: Arc<dyn Transport>) -> Self {
         Self {
             base: "https://127.0.0.1".into(),
@@ -714,7 +714,7 @@ impl Client {
         self.token = token.to_string();
     }
 
-    /// Jedno żądanie. `query` w adresie (nigdy token), treść jako JSON.
+    /// One request. `query` in the address (never the token), the body as JSON.
     pub fn call(
         &mut self,
         method: &str,
@@ -733,7 +733,7 @@ impl Client {
             ("Accept".to_string(), "application/json".to_string()),
             ("User-Agent".to_string(), format!("Bieznia/{version}")),
             ("X-Bieznia-Wersja".to_string(), version.to_string()),
-            // serwer kont może odpowiadać w tym języku (docs/i18n.md)
+            // the account server may answer in this language (docs/i18n.md)
             ("Accept-Language".to_string(), accept_language()),
         ];
         let data = match body {
@@ -857,10 +857,10 @@ impl Client {
         })
     }
 
-    // --- konto ---------------------------------------------------------------------------
+    // --- account -----------------------------------------------------------------------------------
 
-    /// Konto na kod zaproszenia (rejestracja publiczna zamknięta) - od razu zalogowane.
-    /// Wersja zaakceptowanego regulaminu zapisuje się przy koncie.
+    /// An account from an invitation code (public registration is closed), logged in right away.
+    /// The accepted terms version is stored with the account.
     pub fn register(
         &mut self,
         code: &str,
@@ -898,14 +898,14 @@ impl Client {
         self.take_auth(&payload)
     }
 
-    /// Nowe hasło unieważnia wszystkie tokeny konta - zapisujemy nowy z odpowiedzi.
+    /// A new password invalidates all of the account's tokens, so the new one from the response is kept.
     pub fn change_password(&mut self, old: &str, new: &str) -> Result<Auth, KontoError> {
         let body = json!({"oldPassword": old, "password": new, "passwordConfirm": new});
         let payload = self.post("/api/bieznia/haslo", Some(&body))?;
         self.take_auth(&payload)
     }
 
-    /// Hasło sprawdza serwer - sam token (np. skradziony) nie skasuje konta.
+    /// The server checks the password, so a token alone (e.g. a stolen one) cannot delete the account.
     pub fn delete_account(&mut self, password: &str) -> Result<(), KontoError> {
         let body = json!({"password": password});
         self.call("DELETE", "/api/bieznia/konto", Some(&body), &[], true)?;
@@ -917,9 +917,9 @@ impl Client {
         Ok(object_or_empty(self.get("/api/bieznia/profil", &[])?))
     }
 
-    /// Obowiązująca wersja regulaminu (trasa publiczna); "" gdy serwer jej jeszcze nie ma.
-    /// `GET regulamin`: obowiązująca wersja i `poziomy` (od której wersji serwer zapisuje pola
-    /// gier i pokazuje poziomy; "" - jeszcze nie). Brak trasy albo sieci - `None`.
+    /// The terms version in force (a public route); "" when the server does not have one yet.
+    /// `GET regulamin`: the version in force and `poziomy` (from which version the server stores game fields
+    /// and shows levels; "": not yet). No route or no network gives `None`.
     pub fn terms(&mut self) -> Option<Terms> {
         let v = self
             .call("GET", "/api/bieznia/regulamin", None, &[], false)
@@ -937,7 +937,7 @@ impl Client {
         })
     }
 
-    /// Link potwierdzający na adres konta -> "wyslano" albo "potwierdzony" (już był).
+    /// Confirmation link to the account address -> "wyslano" or "potwierdzony" (it already was).
     pub fn send_verification(&mut self) -> Result<String, KontoError> {
         let result = self.post("/api/bieznia/wyslij-potwierdzenie", None)?;
         Ok(match result.get("stan") {
@@ -947,8 +947,8 @@ impl Client {
         })
     }
 
-    /// Link do nowego hasła. Serwer zawsze odpowiada tak samo - nie zdradza, czy konto
-    /// z tym adresem istnieje.
+    /// Link for a new password. The server always answers the same way, so it does not reveal whether
+    /// an account with this address exists.
     pub fn remind_password(&mut self, email: &str) -> Result<(), KontoError> {
         let body = json!({"email": email.trim()});
         self.call(
@@ -961,11 +961,11 @@ impl Client {
         Ok(())
     }
 
-    // --- sesje ---------------------------------------------------------------------------
+    // --- sessions ----------------------------------------------------------------------------------
 
-    /// Paczkami po [`BATCH`]. Zwraca odrzucone sesje {uuid: powód} - zła sesja nie wywraca
-    /// paczki - i liczbę pominiętych: serwer nadpisuje tylko NOWSZYM `zmieniono_utc_s`
-    /// (zapisana wersja nowsza albo równa - uuid w `pominiete`).
+    /// In batches of [`BATCH`]. Returns the rejected sessions {uuid: reason} (a bad session does not
+    /// sink the batch) and the number skipped: the server only overwrites with a NEWER `zmieniono_utc_s`
+    /// (a stored version that is newer or equal: the uuid is in `pominiete`).
     pub fn upload_sessions<T: Serialize>(
         &mut self,
         sessions: &[T],
@@ -988,12 +988,12 @@ impl Client {
         Ok(reply)
     }
 
-    /// Statystyki osiągnięć: ile procent kont ma każde (`GET osiagniecia/statystyki`).
+    /// Achievement statistics: the percentage of accounts that have each one (`GET osiagniecia/statystyki`).
     pub fn achievement_stats(&mut self) -> Result<Value, KontoError> {
         self.get("/api/bieznia/osiagniecia/statystyki", &[])
     }
 
-    /// Sesja usunięta z konta (404 = serwer jej nie miał - też dobrze).
+    /// Session removed from the account (404 = the server did not have it, which is fine too).
     pub fn delete_session(&mut self, uuid: &str) -> Result<(), KontoError> {
         let path = format!("/api/bieznia/sesje/{}", quote(uuid));
         match self.call("DELETE", &path, None, &[], true) {
@@ -1002,8 +1002,8 @@ impl Client {
         }
     }
 
-    /// Strona zmian od kursora (pusty kursor = od początku), docs/sync.md. Błąd 400/404/410
-    /// zwracany z kodem w `status` - decyduje synchronizacja.
+    /// A page of changes from the cursor (an empty cursor = from the start), docs/sync.md. A 400/404/410 error
+    /// comes back with the code in `status`; the sync decides.
     pub fn changes(&mut self, cursor: &str, limit: u32) -> Result<ChangesPage, KontoError> {
         let limit = limit.clamp(1, 500).to_string();
         let mut query = vec![("limit", limit.as_str())];
@@ -1038,7 +1038,7 @@ impl Client {
         })
     }
 
-    /// Stan na żywo dla znajomych (ciało z [`live_body`]).
+    /// Live state for friends (the body from [`live_body`]).
     pub fn put_live(&mut self, body: &Value) -> Result<(), KontoError> {
         self.call("PUT", "/api/bieznia/stan", Some(body), &[], true)?;
         Ok(())
@@ -1049,9 +1049,9 @@ impl Client {
         Ok(())
     }
 
-    // --- znajomi, ranking, osoby ---------------------------------------------------------
+    // --- friends, ranking, people ---------------------------------------------------------------
 
-    /// Zaproszenie do znajomych po pseudonimie -> {stan: oczekuje|przyjeta, osoba}.
+    /// Friend invitation by pseudonym -> {stan: oczekuje|przyjeta, osoba}.
     pub fn invite_by_name(&mut self, name: &str) -> Result<Value, KontoError> {
         let body = json!({"name": name.trim()});
         Ok(object_or_empty(
@@ -1066,7 +1066,7 @@ impl Client {
         ))
     }
 
-    /// Odpowiedź na zaproszenie (przyjmij/odrzuć); nadawca - [`Client::withdraw_invitation`].
+    /// Reply to an invitation (accept/reject); for the sender: [`Client::withdraw_invitation`].
     pub fn answer_invitation(
         &mut self,
         invitation_id: &str,
@@ -1099,7 +1099,7 @@ impl Client {
         Ok(())
     }
 
-    /// Miejsca rankingu (lista) w zakresie z [`RANKING_SCOPES`].
+    /// Ranking places (a list) in a range from [`RANKING_SCOPES`].
     pub fn ranking(&mut self, scope: &str) -> Result<Value, KontoError> {
         check_scope(scope)?;
         let result = self.get("/api/bieznia/ranking", &[("zakres", scope)])?;
@@ -1111,7 +1111,7 @@ impl Client {
         ))
     }
 
-    /// Statystyki konta w zakresie (kroki, dystans, czas, gry).
+    /// Account statistics in a range (steps, distance, time, games).
     pub fn stats(&mut self, scope: &str) -> Result<Value, KontoError> {
         check_scope(scope)?;
         Ok(object_or_empty(
@@ -1119,7 +1119,7 @@ impl Client {
         ))
     }
 
-    /// Osoby z kontem (tylko profile publiczne): {"strona", "nastepna", "osoby"}.
+    /// People with an account (public profiles only): {"strona", "nastepna", "osoby"}.
     pub fn people(&mut self, search: &str, page: u32) -> Result<Value, KontoError> {
         let page_text = page.max(1).to_string();
         let search: String = search.trim().chars().take(24).collect();
@@ -1129,13 +1129,13 @@ impl Client {
         }
         let result = self.get("/api/bieznia/osoby", &query)?;
         if result.is_array() {
-            // serwer może zwrócić samą listę
+            // the server may return a bare list
             return Ok(json!({"osoby": result, "strona": page, "nastepna": false}));
         }
         Ok(object_or_empty(result))
     }
 
-    /// Profil innej osoby (albo własny - tak, jak widzą go inni).
+    /// Another person's profile (or your own, as others see it).
     pub fn profile(&mut self, user_id: &str) -> Result<Value, KontoError> {
         let path = format!("/api/bieznia/profil/{}", quote(user_id));
         Ok(object_or_empty(self.get(&path, &[])?))
@@ -1163,14 +1163,14 @@ impl Client {
         Ok(User::from_record(&object_or_empty(result)))
     }
 
-    /// Kod dla nowej osoby („Zaproś do WalkLevel”): jednorazowy, 14 dni.
+    /// Code for a new person ("Zaproś do WalkLevel"): single use, 14 days.
     pub fn registration_code(&mut self) -> Result<Value, KontoError> {
         Ok(object_or_empty(
             self.post("/api/bieznia/kod-rejestracji", None)?,
         ))
     }
 
-    /// Wszystkie dane konta z serwera (eksport „Pobierz moje dane”).
+    /// All account data from the server ("Pobierz moje dane" export).
     pub fn my_data(&mut self) -> Result<Value, KontoError> {
         self.get("/api/bieznia/moje-dane", &[])
     }

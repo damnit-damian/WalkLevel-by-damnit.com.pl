@@ -1,17 +1,17 @@
-//! Logi w plikach - port bieznia/logs.py.
+//! Log files - port of bieznia/logs.py.
 //!
-//! - logs/bieznia.log (+ konsola): poziom INFO i wyżej ze wszystkich modułów, DEBUG spoza
-//!   Bluetooth przy poziomie pliku DEBUG ([`set_file_level`], `[logs] level` w config.toml),
-//! - logs/bluetooth.log: ruch Bluetooth (cel [`BLE_TARGET`] albo moduł `treadmill`); poziom DEBUG
-//!   tylko przy włączonych szczegółowych logach ([`set_detailed`]), inaczej INFO,
-//! - btleplug sam w sobie gada dużo - z niego tylko ostrzeżenia i błędy,
-//! - panika (także w wątku) trafia do logu jako CRITICAL - exe nie ma konsoli.
+//! - logs/bieznia.log (+ console): INFO and above from all modules, DEBUG from outside
+//!   Bluetooth when the file level is DEBUG ([`set_file_level`], `[logs] level` in config.toml),
+//! - logs/bluetooth.log: Bluetooth traffic (target [`BLE_TARGET`] or the `treadmill` module); DEBUG
+//!   only with detailed logs on ([`set_detailed`]), INFO otherwise,
+//! - btleplug itself is very chatty, so only its warnings and errors are kept,
+//! - a panic (also in a thread) goes to the log as CRITICAL, since the exe has no console.
 //!
-//! Pliki są zgodne z 0.5.x: ten sam format linii, rotacja co 2 MB z 3 starszymi częściami
-//! (bieznia.log.1 ... .3), końce linii CRLF na Windows. Zgłoszenia czytają je po dacie z linii.
+//! The files are compatible with 0.5.x: the same line format, rotation every 2 MB with 3 older parts
+//! (bieznia.log.1 ... .3), CRLF line endings on Windows. Problem reports read them by the date in the line.
 //!
-//! Ważne zdarzenia zaczynają wiadomość stałym identyfikatorem w nawiasie (`[app-start] ...`):
-//! podsumowanie zgłoszenia wybiera linie po nim i po poziomie, nie po treści zdania.
+//! Important events start the message with a fixed id in brackets (`[app-start] ...`):
+//! the report summary picks lines by that id and by level, not by the wording.
 
 use std::ffi::OsString;
 use std::fs::{File, OpenOptions};
@@ -25,23 +25,23 @@ use chrono::{DateTime, Local, NaiveDateTime, TimeZone, Utc};
 use log::{Level, LevelFilter, Log, Metadata, Record};
 use regex::Regex;
 
-/// Główny plik logu w logs/.
+/// Main log file in logs/.
 pub const MAIN_FILE: &str = "bieznia.log";
-/// Plik z rozmową z bieżnią w logs/.
+/// File with the treadmill conversation in logs/.
 pub const BLE_FILE: &str = "bluetooth.log";
-/// Rozmiar, po którym plik jest obracany (jak `maxBytes` w Pythonie).
+/// Size after which the file is rotated (like `maxBytes` in Python).
 pub const MAX_BYTES: u64 = 2_000_000;
-/// Ile starszych części zostaje (bieznia.log.1 ... .3).
+/// How many older parts are kept (bieznia.log.1 ... .3).
 pub const BACKUP_COUNT: u32 = 3;
 /// After a failed rotation (file held by another program) the next try waits this long.
 pub const ROTATE_RETRY: Duration = Duration::from_secs(60);
-/// Data w pliku - zgłoszenie bierze dokładnie wybrany okres.
+/// Date in the file: a problem report takes exactly the chosen period.
 pub const FILE_DATEFMT: &str = "%Y-%m-%d %H:%M:%S";
-/// Data w konsoli i w podglądzie logu w oknie.
+/// Date in the console and in the log preview in the window.
 pub const CONSOLE_DATEFMT: &str = "%H:%M:%S";
-/// Cel logów Bluetooth: `log::debug!(target: BLE_TARGET, ...)`.
+/// Target of Bluetooth logs: `log::debug!(target: BLE_TARGET, ...)`.
 pub const BLE_TARGET: &str = "bieznia.ble";
-/// Cel wpisów o nieobsłużonych błędach (panika).
+/// Target of entries about unhandled errors (panic).
 pub const CRASH_TARGET: &str = "bieznia.blad";
 
 /// Level of bieznia.log unless config.toml says otherwise.
@@ -50,16 +50,16 @@ pub const DEFAULT_FILE_LEVEL: LevelFilter = LevelFilter::Info;
 pub const APP_START_EVENT: &str = "[app-start]";
 pub const APP_EXIT_EVENT: &str = "[app-exit]";
 
-/// Moduł rdzenia, którego logi też trafiają do bluetooth.log.
+/// Core module whose logs also go to bluetooth.log.
 const BLE_MODULE: &str = "walklevel_core::treadmill";
-/// Biblioteki, z których logujemy tylko ostrzeżenia (jak `bleak` w Pythonie).
+/// Libraries from which only warnings are logged (like `bleak` in Python).
 const QUIET_TARGETS: &[&str] = &["btleplug"];
 #[cfg(windows)]
 const NEWLINE: &str = "\r\n";
 #[cfg(not(windows))]
 const NEWLINE: &str = "\n";
 
-/// Błędy przygotowania logów.
+/// Errors while setting up logs.
 #[derive(Debug, thiserror::Error)]
 pub enum LogError {
     #[error("Nie da się otworzyć logu {path}: {source}")]
@@ -68,10 +68,10 @@ pub enum LogError {
     OtherLogger,
 }
 
-/// Odbiorca wpisów INFO i wyżej w postaci "HH:MM:SS  wiadomość" (podgląd logu w oknie).
+/// Receiver of INFO and higher entries as "HH:MM:SS  message" (log preview in the window).
 pub type Listener = Box<dyn Fn(&str) + Send + Sync>;
 
-/// Plik obracany po przekroczeniu rozmiaru - zachowanie `RotatingFileHandler` z Pythona.
+/// A file rotated once it exceeds its size, the behavior of Python's `RotatingFileHandler`.
 #[derive(Debug)]
 pub struct RotatingFile {
     path: PathBuf,
@@ -84,7 +84,7 @@ pub struct RotatingFile {
 }
 
 impl RotatingFile {
-    /// Otwiera (albo tworzy) plik do dopisywania.
+    /// Opens (or creates) the file for appending.
     pub fn open(path: impl Into<PathBuf>, max_bytes: u64, backup_count: u32) -> io::Result<Self> {
         let mut rotating = Self {
             path: path.into(),
@@ -98,18 +98,18 @@ impl RotatingFile {
         Ok(rotating)
     }
 
-    /// Ścieżka bieżącego pliku.
+    /// Path of the current file.
     pub fn path(&self) -> &Path {
         &self.path
     }
 
-    /// Dopisuje jeden wpis (z końcem linii), wcześniej obraca plik, jeśli wpis by go przepełnił.
+    /// Appends one entry (with a line ending), rotating the file first if the entry would overflow it.
     pub fn write_record(&mut self, text: &str) -> io::Result<()> {
-        // jak w Pythonie: pozycja w bajtach + długość wpisu w znakach z jednym "\n"
+        // as in Python: position in bytes + entry length in characters with one "\n"
         let len = text.chars().count() as u64 + 1;
         let waiting = self.retry_at.is_some_and(|at| Instant::now() < at);
         if self.max_bytes > 0 && self.pos > 0 && self.pos + len >= self.max_bytes && !waiting {
-            // nieudane obrócenie (np. plik trzyma inny proces) nie gubi wpisu: piszemy dalej
+            // a failed rotation (e.g. another process holds the file) does not lose the entry: keep writing
             self.retry_at = self
                 .rollover()
                 .is_err()
@@ -173,7 +173,7 @@ impl RotatingFile {
     }
 }
 
-/// Logger rdzenia: dwa pliki, opcjonalnie konsola i podgląd w oknie.
+/// The core logger: two files, optionally the console and the preview in the window.
 pub struct Logger {
     main: Mutex<RotatingFile>,
     ble: Mutex<RotatingFile>,
@@ -203,7 +203,7 @@ pub fn parse_level(text: &str) -> Option<LevelFilter> {
 }
 
 impl Logger {
-    /// Otwiera logs/bieznia.log i logs/bluetooth.log w `log_dir` (tworzy folder).
+    /// Opens logs/bieznia.log and logs/bluetooth.log in `log_dir` (creates the folder).
     pub fn new(log_dir: &Path, console: bool, detailed: bool) -> Result<Self, LogError> {
         let open = |name: &str| {
             let path = log_dir.join(name);
@@ -221,7 +221,7 @@ impl Logger {
         })
     }
 
-    /// Szczegółowe logi = surowa rozmowa z bieżnią (DEBUG) w bluetooth.log.
+    /// Detailed logs = the raw treadmill conversation (DEBUG) in bluetooth.log.
     pub fn set_detailed(&self, enabled: bool) {
         self.detailed.store(enabled, Ordering::Relaxed);
     }
@@ -237,7 +237,7 @@ impl Logger {
         level_from_code(self.file_level.load(Ordering::Relaxed))
     }
 
-    /// Ustawia (albo usuwa) odbiorcę wpisów do podglądu w oknie. Odbiorca nie może logować.
+    /// Sets (or removes) the receiver of entries for the preview in the window. The receiver must not log.
     pub fn set_listener(&self, listener: Option<Listener>) {
         *self.listener.write().unwrap_or_else(|e| e.into_inner()) = listener;
     }
@@ -278,7 +278,7 @@ impl Logger {
         }
     }
 
-    /// Wpis CRITICAL o nieobsłużonym błędzie (z haka paniki).
+    /// CRITICAL entry about an unhandled error (from the panic hook).
     fn critical(&self, msg: &str) {
         self.emit(now_ns(), "CRITICAL", true, true, CRASH_TARGET, msg);
     }
@@ -311,7 +311,7 @@ impl Log for Logger {
     fn flush(&self) {}
 }
 
-/// Logger procesu, przestawiany przez [`init`] (jak `force=True` w Pythonie).
+/// Process logger, replaced by [`init`] (like `force=True` in Python).
 static ACTIVE: RwLock<Option<Arc<Logger>>> = RwLock::new(None);
 static INSTALLED: AtomicBool = AtomicBool::new(false);
 static PANIC_HOOK: AtomicBool = AtomicBool::new(false);
@@ -338,9 +338,9 @@ fn active() -> Option<Arc<Logger>> {
     ACTIVE.read().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
-/// Ustawia logi procesu w `data_dir`/logs (odpowiednik `setup_logging("bieznia")`).
-/// Można wołać ponownie - kolejne wywołanie podmienia pliki i ustawienia.
-/// `console` - wpisy także na stderr, `detailed` - DEBUG Bluetooth w bluetooth.log.
+/// Sets up process logs in `data_dir`/logs (the equivalent of `setup_logging("bieznia")`).
+/// Can be called again: the next call swaps the files and settings.
+/// `console`: entries also go to stderr, `detailed`: Bluetooth DEBUG in bluetooth.log.
 pub fn init(data_dir: &Path, console: bool, detailed: bool) -> Result<(), LogError> {
     let logger = Arc::new(Logger::new(&data_dir.join("logs"), console, detailed)?);
     *ACTIVE.write().unwrap_or_else(|e| e.into_inner()) = Some(logger);
@@ -353,14 +353,14 @@ pub fn init(data_dir: &Path, console: bool, detailed: bool) -> Result<(), LogErr
     Ok(())
 }
 
-/// Włącza/wyłącza szczegółowe logi Bluetooth w loggerze procesu.
+/// Turns detailed Bluetooth logs on or off in the process logger.
 pub fn set_detailed(enabled: bool) {
     if let Some(logger) = active() {
         logger.set_detailed(enabled);
     }
 }
 
-/// Odbiorca wpisów do podglądu logu w oknie (None usuwa).
+/// Receiver of entries for the log preview in the window (None removes it).
 pub fn set_listener(listener: Option<Listener>) {
     if let Some(logger) = active() {
         logger.set_listener(listener);
@@ -506,7 +506,7 @@ impl Throttle {
     }
 }
 
-/// Panika w dowolnym wątku trafia do logu jako CRITICAL; potem działa poprzedni hak.
+/// A panic in any thread goes to the log as CRITICAL; then the previous hook runs.
 pub fn install_panic_hook() {
     if PANIC_HOOK.swap(true, Ordering::SeqCst) {
         return;
@@ -524,7 +524,7 @@ pub fn install_panic_hook() {
                 .location()
                 .map(|l| format!(" ({l})"))
                 .unwrap_or_default();
-            // jak w Pythonie: główny wątek bez nazwy, inne z nazwą albo "?"
+            // as in Python: the main thread without a name, others with their name or "?"
             let head = match std::thread::current().name() {
                 Some("main") => "Nieobsłużony błąd".to_string(),
                 name => format!("Nieobsłużony błąd w wątku {}", name.unwrap_or("?")),
@@ -564,7 +564,7 @@ fn is_ble(target: &str) -> bool {
     has_prefix(target, BLE_TARGET) || has_prefix(target, BLE_MODULE)
 }
 
-/// Nazwy poziomów jak w Pythonie (`%(levelname)s`).
+/// Level names as in Python (`%(levelname)s`).
 fn level_name(level: Level) -> &'static str {
     match level {
         Level::Error => "ERROR",
@@ -581,7 +581,7 @@ fn now_ns() -> i128 {
         .unwrap_or(0)
 }
 
-/// Sekundy i milisekundy wpisu liczone jak w `LogRecord` (Python 3.13).
+/// Seconds and milliseconds of an entry computed as in `LogRecord` (Python 3.13).
 fn stamp(ns: i128) -> (i64, u32) {
     let created = ns as f64 / 1e9;
     let secs = created.floor() as i64;
@@ -605,17 +605,17 @@ fn utc_time(secs: i64) -> NaiveDateTime {
         .naive_utc()
 }
 
-/// "%(asctime)s %(levelname)-7s %(name)s: %(message)s" z datą [`FILE_DATEFMT`].
+/// "%(asctime)s %(levelname)-7s %(name)s: %(message)s" with the date [`FILE_DATEFMT`].
 fn main_line(time: &NaiveDateTime, level: &str, name: &str, msg: &str) -> String {
     format!("{} {level:<7} {name}: {msg}", time.format(FILE_DATEFMT))
 }
 
-/// Ten sam format w konsoli, data [`CONSOLE_DATEFMT`].
+/// The same format in the console, date [`CONSOLE_DATEFMT`].
 fn console_line(time: &NaiveDateTime, level: &str, name: &str, msg: &str) -> String {
     format!("{} {level:<7} {name}: {msg}", time.format(CONSOLE_DATEFMT))
 }
 
-/// "%(asctime)s.%(msecs)03d %(message)s" - bluetooth.log.
+/// "%(asctime)s.%(msecs)03d %(message)s" for bluetooth.log.
 fn ble_line(time: &NaiveDateTime, msecs: u32, msg: &str) -> String {
     format!("{}.{msecs:03} {msg}", time.format(FILE_DATEFMT))
 }
@@ -705,8 +705,8 @@ mod tests {
         let path = tmp.path().join("a.log");
         fs::write(&path, "x".repeat(95)).unwrap();
         let mut file = RotatingFile::open(&path, 100, 3).unwrap();
-        file.write_record("abc").unwrap(); // 95 + 4 < 100: zostaje
-        file.write_record("d").unwrap(); // pozycja >= 98: obrót
+        file.write_record("abc").unwrap(); // 95 + 4 < 100: stays
+        file.write_record("d").unwrap(); // position >= 98: rotate
         assert!(
             fs::read_to_string(file.part(1))
                 .unwrap()
@@ -779,53 +779,54 @@ mod tests {
             &logger,
             Level::Info,
             "walklevel_core::history",
-            "zapis sesji",
+            "session saved",
         );
         record(
             &logger,
             Level::Debug,
             "walklevel_core::history",
-            "szczegół historii",
+            "history detail",
         );
-        record(&logger, Level::Debug, BLE_TARGET, "surowe 02 53");
+        record(&logger, Level::Debug, BLE_TARGET, "raw 02 53");
         record(
             &logger,
             Level::Info,
             "walklevel_core::treadmill::kingsmith",
-            "połączono",
+            "connected",
         );
         record(
             &logger,
             Level::Info,
             "btleplug::winrtble",
-            "gadatliwy btleplug",
+            "chatty btleplug",
         );
-        record(&logger, Level::Warn, "btleplug", "ostrzeżenie btleplug");
+        record(&logger, Level::Warn, "btleplug", "btleplug warning");
         record(&logger, Level::Trace, BLE_TARGET, "trace");
         logger.set_detailed(false);
-        record(&logger, Level::Debug, BLE_TARGET, "po wyłączeniu");
-        record(&logger, Level::Warn, "bieznia.blezzz", "nie bluetooth");
+        record(&logger, Level::Debug, BLE_TARGET, "after disabling");
+        record(&logger, Level::Warn, "bieznia.blezzz", "not bluetooth");
 
         let main = read(tmp.path(), MAIN_FILE);
         let ble = read(tmp.path(), BLE_FILE);
-        assert!(main.contains(" INFO    walklevel_core::history: zapis sesji"));
-        assert!(!main.contains("szczegół historii"));
-        assert!(!main.contains("surowe 02 53"));
-        assert!(main.contains("INFO    walklevel_core::treadmill::kingsmith: połączono"));
-        assert!(!main.contains("gadatliwy"));
-        assert!(main.contains("WARNING btleplug: ostrzeżenie btleplug"));
-        assert!(main.contains("WARNING bieznia.blezzz: nie bluetooth"));
-        assert!(ble.contains(" surowe 02 53"));
-        assert!(ble.contains(" połączono"));
+        assert!(main.contains(" INFO    walklevel_core::history: session saved"));
+        assert!(!main.contains("history detail"));
+        assert!(!main.contains("raw 02 53"));
+        assert!(main.contains("INFO    walklevel_core::treadmill::kingsmith: connected"));
+        assert!(!main.contains("chatty"));
+        assert!(main.contains("WARNING btleplug: btleplug warning"));
+        assert!(main.contains("WARNING bieznia.blezzz: not bluetooth"));
+        assert!(ble.contains(" raw 02 53"));
+        assert!(ble.contains(" connected"));
         assert!(!ble.contains("trace"));
-        assert!(!ble.contains("po wyłączeniu"));
-        assert!(!ble.contains("historii") && !ble.contains("btleplug") && !ble.contains("blezzz"));
+        assert!(!ble.contains("after disabling"));
+        assert!(!ble.contains("history") && !ble.contains("btleplug") && !ble.contains("blezzz"));
         let seen = seen.lock().unwrap();
         assert_eq!(seen.len(), 4);
         assert!(
-            seen[0].ends_with("  zapis sesji") && seen[0].len() == "12:00:00  zapis sesji".len()
+            seen[0].ends_with("  session saved")
+                && seen[0].len() == "12:00:00  session saved".len()
         );
-        // linia pliku zaczyna się datą, po której zgłoszenia wybierają okres
+        // a file line starts with the date, which problem reports use to pick the period
         let first = main.lines().next().unwrap();
         assert!(
             NaiveDateTime::parse_from_str(&first[..19], FILE_DATEFMT).is_ok(),
@@ -844,7 +845,7 @@ mod tests {
         logger.set_listener(Some(Box::new(move |line| {
             sink.lock().unwrap().push(line.to_string())
         })));
-        record(&logger, Level::Debug, "walklevel_lib::stan", "przed");
+        record(&logger, Level::Debug, "walklevel_lib::state", "before");
         record(
             &logger,
             Level::Info,
@@ -852,18 +853,18 @@ mod tests {
             "[app-start] WalkLevel 0.6.3",
         );
         logger.set_file_level(LevelFilter::Debug);
-        record(&logger, Level::Debug, "walklevel_lib::stan", "po");
-        record(&logger, Level::Debug, BLE_TARGET, "ramka 02 53");
-        record(&logger, Level::Debug, "btleplug", "gadatliwy");
+        record(&logger, Level::Debug, "walklevel_lib::state", "after");
+        record(&logger, Level::Debug, BLE_TARGET, "frame 02 53");
+        record(&logger, Level::Debug, "btleplug", "chatty");
         logger.set_file_level(LevelFilter::Error); // never below INFO
-        record(&logger, Level::Info, "walklevel_lib::stan", "info zostaje");
+        record(&logger, Level::Info, "walklevel_lib::state", "info stays");
 
         let main = read(tmp.path(), MAIN_FILE);
-        assert!(!main.contains("przed"));
-        assert!(main.contains("DEBUG   walklevel_lib::stan: po"));
-        assert!(!main.contains("ramka") && !main.contains("gadatliwy"));
-        assert!(main.contains("info zostaje"));
-        assert!(read(tmp.path(), BLE_FILE).contains(" ramka 02 53"));
+        assert!(!main.contains("before"));
+        assert!(main.contains("DEBUG   walklevel_lib::state: after"));
+        assert!(!main.contains("frame") && !main.contains("chatty"));
+        assert!(main.contains("info stays"));
+        assert!(read(tmp.path(), BLE_FILE).contains(" frame 02 53"));
         assert!(main.contains("INFO    walklevel_lib: [app-start] WalkLevel 0.6.3"));
         // the preview in the window: without DEBUG and without event ids
         let seen = seen.lock().unwrap();
@@ -960,30 +961,30 @@ mod tests {
     fn global_logger_and_panic_hook() {
         let tmp = tempfile::tempdir().unwrap();
         init(tmp.path(), false, true).unwrap();
-        log::info!(target: "bieznia", "Start aplikacji");
-        log::debug!(target: BLE_TARGET, "ramka");
+        log::info!(target: "bieznia", "App start");
+        log::debug!(target: BLE_TARGET, "frame");
         set_detailed(false);
-        log::debug!(target: BLE_TARGET, "ukryta ramka");
+        log::debug!(target: BLE_TARGET, "hidden frame");
         let worker = std::thread::Builder::new()
-            .name("pracownik".into())
-            .spawn(|| panic!("coś poszło nie tak"))
+            .name("worker".into())
+            .spawn(|| panic!("something went wrong"))
             .unwrap();
         assert!(worker.join().is_err());
 
         let logs = tmp.path().join("logs");
         let main = read(&logs, MAIN_FILE);
-        assert!(main.contains("INFO    bieznia: Start aplikacji"));
-        assert!(main.contains("CRITICAL bieznia.blad: Nieobsłużony błąd w wątku pracownik"));
-        assert!(main.contains("coś poszło nie tak"));
+        assert!(main.contains("INFO    bieznia: App start"));
+        assert!(main.contains("CRITICAL bieznia.blad: Nieobsłużony błąd w wątku worker"));
+        assert!(main.contains("something went wrong"));
         let ble = read(&logs, BLE_FILE);
-        assert!(ble.contains(" ramka") && !ble.contains("ukryta"));
+        assert!(ble.contains(" frame") && !ble.contains("hidden"));
 
-        // ponowne init przestawia pliki (jak force=True)
+        // init again swaps the files (like force=True)
         let other = tempfile::tempdir().unwrap();
         init(other.path(), false, true).unwrap();
-        log::warn!(target: "bieznia", "drugi folder");
-        assert!(read(&other.path().join("logs"), MAIN_FILE).contains("drugi folder"));
-        assert!(!read(&logs, MAIN_FILE).contains("drugi folder"));
+        log::warn!(target: "bieznia", "second folder");
+        assert!(read(&other.path().join("logs"), MAIN_FILE).contains("second folder"));
+        assert!(!read(&logs, MAIN_FILE).contains("second folder"));
 
         // errors of the interface: one line, without personal data, kind from a short list
         ui_error(
@@ -992,7 +993,7 @@ mod tests {
             "account_set_live: Command account_set_live not allowed by ACL\n  ola@example.com",
         );
         ui_error("popup", "command-error", "code offline");
-        ui_error("main\n", "cokolwiek", "TypeError: x is undefined");
+        ui_error("main\n", "anything", "TypeError: x is undefined");
         let main = read(&other.path().join("logs"), MAIN_FILE);
         assert!(main.contains(
             "ERROR   ui: [ui-error] Interfejs (main, command): account_set_live: Command account_set_live not allowed by ACL <e-mail>"
@@ -1002,12 +1003,12 @@ mod tests {
         );
         assert!(main.contains("ERROR   ui: [ui-error] Interfejs (main, error): TypeError"));
 
-        // bez nazwy wątku: "w wątku ?" jak threading.excepthook w Pythonie
-        assert!(std::thread::spawn(|| panic!("bez nazwy")).join().is_err());
+        // without a thread name: "w wątku ?" like threading.excepthook in Python
+        assert!(std::thread::spawn(|| panic!("unnamed")).join().is_err());
         let main = read(&other.path().join("logs"), MAIN_FILE);
         assert!(main.contains("CRITICAL bieznia.blad: Nieobsłużony błąd w wątku ?"));
 
-        // zamyka pliki logu, żeby folder tymczasowy dał się usunąć (Windows)
+        // closes the log files so the temporary folder can be removed (Windows)
         *ACTIVE.write().unwrap() = None;
     }
 }

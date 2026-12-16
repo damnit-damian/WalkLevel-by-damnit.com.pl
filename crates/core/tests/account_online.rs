@@ -1,4 +1,4 @@
-//! Odczyt danych online z odpowiedzi serwera (account::online) i reguła stanu na żywo.
+//! Reading online data from server responses (account::online) and the live state rule.
 
 use serde_json::{Value, json};
 use walklevel_core::account::online::{self, Friend, PeriodTotals};
@@ -23,7 +23,7 @@ fn period_and_games_tolerate_missing_and_wrong_types() {
             sessions: Some(3)
         }
     );
-    // liczba jako tekst nie jest liczbą
+    // a number as text is not a number
     assert_eq!(online::period(Some(&json!({"kroki": "5"}))).steps, 0);
     assert_eq!(online::period(Some(&json!({}))).sessions, None);
 
@@ -32,9 +32,9 @@ fn period_and_games_tolerate_missing_and_wrong_types() {
     let g = online::games(Some(&json!([
         {"gra": "  Skyrim ", "gra_id": "g1", "kroki": 10, "dystans_km": 0.5, "ruch_s": 30},
         {"gra": "", "gra_id": ""},
-        "zły wpis"
+        "bad entry"
     ])))
-    .expect("lista gier");
+    .expect("game list");
     assert_eq!(g.len(), 2);
     assert_eq!(g[0].game, "Skyrim");
     assert_eq!(g[0].game_id.as_deref(), Some("g1"));
@@ -64,14 +64,14 @@ fn friends_with_level_live_state_and_week() {
     ]));
     assert_eq!(f.len(), 3);
     assert_eq!(f[0].level, Some(7));
-    let live = f[0].live.as_ref().expect("na żywo");
+    let live = f[0].live.as_ref().expect("live");
     assert_eq!((live.kmh, live.steps), (4.5, 300));
     assert_eq!(f[0].week.steps, 5000);
-    assert_eq!(f[1].id, "42"); // liczba jako tekst
-    assert_eq!(f[1].level, None); // poziom 0 - brak (UI bierze swój)
+    assert_eq!(f[1].id, "42"); // a number as text
+    assert_eq!(f[1].level, None); // level 0 means none (the UI takes its own)
     assert_eq!(f[1].live, None);
-    assert_eq!(f[2].level, Some(100)); // najwyżej 100
-    assert!(online::friends(&json!({"nie": "lista"})).is_empty());
+    assert_eq!(f[2].level, Some(100)); // at most 100
+    assert!(online::friends(&json!({"not": "a list"})).is_empty());
 }
 
 #[test]
@@ -92,7 +92,7 @@ fn friends_0_6_2_xp_description_and_live_game() {
     let ola = &f[0];
     assert_eq!((ola.level, ola.xp), (Some(14), Some(50290)));
     assert_eq!(ola.description.as_deref(), Some("Do Mordoru"));
-    let live = ola.live.as_ref().expect("na żywo");
+    let live = ola.live.as_ref().expect("live");
     assert_eq!(
         (live.active_s, live.since, live.distance_km),
         (1500.0, Some(1000.0), Some(1.52))
@@ -101,25 +101,25 @@ fn friends_0_6_2_xp_description_and_live_game() {
         (live.mode.as_deref(), live.game.as_deref()),
         (Some("gra"), Some("World of Warcraft"))
     );
-    let ania = f[1].live.as_ref().expect("na żywo");
+    let ania = f[1].live.as_ref().expect("live");
     assert_eq!(
         (ania.mode.as_deref(), ania.game.as_deref()),
         (Some("gra"), None)
-    ); // ukryta gra - „W grze”
-    assert_eq!(f[1].description, None); // pusty opis = brak
+    ); // hidden game: "W grze"
+    assert_eq!(f[1].description, None); // an empty description = none
     let x = &f[2];
     assert_eq!(
         (x.level, x.xp, x.description.as_deref()),
         (None, None, None)
     );
-    let xl = x.live.as_ref().expect("na żywo");
+    let xl = x.live.as_ref().expect("live");
     assert_eq!((xl.distance_km, xl.mode.as_deref()), (None, None));
-    let k = f[3].live.as_ref().expect("na żywo");
+    let k = f[3].live.as_ref().expect("live");
     assert_eq!(
         (k.mode.as_deref(), k.distance_km),
         (Some("trening"), Some(300.0))
     );
-    assert_eq!(f[0].today, None); // serwer bez „dzis” (starszy) - brak
+    assert_eq!(f[0].today, None); // a server without "dzis" (older): none
     let out = serde_json::to_value(&f[0]).expect("json");
     assert_eq!(out["live"]["distanceKm"], json!(1.52));
     assert_eq!(out["description"], json!("Do Mordoru"));
@@ -133,7 +133,7 @@ fn today_totals_for_friends_and_profile() {
         {"id": "b", "name": "B", "dzis": null},
         {"id": "c", "name": "C"}
     ]));
-    let a = f[0].today.as_ref().expect("dziś");
+    let a = f[0].today.as_ref().expect("today");
     assert_eq!(
         (a.steps, a.distance_km, a.active_s, a.sessions),
         (3200, 2.4, 1500.0, Some(2))
@@ -202,12 +202,12 @@ fn ranking_own_row_gets_user_id_and_friends_are_found_by_name() {
     assert_eq!(ids, ["u2", "u1", "", "u9"]);
     assert!(r.rows[1].me && !r.rows[0].me);
     assert_eq!(r.rows[0].level, Some(12));
-    assert_eq!(r.rows[1].level, None); // bez poziomu z serwera - poziom z aplikacji
+    assert_eq!(r.rows[1].level, None); // no level from the server: the level from the app
     assert_eq!(r.rows[0].place, 1);
     let out = serde_json::to_value(&r.rows[1]).expect("json");
     assert!(out["level"].is_null());
     assert_eq!(out["distanceKm"], json!(0.0));
-    // ja bez id użytkownika (niezalogowany) - po pseudonimie znajomego
+    // me without a user id (not logged in): by the friend's pseudonym
     let r = online::ranking(
         &json!([{"ja": true, "name": "Bob"}]),
         "razem",
@@ -270,7 +270,7 @@ fn person_profile_me_achievements_and_hidden_games() {
     assert_eq!(p.week.as_ref().map(|w| w.steps), Some(10));
     assert_eq!(p.total, None);
     assert!(p.games_hidden && p.games.is_none());
-    // lista osiągnięć zamiast liczby; obcy profil; gry pokazane
+    // a list of achievements instead of a number; someone else's profile; games shown
     let p = online::person(
         &json!({"id": "u2", "osiagniecia": [1, 2, 3], "gry": [], "bieznia_model": "R1"}),
         "u1",
@@ -283,18 +283,18 @@ fn person_profile_me_achievements_and_hidden_games() {
     assert_eq!(p.description, None);
     let p = online::person(&json!({"id": "u2", "opis": "Cel: 5 km dziennie"}), "u1");
     assert_eq!(p.description.as_deref(), Some("Cel: 5 km dziennie"));
-    // cudzy profil: lista osiągnięć bez czasu zdobycia (prywatność) - brak, nie 1970
+    // someone else's profile: the achievement list without the time earned (privacy) is none, not 1970
     let p = online::person(
         &json!({"id": "u2", "osiagniecia_lista": [{"id": "km1"}, {"id": "s3"}]}),
         "u1",
     );
-    let lista = p.achievements.expect("lista");
+    let list = p.achievements.expect("list");
     assert_eq!(
-        lista.iter().map(|a| a.earned_at).collect::<Vec<_>>(),
+        list.iter().map(|a| a.earned_at).collect::<Vec<_>>(),
         [None, None]
     );
-    assert_eq!(lista[1].id, "s3");
-    // pusty id nigdy nie jest „mną”
+    assert_eq!(list[1].id, "s3");
+    // an empty id is never "me"
     assert!(!online::person(&json!({}), "").me);
 }
 
@@ -326,7 +326,7 @@ fn live_state_walking_then_one_stop() {
             ..LiveWalk::default()
         })
     };
-    // bez sesji albo w miejscu - nic
+    // no session or standing still: nothing
     assert_eq!(live_update(&mut on, None), None);
     assert_eq!(live_update(&mut on, at(0.05)), None);
     let walking = live_update(&mut on, at(4.0));
@@ -350,10 +350,10 @@ fn profile_games_by_name_with_other_games_row() {
         }),
         "u1",
     );
-    let games = p.games.expect("gry");
+    let games = p.games.expect("games");
     assert_eq!(games[0].game, "Elden   Ring");
     assert_eq!(games[1].game_id.as_deref(), Some("aaaaaaaaaa"));
-    let other = p.other_games.expect("inne gry");
+    let other = p.other_games.expect("other games");
     assert_eq!(
         (other.steps, other.sessions, other.games),
         (120, Some(1), 2)
@@ -364,7 +364,7 @@ fn profile_games_by_name_with_other_games_row() {
     ))
     .expect("json");
     assert!(out["otherGames"].is_null() && out["gamesHidden"] == json!(true));
-    // zero gier w „inne_gry” - bez wiersza
+    // zero games in "inne_gry": no row
     let p = online::person(&json!({"inne_gry": {"kroki": 5, "gier": 0}}), "u1");
     assert_eq!(p.other_games, None);
 }

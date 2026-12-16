@@ -1,10 +1,10 @@
-//! Bieżąca sesja liczona z ramek telemetrii bieżni (port SessionTracker z bieznia/historia.py,
-//! zasady z docs/analysis-distance.md, R8).
+//! The current session counted from treadmill telemetry frames (port of SessionTracker from bieznia/historia.py,
+//! rules in docs/analysis-distance.md, R8).
 //!
-//! Tracker trzyma własny licznik ([`Meter`]) - kroki, dystans i czas ruchu nie zależą od
-//! mapowania gry ani od sum aplikacji. Sesja zaczyna się od pierwszego ruchu taśmy i kończy po
-//! [`IDLE_END_S`] bez ruchu albo bez żadnych danych ([`SessionTracker::tick`]); koniec sesji
-//! to chwila ostatniego ruchu.
+//! The tracker keeps its own counter ([`Meter`]), so steps, distance and movement time do not depend on
+//! the game mapping or on the app's totals. A session starts with the first belt movement and ends after
+//! [`IDLE_END_S`] without movement or without any data ([`SessionTracker::tick`]); the session end
+//! is the moment of the last movement.
 
 use serde::{Deserialize, Serialize};
 
@@ -14,10 +14,10 @@ use super::{
 };
 use crate::treadmill::telemetry::{MOVING_KMH, Meter, MeterTotals, TelemetryFrame, TelemetrySpec};
 
-/// Zegar: bieżący czas uniksowy w sekundach (w testach - sterowany ręcznie).
+/// Clock: current Unix time in seconds (driven by hand in tests).
 pub type Clock = Box<dyn Fn() -> f64 + Send>;
 
-/// Właściciel sesji: osoba i profil gry (id oraz nazwa w chwili sesji).
+/// Session owner: person and game profile (id and name at the time of the session).
 #[derive(Debug, Clone, Default, PartialEq)]
 struct Owner {
     person: String,
@@ -26,31 +26,31 @@ struct Owner {
     profile_name: String,
 }
 
-/// Wartości do kafelków i podglądu na żywo: bieżąca sesja, a po jej końcu - ostatnia
-/// sesja do następnego ruchu.
+/// Values for the tiles and the live preview: the current session, and after it ends, the last
+/// session until the next movement.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LiveStats {
-    /// None - bieżnia nie podaje kroków (kafelek „–”)
+    /// None: the treadmill does not report steps (tile shows "–")
     pub steps: Option<i64>,
-    /// kroki/min z okna 15 s (None - taśma stoi albo za mało danych)
+    /// steps/min over a 15 s window (None: the belt is stopped or there is too little data)
     pub cadence: Option<f64>,
     pub distance_km: f64,
-    /// czas ruchu taśmy (s)
+    /// belt movement time (s)
     pub active_s: f64,
 }
 
-/// Liczy bieżącą sesję z ramek bieżni i zapisuje ją do historii.
+/// Counts the current session from treadmill frames and saves it to the history.
 ///
-/// Zapis co [`SAVE_EVERY_S`], koniec po [`IDLE_END_S`] bez ruchu. Zmiana osoby, profilu
-/// albo trybu kończy sesję; zmiana bieżni dodatkowo zaczyna liczniki od nowa.
+/// Saved every [`SAVE_EVERY_S`], ended after [`IDLE_END_S`] without movement. A change of person,
+/// profile or mode ends the session; a change of treadmill also restarts the counters.
 pub struct SessionTracker {
     clock: Clock,
     current: Option<Session>,
     last: Option<Session>,
     meter: Meter,
     seen: MeterTotals,
-    /// dystans trwającej sesji w metrach (w sesji zaokrąglony do metra)
+    /// distance of the running session in meters (rounded to the meter in the session)
     session_m: f64,
     last_move: f64,
     saved_at: f64,
@@ -66,12 +66,12 @@ impl Default for SessionTracker {
 }
 
 impl SessionTracker {
-    /// Tracker z zegarem systemowym.
+    /// Tracker with the system clock.
     pub fn new() -> Self {
         Self::with_clock(Box::new(now_unix))
     }
 
-    /// Tracker z własnym zegarem (testy, odtwarzanie).
+    /// Tracker with its own clock (tests, replay).
     pub fn with_clock(clock: Clock) -> Self {
         Self {
             clock,
@@ -88,32 +88,32 @@ impl SessionTracker {
         }
     }
 
-    /// Trwająca sesja (None - taśma stoi dłużej niż [`IDLE_END_S`] albo jeszcze nie ruszyła).
+    /// The running session (None: the belt has been stopped longer than [`IDLE_END_S`] or has not moved yet).
     pub fn current(&self) -> Option<&Session> {
         self.current.as_ref()
     }
 
-    /// Ostatnia zakończona sesja (do kafelków przed następnym ruchem).
+    /// The last finished session (for the tiles until the next movement).
     pub fn last(&self) -> Option<&Session> {
         self.last.as_ref()
     }
 
-    /// Licznik ramek bieżącej bieżni.
+    /// Frame counter of the current treadmill.
     pub fn meter(&self) -> &Meter {
         &self.meter
     }
 
-    /// Bieżąca bieżnia (albo symulator).
+    /// The current treadmill (or the simulator).
     pub fn source(&self) -> &SessionSource {
         &self.origin
     }
 
-    /// "gra" albo "trening".
+    /// "gra" or "trening".
     pub fn mode(&self) -> &str {
         &self.mode
     }
 
-    /// Zmiana osoby albo profilu kończy sesję poprzedniego (liczniki bieżni ciągną się dalej).
+    /// A change of person or profile ends the previous one's session (treadmill counters carry on).
     pub fn set_owner(
         &mut self,
         history: &History,
@@ -137,7 +137,7 @@ impl SessionTracker {
         Ok(())
     }
 
-    /// Gra albo trening (tryb Trening) - zmiana kończy bieżącą sesję.
+    /// Game or training (Training mode): a change ends the current session.
     pub fn set_mode(&mut self, history: &History, mode: &str) -> Result<()> {
         if mode != self.mode {
             let finished = self.finish(history);
@@ -147,8 +147,8 @@ impl SessionTracker {
         Ok(())
     }
 
-    /// Inna bieżnia (albo symulator) to nowa sesja i liczniki od nowa - wyniki i liczniki nie
-    /// mieszają się między nimi. Firmware odczytany później uzupełnia trwającą sesję.
+    /// Another treadmill (or the simulator) means a new session and fresh counters, so results and
+    /// counters never mix between them. Firmware read later fills in the running session.
     pub fn set_source(&mut self, history: &History, origin: SessionSource) -> Result<()> {
         let same = origin.model == self.origin.model
             && origin.driver == self.origin.driver
@@ -170,8 +170,8 @@ impl SessionTracker {
         finished
     }
 
-    /// Liczniki bieżącej bieżni (z [`crate::treadmill::WorkerEvent::Device`]). Inne niż
-    /// dotąd - liczniki od nowego punktu odniesienia (sesja trwa dalej).
+    /// Counters of the current treadmill (from [`crate::treadmill::WorkerEvent::Device`]). When they
+    /// differ from before, the counters get a new reference point (the session goes on).
     pub fn set_spec(&mut self, spec: TelemetrySpec) {
         if spec != *self.meter.spec() {
             self.reset_meter(spec);
@@ -183,12 +183,12 @@ impl SessionTracker {
         self.seen = MeterTotals::default();
     }
 
-    /// Ramka z bieżni (albo symulatora).
+    /// A frame from the treadmill (or the simulator).
     pub fn feed(&mut self, history: &History, frame: &TelemetryFrame) -> Result<()> {
         let now = (self.clock)();
         let mut finished = Ok(());
         if self.current.is_some() && now - self.last_move >= IDLE_END_S {
-            // dane wróciły po długiej przerwie - poprzednia sesja już się skończyła
+            // data came back after a long break, so the previous session has already ended
             finished = self.finish(history);
         }
         self.meter.feed(frame);
@@ -218,8 +218,8 @@ impl SessionTracker {
         finished.and(updated)
     }
 
-    /// Co sekundę, także bez danych: koniec sesji po [`IDLE_END_S`] bez ruchu i zapis co
-    /// [`SAVE_EVERY_S`].
+    /// Every second, also without data: ends the session after [`IDLE_END_S`] without movement and
+    /// saves every [`SAVE_EVERY_S`].
     pub fn tick(&mut self, history: &History) -> Result<()> {
         let now = (self.clock)();
         if self.current.is_some() {
@@ -257,7 +257,7 @@ impl SessionTracker {
         self.current = Some(s);
     }
 
-    /// Kafelki: bieżąca sesja (albo ostatnia do następnego ruchu). `now` - zegar ramek.
+    /// Tiles: the current session (or the last one until the next movement). `now` is the frame clock.
     pub fn live(&self, now: f64) -> LiveStats {
         let shown = self.current.as_ref().or(self.last.as_ref());
         LiveStats {
@@ -282,7 +282,7 @@ impl SessionTracker {
         Ok(())
     }
 
-    /// Bieżąca sesja na dysk teraz (np. przed pokazaniem historii).
+    /// Writes the current session to disk now (e.g. before showing the history).
     pub fn flush(&mut self, history: &History) -> Result<()> {
         if self.current.is_some() {
             self.save(history)?;
@@ -290,7 +290,7 @@ impl SessionTracker {
         Ok(())
     }
 
-    /// Kończy bieżącą sesję (zapis, jeśli nie była przypadkowym ruchem taśmy).
+    /// Ends the current session (saved unless it was an accidental belt movement).
     /// The session ends also when saving it fails; the error comes back afterwards.
     pub fn finish(&mut self, history: &History) -> Result<()> {
         let mut saved = Ok(());

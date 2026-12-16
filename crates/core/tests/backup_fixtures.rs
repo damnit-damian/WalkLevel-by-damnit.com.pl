@@ -1,9 +1,9 @@
-//! Zgodność modułu backup z Pythonem (bieznia/kopia.py): fixtury z tools/fixtures/kopia.py.
+//! Compatibility of the backup module with Python (bieznia/kopia.py): fixtures from tools/fixtures/kopia.py.
 //!
-//! Python -> Rust: kopie zrobione przez 0.5.x czytane w Rust (wynik jak kopia.read), eksport Rust
-//! z tych samych danych daje te same pliki w archiwum, importy dają ten sam stan.
-//! Rust -> Python: from-rust.bieznia (test `generate_rust_copy`, uruchamiany ręcznie z --ignored)
-//! przeczytana i zaimportowana przez Pythona (from-rust-read.json).
+//! Python -> Rust: backups made by 0.5.x read in Rust (the result as kopia.read), a Rust export
+//! of the same data gives the same files in the archive, imports give the same state.
+//! Rust -> Python: from-rust.bieznia (the `generate_rust_copy` test, run by hand with --ignored)
+//! read and imported by Python (from-rust-read.json).
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs::{self, File};
@@ -19,7 +19,7 @@ fn fixtures_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/backup")
 }
 
-/// Kopie z 0.5.x. Wyniki z Pythona (read.json, import.json) podają je pod dawnymi nazwami plików.
+/// Backups from 0.5.x. The Python results (read.json, import.json) list them under the old file names.
 fn python_copy(name: &str) -> PathBuf {
     let file = match name {
         "pelna.bieznia" => "full.bieznia",
@@ -34,7 +34,7 @@ fn load(name: &str) -> Value {
     serde_json::from_str(&text).unwrap()
 }
 
-/// Podgląd w tej samej postaci co preview_dict w skrypcie fixtur.
+/// A preview in the same shape as preview_dict in the fixture script.
 fn preview_json(p: &Preview) -> Value {
     let sessions: Vec<Value> = p
         .sessions
@@ -57,7 +57,7 @@ fn preview_json(p: &Preview) -> Value {
     })
 }
 
-/// Stan po imporcie bez losowych id (jak store_dict w skrypcie fixtur).
+/// State after an import without random ids (like store_dict in the fixture script).
 fn store_json(store: &Store) -> Value {
     let people: Vec<Value> = store
         .people()
@@ -95,7 +95,7 @@ fn all_ids(p: &Preview) -> HashSet<String> {
     p.people.iter().map(|x| x.id.clone()).collect()
 }
 
-/// Import całego pliku na „innym komputerze” (jak import_into_fresh w skrypcie).
+/// Import of the whole file on "another computer" (like import_into_fresh in the script).
 fn import_into_fresh(file: &Path) -> Value {
     let dir = tempfile::tempdir().unwrap();
     let mut mine = Store::create(
@@ -131,7 +131,7 @@ fn python_copies_import_like_python() {
     }
 }
 
-/// Dane źródłowe skryptu (te same id): osoby.json z Pythona, ikony i sesje z pełnej kopii.
+/// Source data of the script (the same ids): osoby.json from Python, icons and sessions from the full backup.
 struct Source {
     store: Store,
     history: History,
@@ -210,7 +210,7 @@ fn rust_export_matches_python_export() {
         let python = entries(&fixtures_dir().join(name));
         let names = |m: &BTreeMap<String, Vec<u8>>| m.keys().cloned().collect::<BTreeSet<_>>();
         assert_eq!(names(&mine), names(&python), "{name}");
-        // wiersze historii bajt w bajt (json.dumps), ikony i logi bez zmian
+        // history lines byte for byte (json.dumps), icons and logs unchanged
         for (entry, data) in &python {
             if entry.ends_with(".json") {
                 continue;
@@ -282,9 +282,9 @@ fn rust_copy_read_by_python() {
     assert_eq!(import_into_fresh(&file), expected["import"]);
 }
 
-/// Tworzy tests/fixtures/backup/from-rust.bieznia (potem skrypt Pythona: from-rust-read.json).
+/// Creates tests/fixtures/backup/from-rust.bieznia (then the Python script: from-rust-read.json).
 #[test]
-#[ignore = "generuje fixturę dla skryptu Pythona"]
+#[ignore = "generates a fixture for the Python script"]
 fn generate_rust_copy() {
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path().join("dane");

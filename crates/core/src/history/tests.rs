@@ -1,5 +1,5 @@
-//! Testy historii: port tests/test_historia.py i zgodność z bazami z Pythona
-//! (fixtury z tools/fixtures/history.py).
+//! History tests: port of tests/test_historia.py and compatibility with databases from Python
+//! (fixtures from tools/fixtures/history.py).
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -44,7 +44,7 @@ fn row(
     s
 }
 
-/// Zegar sterowany ręcznie (ten sam dla sesji i ramek) i ramki bieżni co sekundę.
+/// A clock driven by hand (shared by sessions and frames) and treadmill frames every second.
 struct Walker {
     t: Arc<Mutex<f64>>,
 }
@@ -72,7 +72,7 @@ impl Walker {
         }
     }
 
-    /// Chód: ramka co sekundę, licznik kroków bieżni rośnie.
+    /// Walking: a frame every second, the treadmill step counter goes up.
     fn walk(&mut self, t: &mut SessionTracker, h: &History, seconds: u32, start_steps: i64) -> i64 {
         let mut steps = start_steps;
         t.feed(h, &self.frame(0.0, Some(steps))).unwrap();
@@ -96,7 +96,7 @@ fn all(h: &History) -> Vec<Session> {
     h.sessions(0.0, None, None, None).unwrap()
 }
 
-// --- port tests/test_historia.py ---------------------------------------------------------
+// --- port of tests/test_historia.py --------------------------------------------------------
 
 #[test]
 fn session_counts_steps_and_ends_after_idle() {
@@ -113,11 +113,11 @@ fn session_counts_steps_and_ends_after_idle() {
     let s = &ss[0];
     assert_eq!(s.profile_name, "Cyberpunk 2077");
     assert_eq!(s.steps, end_steps - 1000);
-    // prędkość z lewego końca odcinka: 300 s jazdy taśmy, dystans do metra
+    // speed from the left end of the segment: 300 s of belt movement, distance to the meter
     assert!((s.distance_km - (300.0_f64 * 2.5 / 3.6).round() / 1000.0).abs() < 1e-9);
     assert_eq!(s.active_s, 300.0);
     assert!((s.avg_kmh() - 2.5).abs() < 0.01);
-    // koniec = ostatni ruch taśmy (sekunda po ostatniej ramce z prędkością), nie +120 s
+    // end = the last belt movement (a second after the last frame with speed), not +120 s
     assert_eq!(s.end, w.now() - f64::from(IDLE_END_S as u32 + 1));
     assert_eq!(s.id.len(), 32);
     assert!(s.updated > 0.0);
@@ -130,10 +130,10 @@ fn treadmill_counter_reset_does_not_lose_steps() {
     t.set_owner(&h, "p1", "A", "g1", "PEAK").unwrap();
     w.walk(&mut t, &h, 60, 5000);
     let before = t.current().unwrap().steps;
-    w.walk(&mut t, &h, 60, 0); // bieżnia wyzerowała licznik
+    w.walk(&mut t, &h, 60, 0); // the treadmill reset its counter
     let after = t.current().unwrap().steps;
     assert!(after > before);
-    assert!(after < before * 2 + 10); // bez skoku o 5000
+    assert!(after < before * 2 + 10); // no jump by 5000
 }
 
 #[test]
@@ -274,7 +274,7 @@ fn today_by_hour_splits_long_sessions() {
     assert!(hours["20"].is_empty());
 }
 
-// --- dodatkowe: tracker ------------------------------------------------------------------
+// --- extra: tracker ------------------------------------------------------------------------
 
 #[test]
 fn other_treadmill_mode_or_flush() {
@@ -289,8 +289,8 @@ fn other_treadmill_mode_or_flush() {
     };
     t.set_source(&h, ks.clone()).unwrap();
     let steps = w.walk(&mut t, &h, 30, 0);
-    assert_eq!(h.count().unwrap(), 1); // pierwszy zapis od razu (saved_at = 0)
-    // firmware odczytany później uzupełnia sesję, bez nowej sesji
+    assert_eq!(h.count().unwrap(), 1); // the first save happens right away (saved_at = 0)
+    // firmware read later fills in the session, no new session
     let id = t.current().unwrap().id.clone();
     t.set_source(
         &h,
@@ -308,7 +308,7 @@ fn other_treadmill_mode_or_flush() {
     assert_eq!(saved.device_model, "KS-F0");
     assert_eq!(saved.driver, "kingsmith");
     assert_eq!(saved.mode, "gra");
-    // symulator to nowa sesja
+    // the simulator means a new session
     t.set_source(
         &h,
         SessionSource {
@@ -320,7 +320,7 @@ fn other_treadmill_mode_or_flush() {
     assert!(t.current().is_none());
     let steps = w.walk(&mut t, &h, 30, steps);
     assert_eq!(t.current().unwrap().source, "symulator");
-    // tryb Trening to nowa sesja
+    // Training mode means a new session
     t.set_mode(&h, "trening").unwrap();
     assert!(t.current().is_none());
     w.walk(&mut t, &h, 30, steps);
@@ -335,18 +335,18 @@ fn other_treadmill_mode_or_flush() {
 fn saves_every_minute_and_not_without_person() {
     let h = mem();
     let (mut w, mut t) = Walker::new(1_800_000_000.0);
-    // bez osoby nic nie trafia do historii
+    // without a person nothing goes to the history
     w.walk(&mut t, &h, 90, 0);
     t.finish(&h).unwrap();
     assert_eq!(h.count().unwrap(), 0);
     t.set_owner(&h, "p1", "A", "g1", "PEAK").unwrap();
-    // zapis minutę po poprzednim (finish), nie wcześniej
+    // saved a minute after the previous one (finish), not earlier
     let steps = w.walk(&mut t, &h, 50, 0);
     assert!(h.session(&t.current().unwrap().id).unwrap().is_none());
     let steps = w.walk(&mut t, &h, 20, steps);
     let first = h.session(&t.current().unwrap().id).unwrap().unwrap();
     let steps = w.walk(&mut t, &h, 20, steps);
-    // przed upływem minuty od zapisu baza ma starą wersję
+    // before a minute passes since the save the database has the old version
     let mid = h.session(&first.id).unwrap().unwrap();
     assert_eq!(mid.end, first.end);
     w.walk(&mut t, &h, 50, steps);
@@ -354,7 +354,7 @@ fn saves_every_minute_and_not_without_person() {
     assert!(later.end > first.end);
 }
 
-// --- dodatkowe: konto online, poziomy ----------------------------------------------------
+// --- extra: online account, levels ----------------------------------------------------------
 
 #[test]
 fn unsent_sent_rejected_and_hidden() {
@@ -375,10 +375,10 @@ fn unsent_sent_rejected_and_hidden() {
         .unwrap();
     assert_eq!(h.rejected().unwrap()["b"].chars().count(), 200);
     assert!(h.unsent("p1", 100.0).unwrap().is_empty());
-    assert_eq!(ids(h.unsent("p1", 1000.0).unwrap()), ["b"]); // termin ponowienia minął
+    assert_eq!(ids(h.unsent("p1", 1000.0).unwrap()), ["b"]); // the retry time has passed
     h.set_hidden_online("a", true).unwrap();
     assert_eq!(h.hidden_online().unwrap(), HashSet::from(["a".to_string()]));
-    assert!(!h.was_sent("a").unwrap()); // ukrycie wysyła sesję jeszcze raz
+    assert!(!h.was_sent("a").unwrap()); // hiding uploads the session again
     h.mark_sent(&[b_saved]).unwrap();
     assert!(h.rejected().unwrap().is_empty());
     h.forget_sent().unwrap();
@@ -511,7 +511,7 @@ fn ranges_since_and_chart() {
             .unwrap()
             .timestamp() as f64
     };
-    // środa 25.11.2026: tydzień od poniedziałku 23.11, miesiąc od 1.11 (okresy kalendarzowe)
+    // Wednesday 25.11.2026: the week from Monday 23.11, the month from 1.11 (calendar periods)
     assert_eq!(HistoryRange::Day.since_in(&tz, now).unwrap(), midnight(25));
     assert_eq!(HistoryRange::Week.since_in(&tz, now).unwrap(), midnight(23));
     assert_eq!(HistoryRange::Month.since_in(&tz, now).unwrap(), midnight(1));
@@ -553,7 +553,7 @@ fn open_creates_folder_and_survives_reopen() {
     assert!(path.ends_with(Path::new(DB_FILE)));
 }
 
-// --- zgodność z bazami z Pythona ---------------------------------------------------------
+// --- compatibility with databases from Python -----------------------------------------------
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/history")
@@ -564,7 +564,7 @@ fn load_json(name: &str) -> Value {
     serde_json::from_str(&text).unwrap()
 }
 
-/// Otwiera kopię bazy z fixtury (migracja i WAL nie zmieniają plików w repozytorium).
+/// Opens a copy of a fixture database (migration and WAL do not change the files in the repository).
 fn open_copy(name: &str) -> (tempfile::TempDir, History) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("historia.db");
@@ -573,7 +573,7 @@ fn open_copy(name: &str) -> (tempfile::TempDir, History) {
     (dir, h)
 }
 
-/// Porównanie JSON z tolerancją liczb (serde_json bez float_roundtrip bywa o 1 ulp obok).
+/// JSON comparison with tolerance for numbers (serde_json without float_roundtrip can be 1 ulp off).
 fn assert_close(actual: &Value, expected: &Value, path: &str) {
     match (actual, expected) {
         (Value::Number(a), Value::Number(e)) => {
@@ -584,7 +584,7 @@ fn assert_close(actual: &Value, expected: &Value, path: &str) {
             );
         }
         (Value::Array(a), Value::Array(e)) => {
-            assert_eq!(a.len(), e.len(), "{path}: długość {actual} != {expected}");
+            assert_eq!(a.len(), e.len(), "{path}: length {actual} != {expected}");
             for (i, (x, y)) in a.iter().zip(e).enumerate() {
                 assert_close(x, y, &format!("{path}[{i}]"));
             }
@@ -684,7 +684,7 @@ fn old_python_databases_migrate_without_loss() {
             "version": stamp(&h),
         });
         assert_close(&got, want, key);
-        // po migracji baza dalej działa: zapis i ponowne otwarcie
+        // after migration the database still works: saving and reopening
         let mut s = row("nowa", "p1", "Ala", "g1", "PEAK", 5.0, 6.0, 1, 0.0, 1.0);
         h.save(&mut s).unwrap();
         assert_eq!(h.session("nowa").unwrap().unwrap().mode, "gra");
@@ -720,14 +720,14 @@ fn python_v5_database_gives_same_results() {
         .collect();
     assert!(
         offsets.iter().all(|o| *o == offsets[0]),
-        "fixtura z oknem przez zmianę czasu: {offsets:?}"
+        "fixture window crosses a time change: {offsets:?}"
     );
     let tz = FixedOffset::east_opt(i32::try_from(offsets[0] * 60).unwrap()).unwrap();
     let now = want["now"].as_f64().unwrap();
     let (_dir, h) = open_copy("v5.db");
 
-    // fixtura z Pythona liczy 7 ostatnich dni (0.5.x); 0.6.2 zakres „Ten tydzień” jest od
-    // poniedziałku - zgodność sum sprawdzamy na tym samym oknie co Python
+    // the Python fixture counts the last 7 days (0.5.x); since 0.6.2 the "This week" range starts on
+    // Monday, so the sums are compared over the same window as in Python
     let since_week = local_midnight(&tz, days_before(local_date(&tz, now).unwrap(), 6).unwrap());
     let mut hidden: Vec<String> = h.hidden_online().unwrap().into_iter().collect();
     hidden.sort();
@@ -749,7 +749,7 @@ fn python_v5_database_gives_same_results() {
     let hour = |p, k| serde_json::to_value(h.by_hour_in(&tz, p, k, now).unwrap()).unwrap();
     let group = |s, p, k| serde_json::to_value(h.by_group(s, p, k).unwrap()).unwrap();
     let tot = |s, p| serde_json::to_value(h.totals(s, p).unwrap()).unwrap();
-    let reject_at = now - 9000.0 + 7200.0; // dzień 18:30 + 2 h (jak w skrypcie)
+    let reject_at = now - 9000.0 + 7200.0; // day 18:30 + 2 h (as in the script)
 
     let got = json!({
         "now": now,
@@ -802,7 +802,7 @@ fn python_v5_database_gives_same_results() {
     assert_close(&got, &want, "v5");
 }
 
-// --- dodatkowe po przeglądzie: sumy, tracker z Pythona, zmiana czasu, zaokrąglanie ----
+// --- extra after review: sums, tracker from Python, time change, rounding ------------------
 
 #[test]
 fn sums_match_python_bit_for_bit() {
@@ -824,7 +824,7 @@ fn sums_match_python_bit_for_bit() {
             "przypadek {i}: {got} != {exp}"
         );
     }
-    // ta sama suma w totals (0.1 * 10 = 1.0 jak w Pythonie, zwykłe dodawanie daje 0.999...)
+    // the same sum in totals (0.1 * 10 = 1.0 as in Python, plain addition gives 0.999...)
     let h = mem();
     for i in 0..10 {
         let mut s = row(
@@ -847,7 +847,7 @@ fn sums_match_python_bit_for_bit() {
     assert_eq!(h.by_group(0.0, None, GroupKey::Profile).unwrap()[0].1, t);
 }
 
-/// Strefa z jedną zmianą czasu w chwili `at` (UTC): przed nią `pre`, od niej `post`.
+/// A zone with one time change at `at` (UTC): `pre` before it, `post` from then on.
 #[derive(Debug, Clone, Copy)]
 struct OneShift {
     pre: FixedOffset,
@@ -912,7 +912,7 @@ impl TimeZone for OneShift {
     }
 }
 
-/// Zmiana czasu o północy: jak datetime.combine(dzień, 0:00).timestamp() w Pythonie (fold=0).
+/// Time change at midnight: like datetime.combine(day, 0:00).timestamp() in Python (fold=0).
 #[test]
 fn midnight_on_dst_change_days_like_python() {
     let utc = |d: u32, h: u32| {
@@ -922,16 +922,16 @@ fn midnight_on_dst_change_days_like_python() {
             .timestamp()
     };
     let day = NaiveDate::from_ymd_opt(2026, 11, 1).unwrap();
-    // brak północy (UTC-3 -> UTC-2 o 0:00): północ to chwila zmiany, czyli 0:00 według UTC-3
+    // no midnight (UTC-3 -> UTC-2 at 0:00): midnight is the moment of the change, i.e. 0:00 in UTC-3
     let gap_west = OneShift::new(-3, -2, utc(1, 3));
     assert_eq!(local_midnight(&gap_west, day), utc(1, 3) as f64);
-    // brak północy (UTC+1 -> UTC+2 o 0:00)
+    // no midnight (UTC+1 -> UTC+2 at 0:00)
     let gap_east = OneShift::new(1, 2, utc(1, 0) - 3600);
     assert_eq!(local_midnight(&gap_east, day), (utc(1, 0) - 3600) as f64);
-    // podwójna północ (UTC+2 -> UTC+1 o 1:00): wcześniejsza z dwóch
+    // double midnight (UTC+2 -> UTC+1 at 1:00): the earlier of the two
     let twice = OneShift::new(2, 1, utc(1, 0) - 3600);
     assert_eq!(local_midnight(&twice, day), (utc(1, 0) - 7200) as f64);
-    // zakres "dziś" w dniu zmiany zaczyna się od tej samej chwili
+    // the "today" range on the day of the change starts at the same moment
     let now = utc(1, 18) as f64;
     assert_eq!(
         HistoryRange::Day.since_in(&gap_west, now).unwrap(),
@@ -939,9 +939,9 @@ fn midnight_on_dst_change_days_like_python() {
     );
 }
 
-/// Granice okresów kalendarzowych: niedziela 23:59 to jeszcze stary tydzień, poniedziałek 0:00
-/// już nowy; 1. dzień miesiąca zaczyna miesiąc; zmiana czasu na letni w niedzielę nie przesuwa
-/// początku tygodnia (Europe/Warsaw: 29.03.2026, 2:00 -> 3:00).
+/// Calendar period boundaries: Sunday 23:59 is still the old week, Monday 0:00
+/// already the new one; the 1st of the month starts the month; the switch to summer time on Sunday
+/// does not move the start of the week (Europe/Warsaw: 29.03.2026, 2:00 -> 3:00).
 #[test]
 fn calendar_periods_reset_on_monday_and_first_day() {
     let utc = |m: u32, d: u32, h: u32, min: u32| {
@@ -950,16 +950,16 @@ fn calendar_periods_reset_on_monday_and_first_day() {
             .unwrap()
             .timestamp()
     };
-    // UTC+1 do 29.03 1:00 UTC, potem UTC+2
+    // UTC+1 until 29.03 1:00 UTC, then UTC+2
     let warsaw = OneShift::new(1, 2, utc(3, 29, 1, 0));
-    let sunday_late = utc(3, 29, 21, 59) as f64; // nd 23:59 czasu letniego
-    let monday = utc(3, 29, 22, 0) as f64; // pn 30.03 0:00 czasu letniego
+    let sunday_late = utc(3, 29, 21, 59) as f64; // Sun 23:59 summer time
+    let monday = utc(3, 29, 22, 0) as f64; // Mon 30.03 0:00 summer time
     let week_old = HistoryRange::Week.since_in(&warsaw, sunday_late).unwrap();
     let week_new = HistoryRange::Week.since_in(&warsaw, monday).unwrap();
-    assert_eq!(week_old, utc(3, 22, 23, 0) as f64); // pn 23.03 0:00 czasu zimowego
+    assert_eq!(week_old, utc(3, 22, 23, 0) as f64); // Mon 23.03 0:00 winter time
     assert_eq!(week_new, monday);
     assert_eq!(HistoryRange::Day.since_in(&warsaw, monday).unwrap(), monday);
-    // 31.03 23:59 - jeszcze marzec; 1.04 0:00 - kwiecień od zera
+    // 31.03 23:59 is still March; 1.04 0:00 starts April from zero
     let march_end = utc(3, 31, 21, 59) as f64;
     let april = utc(3, 31, 22, 0) as f64;
     assert_eq!(
@@ -974,7 +974,7 @@ fn calendar_periods_reset_on_monday_and_first_day() {
     );
 }
 
-/// datetime.fromtimestamp zaokrągla do mikrosekund połówkami do parzystej.
+/// datetime.fromtimestamp rounds to microseconds, halves to even.
 #[test]
 fn timestamp_rounding_like_python() {
     use chrono::Datelike;

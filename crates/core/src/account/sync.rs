@@ -1,22 +1,22 @@
-//! Synchronizacja sesji z serwera (docs/sync.md) i zegary konta.
+//! Session sync from the server (docs/sync.md) and the account timers.
 //!
-//! `GET /api/bieznia/sesje?kursor=…&limit=500` oddaje zmiany konta rosnąco: sesje
-//! i nagrobki (usunięte). Kursor jest nieprzezroczysty, per konto (`sync_cursor`
-//! w dane/konto.json), zapisywany dopiero PO zapisaniu strony w historii; `wiecej` = od
-//! razu pytać dalej. Kody:
-//! - 404 - starszy serwer bez tej trasy: po cichu pomijamy (log raz), dalej tylko wysyłka,
-//! - 400 - zły kursor: czyścimy i pobieramy wszystko od początku,
-//! - 410 - kursor starszy niż nagrobki (90 dni): pełne pobranie, potem usunięcie wysłanych
-//!   sesji, których serwer już nie zwrócił (niewysłane zostają i pójdą).
+//! `GET /api/bieznia/sesje?kursor=…&limit=500` returns the account's changes in ascending order: sessions
+//! and tombstones (deleted ones). The cursor is opaque and per account (`sync_cursor`
+//! in dane/konto.json), saved only AFTER the page is stored in the history; `wiecej` = ask
+//! again right away. Codes:
+//! - 404: an older server without this route, skipped quietly (logged once), uploads only from then on,
+//! - 400: a bad cursor, cleared, and everything is downloaded from the start,
+//! - 410: the cursor is older than the tombstones (90 days): a full download, then sent sessions
+//!   the server no longer returned are removed (unsent ones stay and will be uploaded).
 //!
-//! Pobrane sesje należą do osoby powiązanej z kontem; konflikt rozstrzyga `zmieniono_utc_s`
-//! (serwer wygrywa tylko nowszą wersją). Pobranych nie odsyłamy. Gra z serwera: lokalny profil
-//! po `gra_id`, a gdy go nie ma - nowy profil z nazwą `gra` i tym samym id
-//! ([`SyncReport::new_games`]; profil zakłada aplikacja w osoby.json).
+//! Downloaded sessions belong to the person linked to the account; `zmieniono_utc_s` settles a conflict
+//! (the server wins only with a newer version). Downloaded sessions are not sent back. The game from the server:
+//! the local profile by `gra_id`, and when there is none, a new profile named `gra` with the same id
+//! ([`SyncReport::new_games`]; the app creates the profile in osoby.json).
 //!
-//! Moduł nie ma własnych wątków ani zegarów systemowych: aplikacja co klatkę pyta
-//! [`AccountTimers`], czy już czas, i woła [`Account::sync`] / [`Account::upload`] z wątku
-//! roboczego.
+//! The module has no threads or system clocks of its own: every frame the app asks
+//! [`AccountTimers`] whether it is time, and calls [`Account::sync`] / [`Account::upload`] from a worker
+//! thread.
 
 use std::collections::{HashMap, HashSet};
 
@@ -26,84 +26,84 @@ use super::upload::{game_name, valid_game_id};
 use super::{Account, KontoErrorKind, RemoteSession, Result, VISIBILITY, local_session_id};
 use crate::history::{History, Session};
 
-/// Co ile sekund pobierać zmiany (oraz od razu po zalogowaniu i przy starcie).
+/// How often to download changes, in seconds (and right after login and at start).
 pub const SYNC_EVERY_S: f64 = 300.0;
 /// Account server without the sync route (404): asked again after this long.
 pub const MISSING_SYNC_RETRY_S: f64 = 3600.0;
-/// Sesji i nagrobków na stronę (największy limit serwera).
+/// Sessions and tombstones per page (the server's largest limit).
 pub const SYNC_LIMIT: u32 = 500;
-/// Bezpiecznik: najwyżej tyle stron w jednej synchronizacji (500 000 zmian).
+/// Safety fuse: at most this many pages in one sync (500,000 changes).
 pub const MAX_PAGES: u32 = 1000;
-/// Po 410: świeżo zapisanych sesji nie usuwamy (serwer oddaje zmiany z opóźnieniem ~2 s).
+/// After a 410: freshly saved sessions are not removed (the server returns changes with a ~2 s delay).
 pub const RECENT_KEEP_S: f64 = 120.0;
-/// Nazwa profilu sesji z innego komputera, gdy gra nie jest znana lokalnie.
+/// Profile name for a session from another computer when the game is not known locally.
 pub const OTHER_COMPUTER_GAME: &str = "gra z innego komputera";
 
-/// Wysyłka sesji co tyle sekund (pierwsza [`FIRST_UPLOAD_S`] po starcie).
+/// Session upload every this many seconds (the first one [`FIRST_UPLOAD_S`] after start).
 pub const UPLOAD_EVERY_S: f64 = 120.0;
 pub const FIRST_UPLOAD_S: f64 = 20.0;
-/// Stan na żywo co tyle sekund.
+/// Live state every this many seconds.
 pub const LIVE_EVERY_S: f64 = 5.0;
-/// Odświeżenie tokenu i profilu (token ważny 7 dni): przy starcie i co dobę.
+/// Token and profile refresh (the token is valid for 7 days): at start and once a day.
 pub const REFRESH_EVERY_S: f64 = 24.0 * 3600.0;
-/// Po wysłaniu linku: co tyle sekund sprawdzać, czy kliknięty...
+/// After sending a link: check this often whether it was clicked...
 pub const VERIFY_POLL_S: f64 = 15.0;
-/// ...przez tyle czasu.
+/// ...for this long.
 pub const VERIFY_POLL_FOR_S: f64 = 600.0;
-/// Zakładka Konto / powrót okna: najwyżej raz na tyle sekund.
+/// The Konto tab / the window coming back: at most once per this many seconds.
 pub const VERIFY_RECHECK_S: f64 = 10.0;
 
-/// Lokalna osoba, do której trafiają pobrane sesje.
+/// The local person who receives downloaded sessions.
 #[derive(Debug, Clone, Copy)]
 pub struct SyncTarget<'a> {
-    /// nazwa osoby powiązanej z kontem (osoba_nazwa pobranych sesji)
+    /// name of the person linked to the account (osoba_nazwa of downloaded sessions)
     pub person_name: &'a str,
-    /// profile gier tej osoby: id -> nazwa (gra_id z serwera znany lokalnie)
+    /// that person's game profiles: id -> name (a gra_id from the server known locally)
     pub profiles: &'a HashMap<String, String>,
 }
 
-/// Gra z serwera bez lokalnego profilu - aplikacja zakłada profil osoby z tym id i nazwą.
+/// A game from the server without a local profile: the app creates a profile for the person with this id and name.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NewGame {
-    /// `gra_id` z serwera (id profilu z innego komputera)
+    /// `gra_id` from the server (a profile id from another computer)
     pub id: String,
     pub name: String,
-    /// `gra_publiczna` - przełącznik „Pokazuj tę grę na koncie online”
+    /// `gra_publiczna`: the "Pokazuj tę grę na koncie online" switch
     pub public: bool,
 }
 
-/// Wynik synchronizacji.
+/// Sync result.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncReport {
-    /// pobrane strony
+    /// downloaded pages
     pub pages: u32,
-    /// sesje zapisane albo zastąpione nowszą wersją z serwera
+    /// sessions saved or replaced with a newer version from the server
     pub saved: u32,
-    /// sesje usunięte lokalnie (nagrobki, pełne pobranie po 410)
+    /// sessions removed locally (tombstones, a full download after 410)
     pub deleted: u32,
-    /// pobranie od początku (bez kursora, po 400 albo 410)
+    /// download from the start (no cursor, after 400 or 410)
     pub full: bool,
-    /// serwer bez trasy synchronizacji (404) - nic nie pobrano
+    /// server without the sync route (404): nothing downloaded
     pub unsupported: bool,
-    /// gry z pobranych sesji, których osoba nie ma lokalnie (bez powtórzeń, ostatnia nazwa)
+    /// games from downloaded sessions that the person does not have locally (no repeats, the last name)
     pub new_games: Vec<NewGame>,
 }
 
 impl SyncReport {
-    /// Historia się zmieniła - przeliczyć poziomy i osiągnięcia (bez popupów za historię
-    /// z innego komputera).
+    /// The history changed: recount levels and achievements (no popups for history
+    /// from another computer).
     pub fn changed(&self) -> bool {
         self.saved > 0 || self.deleted > 0
     }
 }
 
-/// Sesja z serwera w postaci lokalnej (osoba z konta). Profil: lokalny po `gra_id`; nieznany
-/// `gra_id` z nazwą - ten sam id i nazwa z serwera (profil założy aplikacja,
-/// [`SyncReport::new_games`]); bez tego - profil tej samej sesji w historii (`local`), sama
-/// nazwa `gra`, a w ostateczności „gra z innego komputera”. Tryb z serwera; pusty (serwer
-/// sprzed regulaminu z grami) - tryb lokalnej sesji albo "gra".
+/// A session from the server in local form (the person from the account). Profile: the local one by `gra_id`; an unknown
+/// `gra_id` with a name keeps the same id and name from the server (the app creates the profile,
+/// [`SyncReport::new_games`]); otherwise the profile of the same session in the history (`local`), the bare
+/// `gra` name, and as a last resort "gra z innego komputera". The mode comes from the server; when empty (a server
+/// from before the terms with games) the mode of the local session or "gra".
 pub fn session_from_server(
     remote: &RemoteSession,
     id: &str,
@@ -148,7 +148,7 @@ pub fn session_from_server(
         device_profile: remote.device_profile.clone(),
         firmware: remote.firmware.clone(),
         app_version: remote.app_version.clone(),
-        // na serwer idą tylko sesje z bieżni (bez symulatora)
+        // only treadmill sessions go to the server (no simulator)
         source: "bieznia".into(),
         visibility,
         tz_offset_min: remote.tz_offset_min,
@@ -158,8 +158,8 @@ pub fn session_from_server(
 }
 
 impl Account {
-    /// Pobiera zmiany konta z serwera do historii (docs/sync.md). Bez logowania, bez osoby
-    /// albo na serwerze bez tej trasy - nic nie robi. `now` - bieżący czas uniksowy.
+    /// Downloads the account's changes from the server into the history (docs/sync.md). Without a login, without a person
+    /// or on a server without this route it does nothing. `now`: the current Unix time.
     pub fn sync(
         &mut self,
         history: &History,
@@ -182,11 +182,11 @@ impl Account {
         // does not delete it. The saved cursor also covers a restart before the first sync.
         let mut forget_sent = cursor.is_empty();
         let mut restarted = false;
-        // po 410: usunąć wysłane, których serwer nie zwrócił. Do końca pełnego pobrania
-        // w konto.json zostaje stary (przeterminowany) kursor - przerwane pobranie (brak
-        // sieci, zamknięcie) skończy się kolejnym 410 i sprzątanie nie przepadnie.
+        // after 410: remove the sent sessions the server did not return. Until the full download ends
+        // the old (expired) cursor stays in konto.json, so an interrupted download (no
+        // network, closing) ends with another 410 and the cleanup is not lost.
         let mut recover = false;
-        // ostatnia strona miała `wiecej = false` (serwer oddał wszystko)
+        // the last page had `wiecej = false` (the server returned everything)
         let mut complete = false;
         let mut seen: HashSet<String> = HashSet::new();
         loop {
@@ -238,11 +238,11 @@ impl Account {
                 }
                 let local = history.session(&id)?;
                 if local.as_ref().is_some_and(|l| l.person != person) {
-                    continue; // ta sama sesja u innej osoby (np. z kopii) - nie ruszamy
+                    continue; // the same session for another person (e.g. from a backup): left alone
                 }
                 let s = session_from_server(remote, &id, &person, target, local.as_ref());
-                // sesja ukryta na innym komputerze (prywatna mimo jawnej widoczności konta)
-                // zostaje ukryta także tu - ponowna wysyłka stąd jej nie odsłoni
+                // a session hidden on another computer (private despite the account's public visibility)
+                // stays hidden here too, so uploading again from here does not reveal it
                 let hidden = s.visibility == "prywatna" && self.state.visibility != "prywatna";
                 if history.upsert_from_server(&s, hidden)? {
                     report.saved += 1;
@@ -274,7 +274,7 @@ impl Account {
                     report.deleted += 1;
                 }
             }
-            // kursor dopiero po zapisaniu strony; ten sam co wysłany - nic nowego
+            // the cursor only after the page is stored; the same as the one sent means nothing new
             if !recover && !page.cursor.is_empty() && page.cursor != self.state.sync_cursor {
                 self.state.sync_cursor.clone_from(&page.cursor);
                 self.save()?;
@@ -292,8 +292,8 @@ impl Account {
         }
         if recover {
             if !complete {
-                // niepełna lista z serwera - nic nie usuwamy, następna synchronizacja
-                // dostanie znów 410 i spróbuje od nowa
+                // an incomplete list from the server: nothing is removed, the next sync
+                // gets 410 again and starts over
                 log::warn!("Konto: pełne pobranie po 410 niedokończone - bez sprzątania");
                 return Ok(report);
             }
@@ -305,7 +305,7 @@ impl Account {
                     report.deleted += 1;
                 }
             }
-            // sprzątanie zrobione - dopiero teraz nowy kursor (pusty przy pustym koncie)
+            // cleanup done, only now the new cursor (empty for an empty account)
             if cursor != self.state.sync_cursor {
                 self.state.sync_cursor.clone_from(&cursor);
                 self.save()?;
@@ -323,13 +323,13 @@ impl Account {
     }
 }
 
-// --- zegary ----------------------------------------------------------------------------------
+// --- timers ------------------------------------------------------------------------------------
 
-/// Zadanie powtarzane co `period` sekund (czas monotoniczny aplikacji, w sekundach).
+/// A task repeated every `period` seconds (the app's monotonic time, in seconds).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Every {
     pub period: f64,
-    /// najbliższa chwila wykonania
+    /// the next moment to run
     pub next: f64,
 }
 
@@ -341,7 +341,7 @@ impl Every {
         }
     }
 
-    /// Czy już czas - jeśli tak, następne wykonanie za `period`.
+    /// Whether it is time; if so, the next run is in `period`.
     pub fn due(&mut self, now: f64) -> bool {
         if now >= self.next {
             self.next = now + self.period;
@@ -351,20 +351,20 @@ impl Every {
         }
     }
 
-    /// Wykonać przy najbliższym sprawdzeniu (np. „Wyślij teraz”, po zalogowaniu).
+    /// Run at the next check (e.g. "Wyślij teraz", after login).
     pub fn soon(&mut self, now: f64) {
         self.next = now;
     }
 
-    /// Właśnie wykonane poza kolejką - następne za pełny okres.
+    /// Just run out of turn: the next one after a full period.
     pub fn postpone(&mut self, now: f64) {
         self.next = now + self.period;
     }
 }
 
-/// Zegary konta (jak w 0.5.x: wysyłka co 120 s, na żywo co 5 s, odświeżenie co dobę;
-/// nowość: synchronizacja co 5 min). Aplikacja sprawdza je w pętli i uruchamia zadania
-/// w wątku roboczym.
+/// Account timers (as in 0.5.x: upload every 120 s, live every 5 s, refresh once a day;
+/// new: sync every 5 min). The app checks them in a loop and runs the tasks
+/// in a worker thread.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AccountTimers {
     pub upload: Every,
@@ -374,8 +374,8 @@ pub struct AccountTimers {
 }
 
 impl AccountTimers {
-    /// Zegary od startu aplikacji: odświeżenie i synchronizacja od razu, pierwsza wysyłka
-    /// chwilę po starcie.
+    /// Timers from app start: refresh and sync right away, the first upload
+    /// shortly after start.
     pub fn new(now: f64) -> Self {
         Self {
             upload: Every::new(UPLOAD_EVERY_S, now + FIRST_UPLOAD_S),
@@ -385,51 +385,51 @@ impl AccountTimers {
         }
     }
 
-    /// Po zalogowaniu: wyniki od razu na konto i od razu pobranie z innych komputerów.
+    /// After login: results go to the account right away and downloads from other computers start right away.
     pub fn signed_in(&mut self, now: f64) {
         self.upload.soon(now);
         self.sync.soon(now);
     }
 }
 
-/// Od tej prędkości (km/h) w trakcie sesji osoba „idzie” w stanie na żywo.
+/// From this speed (km/h) during a session the person is "walking" in the live state.
 pub const LIVE_MIN_KMH: f64 = 0.05;
 
-/// Gra bieżącej sesji w stanie na żywo (profil gry; tryb Trening - bez gry).
+/// Game of the current session in the live state (game profile; Training mode means no game).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct LiveGame {
-    /// id profilu (10 znaków hex)
+    /// profile id (10 hex characters)
     pub id: String,
     pub name: String,
-    /// przełącznik „Pokazuj tę grę na koncie online”
+    /// the "Pokazuj tę grę na koncie online" switch
     pub public: bool,
 }
 
-/// Migawka stanu na żywo (co [`LIVE_EVERY_S`] pełny komplet, docs/sync.md).
+/// Live state snapshot (a full set every [`LIVE_EVERY_S`], docs/sync.md).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct LiveWalk {
     pub kmh: f64,
     pub steps: i64,
     pub active_s: f64,
     pub session_id: String,
-    /// dystans BIEŻĄCEJ sesji (km)
+    /// distance of the CURRENT session (km)
     pub distance_km: f64,
-    /// "gra" albo "trening"
+    /// "gra" or "trening"
     pub mode: String,
     pub game: Option<LiveGame>,
 }
 
-/// Stan na żywo do wysłania przy kolejnym tyknięciu zegara [`LIVE_EVERY_S`].
+/// Live state to send at the next tick of the [`LIVE_EVERY_S`] timer.
 #[derive(Debug, Clone, PartialEq)]
 pub enum LiveUpdate {
     Walking(LiveWalk),
-    /// koniec ruchu - wyczyścić stan na serwerze (raz)
+    /// movement ended: clear the state on the server (once)
     Stopped,
 }
 
-/// Co wysłać teraz: ruch, gdy trwa sesja (`walk` - None bez sesji) i prędkość >
-/// [`LIVE_MIN_KMH`]; po ruchu jeden raz [`LiveUpdate::Stopped`]; potem nic. `live_on` -
-/// ostatnio wysłano ruch.
+/// What to send now: movement while a session runs (`walk` is None without a session) and the speed is above
+/// [`LIVE_MIN_KMH`]; after the movement [`LiveUpdate::Stopped`] once; then nothing. `live_on`:
+/// movement was sent last.
 pub fn live_update(live_on: &mut bool, walk: Option<LiveWalk>) -> Option<LiveUpdate> {
     match walk {
         Some(walk) if walk.kmh > LIVE_MIN_KMH => {
@@ -452,9 +452,9 @@ mod tests {
     fn timers_fire_at_start_after_login_and_periodically() {
         let mut t = AccountTimers::new(1000.0);
         assert!(t.refresh.due(1000.0) && t.sync.due(1000.0));
-        assert!(!t.upload.due(1000.0)); // pierwsza wysyłka po 20 s
+        assert!(!t.upload.due(1000.0)); // the first upload after 20 s
         assert!(t.upload.due(1020.0));
-        assert!(!t.sync.due(1299.0) && t.sync.due(1300.0)); // co 5 min
+        assert!(!t.sync.due(1299.0) && t.sync.due(1300.0)); // every 5 min
         assert!(!t.refresh.due(1300.0));
         t.signed_in(1301.0);
         assert!(t.upload.due(1301.0) && t.sync.due(1301.0));

@@ -1,17 +1,17 @@
-//! Stan kont zapisany lokalnie w dane/konto.json (bez tokenu i bez hasła) - port
-//! `AccountState`, `load_states`, `save_states` z bieznia/konto/__init__.py.
+//! Account state stored locally in dane/konto.json (without the token and the password) - port of
+//! `AccountState`, `load_states`, `save_states` from bieznia/konto/__init__.py.
 //!
-//! Format 2: `{"wersja": 2, "konta": [...]}` (wiele osób z kontem), format 1 ze starszej
-//! wersji: sam obiekt jednego konta. Zapis `indent=1`, atomowo (konto.tmp -> konto.json),
-//! tylko zalogowane konta z przypiętą osobą. Nieznane pola pomijamy przy odczycie.
-//! 0.6.0 dopisuje `sync_cursor` (kursor synchronizacji z serwera, tylko gdy niepusty) -
-//! 0.5.x tego pola nie zna i je pomija (zgubiony kursor = pełne pobranie, bez szkody).
-//! 0.6.1 dopisuje `terms_games` (z `GET regulamin` pole `poziomy`: wersja regulaminu, od której
-//! serwer zapisuje pola gier i pokazuje poziomy) i `resent_terms` (wersja, po której akceptacji
-//! historia poszła jeszcze raz z grami) - oba tylko niepuste.
-//! 0.6.2 dopisuje `live_status` (status dla znajomych: wszystko / chodze / niewidoczny; bez
-//! pola - z `live`: true -> wszystko, false -> niewidoczny; `live` zostaje zgodne dla 0.5.x)
-//! i `description` (opis dla znajomych, tylko niepusty).
+//! Format 2: `{"wersja": 2, "konta": [...]}` (many people with an account); format 1 from an older
+//! version: a bare object of one account. Written with `indent=1`, atomically (konto.tmp -> konto.json),
+//! only logged-in accounts with a pinned person. Unknown fields are skipped when reading.
+//! 0.6.0 adds `sync_cursor` (the sync cursor from the server, only when non-empty);
+//! 0.5.x does not know that field and skips it (a lost cursor = a full download, no harm done).
+//! 0.6.1 adds `terms_games` (the `poziomy` field from `GET regulamin`: the terms version from which
+//! the server stores game fields and shows levels) and `resent_terms` (the version after whose acceptance
+//! the history was sent again with games), both only when non-empty.
+//! 0.6.2 adds `live_status` (the status for friends: wszystko / chodze / niewidoczny; without
+//! the field it comes from `live`: true -> wszystko, false -> niewidoczny; `live` stays compatible with 0.5.x)
+//! and `description` (description for friends, only when non-empty).
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -22,48 +22,48 @@ use serde_json::Value;
 
 use super::{GAMES_VISIBILITY, LIVE_STATUS, PROFILE_VISIBILITY, VISIBILITY};
 
-/// Plik stanu kont względem folderu danych.
+/// Account state file relative to the data folder.
 pub const STATE_FILE: &str = "dane/konto.json";
 
-/// Stan konta zapisany lokalnie (bez tokenu i bez hasła). Kolejność pól jak w Pythonie.
+/// Account state stored locally (without the token and the password). Field order as in Python.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AccountState {
     pub user_id: String,
     pub name: String,
     pub email: String,
     pub verified: bool,
-    /// lokalna osoba, której sesje idą na konto
+    /// the local person whose sessions go to the account
     pub person: String,
     pub upload: bool,
-    /// widoczność wysyłanych sesji (ukryte zawsze prywatne)
+    /// visibility of uploaded sessions (hidden ones are always private)
     pub visibility: String,
-    /// stan na żywo dla znajomych
+    /// live state for friends
     pub live: bool,
-    /// czy jestem na liście osób z kontem
+    /// whether I am on the list of people with an account
     pub profile_visibility: String,
-    /// wersja zaakceptowanego regulaminu
+    /// accepted terms version
     pub terms: String,
-    /// token w Menedżerze poświadczeń (inaczej tylko do zamknięcia)
+    /// token in the Credential Manager (otherwise only until the app closes)
     pub remember: bool,
-    /// obowiązująca wersja regulaminu (z serwera)
+    /// terms version in force (from the server)
     pub terms_current: String,
-    /// kto widzi podział wyników na gry
+    /// who sees the split of results by games
     pub games_visibility: String,
-    /// kursor synchronizacji z serwera (docs/sync.md); pusty - pełne pobranie
+    /// sync cursor from the server (docs/sync.md); empty means a full download
     #[serde(skip_serializing_if = "String::is_empty")]
     pub sync_cursor: String,
-    /// wersja regulaminu, od której serwer zapisuje pola gier (`poziomy` z `GET regulamin`);
-    /// pusty - serwer jeszcze ich nie przyjmuje
+    /// terms version from which the server stores game fields (`poziomy` from `GET regulamin`);
+    /// empty: the server does not accept them yet
     #[serde(skip_serializing_if = "String::is_empty")]
     pub terms_games: String,
-    /// wersja regulaminu, po której akceptacji cała historia poszła jeszcze raz (z grami)
+    /// terms version after whose acceptance the whole history was sent again (with games)
     #[serde(skip_serializing_if = "String::is_empty")]
     pub resent_terms: String,
-    /// status dla znajomych ([`LIVE_STATUS`]); `live` = status inny niż „niewidoczny”
-    /// („niewidoczny” nie trafia do pliku - odczyt bierze go z `live: false`, plik jak w 0.5.x)
+    /// status for friends ([`LIVE_STATUS`]); `live` = a status other than "niewidoczny"
+    /// ("niewidoczny" never reaches the file: reading takes it from `live: false`, the file stays as in 0.5.x)
     #[serde(skip_serializing_if = "is_invisible")]
     pub live_status: String,
-    /// opis dla znajomych (z serwera, do 40 znaków)
+    /// description for friends (from the server, up to 40 characters)
     #[serde(skip_serializing_if = "String::is_empty")]
     pub description: String,
 }
@@ -94,7 +94,7 @@ impl Default for AccountState {
 }
 
 impl AccountState {
-    /// Wylogowany stan osoby (np. konto do zalogowania).
+    /// Logged-out state of a person (e.g. an account about to log in).
     pub fn for_person(person: &str) -> Self {
         Self {
             person: person.to_string(),
@@ -106,37 +106,37 @@ impl AccountState {
         !self.user_id.is_empty()
     }
 
-    /// Stan na żywo idzie do znajomych (status inny niż „niewidoczny”).
+    /// The live state goes to friends (a status other than "niewidoczny").
     pub fn shares_live(&self) -> bool {
         self.live_status != "niewidoczny"
     }
 
-    /// Nowy status dla znajomych; `live` (pole 0.5.x) idzie za nim.
+    /// New status for friends; `live` (the 0.5.x field) follows it.
     pub fn set_live_status(&mut self, value: &str) {
         self.live_status = value.to_string();
         self.live = self.shares_live();
     }
 
-    /// Serwer ma nowszy regulamin niż ten zaakceptowany - karta „zaakceptuj”.
+    /// The server has newer terms than the accepted ones, so the "accept" card shows.
     pub fn terms_outdated(&self) -> bool {
         !self.terms_current.is_empty() && self.terms != self.terms_current
     }
 
-    /// Pola gier (tryb, gra, gra_publiczna) wychodzą dopiero, gdy serwer je przyjmuje
-    /// (`terms_games` niepuste), a konto zaakceptowało tę wersję regulaminu albo nowszą
-    /// (wersje to daty RRRR-MM-DD - porównanie napisów).
+    /// Game fields (tryb, gra, gra_publiczna) go out only when the server accepts them
+    /// (`terms_games` non-empty) and the account accepted that terms version or a newer one
+    /// (versions are YYYY-MM-DD dates, so strings are compared).
     pub fn games_allowed(&self) -> bool {
         !self.terms_games.is_empty() && !self.terms.is_empty() && self.terms >= self.terms_games
     }
 
-    /// Historia jeszcze nie poszła z grami od wersji `terms_games` - pierwsza wysyłka wyśle ją
-    /// raz jeszcze (raz na zmianę `poziomy` po stronie serwera).
+    /// The history has not been sent with games since the `terms_games` version, so the first upload sends it
+    /// once more (once per change of `poziomy` on the server side).
     pub fn resend_due(&self) -> bool {
         self.games_allowed() && self.resent_terms < self.terms_games
     }
 
-    /// Odczyt wyrozumiały (zły typ pola - wartość domyślna); złe `visibility`
-    /// i `profile_visibility` -> "znajomi", jak w 0.5.x.
+    /// Lenient reading (a wrong field type gives the default); a bad `visibility`
+    /// and `profile_visibility` become "znajomi", as in 0.5.x.
     pub fn from_value(raw: &Value) -> Self {
         let d = Self::default();
         let s = |key: &str, default: &str| match raw.get(key) {
@@ -165,7 +165,7 @@ impl AccountState {
             description: s("description", ""),
         };
         if !LIVE_STATUS.contains(&state.live_status.as_str()) {
-            // konto.json sprzed 0.6.2: przełącznik „Na żywo dla znajomych”
+            // konto.json from before 0.6.2: the "Na żywo dla znajomych" switch
             state.live_status = if state.live {
                 "wszystko"
             } else {
@@ -181,7 +181,7 @@ impl AccountState {
             state.profile_visibility = "znajomi".into();
         }
         if !GAMES_VISIBILITY.contains(&state.games_visibility.as_str()) {
-            // 0.5.x tu nie sprawdzało (zła wartość szła dalej na serwer) - poprawka
+            // 0.5.x did not check this (a bad value went on to the server), this is a fix
             state.games_visibility = "znajomi".into();
         }
         state
@@ -197,7 +197,7 @@ fn read_json(path: &Path) -> Option<Value> {
     serde_json::from_str(&text).ok()
 }
 
-/// Pierwsze konto z pliku (jak `load_state` w 0.5.x); brak pliku - stan pusty.
+/// The first account from the file (like `load_state` in 0.5.x); no file gives an empty state.
 pub fn load_state(path: &Path) -> AccountState {
     let Some(raw) = read_json(path) else {
         return AccountState::default();
@@ -212,8 +212,8 @@ pub fn load_state(path: &Path) -> AccountState {
     }
 }
 
-/// Wszystkie konta z pliku (format 2: lista; format 1: jedno), tylko zalogowane
-/// z przypiętą osobą.
+/// All accounts from the file (format 2: a list; format 1: one), only logged-in ones
+/// with a pinned person.
 pub fn load_states(path: &Path) -> Vec<AccountState> {
     let Some(raw) = read_json(path) else {
         return Vec::new();
@@ -233,16 +233,18 @@ pub fn load_states(path: &Path) -> Vec<AccountState> {
 
 #[derive(Serialize)]
 struct StateFileData<'a> {
-    wersja: u32,
-    konta: &'a [AccountState],
+    #[serde(rename = "wersja")]
+    version: u32,
+    #[serde(rename = "konta")]
+    accounts: &'a [AccountState],
 }
 
-/// Treść pliku konto.json (wcięcie 1 spacja, bez ucieczek dla polskich liter - jak
+/// Contents of the konto.json file (1-space indent, Polish letters unescaped, like
 /// `json.dumps(..., ensure_ascii=False, indent=1)`).
 pub fn states_text(states: &[AccountState]) -> String {
     let data = StateFileData {
-        wersja: 2,
-        konta: states,
+        version: 2,
+        accounts: states,
     };
     let mut out = Vec::new();
     let formatter = serde_json::ser::PrettyFormatter::with_indent(b" ");
@@ -253,7 +255,7 @@ pub fn states_text(states: &[AccountState]) -> String {
     String::from_utf8(out).unwrap_or_default()
 }
 
-/// Zapis atomowy: konto.tmp, potem podmiana konto.json.
+/// Atomic write: konto.tmp, then a swap to konto.json.
 pub fn save_states(states: &[AccountState], path: &Path) -> io::Result<()> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent)?;
@@ -267,7 +269,7 @@ pub fn save_states(states: &[AccountState], path: &Path) -> io::Result<()> {
     std::fs::rename(&tmp, path)
 }
 
-/// Jedno konto do zapisu (format 1 nie powstaje - zawsze format 2).
+/// One account to write (format 1 is never written, always format 2).
 pub fn save_state(state: &AccountState, path: &Path) -> io::Result<()> {
     if state.logged_in() {
         save_states(std::slice::from_ref(state), path)
@@ -276,8 +278,8 @@ pub fn save_state(state: &AccountState, path: &Path) -> io::Result<()> {
     }
 }
 
-/// Wspólny plik kont wielu osób: każde konto po zmianie wpisuje tu swój stan i zapisuje
-/// całość (jak `saver` -> `Accounts.save` w 0.5.x).
+/// The accounts file shared by many people: each account writes its state here after a change and saves
+/// the whole thing (like `saver` -> `Accounts.save` in 0.5.x).
 #[derive(Debug)]
 pub(crate) struct StateFile {
     path: PathBuf,
@@ -287,7 +289,7 @@ pub(crate) struct StateFile {
 #[derive(Debug, Default)]
 struct StateFileInner {
     states: Vec<AccountState>,
-    /// bez zapisu pliku, zanim wszystkie konta są wczytane
+    /// no file write until all accounts are loaded
     loading: bool,
 }
 
@@ -313,7 +315,7 @@ impl StateFile {
             .loading = false;
     }
 
-    /// Stan jednego konta (po osobie): zalogowane - wpis, wylogowane - usunięcie wpisu.
+    /// State of one account (by person): logged in adds an entry, logged out removes it.
     pub(crate) fn put(&self, state: &AccountState) -> io::Result<()> {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         let at = inner.states.iter().position(|s| s.person == state.person);
@@ -328,7 +330,7 @@ impl StateFile {
         Self::write(&self.path, &inner)
     }
 
-    /// Cała lista kont (np. po usunięciu osoby).
+    /// The whole list of accounts (e.g. after a person is removed).
     pub(crate) fn replace(&self, states: Vec<AccountState>) -> io::Result<()> {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         inner.states = states

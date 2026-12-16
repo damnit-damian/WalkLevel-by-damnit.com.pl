@@ -1,9 +1,9 @@
-//! Dane online z serwera (statystyki, znajomi, zaproszenia, ranking, ludzie, profil osoby,
-//! kod rejestracji) jako typy wycinka `online` (docs/contract.md, nazwy pól camelCase).
+//! Online data from the server (statistics, friends, invitations, ranking, people, a person's profile,
+//! registration code) as types of the `online` slice (docs/contract.md, camelCase field names).
 //!
-//! Odpowiedzi serwera czytamy pobłażliwie: brak pola albo inny typ - wartość domyślna
-//! (0, pusty tekst, `None`), nigdy błąd. Poziom spoza 1..=100 albo brak - `None` (interfejs
-//! bierze wtedy poziom z aplikacji).
+//! Server responses are read leniently: a missing field or another type gives the default
+//! (0, empty text, `None`), never an error. A level outside 1..=100 or a missing one gives `None` (the UI
+//! then takes the level from the app).
 
 use std::collections::HashMap;
 
@@ -29,7 +29,7 @@ pub struct GameTotals {
     pub active_s: f64,
 }
 
-/// Pozostałe gry profilu osoby (`inne_gry`: bez nazw - wiersz „Inne gry (N)”).
+/// The remaining games of a person's profile (`inne_gry`: no names, the "Inne gry (N)" row).
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OtherGames {
@@ -37,17 +37,17 @@ pub struct OtherGames {
     pub distance_km: f64,
     pub active_s: f64,
     pub sessions: Option<i64>,
-    /// ile gier
+    /// how many games
     pub games: u32,
 }
 
-/// Ile procent kont ma każde osiągnięcie (`GET osiagniecia/statystyki`). Poniżej progu kont
-/// serwer nie podaje procentów (`accounts` = `None`, pusta mapa).
+/// The percentage of accounts that have each achievement (`GET osiagniecia/statystyki`). Below an account
+/// threshold the server gives no percentages (`accounts` = `None`, an empty map).
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AchievementStats {
     pub accounts: Option<u32>,
-    /// id osiągnięcia -> procent kont (0-100)
+    /// achievement id -> percentage of accounts (0-100)
     pub percent: HashMap<String, f64>,
 }
 
@@ -59,19 +59,19 @@ pub struct OnlineStats {
     pub games: Option<Vec<GameTotals>>,
 }
 
-/// Stan na żywo znajomego (`na_zywo`). `distance_km`, `mode`, `game` - `None` bez zgody tej
-/// osoby na regulamin z grami; `game` - `None` także przy ukrytej grze (interfejs: „W grze”).
+/// A friend's live state (`na_zywo`). `distance_km`, `mode`, `game`: `None` without that person's
+/// consent to the terms with games; `game` is also `None` for a hidden game (the UI shows "W grze").
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LiveState {
     pub kmh: f64,
     pub steps: i64,
     pub active_s: f64,
-    /// od kiedy chodzi (`od_utc_s`)
+    /// walking since (`od_utc_s`)
     pub since: Option<f64>,
-    /// dystans bieżącej sesji
+    /// distance of the current session
     pub distance_km: Option<f64>,
-    /// "gra" albo "trening"
+    /// "gra" or "trening"
     pub mode: Option<String>,
     pub game: Option<String>,
 }
@@ -81,14 +81,14 @@ pub struct LiveState {
 pub struct Friend {
     pub id: String,
     pub name: String,
-    /// `None` bez zgody tej osoby (poziom ukryty)
+    /// `None` without that person's consent (level hidden)
     pub level: Option<u32>,
     pub xp: Option<i64>,
-    /// opis dla znajomych
+    /// description for friends
     pub description: Option<String>,
     pub live: Option<LiveState>,
     pub week: PeriodTotals,
-    /// `dzis` (doba kalendarzowa, czas polski); `None` - serwer nie podał (brak zgody, starszy)
+    /// `dzis` (calendar day, Polish time); `None` when the server did not give it (no consent, older server)
     pub today: Option<PeriodTotals>,
 }
 
@@ -156,7 +156,7 @@ pub struct PeoplePage {
 #[serde(rename_all = "camelCase")]
 pub struct EarnedOnline {
     pub id: String,
-    /// czas zdobycia; cudzy profil go nie podaje (zdradzał godzinę sesji, także „Tylko ja”)
+    /// time earned; another person's profile does not give it (it revealed the session hour, also for "Tylko ja")
     pub earned_at: Option<f64>,
 }
 
@@ -175,13 +175,13 @@ pub struct OnlinePerson {
     pub friend: bool,
     pub week: Option<PeriodTotals>,
     pub total: Option<PeriodTotals>,
-    /// `dzis` - jak w liście znajomych
+    /// `dzis`: as in the friends list
     pub today: Option<PeriodTotals>,
     pub games: Option<Vec<GameTotals>>,
-    /// gry poza listą `games` (bez nazw); `None` - brak
+    /// games outside the `games` list (no names); `None` when there are none
     pub other_games: Option<OtherGames>,
     pub games_hidden: bool,
-    /// opis dla znajomych (serwer podaje go tylko znajomym i właścicielowi)
+    /// description for friends (the server gives it only to friends and the owner)
     pub description: Option<String>,
 }
 
@@ -192,8 +192,8 @@ pub struct RegistrationCode {
     pub valid_until: Option<f64>,
 }
 
-/// Odpowiedź na zaproszenie: `accepted` - zaproszenie z drugiej strony już czekało i od razu
-/// jesteście znajomymi; `name` - pseudonim zaproszonej osoby.
+/// Reply to an invitation: `accepted` means the invitation from the other side was already waiting and
+/// you are friends right away; `name` is the pseudonym of the invited person.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InviteAnswer {
     pub accepted: bool,
@@ -201,7 +201,7 @@ pub struct InviteAnswer {
 }
 
 impl InviteAnswer {
-    /// Stan dla interfejsu: "przyjeta" albo "oczekuje".
+    /// State for the UI: "przyjeta" or "oczekuje".
     pub fn state(&self) -> &'static str {
         if self.accepted {
             "przyjeta"
@@ -211,8 +211,8 @@ impl InviteAnswer {
     }
 }
 
-// Ściślejsze niż w api.rs: tekst tylko z napisu albo liczby, liczba tylko z liczby
-// (tak czytał widok online od początku - inne typy dają wartość domyślną).
+// Stricter than in api.rs: text only from a string or a number, a number only from a number
+// (that is how the online view has read it from the start; other types give the default).
 
 fn num(v: &Value, key: &str) -> f64 {
     v.get(key).and_then(Value::as_f64).unwrap_or(0.0)
@@ -245,7 +245,7 @@ fn level(v: &Value) -> Option<u32> {
         .map(|l| (l as u32).min(100))
 }
 
-/// Sumy okresu (`kroki`, `dystans_km`, `ruch_s`, `sesje`); nie-obiekt - same zera.
+/// Period totals (`kroki`, `dystans_km`, `ruch_s`, `sesje`); a non-object gives zeros.
 pub fn period(v: Option<&Value>) -> PeriodTotals {
     let Some(v) = v.filter(|v| v.is_object()) else {
         return PeriodTotals::default();
@@ -258,8 +258,8 @@ pub fn period(v: Option<&Value>) -> PeriodTotals {
     }
 }
 
-/// Podział na gry; nie-lista (także `null` - podział ukryty) - `None`. Nazwa gry: `gra`
-/// (statystyki) albo `nazwa` (profil osoby).
+/// Split by games; a non-list (also `null`, a hidden split) gives `None`. The game name: `gra`
+/// (statistics) or `nazwa` (a person's profile).
 pub fn games(v: Option<&Value>) -> Option<Vec<GameTotals>> {
     let list = v?.as_array()?;
     Some(
@@ -280,7 +280,7 @@ pub fn games(v: Option<&Value>) -> Option<Vec<GameTotals>> {
     )
 }
 
-/// Pozostałe gry profilu (`inne_gry`); nie-obiekt albo zero gier - `None`.
+/// The remaining games of a profile (`inne_gry`); a non-object or zero games gives `None`.
 pub fn other_games(v: Option<&Value>) -> Option<OtherGames> {
     let v = v.filter(|v| v.is_object())?;
     let totals = period(Some(v));
@@ -294,7 +294,7 @@ pub fn other_games(v: Option<&Value>) -> Option<OtherGames> {
     })
 }
 
-/// Procent kont z każdym osiągnięciem; liczby spoza 0-100 i inne typy pomijamy.
+/// Percentage of accounts with each achievement; numbers outside 0-100 and other types are skipped.
 pub fn achievement_stats(v: &Value) -> AchievementStats {
     let percent = v
         .get("procent")
@@ -315,7 +315,7 @@ pub fn achievement_stats(v: &Value) -> AchievementStats {
     }
 }
 
-/// Statystyki zalogowanej osoby (`GET statystyki`).
+/// Statistics of the logged-in person (`GET statystyki`).
 pub fn stats(v: &Value) -> OnlineStats {
     OnlineStats {
         totals: period(Some(v)),
@@ -323,7 +323,7 @@ pub fn stats(v: &Value) -> OnlineStats {
     }
 }
 
-/// Niepusty napis (po przycięciu) albo `None` (brak, `null`, inny typ).
+/// A non-empty string (after trimming) or `None` (missing, `null`, another type).
 fn some_text(v: &Value, key: &str) -> Option<String> {
     v.get(key)
         .and_then(Value::as_str)
@@ -347,7 +347,7 @@ fn live_state(l: &Value) -> LiveState {
     }
 }
 
-/// Lista znajomych.
+/// Friends list.
 pub fn friends(v: &Value) -> Vec<Friend> {
     list(Some(v))
         .iter()
@@ -393,7 +393,7 @@ fn invitation_list(v: Option<&Value>) -> Vec<Invitation> {
         .collect()
 }
 
-/// Zaproszenia przychodzące i wysłane.
+/// Incoming and sent invitations.
 pub fn invitations(v: &Value) -> Invitations {
     Invitations {
         incoming: invitation_list(v.get("przychodzace")),
@@ -401,8 +401,8 @@ pub fn invitations(v: &Value) -> Invitations {
     }
 }
 
-/// Ranking w zakresie `scope`. Własny wiersz (`ja`) dostaje `my_id`; serwer nie odsyła id
-/// pozostałych - znajomych rozpoznajemy po pseudonimie.
+/// Ranking in the `scope` range. The own row (`ja`) gets `my_id`; the server does not send the ids
+/// of the others, so friends are recognized by pseudonym.
 pub fn ranking(v: &Value, scope: &str, my_id: &str, friends: &[Friend]) -> Ranking {
     let known: HashMap<&str, &str> = friends
         .iter()
@@ -436,7 +436,7 @@ pub fn ranking(v: &Value, scope: &str, my_id: &str, friends: &[Friend]) -> Ranki
     }
 }
 
-/// Strona wyszukiwania ludzi.
+/// A page of the people search.
 pub fn people_page(v: &Value) -> PeoplePage {
     PeoplePage {
         page: v.get("strona").and_then(Value::as_u64).unwrap_or(1) as u32,
@@ -455,7 +455,7 @@ pub fn people_page(v: &Value) -> PeoplePage {
     }
 }
 
-/// Profil osoby online; `me` - to profil zalogowanego użytkownika `my_id`.
+/// A person's online profile; `me`: it is the profile of the logged-in user `my_id`.
 pub fn person(v: &Value, my_id: &str) -> OnlinePerson {
     let id = text(v, "id");
     let achievements = v
@@ -500,7 +500,7 @@ pub fn person(v: &Value, my_id: &str) -> OnlinePerson {
     }
 }
 
-/// Kod rejestracji dla znajomego (`wazny_do_utc_s`, starszy serwer: `wazny_do`).
+/// Registration code for a friend (`wazny_do_utc_s`, older server: `wazny_do`).
 pub fn registration_code(v: &Value) -> RegistrationCode {
     RegistrationCode {
         code: text(v, "kod"),
@@ -511,7 +511,7 @@ pub fn registration_code(v: &Value) -> RegistrationCode {
     }
 }
 
-/// Odpowiedź serwera na zaproszenie (po pseudonimie albo z profilu).
+/// Server response to an invitation (by pseudonym or from a profile).
 pub fn invite_answer(v: &Value) -> InviteAnswer {
     InviteAnswer {
         accepted: text(v, "stan") == "przyjeta",

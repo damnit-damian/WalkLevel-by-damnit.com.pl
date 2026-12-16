@@ -1,12 +1,12 @@
-//! Losowe nazwy osób: przymiotnik + rzeczownik w zgodnym rodzaju („Szybki Zawodnik”) -
-//! port bieznia/nazwy.py.
+//! Random person names: an adjective + a noun of the same gender ("Szybki Zawodnik") -
+//! port of bieznia/nazwy.py.
 //!
-//! Przymiotniki zapisane parami (męski, żeński), rzeczowniki osobno dla każdego rodzaju -
-//! odmiana nie jest zgadywana z końcówek, więc nie wyjdzie „Szybki Biegaczka”.
+//! Adjectives are stored in pairs (masculine, feminine) and nouns separately for each gender,
+//! so inflection is never guessed from word endings and "Szybki Biegaczka" cannot happen.
 
 use std::collections::HashSet;
 
-/// Przymiotniki: (rodzaj męski, rodzaj żeński).
+/// Adjectives: (masculine, feminine).
 pub const ADJECTIVES: [(&str, &str); 18] = [
     ("Szybki", "Szybka"),
     ("Szalony", "Szalona"),
@@ -28,7 +28,7 @@ pub const ADJECTIVES: [(&str, &str); 18] = [
     ("Wesoły", "Wesoła"),
 ];
 
-/// Rzeczowniki rodzaju męskiego.
+/// Masculine nouns.
 pub const NOUNS_M: [&str; 12] = [
     "Zawodnik",
     "Biegacz",
@@ -44,7 +44,7 @@ pub const NOUNS_M: [&str; 12] = [
     "Zdobywca",
 ];
 
-/// Rzeczowniki rodzaju żeńskiego.
+/// Feminine nouns.
 pub const NOUNS_F: [&str; 10] = [
     "Zawodniczka",
     "Biegaczka",
@@ -58,13 +58,13 @@ pub const NOUNS_F: [&str; 10] = [
     "Zdobywczyni",
 ];
 
-/// Prosty generator liczb losowych (splitmix64) do losowania nazw.
-/// `from_seed` daje powtarzalne wyniki (testy), `new` - losowe.
+/// Simple random number generator (splitmix64) for drawing names.
+/// `from_seed` gives repeatable results (tests), `new` random ones.
 #[derive(Debug, Clone)]
 pub struct NameRng(u64);
 
 impl NameRng {
-    /// Generator z losowym ziarnem (z UUID v4).
+    /// Generator with a random seed (from UUID v4).
     pub fn new() -> Self {
         let bytes = uuid::Uuid::new_v4().into_bytes();
         let mut seed = [0u8; 8];
@@ -72,7 +72,7 @@ impl NameRng {
         Self(u64::from_le_bytes(seed))
     }
 
-    /// Generator z podanym ziarnem (powtarzalny).
+    /// Generator with a given seed (repeatable).
     pub fn from_seed(seed: u64) -> Self {
         Self(seed)
     }
@@ -85,7 +85,7 @@ impl NameRng {
         z ^ (z >> 31)
     }
 
-    /// Liczba z przedziału 0..n (n > 0).
+    /// A number in 0..n (n > 0).
     fn below(&mut self, n: usize) -> usize {
         (self.next_u64() % n.max(1) as u64) as usize
     }
@@ -97,7 +97,7 @@ impl Default for NameRng {
     }
 }
 
-/// Wszystkie nazwy (396): najpierw męskie, potem żeńskie.
+/// All names (396): masculine first, then feminine.
 pub fn all_names() -> Vec<String> {
     let mut names: Vec<String> = ADJECTIVES
         .iter()
@@ -111,7 +111,7 @@ pub fn all_names() -> Vec<String> {
     names
 }
 
-/// Nazwa, której jeszcze nikt nie ma (gdy wszystkie zajęte - z numerem, np. „Cichy Łazik 2”).
+/// A name nobody has yet (when all are taken, one with a number, e.g. "Cichy Łazik 2").
 pub fn random_name<S: AsRef<str>>(taken: &[S], rng: &mut NameRng) -> String {
     let used: HashSet<&str> = taken.iter().map(AsRef::as_ref).collect();
     let all = all_names();
@@ -127,7 +127,7 @@ pub fn random_name<S: AsRef<str>>(taken: &[S], rng: &mut NameRng) -> String {
     format!("{base} {i}")
 }
 
-/// `count` różnych wolnych nazw (mniej, gdy wolnych nie starcza).
+/// `count` different free names (fewer when there are not enough free ones).
 pub fn suggestions<S: AsRef<str>>(count: usize, taken: &[S], rng: &mut NameRng) -> Vec<String> {
     let used: HashSet<&str> = taken.iter().map(AsRef::as_ref).collect();
     let mut free: Vec<String> = all_names()
@@ -135,7 +135,7 @@ pub fn suggestions<S: AsRef<str>>(count: usize, taken: &[S], rng: &mut NameRng) 
         .filter(|n| !used.contains(n.as_str()))
         .collect();
     let k = count.min(free.len());
-    // częściowe tasowanie Fishera-Yatesa - losowanie bez powtórzeń
+    // partial Fisher-Yates shuffle: drawing without repetition
     for i in 0..k {
         let j = i + rng.below(free.len() - i);
         free.swap(i, j);
@@ -184,7 +184,7 @@ mod tests {
         let mut more = all.clone();
         let next = random_name(&more, &mut rng);
         more.push(next.clone());
-        // następna z numerem nie powtarza zajętej
+        // the next numbered name does not repeat a taken one
         for _ in 0..50 {
             let n = random_name(&more, &mut rng);
             assert!(!more.contains(&n));

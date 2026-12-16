@@ -1,6 +1,6 @@
 [package]
 name = "walklevel-core"
-description = "Rdzeń WalkLevel: bieżnia (BLE), sterowanie grą, historia, poziomy, konto online - bez interfejsu"
+description = "WalkLevel core: treadmill (BLE), game control, history, levels, online account, no UI"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

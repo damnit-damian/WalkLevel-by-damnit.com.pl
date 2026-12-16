@@ -1,16 +1,16 @@
-//! Osoby i profile gier (dane/osoby.json) - port bieznia/dane.py.
+//! People and game profiles (dane/osoby.json) - port of bieznia/dane.py.
 //!
-//! Jeden plik osoby.json w folderze danych (zapis atomowy):
-//! - wspólne: bieżnia, klawisze start/stop, szybciej i wolniej, logi - jedno dla wszystkich osób,
-//! - osoby: nazwa, kolor, wygląd (motyw, duży tekst, przycisk na ekranie...) i profile gier,
-//! - profil gry: nazwa, ikona (z gry albo z zestawu), kolor, ustawienia sterowania.
+//! One osoby.json file in the data folder (written atomically):
+//! - shared: treadmill, start/stop, faster and slower keys, logs - one set for all people,
+//! - people: name, color, look (theme, large text, on-screen button...) and game profiles,
+//! - game profile: name, icon (from the game or from the set), color, control settings.
 //!
-//! Aplikacja widzi to jako jeden płaski słownik ustawień ([`Store::flat`]), złożony z części
-//! wspólnej, wyglądu aktywnej osoby i ustawień jej aktywnego profilu. Zmiana klucza trafia tam,
-//! gdzie ten klucz należy ([`Store::set`]).
+//! The app sees this as one flat settings map ([`Store::flat`]) built from the shared part,
+//! the look of the active person and the settings of their active profile. A changed key goes
+//! where that key belongs ([`Store::set`]).
 //!
-//! Wczytywanie jest wyrozumiałe jak w 0.5.x: brakujące pola dostają wartości domyślne,
-//! nieznane klucze ustawień są pomijane, zły kolor zamienia się w Miętę.
+//! Loading is lenient as in 0.5.x: missing fields get defaults, unknown settings keys
+//! are skipped and a bad color turns into Mięta.
 
 pub mod names;
 pub mod palette;
@@ -26,23 +26,23 @@ use serde_json::{Map, Value};
 
 use crate::compat::truthy;
 
-/// Słownik ustawień (klucz -> dowolna wartość JSON), jak `dict[str, Any]` w Pythonie.
+/// Settings map (key -> any JSON value), like `dict[str, Any]` in Python.
 pub type Settings = Map<String, Value>;
 
-/// Nazwa pliku osób w folderze danych.
+/// Name of the people file in the data folder.
 pub const STORE_FILE: &str = "osoby.json";
-/// Folder ikon profili (PNG) w folderze danych.
+/// Folder with profile icons (PNG) in the data folder.
 pub const ICONS_DIR: &str = "ikony";
-/// Folder kopii (uszkodzone pliki, ustawienia 0.2) w folderze danych.
+/// Folder with backup copies (corrupted files, 0.2 settings) in the data folder.
 pub const BACKUP_DIR: &str = "kopie";
-/// Płaskie ustawienia z wersji 0.2 w folderze danych.
+/// Flat settings from 0.2 in the data folder.
 pub const OLD_SETTINGS: &str = "ustawienia.json";
-/// Wersja formatu osoby.json.
+/// osoby.json format version.
 pub const FORMAT_VERSION: i64 = 1;
-/// Postać idąca (znak Segoe Fluent) - ikona profilu Domyślnego.
+/// Walking figure (a Segoe Fluent glyph), the icon of the Default profile.
 pub const DEFAULT_GLYPH: &str = "\u{e805}";
 
-/// Klucze wspólne dla wszystkich osób.
+/// Keys shared by all people.
 pub const SHARED_KEYS: &[&str] = &[
     "device_address",
     "device_name",
@@ -57,15 +57,15 @@ pub const SHARED_KEYS: &[&str] = &[
     "detailed_logs",
     "last_version",
     "window_geometry",
-    // panel znajomych (0.6.2): okno jest wspólne, więc i jego układ
+    // friends panel (0.6.2): the window is shared, so its layout is too
     "friends_panel",
     "friends_panel_side",
     "friends_panel_collapsed",
-    // język (0.6.4): wybór i ostatnia zastosowana prośba instalatora (docs/i18n.md)
+    // language (0.6.4): the choice and the last applied installer request (docs/i18n.md)
     "language",
     "installer_language_id",
 ];
-/// Klucze wyglądu - osobne dla każdej osoby.
+/// Look keys, separate for each person.
 pub const LOOK_KEYS: &[&str] = &[
     "theme",
     "large_text",
@@ -78,7 +78,7 @@ pub const LOOK_KEYS: &[&str] = &[
     "achievement_sound",
     "friends_notify",
 ];
-/// Klucze sterowania - osobne dla każdego profilu gry.
+/// Control keys, separate for each game profile.
 pub const PROFILE_KEYS: &[&str] = &[
     "direction",
     "output",
@@ -98,7 +98,7 @@ pub const PROFILE_KEYS: &[&str] = &[
     "training_level",
 ];
 
-/// Gdzie należy klucz płaskich ustawień.
+/// Where a flat settings key belongs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeyScope {
     Shared,
@@ -106,7 +106,7 @@ pub enum KeyScope {
     Profile,
 }
 
-/// Do której części należy klucz; `None` - klucz tylko na czas działania (nie zapisywany).
+/// Which part a key belongs to; `None` means a runtime-only key (never saved).
 pub fn key_scope(key: &str) -> Option<KeyScope> {
     if SHARED_KEYS.contains(&key) {
         Some(KeyScope::Shared)
@@ -119,7 +119,7 @@ pub fn key_scope(key: &str) -> Option<KeyScope> {
     }
 }
 
-/// Domyślne nowych opcji wyglądu (gdy osoba ich jeszcze nie ustawiła).
+/// Defaults for new look options (until the person sets them).
 pub fn look_defaults() -> Settings {
     let mut m = Settings::new();
     m.insert("show_person_switch".into(), Value::Bool(true));
@@ -127,7 +127,7 @@ pub fn look_defaults() -> Settings {
     m
 }
 
-/// Błąd zapisu danych.
+/// Data write error.
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
     #[error("Nie da się zapisać pliku {path}: {source}")]
@@ -156,7 +156,7 @@ pub struct LoadError {
     pub copy: Option<PathBuf>,
 }
 
-/// Nowy identyfikator osoby albo profilu: 10 znaków hex (z UUID v4).
+/// New person or profile id: 10 hex characters (from UUID v4).
 pub fn new_id() -> String {
     uuid::Uuid::new_v4()
         .simple()
@@ -166,35 +166,35 @@ pub fn new_id() -> String {
         .collect()
 }
 
-/// Profil gry jednej osoby. Serializuje się do formatu osoby.json (polskie klucze).
+/// Game profile of one person. Serializes to the osoby.json format (Polish keys).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Profile {
     pub id: String,
     #[serde(rename = "nazwa")]
     pub name: String,
-    /// nazwa koloru z palety
+    /// palette color name
     #[serde(rename = "kolor")]
     pub color: String,
-    /// kolor dobrany z ikony gry (podpowiedź przy zmianie)
+    /// color picked from the game icon (a hint when changing it)
     #[serde(rename = "kolor_z_ikony")]
     pub icon_color: Option<String>,
-    /// ikona z zestawu (znak czcionki Segoe Fluent)
+    /// icon from the set (a Segoe Fluent glyph)
     #[serde(rename = "glif")]
     pub glyph: Option<String>,
-    /// ikona z gry: plik PNG w dane/ikony
+    /// icon from the game: a PNG file in dane/ikony
     #[serde(rename = "ikona")]
     pub icon_file: Option<String>,
     pub exe: Option<String>,
-    /// tylko klucze z [`PROFILE_KEYS`]
+    /// only keys from [`PROFILE_KEYS`]
     #[serde(rename = "ustawienia")]
     pub settings: Settings,
-    /// nazwa gry przy sesjach na koncie online (gdy konto pozwala)
+    /// game name on sessions in the online account (when the account allows it)
     #[serde(rename = "gra_online")]
     pub online: bool,
 }
 
 impl Profile {
-    /// Nowy profil z domyślnymi polami.
+    /// New profile with default fields.
     pub fn new(id: String, name: String) -> Self {
         Self {
             id,
@@ -216,7 +216,7 @@ impl Profile {
         }
     }
 
-    /// Profil z obiektu JSON (wyrozumiale, jak Profile.from_dict w 0.5.x).
+    /// Profile from a JSON object (lenient, like Profile.from_dict in 0.5.x).
     pub fn from_json(d: &Map<String, Value>) -> Self {
         Self {
             id: str_or(d.get("id"), new_id),
@@ -234,21 +234,21 @@ impl Profile {
     }
 }
 
-/// Osoba: wygląd i profile gier. Zawsze ma co najmniej jeden profil.
+/// A person: look and game profiles. Always has at least one profile.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Person {
     pub id: String,
     #[serde(rename = "nazwa")]
     pub name: String,
-    /// nazwa koloru z palety
+    /// palette color name
     #[serde(rename = "kolor")]
     pub color: String,
-    /// tylko klucze z [`LOOK_KEYS`]
+    /// only keys from [`LOOK_KEYS`]
     #[serde(rename = "wyglad")]
     pub look: Settings,
     #[serde(rename = "aktywny_profil")]
     active_profile: String,
-    /// niezmiennik: nigdy pusta
+    /// invariant: never empty
     #[serde(rename = "profile")]
     profiles: Vec<Profile>,
 }
@@ -266,7 +266,7 @@ impl Person {
         }
     }
 
-    /// Osoba z obiektu JSON (wyrozumiale, jak Person.from_dict w 0.5.x).
+    /// Person from a JSON object (lenient, like Person.from_dict in 0.5.x).
     pub fn from_json(d: &Map<String, Value>) -> Self {
         let mut profiles: Vec<Profile> = match d.get("profile") {
             Some(Value::Array(items)) => items
@@ -303,7 +303,7 @@ impl Person {
             .unwrap_or(0)
     }
 
-    /// Aktywny profil (gdy id aktywnego nie pasuje - pierwszy).
+    /// The active profile (the first one when the active id does not match).
     pub fn profile(&self) -> &Profile {
         &self.profiles[self.active_index()]
     }
@@ -313,30 +313,30 @@ impl Person {
         &mut self.profiles[i]
     }
 
-    /// Wszystkie profile osoby (co najmniej jeden).
+    /// All profiles of the person (at least one).
     pub fn profiles(&self) -> &[Profile] {
         &self.profiles
     }
 
-    /// Id aktywnego profilu.
+    /// Id of the active profile.
     pub fn active_profile_id(&self) -> &str {
         &self.active_profile
     }
 }
 
-/// Nowy profil gry ([`Store::add_profile`]).
+/// New game profile ([`Store::add_profile`]).
 #[derive(Debug, Clone)]
 pub struct NewProfile {
-    /// kolor z palety; brak - kolor z ikony, a bez niego Mięta
+    /// palette color; when missing, the color from the icon, and without one Mięta
     pub color: Option<String>,
     pub icon_color: Option<String>,
-    /// pomijany, gdy jest `icon_file`
+    /// ignored when `icon_file` is set
     pub glyph: Option<String>,
     pub icon_file: Option<String>,
     pub exe: Option<String>,
-    /// id profilu, z którego kopiowane są ustawienia sterowania
+    /// id of the profile to copy control settings from
     pub copy_from: Option<String>,
-    /// od razu ustaw jako aktywny
+    /// make it active right away
     pub activate: bool,
 }
 
@@ -354,13 +354,13 @@ impl Default for NewProfile {
     }
 }
 
-/// Zmiany profilu ([`Store::update_profile`]); `None` - bez zmian.
-/// Pola z `Option<Option<..>>`: `Some(None)` czyści wartość.
+/// Profile changes ([`Store::update_profile`]); `None` means unchanged.
+/// `Option<Option<..>>` fields: `Some(None)` clears the value.
 #[derive(Debug, Clone, Default)]
 pub struct ProfileChanges {
-    /// pusta albo z samych spacji - nazwa bez zmian
+    /// empty or only spaces: the name stays unchanged
     pub name: Option<String>,
-    /// nieznany kolor - Mięta
+    /// unknown color: Mięta
     pub color: Option<String>,
     pub icon_color: Option<Option<String>>,
     pub glyph: Option<Option<String>>,
@@ -370,9 +370,9 @@ pub struct ProfileChanges {
     pub online: Option<bool>,
 }
 
-/// Osoby, profile i ustawienia wspólne. Każda zmiana od razu trafia na dysk (atomowo).
+/// People, profiles and shared settings. Every change goes to disk right away (atomically).
 ///
-/// Niezmiennik: zawsze co najmniej jedna osoba, a każda osoba ma co najmniej jeden profil.
+/// Invariant: always at least one person, and every person has at least one profile.
 #[derive(Debug, Clone)]
 pub struct Store {
     path: PathBuf,
@@ -384,24 +384,29 @@ pub struct Store {
 
 #[derive(Serialize)]
 struct StoreFile<'a> {
-    wersja: i64,
-    aktywna: &'a str,
-    pytaj_przy_starcie: bool,
-    wspolne: &'a Settings,
-    osoby: &'a [Person],
+    #[serde(rename = "wersja")]
+    version: i64,
+    #[serde(rename = "aktywna")]
+    active: &'a str,
+    #[serde(rename = "pytaj_przy_starcie")]
+    ask_at_start: bool,
+    #[serde(rename = "wspolne")]
+    shared: &'a Settings,
+    #[serde(rename = "osoby")]
+    people: &'a [Person],
 }
 
 impl Store {
-    /// Ścieżka osoby.json w folderze danych.
+    /// Path of osoby.json in the data folder.
     pub fn default_path(data_dir: &Path) -> PathBuf {
         data_dir.join(STORE_FILE)
     }
 
-    // --- odczyt / zapis --------------------------------------------------------------
+    // --- read / write --------------------------------------------------------------------
 
-    /// Wczytanie osoby.json. `None`, gdy pliku nie ma (pierwsze uruchomienie - konfigurator),
-    /// gdy nie ma w nim żadnej osoby albo gdy jest uszkodzony (wtedy kopia trafia do
-    /// kopie/uszkodzony-<czas>.json).
+    /// Loads osoby.json. `None` when the file is missing (first run, the setup wizard),
+    /// when it holds no person or when it is corrupted (then a copy goes to
+    /// kopie/uszkodzony-<time>.json).
     pub fn load(path: &Path) -> Option<Store> {
         Self::open(path).ok().flatten()
     }
@@ -434,7 +439,7 @@ impl Store {
         }
     }
 
-    /// Dane z obiektu JSON w formacie osoby.json (`None`, gdy nie ma żadnej osoby).
+    /// Data from a JSON object in the osoby.json format (`None` when there is no person).
     pub fn from_json(path: &Path, data: &Map<String, Value>) -> Option<Store> {
         let people: Vec<Person> = match data.get("osoby") {
             Some(Value::Array(items)) => items
@@ -458,28 +463,28 @@ impl Store {
         })
     }
 
-    /// Całe dane w formacie osoby.json.
+    /// All data in the osoby.json format.
     pub fn to_json(&self) -> Result<Value, StoreError> {
         Ok(serde_json::to_value(self.file())?)
     }
 
     fn file(&self) -> StoreFile<'_> {
         StoreFile {
-            wersja: FORMAT_VERSION,
-            aktywna: &self.active_person,
-            pytaj_przy_starcie: self.ask_at_start,
-            wspolne: &self.shared,
-            osoby: &self.people,
+            version: FORMAT_VERSION,
+            active: &self.active_person,
+            ask_at_start: self.ask_at_start,
+            shared: &self.shared,
+            people: &self.people,
         }
     }
 
-    /// Zapis na dysk: plik tymczasowy obok i podmiana (zamknięcie w trakcie nie psuje danych).
+    /// Writes to disk: a temporary file next to it, then a swap (closing midway does not damage the data).
     pub fn save(&self) -> Result<(), StoreError> {
         let text = to_json_indent(&self.file(), b" ")?;
         write_atomic(&self.path, text.as_bytes())
     }
 
-    /// Ścieżka pliku osoby.json.
+    /// Path of the osoby.json file.
     pub fn path(&self) -> &Path {
         &self.path
     }
@@ -488,15 +493,15 @@ impl Store {
         self.path.parent().unwrap_or(Path::new("."))
     }
 
-    /// Folder ikon profili (dane/ikony).
+    /// Folder with profile icons (dane/ikony).
     pub fn icons_dir(&self) -> PathBuf {
         self.data_dir().join(ICONS_DIR)
     }
 
-    // --- tworzenie ------------------------------------------------------------------------
+    // --- creating ------------------------------------------------------------------------
 
-    /// Pierwsza osoba z profilem Domyślnym. `legacy` = płaskie ustawienia z 0.2 - każdy klucz
-    /// trafia tam, gdzie należy (wspólne, wygląd osoby, profil Domyślny). Od razu zapisuje.
+    /// First person with the Default profile. `legacy` = flat settings from 0.2: each key
+    /// goes where it belongs (shared, the person's look, the Default profile). Saves right away.
     pub fn create(
         path: &Path,
         person_name: &str,
@@ -530,7 +535,7 @@ impl Store {
         Ok(store)
     }
 
-    // --- aktywna osoba i profil ----------------------------------------------------------
+    // --- active person and profile ---------------------------------------------------------
 
     fn active_index(&self) -> usize {
         self.people
@@ -539,7 +544,7 @@ impl Store {
             .unwrap_or(0)
     }
 
-    /// Aktywna osoba (gdy id nie pasuje - pierwsza).
+    /// The active person (the first one when the id does not match).
     pub fn person(&self) -> &Person {
         &self.people[self.active_index()]
     }
@@ -549,39 +554,39 @@ impl Store {
         &mut self.people[i]
     }
 
-    /// Aktywny profil aktywnej osoby.
+    /// Active profile of the active person.
     pub fn profile(&self) -> &Profile {
         self.person().profile()
     }
 
-    /// Wszystkie osoby (co najmniej jedna).
+    /// All people (at least one).
     pub fn people(&self) -> &[Person] {
         &self.people
     }
 
-    /// Id aktywnej osoby.
+    /// Id of the active person.
     pub fn active_person_id(&self) -> &str {
         &self.active_person
     }
 
-    /// Ustawienia wspólne (tylko klucze z [`SHARED_KEYS`]).
+    /// Shared settings (only keys from [`SHARED_KEYS`]).
     pub fn shared(&self) -> &Settings {
         &self.shared
     }
 
-    /// Czy pytać o osobę przy starcie.
+    /// Whether to ask for the person at start.
     pub fn ask_at_start(&self) -> bool {
         self.ask_at_start
     }
 
-    /// Zmiana „pytaj o osobę przy starcie” (zapisuje).
+    /// Changes "ask for the person at start" (saves).
     pub fn set_ask_at_start(&mut self, ask: bool) -> Result<(), StoreError> {
         self.ask_at_start = ask;
         self.save()
     }
 
-    /// Płaskie ustawienia dla aplikacji: domyślne < wspólne < wygląd osoby < profil,
-    /// plus `profile_color` i `person_color`.
+    /// Flat settings for the app: defaults < shared < the person's look < profile,
+    /// plus `profile_color` and `person_color`.
     pub fn flat(&self, defaults: &Settings) -> Settings {
         let mut out = defaults.clone();
         let person = self.person();
@@ -613,8 +618,8 @@ impl Store {
         true
     }
 
-    /// Zmiana jednego klucza tam, gdzie należy (zapisuje). Klucze spoza zestawów
-    /// (np. ścieżki na czas działania) są pomijane bez zapisu.
+    /// Changes one key where it belongs (saves). Keys outside the sets
+    /// (e.g. runtime-only paths) are skipped without saving.
     pub fn set(&mut self, key: &str, value: Value) -> Result<(), StoreError> {
         if self.put(key, value) {
             self.save()
@@ -623,7 +628,7 @@ impl Store {
         }
     }
 
-    /// Zapis płaskich ustawień aplikacji - każdy klucz tam, gdzie należy (jeden zapis).
+    /// Saves the app's flat settings, each key where it belongs (one write).
     pub fn update_flat(&mut self, flat: &Settings) -> Result<(), StoreError> {
         for (key, value) in flat {
             self.put(key, value.clone());
@@ -631,7 +636,7 @@ impl Store {
         self.save()
     }
 
-    /// Przełączenie aktywnej osoby (nieznane id - bez zmian i bez zapisu).
+    /// Switches the active person (unknown id: no change and no save).
     pub fn switch_person(&mut self, person_id: &str) -> Result<&Person, StoreError> {
         if self.people.iter().any(|p| p.id == person_id) {
             self.active_person = person_id.to_string();
@@ -640,7 +645,7 @@ impl Store {
         Ok(self.person())
     }
 
-    /// Przełączenie aktywnego profilu aktywnej osoby (nieznane id - bez zmian i bez zapisu).
+    /// Switches the active profile of the active person (unknown id: no change and no save).
     pub fn switch_profile(&mut self, profile_id: &str) -> Result<&Profile, StoreError> {
         if self.person().profiles.iter().any(|p| p.id == profile_id) {
             self.person_mut().active_profile = profile_id.to_string();
@@ -649,15 +654,15 @@ impl Store {
         Ok(self.profile())
     }
 
-    // --- osoby -----------------------------------------------------------------------------
+    // --- people ------------------------------------------------------------------------------
 
-    /// Nazwy wszystkich osób (do losowania wolnej nazwy).
+    /// Names of all people (for drawing a free name).
     pub fn names(&self) -> Vec<String> {
         self.people.iter().map(|p| p.name.clone()).collect()
     }
 
-    /// Nowa osoba, od razu aktywna (zapisuje). `copy_profiles_from` = id osoby, której wygląd
-    /// i profile (z ikonami, pod nowymi id) dostaje nowa; bez tego - sam profil Domyślny.
+    /// New person, active right away (saves). `copy_profiles_from` = id of the person whose look
+    /// and profiles (with icons, under new ids) the new one gets; without it only the Default profile.
     pub fn add_person(
         &mut self,
         name: &str,
@@ -693,7 +698,7 @@ impl Store {
         Ok(self.person())
     }
 
-    /// Zmiana nazwy (pusta - bez zmian) i opcjonalnie koloru osoby (zapisuje).
+    /// Changes the name (empty: unchanged) and optionally the color of a person (saves).
     pub fn rename_person(
         &mut self,
         person_id: &str,
@@ -711,7 +716,7 @@ impl Store {
         self.save()
     }
 
-    /// Usunięcie osoby (zapisuje). Ostatniej osoby nie da się usunąć - wtedy `false`.
+    /// Removes a person (saves). The last person cannot be removed, then `false`.
     pub fn remove_person(&mut self, person_id: &str) -> Result<bool, StoreError> {
         if self.people.len() <= 1 || self.people.iter().all(|p| p.id == person_id) {
             return Ok(false);
@@ -724,7 +729,7 @@ impl Store {
         Ok(true)
     }
 
-    // --- profile gier --------------------------------------------------------------------
+    // --- game profiles ---------------------------------------------------------------------
 
     fn copy_profile(&self, src: &Profile, name: Option<String>) -> Profile {
         let mut dup = src.clone();
@@ -732,7 +737,7 @@ impl Store {
         if let Some(n) = name.filter(|n| !n.is_empty()) {
             dup.name = n;
         }
-        // jak `if src.icon_file:` w 0.5.x - pusta nazwa zostaje bez kopiowania
+        // like `if src.icon_file:` in 0.5.x: an empty name stays without copying
         if let Some(icon) = src.icon_file.as_deref().filter(|f| !f.is_empty()) {
             dup.icon_file = self.copy_icon(icon, &dup.id);
         }
@@ -764,7 +769,7 @@ impl Store {
             })
     }
 
-    /// Nowy profil gry aktywnej osoby (zapisuje). Pusta nazwa - „Profil”.
+    /// New game profile of the active person (saves). An empty name gives "Profil".
     pub fn add_profile(&mut self, name: &str, new: NewProfile) -> Result<&Profile, StoreError> {
         let settings = new
             .copy_from
@@ -808,10 +813,10 @@ impl Store {
             .unwrap_or(person.profile()))
     }
 
-    /// Profil gry z innego komputera (synchronizacja konta online): osoba `person_id`
-    /// dostaje profil o id `id` z serwera i tą nazwą - domyślne ustawienia, ikona i kolor,
-    /// bez zmiany aktywnego profilu (zapisuje). `online` - „Pokazuj tę grę na koncie online”.
-    /// Nic nie robi (false), gdy profil o tym id już jest albo nie ma takiej osoby.
+    /// Game profile from another computer (online account sync): person `person_id`
+    /// gets a profile with the server's id `id` and this name, default settings, icon and color,
+    /// without changing the active profile (saves). `online` = "Show this game on the online account".
+    /// Does nothing (false) when a profile with this id already exists or there is no such person.
     pub fn add_synced_profile(
         &mut self,
         person_id: &str,
@@ -838,7 +843,7 @@ impl Store {
         Ok(true)
     }
 
-    /// Zmiana profilu aktywnej osoby (zapisuje).
+    /// Changes a profile of the active person (saves).
     pub fn update_profile(
         &mut self,
         profile_id: &str,
@@ -879,8 +884,8 @@ impl Store {
         self.save()
     }
 
-    /// Kopia profilu aktywnej osoby „<nazwa> (kopia)” z ustawieniami i ikoną (zapisuje).
-    /// `None`, gdy nie ma takiego profilu.
+    /// Copy of an active person's profile "<name> (kopia)" with settings and icon (saves).
+    /// `None` when there is no such profile.
     pub fn duplicate_profile(&mut self, profile_id: &str) -> Result<Option<&Profile>, StoreError> {
         let Some(src) = self
             .person()
@@ -898,7 +903,7 @@ impl Store {
         Ok(self.person().profiles.iter().find(|p| p.id == id))
     }
 
-    /// Usunięcie profilu aktywnej osoby (zapisuje). Ostatniego profilu nie da się usunąć.
+    /// Removes a profile of the active person (saves). The last profile cannot be removed.
     pub fn remove_profile(&mut self, profile_id: &str) -> Result<bool, StoreError> {
         let person = self.person_mut();
         if person.profiles.len() <= 1 || person.profiles.iter().all(|p| p.id == profile_id) {
@@ -913,9 +918,9 @@ impl Store {
     }
 }
 
-// --- przejście z 0.2 -------------------------------------------------------------------------
+// --- migration from 0.2 ------------------------------------------------------------------------
 
-/// Płaskie ustawienia 0.2 z dane/ustawienia.json (`None`, gdy to nowa instalacja).
+/// Flat 0.2 settings from dane/ustawienia.json (`None` on a fresh install).
 pub fn legacy_settings(path: &Path) -> Option<Settings> {
     let text = fs::read_to_string(path).ok()?;
     match serde_json::from_str(&text).ok()? {
@@ -924,8 +929,8 @@ pub fn legacy_settings(path: &Path) -> Option<Settings> {
     }
 }
 
-/// Kopia ustawień 0.2 przed migracją do kopie/ustawienia-0.2.json (oryginał zostaje -
-/// stara wersja dalej go czyta). `None`, gdy pliku 0.2 nie ma.
+/// Copy of the 0.2 settings before migration to kopie/ustawienia-0.2.json (the original stays,
+/// the old version still reads it). `None` when there is no 0.2 file.
 pub fn backup_legacy(path: &Path) -> Result<Option<PathBuf>, StoreError> {
     if !path.exists() {
         return Ok(None);
@@ -946,9 +951,9 @@ pub fn backup_legacy(path: &Path) -> Result<Option<PathBuf>, StoreError> {
     Ok(Some(dst))
 }
 
-// --- pomocnicze ------------------------------------------------------------------------------
+// --- helpers ---------------------------------------------------------------------------------
 
-/// Zapis atomowy: plik .tmp obok i podmiana (rename na Windows zastępuje istniejący plik).
+/// Atomic write: a .tmp file next to it, then a swap (rename on Windows replaces an existing file).
 /// The data reaches the disk before the rename, so a power cut leaves the old file or the
 /// new one, not one full of zeros. Windows cannot flush a directory, NTFS logs the rename.
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), StoreError> {
@@ -968,13 +973,13 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), StoreError> 
     fs::rename(&tmp, path).map_err(err)
 }
 
-/// JSON z wcięciem jak `json.dumps(indent=..., ensure_ascii=False)` w Pythonie.
+/// JSON indented like `json.dumps(indent=..., ensure_ascii=False)` in Python.
 pub(crate) fn to_json_indent<T: Serialize>(value: &T, indent: &[u8]) -> Result<String, StoreError> {
     let mut buf = Vec::new();
     let fmt = serde_json::ser::PrettyFormatter::with_indent(indent);
     let mut ser = serde_json::Serializer::with_formatter(&mut buf, fmt);
     value.serialize(&mut ser)?;
-    // serde_json pisze zawsze poprawny UTF-8
+    // serde_json always writes valid UTF-8
     Ok(String::from_utf8_lossy(&buf).into_owned())
 }
 
@@ -1003,7 +1008,7 @@ fn clone_kv((k, v): (&String, &Value)) -> (String, Value) {
     (k.clone(), v.clone())
 }
 
-/// Tekst wartości jak `str(x)` w Pythonie (dla tekstu, liczb i prawda/fałsz).
+/// Text of a value like `str(x)` in Python (for text, numbers and booleans).
 fn py_str(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
@@ -1014,7 +1019,7 @@ fn py_str(v: &Value) -> String {
     }
 }
 
-/// `str(d.get(k) or domyślna)`.
+/// `str(d.get(k) or default)`.
 fn str_or(v: Option<&Value>, default: impl FnOnce() -> String) -> String {
     match v {
         Some(v) if truthy(v) => py_str(v),
@@ -1022,7 +1027,7 @@ fn str_or(v: Option<&Value>, default: impl FnOnce() -> String) -> String {
     }
 }
 
-/// Pole tekstowe, które może być puste (null).
+/// Text field that may be empty (null).
 fn opt_string(v: Option<&Value>) -> Option<String> {
     match v {
         None | Some(Value::Null) => None,
