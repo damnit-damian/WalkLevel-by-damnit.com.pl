@@ -4,7 +4,8 @@
 // threshold fields, "add a person with an online account", the report description length,
 // hiding a session online, the achievement date format, text from other users shown literally,
 // the focus ring only from Tab navigation, "My profile" in the friends panel footer menu, the
-// Settings > Language title, list and collapse, and the warning under a hotkey that types a character.
+// Settings > Language title, list and collapse, the warning under a hotkey that types a character
+// and the main screen layout kept when the mode changes.
 import type { Browser, Page } from 'playwright-core';
 import fs from 'node:fs';
 import { napis, znak } from '../src/lib/ui/badge-glyphs.ts';
@@ -557,6 +558,45 @@ async function typingHotkey(browser: Browser, address: string): Promise<Result> 
   return { nazwa: 'interakcje-klawisz-pisze-znak', problemy: problems };
 }
 
+/**
+ * Main screen (docs/design.md 9.2, 11.2): choosing another mode tile (Training has the level bar
+ * and Stop instead of the zone chips) moves nothing - every card keeps its place and height - in
+ * the narrowest window, in Polish, in the long pseudo-language and with large text.
+ */
+async function modeSwitchKeepsLayout(browser: Browser, address: string): Promise<Result> {
+  const problems: string[] = [];
+  const page = await browser.newPage({ viewport: { width: 420, height: 900 } });
+  // places in the column (clicking a tile may scroll it)
+  const layout = () =>
+    page.evaluate(() => {
+      const column = document.querySelector('[data-ekran="main"] .tresc')!;
+      const top = column.getBoundingClientRect().top;
+      return [...column.children].map((card) => {
+        const r = card.getBoundingClientRect();
+        return `${Math.round(r.top - top)}+${Math.round(r.height)}`;
+      }).join(' ');
+    });
+  try {
+    for (const extra of ['', '&jezyk=en-XA', '&tekst=duzy', '&stan=dlugie']) {
+      await open(page, address, `ekran=main&wlaczone=1&tryb=keyboard${extra}`);
+      const start = await layout();
+      const tiles = page.locator('[data-ekran="main"] [role="radiogroup"] [role="radio"]');
+      for (const i of [3, 1, 2, 3, 0]) {
+        await tiles.nth(i).click();
+        await page.waitForTimeout(250);
+        if ((await tiles.nth(i).getAttribute('aria-checked')) !== 'true') problems.push(`${extra || 'pl'}: kafelek ${i + 1} nie został wybrany`);
+        const now = await layout();
+        if (now !== start) problems.push(`${extra || 'pl'}, tryb ${i + 1}: karty ${now} zamiast ${start}`);
+      }
+    }
+  } catch (e) {
+    problems.push(String(e));
+  } finally {
+    await page.close();
+  }
+  return { nazwa: 'interakcje-zmiana-trybu-bez-skoku', problemy: problems };
+}
+
 export async function checkInteractions(browser: Browser, address: string): Promise<Result[]> {
   return [
     ...(await panelHeader(browser, address)),
@@ -573,5 +613,6 @@ export async function checkInteractions(browser: Browser, address: string): Prom
     await footerMyProfile(browser, address),
     await languageCategory(browser, address),
     await typingHotkey(browser, address),
+    await modeSwitchKeepsLayout(browser, address),
   ];
 }

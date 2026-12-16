@@ -4,16 +4,17 @@
 // (vite preview) z atrapą rdzenia i w zainstalowanym Microsoft Edge
 // (playwright-core, bez pobierania przeglądarek) sprawdza każdy ekran x scenariusz x szerokość x
 // motyw: brak poziomego przewijania, żaden widoczny element poza oknem ani ucięty bez
-// wielokropka (window.wystaje z src/dev/overflow-check.ts), brak błędów w konsoli, aktywny ten
-// ekran, o który chodziło. Na końcu zachowanie po kliknięciach (tests-ui/interactions.ts).
-// Zrzuty: docs/screenshots/<ekran>-<scenariusz>-<szer>-<motyw>[-<język>].png (cała wysokość treści
-// ekranu); po polsku wszystkie szerokości i motywy, po angielsku i w en-XA najwęższe okno.
+// wielokropka, żaden tekst na innym tekście (window.wystaje z src/dev/overflow-check.ts), brak
+// błędów w konsoli, aktywny ten ekran, o który chodziło. Na końcu zachowanie po kliknięciach (tests-ui/interactions.ts).
+// Zrzuty: docs/screenshots/<ekran>-<scenariusz>-<szer>-<motyw>[-<język>][-duzy].png (cała wysokość
+// treści ekranu); po polsku wszystkie szerokości i motywy, po angielsku i w en-XA (też z dużym
+// tekstem) najwęższe okno.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from 'playwright-core';
-import { DOMYSLNE, EKRANY, JEZYKI, MOTYWY, OKNA, SZEROKOSCI, WYSOKOSC } from './screens.ts';
+import { DOMYSLNE, DUZY_TEKST, EKRANY, JEZYKI, MOTYWY, OKNA, SZEROKOSCI, WYSOKOSC } from './screens.ts';
 import { buildMock, previewMock, productionBuildProblems } from './mock-build.ts';
 import { checkInteractions } from './interactions.ts';
 
@@ -48,16 +49,21 @@ interface Widok {
   motyw: string;
   /** null - Polish (the mock's default language) */
   jezyk: string | null;
+  /** large text (x1.15, Settings > Appearance) */
+  duzy?: boolean;
 }
 
 /** One screen x scenario x width x theme (x language): nothing sticks out, no console errors. */
 async function sprawdzEkran(strona: Page, konsola: string[], w: Widok) {
-  const { ekran, scenariusz, szer, motyw, jezyk } = w;
-  const nazwa = `${ekran}-${scenariusz}-${szer}-${motyw}${jezyk ? `-${jezyk}` : ''}`;
+  const { ekran, scenariusz, szer, motyw, jezyk, duzy } = w;
+  const nazwa = `${ekran}-${scenariusz.replace(/[@=]/g, '-')}-${szer}-${motyw}${jezyk ? `-${jezyk}` : ''}${duzy ? '-duzy' : ''}`;
+  // "dlugie@zakladka=ranking": scenario dlugie plus the address parameter zakladka=ranking
+  const [stanAtrapy, ...parametry] = scenariusz.split('@');
+  const dodatki = [...parametry, ...(jezyk ? [`jezyk=${jezyk}`] : []), ...(duzy ? ['tekst=duzy'] : [])].map((p) => `&${p}`).join('');
   if (widziane.has(nazwa)) throw new Error(`tests-ui/screens.ts: ${nazwa} jest na liście więcej niż raz`);
   widziane.add(nazwa);
   await strona.setViewportSize({ width: szer, height: WYSOKOSC });
-  await strona.goto(`${adres}?ekran=${ekran}&stan=${scenariusz}&motyw=${motyw}${jezyk ? `&jezyk=${jezyk}` : ''}`);
+  await strona.goto(`${adres}?ekran=${ekran}&stan=${stanAtrapy}&motyw=${motyw}${dodatki}`);
   await strona.waitForFunction(
     (m) => document.documentElement.dataset.gotowe === '1' && document.documentElement.dataset.theme === m && typeof window.wystaje === 'function',
     motyw === 'jasny' ? 'light' : 'dark',
@@ -129,8 +135,10 @@ try {
   }
 
   // Inne języki (docs/i18n.md): każdy ekran i scenariusz w najwęższym oknie po angielsku i w
-  // pseudo-języku en-XA (teksty dłuższe o ~40%, z akcentami) - nic nie może wystawać.
-  for (const jezyk of JEZYKI) {
+  // pseudo-języku en-XA (teksty dłuższe o ~40%, z akcentami) - nic nie może wystawać. Na końcu
+  // najdłuższe teksty z dużym tekstem (docs/design.md 7.2 p. 8).
+  const przebiegi = [...JEZYKI.map((jezyk) => ({ jezyk, duzy: false })), { jezyk: DUZY_TEKST, duzy: true }];
+  for (const { jezyk, duzy } of przebiegi) {
     const motyw = 'jasny';
     const kontekst = await przegladarka.newContext({ viewport: { width: 420, height: WYSOKOSC }, reducedMotion: 'reduce', colorScheme: 'light', locale: 'en-US' });
     const strona = await kontekst.newPage();
@@ -145,7 +153,7 @@ try {
         if (zrobione.has(`${ekran}-${scenariusz}-${szer}`)) continue;
         zrobione.add(`${ekran}-${scenariusz}-${szer}`);
         konsola.length = 0;
-        await sprawdzEkran(strona, konsola, { ekran, scenariusz, szer, motyw, jezyk });
+        await sprawdzEkran(strona, konsola, { ekran, scenariusz, szer, motyw, jezyk, duzy });
       }
     }
     await kontekst.close();
