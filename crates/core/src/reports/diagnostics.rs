@@ -1,9 +1,9 @@
-//! Raport diagnostyczny Bluetooth - składanie tekstu (port bieznia/ble/diagnostics.py).
+//! Bluetooth diagnostic report: building the text (port of bieznia/ble/diagnostics.py).
 //!
-//! Rozmowę z bieżnią (skan, połączenie, odczyty, powiadomienia) prowadzi moduł bieżni,
-//! a wyniki wpisuje tu po kolei - tekst raportu jest taki sam jak w 0.5.x:
-//! lista urządzeń z okolicy, usługi i charakterystyki bieżni, odczyty (zakresy prędkości,
-//! firmware), surowe powiadomienia (hex) i próba rozmowy protokołem KingSmith.
+//! The treadmill module talks to the treadmill (scan, connection, reads, notifications)
+//! and writes the results here in order; the report text is the same as in 0.5.x:
+//! nearby devices, the treadmill's services and characteristics, reads (speed ranges,
+//! firmware), raw notifications (hex) and an attempt to talk the KingSmith protocol.
 
 use std::fs;
 use std::io;
@@ -14,26 +14,26 @@ use chrono::Local;
 
 use super::py_float;
 
-/// Ile sekund słuchamy powiadomień bieżni.
+/// How many seconds we listen to treadmill notifications.
 pub const LISTEN_S: f64 = 12.0;
-/// Ile sekund trwa skan okolicy.
+/// How many seconds the nearby scan lasts.
 pub const SCAN_S: f64 = 8.0;
 
-/// Urządzenie znalezione w skanie.
+/// A device found in the scan.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ScannedDevice {
     pub address: String,
     pub rssi: i16,
-    /// nazwa z ogłoszenia albo urządzenia; `None` (lub pusta) - "(bez nazwy)"
+    /// name from the advertisement or the device; `None` (or empty) gives "(bez nazwy)"
     pub name: Option<String>,
     pub service_uuids: Vec<String>,
-    /// dane producenta: (identyfikator firmy, bajty) w kolejności z ogłoszenia
+    /// manufacturer data: (company id, bytes) in advertisement order
     pub manufacturer_data: Vec<(u16, Vec<u8>)>,
-    /// wygląda na bieżnię (znany model albo usługa bieżni) - dopisek "<-- bieżnia?"
+    /// looks like a treadmill (known model or treadmill service), marked "<-- bieżnia?"
     pub treadmill: bool,
 }
 
-/// Ścieżka nowego raportu: `logs/diagnostyka-RRRRMMDD-GGMMSS.txt`.
+/// Path of a new report: `logs/diagnostyka-YYYYMMDD-HHMMSS.txt`.
 pub fn report_path(logs: &Path) -> PathBuf {
     logs.join(format!(
         "diagnostyka-{}.txt",
@@ -41,7 +41,7 @@ pub fn report_path(logs: &Path) -> PathBuf {
     ))
 }
 
-/// Bajty jako "aa bb cc" (jak `bytes.hex(" ")`).
+/// Bytes as "aa bb cc" (like `bytes.hex(" ")`).
 fn hex_spaced(data: &[u8]) -> String {
     data.iter()
         .map(|b| format!("{b:02x}"))
@@ -53,13 +53,13 @@ fn short_uuid(uuid: &str) -> String {
     uuid.chars().take(8).collect()
 }
 
-/// Odczyt jako tekst, gdy to drukowalne ASCII: "  'tekst'" (jak w 0.5.x), inaczej pusty.
+/// A read as text when it is printable ASCII: "  'text'" (as in 0.5.x), empty otherwise.
 fn shown_text(value: &[u8]) -> String {
     if value.is_empty() || !value.is_ascii() {
         return String::new();
     }
     let text: String = value.iter().map(|&b| char::from(b)).collect();
-    // białe znaki ASCII jak w str.strip() w Pythonie
+    // ASCII whitespace as in Python's str.strip()
     let stripped =
         text.trim_matches(|c: char| matches!(c, ' ' | '\t'..='\r' | '\u{1c}'..='\u{1f}'));
     if stripped.chars().all(|c| (' '..='~').contains(&c)) {
@@ -69,7 +69,7 @@ fn shown_text(value: &[u8]) -> String {
     }
 }
 
-/// Raport składany linia po linii. Linie z czasem mają przedrostek sekund od początku.
+/// A report built line by line. Timed lines are prefixed with seconds since the start.
 #[derive(Debug)]
 pub struct DiagnosticReport {
     lines: Vec<String>,
@@ -77,8 +77,8 @@ pub struct DiagnosticReport {
 }
 
 impl DiagnosticReport {
-    /// Nagłówek: wersja aplikacji i data, wersja Windows i biblioteki Bluetooth
-    /// (`stack`, np. "btleplug 0.13.5"), pusta linia.
+    /// Header: app version and date, Windows version and the Bluetooth library
+    /// (`stack`, e.g. "btleplug 0.13.5"), an empty line.
     pub fn new(version: &str, system: &str, stack: &str) -> Self {
         let mut report = Self {
             lines: Vec::new(),
@@ -93,28 +93,28 @@ impl DiagnosticReport {
         report
     }
 
-    /// Dowolna linia.
+    /// Any line.
     pub fn line(&mut self, text: impl Into<String>) {
         self.lines.push(text.into());
     }
 
-    /// Pusta linia.
+    /// An empty line.
     pub fn blank(&mut self) {
         self.lines.push(String::new());
     }
 
-    /// Linia z czasem od początku raportu, np. "   1.25s tekst".
+    /// A line with the time since the start of the report, e.g. "   1.25s text".
     pub fn stamped(&mut self, text: &str) {
         let secs = self.started.elapsed().as_secs_f64();
         self.line(format!("{secs:7.2}s {text}"));
     }
 
-    /// "== Skan (8 s) ==" - przed skanem.
+    /// "== Skan (8 s) ==" before the scan.
     pub fn scan_started(&mut self) {
         self.line(format!("== Skan ({SCAN_S:.0} s) =="));
     }
 
-    /// Lista urządzeń z okolicy - od najsilniejszego sygnału, z usługami i danymi producenta.
+    /// Nearby devices, strongest signal first, with services and manufacturer data.
     pub fn devices(&mut self, devices: &[ScannedDevice]) {
         let mut sorted: Vec<&ScannedDevice> = devices.iter().collect();
         sorted.sort_by_key(|d| std::cmp::Reverse(d.rssi));
@@ -138,7 +138,7 @@ impl DiagnosticReport {
         }
     }
 
-    /// Skan nie znalazł bieżni - koniec raportu.
+    /// The scan found no treadmill, which ends the report.
     pub fn no_treadmill(&mut self) {
         self.line("Nie znaleziono bieżni - brak połączenia do zbadania.");
     }
@@ -148,17 +148,17 @@ impl DiagnosticReport {
         self.line(format!("== Połączenie z {address} =="));
     }
 
-    /// Urządzenie zniknęło przed połączeniem - koniec raportu.
+    /// The device disappeared before connecting, which ends the report.
     pub fn device_gone(&mut self) {
         self.line("Urządzenie zniknęło przed połączeniem.");
     }
 
-    /// Usługa GATT.
+    /// A GATT service.
     pub fn service(&mut self, uuid: &str, description: &str) {
         self.line(format!("usługa {uuid}  {description}"));
     }
 
-    /// Charakterystyka usługi z właściwościami (read, write, notify…).
+    /// A service characteristic with its properties (read, write, notify…).
     pub fn characteristic(&mut self, uuid: &str, properties: &[&str], description: &str) {
         self.line(format!(
             "    char {uuid}  [{}]  {description}",
@@ -166,13 +166,13 @@ impl DiagnosticReport {
         ));
     }
 
-    /// Nagłówek sekcji odczytów (poprzedzony pustą linią).
+    /// Header of the reads section (preceded by an empty line).
     pub fn reads_started(&mut self) {
         self.blank();
         self.line("== Odczyt charakterystyk (zakresy, firmware - do profilu modelu) ==");
     }
 
-    /// Odczytana wartość charakterystyki (hex i tekst, jeśli drukowalny).
+    /// A characteristic value that was read (hex, and text if printable).
     pub fn read_value(&mut self, uuid: &str, value: &[u8]) {
         self.line(format!(
             "    {}  {}{}",
@@ -182,7 +182,7 @@ impl DiagnosticReport {
         ));
     }
 
-    /// Odczyt się nie udał (`error_kind` - rodzaj błędu, np. "Timeout").
+    /// A read failed (`error_kind`: the kind of error, e.g. "Timeout").
     pub fn read_failed(&mut self, uuid: &str, error_kind: &str) {
         self.line(format!(
             "    {}  nie da się odczytać: {error_kind}",
@@ -190,33 +190,33 @@ impl DiagnosticReport {
         ));
     }
 
-    /// Nagłówek sekcji powiadomień (poprzedzony pustą linią).
+    /// Header of the notifications section (preceded by an empty line).
     pub fn notifications_started(&mut self, listen_s: f64) {
         self.blank();
         self.line(format!("== Powiadomienia przez {listen_s:.0} s =="));
     }
 
-    /// Nie da się subskrybować charakterystyki.
+    /// Subscribing to a characteristic failed.
     pub fn subscribe_failed(&mut self, uuid: &str, error: &str) {
         self.line(format!("    nie da się subskrybować {uuid}: {error}"));
     }
 
-    /// Surowe powiadomienie: "  0.52s << 00002acd  04 00 a0 00".
+    /// Raw notification: "  0.52s << 00002acd  04 00 a0 00".
     pub fn notification(&mut self, uuid: &str, data: &[u8]) {
         self.stamped(&format!("<< {}  {}", short_uuid(uuid), hex_spaced(data)));
     }
 
-    /// Kanały protokołu KingSmith znalezione w usługach.
+    /// KingSmith protocol channels found in the services.
     pub fn kingsmith_channels(&mut self, labels: &[&str]) {
         self.line(format!("Protokół KingSmith: kanały {}", labels.join(", ")));
     }
 
-    /// Tekst odebrany protokołem KingSmith.
+    /// Text received over the KingSmith protocol.
     pub fn kingsmith_text(&mut self, text: &str) {
         self.stamped(&format!("tekst: {text}"));
     }
 
-    /// Odczyt prędkości i kroków (kroki `None` - bieżnia ich nie podaje).
+    /// Speed and steps read (steps `None`: the treadmill does not report them).
     pub fn reading(&mut self, speed_kmh: f64, steps: Option<i64>) {
         let steps = steps.map_or_else(|| "None".to_string(), |s| s.to_string());
         self.stamped(&format!(
@@ -225,23 +225,23 @@ impl DiagnosticReport {
         ));
     }
 
-    /// Podsumowanie sterownika po próbie rozmowy.
+    /// Driver summary after the attempt to talk.
     pub fn result(&mut self, describe: &str) {
         self.line(format!("Wynik: {describe}"));
     }
 
-    /// Błąd, który przerwał diagnostykę (`kind` - rodzaj, `message` - opis).
+    /// An error that stopped the diagnostics (`kind`: the kind, `message`: the description).
     pub fn error(&mut self, kind: &str, message: &str) {
         self.line(format!("BŁĄD: {kind}: {message}"));
     }
 
-    /// Cały tekst raportu (linie zakończone znakiem nowej linii).
+    /// The whole report text (lines ending with a newline).
     pub fn text(&self) -> String {
         format!("{}\n", self.lines.join("\n"))
     }
 
-    /// Zapisuje raport (UTF-8), tworząc folder. Zwraca ścieżkę. Na Windows końce linii
-    /// CRLF - jak `write_text` w trybie tekstowym w 0.5.x.
+    /// Saves the report (UTF-8), creating the folder. Returns the path. On Windows the line endings
+    /// are CRLF, like `write_text` in text mode in 0.5.x.
     pub fn save(&self, path: &Path) -> io::Result<PathBuf> {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
@@ -251,7 +251,7 @@ impl DiagnosticReport {
     }
 }
 
-/// Tekst w postaci zapisywanej na dysk (CRLF na Windows).
+/// Text in the form written to disk (CRLF on Windows).
 fn file_text(text: &str) -> String {
     if cfg!(windows) {
         text.replace('\n', "\r\n")

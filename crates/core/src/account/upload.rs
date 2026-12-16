@@ -1,13 +1,13 @@
-//! Wysyłka sesji na konto - port `session_payload` i `Account.upload` z bieznia/konto.
+//! Session upload to the account - port of `session_payload` and `Account.upload` from bieznia/konto.
 //!
-//! Idą tylko sesje osoby powiązanej z kontem, z bieżni (bez symulatora), nowe albo zmienione
-//! od wysyłki. Bez nazw osób. Tryb, identyfikator i nazwa gry dopiero po akceptacji
-//! obowiązującej wersji regulaminu (z grami); nazwę gry serwer pokazuje tylko właścicielowi,
-//! innym - gdy `gra_publiczna` (przełącznik „Pokazuj tę grę na koncie online”). Po akceptacji
-//! nowej wersji cała historia osoby idzie raz jeszcze z nowszym `zmieniono_utc_s`
-//! ([`Account::upload`], docs/sync.md). Paczki po 100; odrzucone nie wracają w kółko, ale po
-//! dobie próbujemy jeszcze raz. Sesja usunięta na innym komputerze (odrzucenie
-//! z [`DELETED_ELSEWHERE`]) znika też tutaj.
+//! Only sessions of the person linked to the account go, from a treadmill (no simulator), new or changed
+//! since the upload. No names of people. Mode, game id and game name only after accepting the
+//! terms version in force (with games); the server shows the game name only to the owner,
+//! to others when `gra_publiczna` is set (the "Pokazuj tę grę na koncie online" switch). After accepting
+//! a new version the person's whole history goes once more with a newer `zmieniono_utc_s`
+//! ([`Account::upload`], docs/sync.md). Batches of 100; rejected sessions do not come back in a loop, but after
+//! a day we try once more. A session deleted on another computer (rejected
+//! with [`DELETED_ELSEWHERE`]) disappears here too.
 
 use std::sync::LazyLock;
 
@@ -17,77 +17,89 @@ use serde::Serialize;
 use super::{Account, GAME_NAME_MAX, REJECTED_RETRY_S, Result, canonical_uuid};
 use crate::history::{History, Session};
 
-/// Powód odrzucenia sesji, którą ktoś usunął z konta na innym komputerze.
+/// Reason for rejecting a session that someone deleted from the account on another computer.
 pub const DELETED_ELSEWHERE: &str = "Sesja została usunięta na innym komputerze.";
 
 static GAME_ID: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^[0-9a-f]{10}$").ok());
 
-/// Stały identyfikator gry w postaci id profilu (10 znaków hex, `store::new_id`).
+/// Fixed game id in the form of a profile id (10 hex characters, `store::new_id`).
 pub fn valid_game_id(id: &str) -> bool {
     GAME_ID.as_ref().is_some_and(|re| re.is_match(id))
 }
 
-/// Nazwa gry do wysłania i z serwera: pojedyncze spacje, najwyżej [`GAME_NAME_MAX`] znaków.
+/// Game name to send and from the server: single spaces, at most [`GAME_NAME_MAX`] characters.
 pub fn game_name(name: &str) -> String {
     let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
     name.chars().take(GAME_NAME_MAX).collect()
 }
 
-/// Sesja w postaci, w jakiej idzie na serwer (kolejność pól jak w 0.5.x).
+/// A session in the form it is sent to the server (field order as in 0.5.x).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct UploadSession {
     pub start_utc_s: f64,
-    pub koniec_utc_s: f64,
-    pub kroki: i64,
-    pub dystans_km: f64,
-    pub ruch_s: f64,
-    pub bieznia_model: String,
-    pub sterownik: String,
-    pub bieznia_profil: String,
+    #[serde(rename = "koniec_utc_s")]
+    pub end_utc_s: f64,
+    #[serde(rename = "kroki")]
+    pub steps: i64,
+    #[serde(rename = "dystans_km")]
+    pub distance_km: f64,
+    #[serde(rename = "ruch_s")]
+    pub active_s: f64,
+    #[serde(rename = "bieznia_model")]
+    pub device_model: String,
+    #[serde(rename = "sterownik")]
+    pub driver: String,
+    #[serde(rename = "bieznia_profil")]
+    pub device_profile: String,
     pub firmware: String,
-    pub wersja_aplikacji: String,
-    pub zrodlo: String,
-    pub strefa_min: i64,
-    pub zmieniono_utc_s: f64,
+    #[serde(rename = "wersja_aplikacji")]
+    pub app_version: String,
+    #[serde(rename = "zrodlo")]
+    pub source: String,
+    #[serde(rename = "strefa_min")]
+    pub tz_offset_min: i64,
+    #[serde(rename = "zmieniono_utc_s")]
+    pub updated_utc_s: f64,
     pub uuid: String,
-    pub widocznosc: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tryb: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub gra_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub gra: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub gra_publiczna: Option<bool>,
+    #[serde(rename = "widocznosc")]
+    pub visibility: String,
+    #[serde(rename = "tryb", skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
+    #[serde(rename = "gra_id", skip_serializing_if = "Option::is_none")]
+    pub game_id: Option<String>,
+    #[serde(rename = "gra", skip_serializing_if = "Option::is_none")]
+    pub game: Option<String>,
+    #[serde(rename = "gra_publiczna", skip_serializing_if = "Option::is_none")]
+    pub game_public: Option<bool>,
 }
 
-/// Sesja do wysłania.
+/// A session to upload.
 ///
-/// `games` (zaakceptowana obowiązująca wersja regulaminu z grami): tryb (gra/trening), a gdy
-/// sesja ma profil gry - stały identyfikator i nazwa gry (zawsze; serwer pokazuje ją tylko
-/// właścicielowi) oraz `gra_publiczna` = `public` (przełącznik „Pokazuj tę grę na koncie
-/// online”: nazwę widzą też inni). Bez `games` - nic o grach.
+/// `games` (the terms version in force with games accepted): the mode (gra/trening), and when
+/// the session has a game profile, the fixed game id and the game name (always; the server shows it only
+/// to the owner) plus `gra_publiczna` = `public` (the "Pokazuj tę grę na koncie
+/// online" switch: others see the name too). Without `games` nothing about games.
 pub fn session_payload(s: &Session, visibility: &str, games: bool, public: bool) -> UploadSession {
     let mut out = UploadSession {
         start_utc_s: s.start,
-        koniec_utc_s: s.end,
-        kroki: s.steps,
-        dystans_km: s.distance_km,
-        ruch_s: s.active_s,
-        bieznia_model: s.device_model.clone(),
-        sterownik: s.driver.clone(),
-        bieznia_profil: s.device_profile.clone(),
+        end_utc_s: s.end,
+        steps: s.steps,
+        distance_km: s.distance_km,
+        active_s: s.active_s,
+        device_model: s.device_model.clone(),
+        driver: s.driver.clone(),
+        device_profile: s.device_profile.clone(),
         firmware: s.firmware.clone(),
-        wersja_aplikacji: s.app_version.clone(),
-        zrodlo: s.source.clone(),
-        strefa_min: s.tz_offset_min,
-        zmieniono_utc_s: s.updated,
+        app_version: s.app_version.clone(),
+        source: s.source.clone(),
+        tz_offset_min: s.tz_offset_min,
+        updated_utc_s: s.updated,
         uuid: canonical_uuid(&s.id),
-        widocznosc: visibility.to_string(),
-        tryb: None,
-        gra_id: None,
-        gra: None,
-        gra_publiczna: None,
+        visibility: visibility.to_string(),
+        mode: None,
+        game_id: None,
+        game: None,
+        game_public: None,
     };
     if games {
         let mode = if s.mode == "trening" {
@@ -95,14 +107,14 @@ pub fn session_payload(s: &Session, visibility: &str, games: bool, public: bool)
         } else {
             "gra"
         };
-        out.tryb = Some(mode.to_string());
+        out.mode = Some(mode.to_string());
         if valid_game_id(&s.profile) {
-            out.gra_id = Some(s.profile.clone());
+            out.game_id = Some(s.profile.clone());
             let name = game_name(&s.profile_name);
             if !name.is_empty() {
-                out.gra = Some(name);
+                out.game = Some(name);
             }
-            out.gra_publiczna = Some(public);
+            out.game_public = Some(public);
         }
     }
     out
@@ -113,14 +125,14 @@ fn same_reason(reason: &str, expected: &str) -> bool {
 }
 
 impl Account {
-    /// Nowe i zmienione sesje powiązanej osoby. Przerwana wysyłka - dokończy następna (bez
-    /// internetu: błąd, nic nie jest oznaczone). `shared_games(profil_id)`: czy nazwę tej gry
-    /// pokazywać innym (przełącznik przy profilu); `None` - bez pól gier. Zwraca liczbę
-    /// przyjętych sesji.
+    /// New and changed sessions of the linked person. An interrupted upload is finished by the next one (without
+    /// internet: an error, nothing is marked). `shared_games(profile_id)`: whether to show this game's name
+    /// to others (the switch on the profile); `None` means no game fields. Returns the number of
+    /// accepted sessions.
     ///
-    /// Pierwsza wysyłka po akceptacji nowej wersji regulaminu (tu albo na innym komputerze)
-    /// oznacza historię osoby do ponownej wysyłki z `zmieniono_utc_s` = `now`
-    /// ([`History::mark_for_resend`]) - serwer nadpisze sesje i doda pola gier.
+    /// The first upload after a new terms version is accepted (here or on another computer)
+    /// marks the person's history for a new upload with `zmieniono_utc_s` = `now`
+    /// ([`History::mark_for_resend`]), so the server overwrites the sessions and adds the game fields.
     pub fn upload(
         &mut self,
         history: &History,
@@ -159,7 +171,7 @@ impl Account {
         let result = self.client.upload_sessions(&payload);
         let reply = self.handle(result)?;
         if reply.skipped > 0 {
-            // serwer ma nowszą wersję (przyjdzie synchronizacją) - oznaczone jako wysłane
+            // the server has a newer version (it will arrive by sync), marked as sent
             log::info!("Konto: serwer pominął {} sesji (ma nowsze)", reply.skipped);
         }
         let rejected = reply.rejected;
@@ -170,7 +182,7 @@ impl Account {
             match rejected.get(&canonical_uuid(&s.id)) {
                 None => accepted.push(s.clone()),
                 Some(reason) if same_reason(reason, DELETED_ELSEWHERE) => {
-                    // stara kolejka z innego komputera: sesji już nie ma na koncie - nie ponawiać
+                    // an old queue from another computer: the session is no longer on the account, do not retry
                     history.delete_from_server(&s.id)?;
                     gone += 1;
                     log::info!("Konto: sesja {} usunięta na innym komputerze", short(&s.id));
@@ -179,7 +191,7 @@ impl Account {
             }
         }
         history.mark_sent(&accepted)?;
-        // odrzucone: bez pętli wysyłek, ale ponowienie za dobę (serwer mógł zmienić zasady)
+        // rejected: no upload loop, but a retry after a day (the server may have changed its rules)
         history.mark_rejected(&refused, now + REJECTED_RETRY_S)?;
         for (s, reason) in &refused {
             log::warn!("Konto: serwer odrzucił sesję {}: {reason}", short(&s.id));
@@ -192,7 +204,7 @@ impl Account {
         Ok(u32::try_from(accepted.len()).unwrap_or(u32::MAX))
     }
 
-    /// Sesja usunięta lokalnie znika też z konta (404 - serwer jej nie miał).
+    /// A session removed locally also disappears from the account (404: the server did not have it).
     pub fn delete_session(&mut self, session_id: &str) -> Result<()> {
         if self.state.logged_in() {
             let result = self.client.delete_session(&canonical_uuid(session_id));
@@ -201,7 +213,7 @@ impl Account {
         Ok(())
     }
 
-    /// Sesje czekające na wysyłkę (informacyjnie, `AccountView.pendingUploads`).
+    /// Sessions waiting for upload (informational, `AccountView.pendingUploads`).
     pub fn pending_uploads(&self, history: &History, now: f64) -> Result<u32> {
         if !(self.state.logged_in() && !self.state.person.is_empty()) {
             return Ok(0);

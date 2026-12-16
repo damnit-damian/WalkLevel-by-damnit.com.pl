@@ -1,4 +1,4 @@
-//! Zgodność modułu levels z Pythonem (bieznia/poziomy): fixtury z tools/fixtures/levels.py.
+//! Compatibility of the levels module with Python (bieznia/poziomy): fixtures from tools/fixtures/levels.py.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -88,9 +88,9 @@ fn check_case(defs: &Definitions, c: &Case) {
     let n = &c.name;
     let walks = walks_from_sessions(&c.input.sessions);
     let e = &c.expected;
-    assert_eq!(walks.len(), e.walks.len(), "{n}: liczba przejść");
+    assert_eq!(walks.len(), e.walks.len(), "{n}: walk count");
     for (i, (w, x)) in walks.iter().zip(&e.walks).enumerate() {
-        let what = format!("{n}: przejście {i}");
+        let what = format!("{n}: walk {i}");
         assert_eq!((w.start, w.end), (x.start, x.end), "{what}");
         assert_close(w.km, x.km, &what);
         assert_eq!(w.steps, x.steps, "{what}: kroki");
@@ -98,11 +98,7 @@ fn check_case(defs: &Definitions, c: &Case) {
             (&w.game, &w.mode, w.tz_offset_min),
             (&x.game, &x.mode, x.tz_offset_min)
         );
-        assert_eq!(
-            (w.day(), w.hour()),
-            (x.day, x.hour),
-            "{what}: dzień i godzina"
-        );
+        assert_eq!((w.day(), w.hour()), (x.day, x.hour), "{what}: day and hour");
     }
 
     let opts = EvalOptions {
@@ -121,7 +117,7 @@ fn check_case(defs: &Definitions, c: &Case) {
     assert_eq!(
         s.next_rank.as_ref().map(|r| r.name.clone()),
         e.next_rank,
-        "{n}: następna ranga"
+        "{n}: next rank"
     );
     assert_eq!(
         (s.level_floor, s.level_ceiling),
@@ -131,7 +127,7 @@ fn check_case(defs: &Definitions, c: &Case) {
     assert_close(
         s.level_fraction,
         e.level_fraction,
-        &format!("{n}: ułamek poziomu"),
+        &format!("{n}: level fraction"),
     );
     assert_close(
         s.km_to_next_level,
@@ -139,31 +135,31 @@ fn check_case(defs: &Definitions, c: &Case) {
         &format!("{n}: km do poziomu"),
     );
 
-    assert_eq!(s.progress.len(), e.progress.len(), "{n}: liczba osiągnięć");
+    assert_eq!(s.progress.len(), e.progress.len(), "{n}: achievement count");
     for (p, x) in s.progress.iter().zip(&e.progress) {
         let what = format!("{n}: {}", x.id);
-        assert_eq!(p.achievement.id, x.id, "{what}: kolejność");
+        assert_eq!(p.achievement.id, x.id, "{what}: order");
         match (p.earned_at, x.earned_at) {
             (Some(a), Some(b)) => assert_close(a, b, &format!("{what}: czas zdobycia")),
             (a, b) => assert_eq!(a, b, "{what}: zdobyte"),
         }
-        assert_close(p.current, x.current, &format!("{what}: postęp"));
+        assert_close(p.current, x.current, &format!("{what}: progress"));
         assert_close(p.target, x.target, &format!("{what}: cel"));
-        assert_close(p.fraction(), x.fraction, &format!("{what}: ułamek"));
+        assert_close(p.fraction(), x.fraction, &format!("{what}: fraction"));
     }
     let ids = |v: Vec<&walklevel_core::levels::Progress>| -> Vec<String> {
         v.into_iter().map(|p| p.achievement.id.clone()).collect()
     };
     assert_eq!(ids(s.earned()), e.earned, "{n}: zdobyte od najnowszego");
-    assert_eq!(ids(s.closest(3)), e.closest, "{n}: najbliższe");
-    assert_eq!(ids(s.closest(10)), e.closest10, "{n}: najbliższe 10");
+    assert_eq!(ids(s.closest(3)), e.closest, "{n}: closest");
+    assert_eq!(ids(s.closest(10)), e.closest10, "{n}: closest 10");
 }
 
-/// Wszystkie przypadki z katalogu (bez plików definicji i podkatalogów); zwraca ich nazwy.
+/// All cases from the folder (without definition files and subfolders); returns their names.
 fn check_dir(defs: &Definitions, dir: &Path, skip: &[&str]) -> Vec<String> {
     let mut names = Vec::new();
-    for entry in std::fs::read_dir(dir).expect("katalog fixtur") {
-        let path = entry.expect("wpis").path();
+    for entry in std::fs::read_dir(dir).expect("fixture folder") {
+        let path = entry.expect("entry").path();
         let skipped = path
             .file_name()
             .and_then(|f| f.to_str())
@@ -171,54 +167,54 @@ fn check_dir(defs: &Definitions, dir: &Path, skip: &[&str]) -> Vec<String> {
         if path.is_dir() || skipped {
             continue;
         }
-        let text = std::fs::read_to_string(&path).expect("fixtura");
-        let c: Case = serde_json::from_str(&text).expect("format fixtury");
+        let text = std::fs::read_to_string(&path).expect("fixture");
+        let c: Case = serde_json::from_str(&text).expect("fixture format");
         check_case(defs, &c);
         names.push(c.name);
     }
     names
 }
 
-/// Definicje v1 (0.5.x) - kopia w fixturach, bo wbudowane są już v2.
+/// v1 definitions (0.5.x), a copy in the fixtures, because the built-in ones are already v2.
 fn v1() -> Definitions {
-    Definitions::load_file(&fixtures_dir().join("definitions-v1.json")).expect("definicje v1")
+    Definitions::load_file(&fixtures_dir().join("definitions-v1.json")).expect("v1 definitions")
 }
 
 #[test]
 fn evaluate_matches_python_fixtures() {
     let skip = ["definitions-result.json", "definitions-v1.json"];
     let names = check_dir(&v1(), &fixtures_dir(), &skip);
-    assert!(names.len() >= 18, "za mało fixtur: {names:?}");
+    assert!(names.len() >= 18, "too few fixtures: {names:?}");
 }
 
 #[test]
 fn builtin_v2_matches_python() {
-    let defs = Definitions::builtin().expect("wbudowane definicje");
+    let defs = Definitions::builtin().expect("built-in definitions");
     let dir = fixtures_dir().join("v2");
-    let text = std::fs::read_to_string(dir.join("definitions-result.json")).expect("fixtura");
+    let text = std::fs::read_to_string(dir.join("definitions-result.json")).expect("fixture");
     check_definitions(defs, &serde_json::from_str(&text).expect("json"));
     let names = check_dir(defs, &dir, &["definitions-result.json"]);
-    assert!(names.len() >= 9, "za mało fixtur: {names:?}");
+    assert!(names.len() >= 9, "too few fixtures: {names:?}");
 }
 
 #[test]
 fn other_definitions_file_matches_python() {
     let dir = fixtures_dir().join("misc");
-    let defs = Definitions::load_file(&dir.join("definitions.json")).expect("inne definicje");
-    let text = std::fs::read_to_string(dir.join("definitions-result.json")).expect("fixtura");
+    let defs = Definitions::load_file(&dir.join("definitions.json")).expect("other definitions");
+    let text = std::fs::read_to_string(dir.join("definitions-result.json")).expect("fixture");
     check_definitions(&defs, &serde_json::from_str(&text).expect("json"));
     let names = check_dir(
         &defs,
         &dir,
         &["definitions.json", "definitions-result.json"],
     );
-    assert!(names.len() >= 4, "za mało fixtur: {names:?}");
+    assert!(names.len() >= 4, "too few fixtures: {names:?}");
 }
 
 #[test]
 fn definitions_v1_match_python() {
     let text =
-        std::fs::read_to_string(fixtures_dir().join("definitions-result.json")).expect("fixtura");
+        std::fs::read_to_string(fixtures_dir().join("definitions-result.json")).expect("fixture");
     check_definitions(&v1(), &serde_json::from_str(&text).expect("json"));
 }
 
@@ -237,7 +233,7 @@ fn check_definitions(d: &Definitions, x: &Value) {
     assert_eq!(serde_json::to_value(&d.ranks).expect("json"), x["ranks"]);
     assert_eq!(Value::from(d.max_level()), x["maxLevel"]);
 
-    let achievements = x["achievements"].as_array().expect("lista");
+    let achievements = x["achievements"].as_array().expect("list");
     assert_eq!(d.achievements.len(), achievements.len());
     for (a, y) in d.achievements.iter().zip(achievements) {
         assert_eq!(Value::from(a.id.as_str()), y["id"]);
@@ -257,20 +253,20 @@ fn check_definitions(d: &Definitions, x: &Value) {
         .collect();
     assert_eq!(Value::Array(trail), x["trail"]);
 
-    for pair in x["levelOf"].as_array().expect("lista") {
+    for pair in x["levelOf"].as_array().expect("list") {
         let xp = pair[0].as_f64().expect("xp");
         assert_eq!(Value::from(d.level_of(xp)), pair[1], "level_of({xp})");
     }
-    for pair in x["xpFor"].as_array().expect("lista") {
-        let level = u32::try_from(pair[0].as_i64().expect("poziom").max(0)).expect("u32");
+    for pair in x["xpFor"].as_array().expect("list") {
+        let level = u32::try_from(pair[0].as_i64().expect("level").max(0)).expect("u32");
         assert_eq!(Value::from(d.xp_for(level)), pair[1], "xp_for({level})");
     }
-    for pair in x["rankFor"].as_array().expect("lista") {
-        let level = u32::try_from(pair[0].as_i64().expect("poziom")).expect("u32");
+    for pair in x["rankFor"].as_array().expect("list") {
+        let level = u32::try_from(pair[0].as_i64().expect("level")).expect("u32");
         assert_eq!(Value::from(d.rank(level).name), pair[1], "rank({level})");
     }
-    for pair in x["nextRankFor"].as_array().expect("lista") {
-        let level = u32::try_from(pair[0].as_i64().expect("poziom")).expect("u32");
+    for pair in x["nextRankFor"].as_array().expect("list") {
+        let level = u32::try_from(pair[0].as_i64().expect("level")).expect("u32");
         let name = d.next_rank(level).map(|r| r.name);
         assert_eq!(
             serde_json::to_value(name).expect("json"),
@@ -280,9 +276,9 @@ fn check_definitions(d: &Definitions, x: &Value) {
     }
 }
 
-// --- reguły definicji v2 (docs/analysis-trail.md) ---------------------------------------------
+// --- rules of the v2 definitions (docs/analysis-trail.md) ---------------------------------------------
 
-/// Znaki, które umie narysować odznaka (docs/design.md, `odznaki.glyph()`); plus `wieniecNN`.
+/// Marks the badge can draw (docs/design.md, `odznaki.glyph()`); plus `wieniecNN`.
 const MARKS: &[&str] = &[
     "stopy",
     "kopula",
@@ -334,13 +330,13 @@ fn known_mark(mark: &str) -> bool {
 
 #[test]
 fn v2_changes_only_the_trail() {
-    // szlak przebudowany 26.11 (analysis-trail.md, sekcja 9): id przystanków mogą zniknąć,
-    // bo kont poza kontem Damiana jeszcze nie ma; zdobyte nieznane id evaluate pomija
-    let (old, new) = (v1(), Definitions::builtin().expect("wbudowane definicje"));
+    // the trail was rebuilt on 26.11 (analysis-trail.md, section 9): stop ids may disappear,
+    // because there are no accounts yet other than Damian's; evaluate skips unknown earned ids
+    let (old, new) = (v1(), Definitions::builtin().expect("built-in definitions"));
     assert_eq!((old.version, new.version), (1, 2));
     assert_eq!(new.achievements.len(), 86);
     assert_eq!(new.trail().len(), 65);
-    // teksty wolno poprawiać (0.6.4: opisy rang, klimat), reguły i progi zostają
+    // texts may be corrected (0.6.4: rank descriptions, flavor), the rules and thresholds stay
     let rules = |a: &Achievement| Achievement {
         flavor: String::new(),
         ..a.clone()
@@ -350,39 +346,39 @@ fn v2_changes_only_the_trail() {
         assert_eq!(
             Some(rules(a)),
             b,
-            "osiągnięcie spoza szlaku zmienione: {}",
+            "achievement outside the trail changed: {}",
             a.id
         );
     }
-    // to samo id na szlaku v1 i v2 = ten sam próg (zdobyte wcześniej nie przychodzą „przed czasem”)
+    // the same id on the v1 and v2 trail = the same threshold (achievements earned earlier do not arrive "early")
     for a in old.trail() {
         if let Some(b) = new.by_id(&a.id) {
-            assert_eq!(a.km(), b.km(), "id {} zmieniło próg", a.id);
+            assert_eq!(a.km(), b.km(), "id {} changed its threshold", a.id);
         }
     }
     assert_eq!(
         (old.xp_per_km, &old.rarity_xp, &old.rarities),
         (new.xp_per_km, &new.rarity_xp, &new.rarities)
     );
-    // 0.6.5: nowe nazwy rang, progi rang zostają
+    // 0.6.5: new rank names, the rank thresholds stay
     let ranks = |d: &Definitions| -> Vec<u32> { d.ranks.iter().map(|r| r.level).collect() };
     assert_eq!((&old.levels, ranks(&old)), (&new.levels, ranks(new)));
 }
 
 #[test]
 fn trail_rarity_grows_with_km_and_fits_the_bounds() {
-    // analysis-trail.md, sekcja 1: progi spełnia i v1, i v2
-    // odstęp do Mordoru (2 865 km): v1 151 km (test 0.5.x dopuszczał 152), v2 najwyżej 150
+    // analysis-trail.md, section 1: both v1 and v2 meet the thresholds
+    // the gap to Mordor (2,865 km): v1 151 km (the 0.5.x test allowed 152), v2 at most 150
     check_trail_rules(&v1(), 2865.0, 152.0);
     check_trail_rules(
-        Definitions::builtin().expect("wbudowane definicje"),
+        Definitions::builtin().expect("built-in definitions"),
         2865.0,
         150.0,
     );
 }
 
 fn check_trail_rules(d: &Definitions, until_km: f64, gap: f64) {
-    // górna granica km rzadkości przy 5 km dziennie: 14 / 91 / 365 / 912 dni, dalej bez granicy
+    // the upper km bound of a rarity at 5 km a day: 14 / 91 / 365 / 912 days, then no bound
     let bound = |rarity: &str| match rarity {
         "pospolite" => Some(70.0),
         "rzadkie" => Some(455.0),
@@ -390,12 +386,12 @@ fn check_trail_rules(d: &Definitions, until_km: f64, gap: f64) {
         "heroiczne" => Some(4560.0),
         _ => None,
     };
-    let tier = |r: &str| d.rarities.iter().position(|x| x == r).expect("rzadkość");
+    let tier = |r: &str| d.rarities.iter().position(|x| x == r).expect("rarity");
     let trail = d.trail();
     for w in trail.windows(2) {
         assert!(
             tier(&w[0].rarity) <= tier(&w[1].rarity),
-            "v{}: rzadkość maleje: {} -> {}",
+            "v{}: rarity goes down: {} -> {}",
             d.version,
             w[0].id,
             w[1].id
@@ -405,7 +401,7 @@ fn check_trail_rules(d: &Definitions, until_km: f64, gap: f64) {
         let km = a.km().expect("km");
         let t = tier(&a.rarity);
         if t + 1 < d.rarities.len() {
-            let max = bound(&a.rarity).expect("granica rzadkości");
+            let max = bound(&a.rarity).expect("rarity bound");
             assert!(
                 km <= max,
                 "v{}: {} ({km} km) za daleko na {}",
@@ -415,8 +411,8 @@ fn check_trail_rules(d: &Definitions, until_km: f64, gap: f64) {
             );
         }
         if t > 0 {
-            // poprzednia rzadkość kończy się przed tym przystankiem
-            let min = bound(&d.rarities[t - 1]).expect("granica rzadkości");
+            // the previous rarity ends before this stop
+            let min = bound(&d.rarities[t - 1]).expect("rarity bound");
             assert!(
                 km > min,
                 "v{}: {} ({km} km) za blisko na {}",
@@ -434,18 +430,18 @@ fn check_trail_rules(d: &Definitions, until_km: f64, gap: f64) {
         .fold(0.0, f64::max);
     assert!(
         max_gap <= gap,
-        "v{}: odstęp {max_gap} km do {until_km} km",
+        "v{}: gap {max_gap} km up to {until_km} km",
         d.version
     );
-    // Skyrim nadal wypada na 6. km, Erangel na 12.
-    let at = |id: &str| d.by_id(id).and_then(|a| a.km()).expect("przystanek");
+    // Skyrim still falls on km 6, Erangel on km 12.
+    let at = |id: &str| d.by_id(id).and_then(|a| a.km()).expect("stop");
     assert!(5.0 < at("km57") && at("km57") <= 6.0);
     assert!(11.0 < at("km113") && at("km113") <= 12.0);
 }
 
 #[test]
 fn every_badge_mark_can_be_drawn() {
-    for d in [&v1(), Definitions::builtin().expect("wbudowane definicje")] {
+    for d in [&v1(), Definitions::builtin().expect("built-in definitions")] {
         for a in &d.achievements {
             let what = format!("v{}: {} ma nieznany znak {}", d.version, a.id, a.mark);
             assert!(known_mark(&a.mark), "{what}");
@@ -455,14 +451,14 @@ fn every_badge_mark_can_be_drawn() {
 
 #[test]
 fn server_file_matches_app_definitions() {
-    // docs/definitions-v2-server.json (tools/server-definitions.ts): te same id, typy, progi i rzadkości
+    // docs/definitions-v2-server.json (tools/server-definitions.ts): the same ids, types, thresholds and rarities
     let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs");
     let read = |name: &str| -> Value {
         let text = std::fs::read_to_string(docs.join(name)).expect(name);
         serde_json::from_str(&text).expect("json")
     };
     let (srv, app) = (read("definitions-v2-server.json"), read("definitions-v2.json"));
-    let d = Definitions::builtin().expect("wbudowane definicje");
+    let d = Definitions::builtin().expect("built-in definitions");
     assert_eq!(srv["wersja"], Value::from(d.version));
     assert_eq!(srv["xp_za_km"], Value::from(d.xp_per_km));
     assert_eq!(
@@ -473,15 +469,15 @@ fn server_file_matches_app_definitions() {
         srv["poziomy_xp"],
         serde_json::to_value(&d.levels).expect("json")
     );
-    for (key, value) in app["zasady"].as_object().expect("zasady") {
+    for (key, value) in app["zasady"].as_object().expect("rules") {
         if value.is_number() {
             assert_eq!(&srv["zasady"][key], value, "zasada {key}");
         }
     }
-    let rows = srv["osiagniecia"].as_array().expect("lista");
+    let rows = srv["osiagniecia"].as_array().expect("list");
     assert_eq!(rows.len(), d.achievements.len());
     for (a, row) in d.achievements.iter().zip(rows) {
-        let mut row = row.as_object().expect("osiągnięcie").clone();
+        let mut row = row.as_object().expect("achievement").clone();
         assert_eq!(row.remove("id"), Some(Value::from(a.id.as_str())));
         assert_eq!(
             row.remove("typ"),

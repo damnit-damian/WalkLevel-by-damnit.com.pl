@@ -1,16 +1,16 @@
-//! Zgłoś problem: paczka ZIP z opisem i logami, maskowanie, wysyłka - port bieznia/zgloszenia.py.
+//! Report a problem: a ZIP bundle with the description and logs, masking, upload - port of bieznia/zgloszenia.py.
 //!
-//! Co trafia do paczki (to samo pokazuje okno przed wysłaniem):
-//! - opis problemu i opcjonalny kontakt wpisane przez użytkownika,
-//! - wersja aplikacji, wersja Windows, ustawienia aplikacji (z dane/osoby.json: wspólne
-//!   i sterowanie aktywnego profilu, bez nazw osób, gier i ścieżek - jako dane/ustawienia.json),
-//! - logi aplikacji i Bluetooth z wybranego okresu (także starsze części, np. bluetooth.log.1),
-//! - podsumowanie.txt: najważniejsze zdarzenia wyciągnięte z logów (polecenia, błędy, sesje),
-//! - ostatni raport diagnostyczny (logs/diagnostyka-*.txt).
+//! What goes into the bundle (the window shows the same before sending):
+//! - the problem description and an optional contact typed in by the user,
+//! - app version, Windows version, app settings (from dane/osoby.json: shared ones
+//!   and the controls of the active profile, without names of people, games or paths, as dane/ustawienia.json),
+//! - app and Bluetooth logs from the chosen period (also older parts, e.g. bluetooth.log.1),
+//! - podsumowanie.txt: the most important events pulled out of the logs (commands, errors, sessions),
+//! - the latest diagnostic report (logs/diagnostyka-*.txt).
 //!
-//! Ścieżka profilu Windows (nazwa użytkownika) i adresy cudzych urządzeń Bluetooth są maskowane,
-//! tak samo adresy e-mail, nazwy osób i profili, pseudonimy i identyfikatory kont.
-//! Nic nie jest wysyłane bez wywołania [`send_report`].
+//! The Windows profile path (user name) and the addresses of other people's Bluetooth devices are masked,
+//! and so are e-mail addresses, names of people and profiles, pseudonyms and account ids.
+//! Nothing is sent without calling [`send_report`].
 
 pub mod diagnostics;
 
@@ -28,28 +28,28 @@ use serde_json::Value;
 use crate::compat::{quote, round_tenth, strip as py_strip};
 use crate::texts::t;
 
-/// Adres kontaktowy autora (e-mail zamiast wysyłki).
+/// The author's contact address (e-mail instead of upload).
 pub const CONTACT: &str = "kontakt@damnit.com.pl";
-/// Z każdego pliku logu bierzemy tylko koniec (bajty).
+/// Only the end of each log file is taken (bytes).
 pub const MAX_LOG_BYTES: u64 = 1_000_000;
-/// Domyślny okres logów w zgłoszeniu: ostatnie 6 godzin (sekundy).
+/// Default log period in a report: the last 6 hours (seconds).
 pub const RECENT_S: f64 = 6.0 * 3600.0;
-/// Okresy do wyboru w oknie: (sekundy, nazwa).
+/// Periods to choose from in the window: (seconds, name).
 pub const PERIODS: [(u64, &str); 4] = [
     (3600, "1 godzina"),
     (6 * 3600, "6 godzin"),
     (24 * 3600, "24 godziny"),
     (7 * 86400, "7 dni"),
 ];
-/// Limit serwera zgłoszeń (bajty paczki).
+/// Report server limit (bundle bytes).
 pub const MAX_REPORT_BYTES: u64 = 2 * 1024 * 1024;
-/// Za duża paczka - kolejne próby z krótszymi końcówkami logów.
+/// Bundle too large: further tries with shorter log tails.
 pub const TAIL_LIMITS: [u64; 3] = [MAX_LOG_BYTES, 300_000, 80_000];
-/// Krótszy opis zgłoszenia nic nie mówi autorowi.
+/// A shorter description tells the author nothing.
 pub const REPORT_MIN_CHARS: usize = 5;
-/// Czas na wysłanie zgłoszenia (sekundy).
+/// Time limit for sending a report (seconds).
 pub const TIMEOUT_S: u64 = 30;
-/// Nazwa pliku logu aplikacji (i jego starszych części), z którego powstaje podsumowanie.
+/// Name of the app log file (and its older parts) the summary is built from.
 pub const APP_LOG_PREFIX: &str = "bieznia.log";
 
 const MASKED_MAC: &[u8] = b"XX:XX:XX:XX:XX:XX";
@@ -100,13 +100,13 @@ static SUMMARY_LINE: LazyLock<Option<Regex>> = LazyLock::new(|| {
     .ok()
 });
 
-/// Błąd zgłoszenia. `Display` to gotowy komunikat dla użytkownika.
+/// Report error. `Display` is a ready message for the user.
 #[derive(Debug, thiserror::Error)]
 pub enum ReportError {
-    /// Komunikat dla użytkownika (za duża paczka, odpowiedź serwera, brak internetu).
+    /// Message for the user (bundle too large, server response, no internet).
     #[error("{0}")]
     Message(String),
-    /// Błąd dysku przy składaniu albo czytaniu paczki.
+    /// Disk error while building or reading the bundle.
     #[error("{}", t("report.error.package", &[("szczegoly", &.0.to_string())]))]
     Io(#[from] io::Error),
 }
@@ -126,19 +126,19 @@ impl From<zip::result::ZipError> for ReportError {
     }
 }
 
-/// Foldery, z których powstaje paczka, i folder na gotowe paczki.
+/// Folders the bundle is built from, and the folder for finished bundles.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReportFolders {
-    /// logi aplikacji (`*.log`, `*.log.1`…) i raporty `diagnostyka-*.txt`
+    /// app logs (`*.log`, `*.log.1`…) and `diagnostyka-*.txt` reports
     pub logs: PathBuf,
-    /// dane użytkownika - z niego idą tylko ustawienia z `osoby.json`
+    /// user data: only the settings from `osoby.json` are taken from it
     pub data: PathBuf,
-    /// gdzie zapisać `zgloszenie-RRRRMMDD-GGMMSS.zip` (w 0.5.x: dane/zgloszenia)
+    /// where to save `zgloszenie-YYYYMMDD-HHMMSS.zip` (in 0.5.x: dane/zgloszenia)
     pub out: PathBuf,
 }
 
 impl ReportFolders {
-    /// Układ jak w 0.5.x: `root/logs`, `root/dane`, `root/dane/zgloszenia`.
+    /// Layout as in 0.5.x: `root/logs`, `root/dane`, `root/dane/zgloszenia`.
     pub fn in_root(root: &Path) -> Self {
         Self {
             logs: root.join("logs"),
@@ -173,32 +173,37 @@ fn report_settings(store: &Path) -> Option<String> {
     serde_json::to_string_pretty(&Value::Object(out)).ok()
 }
 
-/// Dane wpisane w oknie i opis środowiska, które trafiają do `zgloszenie.json`.
+/// Data typed in the window and the environment description that go into `zgloszenie.json`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReportInfo {
-    /// opis problemu (pole "opis", bez białych znaków na brzegach)
+    /// problem description (the "opis" field, trimmed)
     pub description: String,
-    /// opcjonalny kontakt (pole "kontakt")
+    /// optional contact (the "kontakt" field)
     pub contact: String,
-    /// wersja aplikacji
+    /// app version
     pub version: String,
-    /// wersja systemu, np. "Windows-11-10.0.26300-SP0" (pole "windows")
+    /// system version, e.g. "Windows-11-10.0.26300-SP0" (the "windows" field)
     pub system: String,
-    /// okres logów w sekundach (zwykle jeden z [`PERIODS`])
+    /// log period in seconds (usually one of [`PERIODS`])
     pub period_s: f64,
 }
 
 #[derive(Serialize)]
 struct InfoJson<'a> {
-    opis: &'a str,
-    kontakt: &'a str,
-    wersja: &'a str,
+    #[serde(rename = "opis")]
+    description: &'a str,
+    #[serde(rename = "kontakt")]
+    contact: &'a str,
+    #[serde(rename = "wersja")]
+    version: &'a str,
     windows: &'a str,
-    czas: String,
-    okres_logow_h: f64,
+    #[serde(rename = "czas")]
+    time: String,
+    #[serde(rename = "okres_logow_h")]
+    log_period_h: f64,
 }
 
-/// Sprawdza opis przed wysłaniem. `Some(komunikat)` - opis za krótki (pokaż przy polu).
+/// Checks the description before sending. `Some(message)`: the description is too short (show it by the field).
 pub fn description_problem(description: &str) -> Option<String> {
     let length = py_strip(description).chars().count();
     if length >= REPORT_MIN_CHARS {
@@ -211,7 +216,7 @@ pub fn description_problem(description: &str) -> Option<String> {
     Some(t("report.error.too-short", &[("liczba", &missing)]))
 }
 
-/// Komunikat po udanej wysyłce (numer zgłoszenia z serwera albo pusty).
+/// Message after a successful upload (the report number from the server, or empty).
 pub fn sent_message(number: &str) -> String {
     if number.is_empty() {
         t("report.sent-no-number", &[])
@@ -220,7 +225,7 @@ pub fn sent_message(number: &str) -> String {
     }
 }
 
-// --- logi z okresu ----------------------------------------------------------------------
+// --- logs from the period ----------------------------------------------------------------
 
 fn now_s() -> f64 {
     SystemTime::now()
@@ -243,8 +248,8 @@ fn file_name(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// Pliki z folderu (bez podfolderów) posortowane po nazwie bez rozróżniania wielkości liter
-/// - jak glob i sortowanie ścieżek w Pythonie na Windows.
+/// Files of a folder (no subfolders) sorted by name ignoring case,
+/// like glob and path sorting in Python on Windows.
 fn list_files(dir: &Path, matches: impl Fn(&str) -> bool) -> io::Result<Vec<PathBuf>> {
     let mut found: Vec<(String, PathBuf)> = Vec::new();
     for entry in fs::read_dir(dir)? {
@@ -264,7 +269,7 @@ fn is_rotated_log(lower_name: &str) -> bool {
         .is_some_and(|rest| rest.ends_with(".log."))
 }
 
-/// Bieżące pliki logu (`*.log`) i ich starsze części (`*.log.0`-`*.log.9`) zmienione w okresie.
+/// Current log files (`*.log`) and their older parts (`*.log.0`-`*.log.9`) changed in the period.
 pub fn recent_logs(logs: &Path, now: f64, period_s: f64) -> io::Result<Vec<PathBuf>> {
     if !logs.exists() {
         return Ok(Vec::new());
@@ -287,22 +292,22 @@ fn tail(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
     Ok(data)
 }
 
-/// Czas uniksowy z lokalnej daty "RRRR-MM-DD GG:MM:SS" (jak `strptime(...).timestamp()`).
+/// Unix time from a local date "YYYY-MM-DD HH:MM:SS" (like `strptime(...).timestamp()`).
 fn local_timestamp(text: &str) -> Option<f64> {
     if text.get(17..19)?.parse::<u32>().ok()? > 59 {
-        return None; // Python nie przyjmuje sekundy przestępnej
+        return None; // Python does not accept a leap second
     }
     let naive = NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S").ok()?;
     if let Some(at) = Local.from_local_datetime(&naive).earliest() {
         return Some(at.timestamp() as f64);
     }
-    // czas w luce zmiany na czas letni: przesunięcie sprzed zmiany (jak fold=0 w Pythonie)
+    // a time in the gap of the switch to summer time: the offset from before the switch (like fold=0 in Python)
     let before = naive - chrono::Duration::hours(3);
     let offset = Local.offset_from_local_datetime(&before).earliest()?;
     Some((naive.and_utc().timestamp() - i64::from(offset.local_minus_utc())) as f64)
 }
 
-/// Data na początku linii logu: "RRRR-MM-DD GG:MM:SS".
+/// The date at the start of a log line: "YYYY-MM-DD HH:MM:SS".
 fn line_date(line: &[u8]) -> Option<&str> {
     let head = line.get(..19)?;
     let pattern = b"dddd-dd-dd dd:dd:dd";
@@ -320,8 +325,8 @@ fn line_date(line: &[u8]) -> Option<&str> {
     }
 }
 
-/// Końcówka logu (najwyżej `limit` bajtów) od chwili `since`. Linie bez daty (np. traceback)
-/// idą za poprzednią. Stary log bez dat: cały koniec pliku, jeśli plik zmienił się w okresie.
+/// Log tail (at most `limit` bytes) from `since`. Lines without a date (e.g. a traceback)
+/// go with the previous one. An old log without dates: the whole tail, if the file changed in the period.
 pub fn tail_since(path: &Path, since: f64, limit: u64) -> io::Result<Vec<u8>> {
     let data = tail(path, limit)?;
     let mut dated = false;
@@ -345,7 +350,7 @@ pub fn tail_since(path: &Path, since: f64, limit: u64) -> io::Result<Vec<u8>> {
     })
 }
 
-/// Podział na linie jak `str.splitlines()` w Pythonie.
+/// Line split like `str.splitlines()` in Python.
 fn py_splitlines(text: &str) -> Vec<&str> {
     let mut lines = Vec::new();
     let mut start = 0;
@@ -382,8 +387,8 @@ fn py_splitlines(text: &str) -> Vec<&str> {
     lines
 }
 
-/// Najważniejsze linie z logów aplikacji (pliki `bieznia.log*`) od chwili `since`
-/// - od najstarszych do najnowszych, z licznikami na górze.
+/// The most important lines from the app logs (`bieznia.log*` files) since `since`,
+/// oldest to newest, with the counters at the top.
 pub fn summary_text(logs: &[PathBuf], since: f64) -> io::Result<String> {
     let mut app_logs = Vec::new();
     for path in logs {
@@ -449,7 +454,7 @@ pub fn summary_text(logs: &[PathBuf], since: f64) -> io::Result<String> {
     Ok(format!("{head}\n\n{}\n", last.join("\n")))
 }
 
-/// Pliki do paczki: logi z okresu i najnowszy raport diagnostyczny (ustawienia osobno).
+/// Files for the bundle: logs from the period and the latest diagnostic report (settings separately).
 pub fn report_files(folders: &ReportFolders, now: f64, period_s: f64) -> io::Result<Vec<PathBuf>> {
     let mut files = recent_logs(&folders.logs, now, period_s)?;
     if folders.logs.exists() {
@@ -463,13 +468,13 @@ pub fn report_files(folders: &ReportFolders, now: f64, period_s: f64) -> io::Res
     Ok(files)
 }
 
-// --- maskowanie -----------------------------------------------------------------------
+// --- masking ---------------------------------------------------------------------------
 
 fn normalize_mac(value: &str) -> String {
     py_strip(value).to_uppercase().replace('-', ":")
 }
 
-/// Prawda dla wartości, które w Pythonie są fałszywe (None, "", 0, False, [], {}).
+/// True for values that are falsy in Python (None, "", 0, False, [], {}).
 fn py_falsy(value: &Value) -> bool {
     match value {
         Value::Null => true,
@@ -481,7 +486,7 @@ fn py_falsy(value: &Value) -> bool {
     }
 }
 
-/// `str(value)` z Pythona dla wartości z JSON-a (listy i słowniki w zapisie JSON).
+/// Python's `str(value)` for JSON values (lists and dicts written as JSON).
 fn py_str(value: &Value) -> String {
     match value {
         Value::Null => "None".to_string(),
@@ -493,7 +498,7 @@ fn py_str(value: &Value) -> String {
     }
 }
 
-/// `repr(float)` z Pythona: 3.0 -> "3.0", 2.5 -> "2.5", 1e16 -> "1e+16", 1e-05 -> "1e-05".
+/// Python's `repr(float)`: 3.0 -> "3.0", 2.5 -> "2.5", 1e16 -> "1e+16", 1e-05 -> "1e-05".
 pub(crate) fn py_float(value: f64) -> String {
     if value.is_nan() {
         return "nan".to_string();
@@ -517,7 +522,7 @@ pub(crate) fn py_float(value: f64) -> String {
     }
 }
 
-/// Pole `key` słownika JSON (tekst już zdekodowany) jako `str(data.get(key) or "")`.
+/// Field `key` of a JSON object (text already decoded) as `str(data.get(key) or "")`.
 fn json_field_str(text: &str, key: &str) -> String {
     match serde_json::from_str::<Value>(text) {
         Ok(Value::Object(map)) => match map.get(key) {
@@ -528,13 +533,13 @@ fn json_field_str(text: &str, key: &str) -> String {
     }
 }
 
-/// Pole `key` odpowiedzi serwera - błędne bajty UTF-8 zastąpione (`decode(errors="replace")`).
+/// Field `key` of a server response, invalid UTF-8 bytes replaced (`decode(errors="replace")`).
 fn json_field(raw: &[u8], key: &str) -> String {
     json_field_str(&String::from_utf8_lossy(raw), key)
 }
 
-/// Adres wybranej bieżni z ustawień (`device_address`) - jego nie maskujemy,
-/// przydaje się w diagnozie. Brak pliku, zły UTF-8 albo zły JSON - pusty (jak w 0.5.x).
+/// Address of the chosen treadmill from the settings (`device_address`): it is not masked,
+/// it helps with diagnosis. A missing file, bad UTF-8 or bad JSON gives empty (as in 0.5.x).
 pub fn device_address(settings: &Path) -> String {
     let Ok(raw) = fs::read(settings) else {
         return String::new();
@@ -545,7 +550,7 @@ pub fn device_address(settings: &Path) -> String {
     }
 }
 
-/// Folder profilu Windows (jak `Path.home()` w Pythonie).
+/// The Windows profile folder (like `Path.home()` in Python).
 pub fn home_dir() -> String {
     if let Ok(home) = std::env::var("USERPROFILE")
         && !home.is_empty()
@@ -580,8 +585,8 @@ fn mac_char(b: u8) -> bool {
     b.is_ascii_hexdigit() || b == b':' || b == b'-'
 }
 
-/// Adres MAC "AA:BB:CC:DD:EE:FF" (separatory `:` albo `-`) od pozycji `i`, bez znaków
-/// adresu tuż przed i tuż po (jak lookbehind/lookahead w Pythonie).
+/// MAC address "AA:BB:CC:DD:EE:FF" (separators `:` or `-`) at position `i`, with no address
+/// characters right before or after (like lookbehind/lookahead in Python).
 fn mac_at(data: &[u8], i: usize) -> bool {
     let Some(candidate) = data.get(i..i + 17) else {
         return false;
@@ -601,8 +606,8 @@ fn mac_at(data: &[u8], i: usize) -> bool {
     })
 }
 
-/// Bez ścieżki profilu Windows (nazwy użytkownika) i adresów cudzych urządzeń Bluetooth.
-/// `keep_mac` - adres wybranej bieżni, który zostaje; `home` - folder profilu ([`home_dir`]).
+/// Without the Windows profile path (user name) and other people's Bluetooth device addresses.
+/// `keep_mac`: the address of the chosen treadmill, which stays; `home`: the profile folder ([`home_dir`]).
 pub fn scrub(data: &[u8], keep_mac: &str, home: &str) -> Vec<u8> {
     let mut out = data.to_vec();
     let variants = [
@@ -731,9 +736,9 @@ pub fn mask_private(data: &[u8], private: &PrivateWords) -> Vec<u8> {
     text.into_bytes()
 }
 
-// --- paczka ZIP -------------------------------------------------------------------------
+// --- ZIP bundle ------------------------------------------------------------------------------
 
-/// Czas pliku w archiwum (lokalny, jak zipfile w Pythonie) - paczka zgłoszenia i kopia danych.
+/// File time in the archive (local, like zipfile in Python), for the report bundle and the data backup.
 pub(crate) fn zip_time() -> zip::DateTime {
     let now = Local::now();
     let year = u16::try_from(now.year()).unwrap_or(1980);
@@ -748,7 +753,7 @@ pub(crate) fn zip_time() -> zip::DateTime {
     .unwrap_or_default()
 }
 
-/// Nazwa pliku w paczce: "logs/…" dla logów i raportów, "dane/ustawienia.json".
+/// File name in the bundle: "logs/…" for logs and reports, "dane/ustawienia.json".
 fn archive_name(folders: &ReportFolders, path: &Path) -> String {
     let folder = if path.parent() == Some(folders.data.as_path()) {
         "dane"
@@ -758,8 +763,8 @@ fn archive_name(folders: &ReportFolders, path: &Path) -> String {
     format!("{folder}/{}", file_name(path))
 }
 
-/// Tworzy `zgloszenie-RRRRMMDD-GGMMSS.zip` w `folders.out` i zwraca jego ścieżkę. Logi bez
-/// ścieżki profilu i cudzych adresów Bluetooth; za duża paczka - krótsze końcówki logów.
+/// Creates `zgloszenie-YYYYMMDD-HHMMSS.zip` in `folders.out` and returns its path. Logs without
+/// the profile path and other people's Bluetooth addresses; a bundle too large gets shorter log tails.
 pub fn build_report(folders: &ReportFolders, info: &ReportInfo) -> Result<PathBuf, ReportError> {
     build_report_at(folders, info, now_s(), MAX_REPORT_BYTES, &home_dir())
 }
@@ -777,12 +782,12 @@ fn build_report_at(
         .out
         .join(format!("zgloszenie-{}.zip", stamp.format("%Y%m%d-%H%M%S")));
     let json = InfoJson {
-        opis: py_strip(&info.description),
-        kontakt: py_strip(&info.contact),
-        wersja: &info.version,
+        description: py_strip(&info.description),
+        contact: py_strip(&info.contact),
+        version: &info.version,
         windows: &info.system,
-        czas: stamp.format("%Y-%m-%dT%H:%M:%S").to_string(),
-        okres_logow_h: round_tenth(info.period_s / 3600.0),
+        time: stamp.format("%Y-%m-%dT%H:%M:%S").to_string(),
+        log_period_h: round_tenth(info.period_s / 3600.0),
     };
     let info_json = serde_json::to_string_pretty(&json).map_err(io::Error::other)?;
     let settings = report_settings(&folders.store());
@@ -841,9 +846,9 @@ fn build_report_at(
     Err(ReportError::msg(t("report.error.too-large", &[])))
 }
 
-// --- wysyłka ----------------------------------------------------------------------------
+// --- upload --------------------------------------------------------------------------------
 
-/// Pola formularza w kolejności jak w 0.5.x: wersja, opis, kontakt, (okres).
+/// Form fields in the 0.5.x order: version, description, contact, (period).
 fn form_fields(
     description: &str,
     contact: &str,
@@ -862,7 +867,7 @@ fn form_fields(
     fields
 }
 
-/// Treść multipart/form-data: pola tekstowe i plik "paczka" (application/zip).
+/// multipart/form-data body: text fields and the "paczka" file (application/zip).
 fn multipart_body(
     fields: &[(&str, String)],
     file_name: &str,
@@ -889,7 +894,7 @@ fn multipart_body(
     (body, format!("multipart/form-data; boundary={boundary}"))
 }
 
-/// Komunikat dla odpowiedzi serwera z błędem (kod HTTP i treść odpowiedzi).
+/// Message for a server error response (HTTP code and response body).
 fn http_error(status: u16, body: &[u8]) -> ReportError {
     let message = json_field(body, "message");
     let or = |default: String| {
@@ -911,8 +916,8 @@ fn http_error(status: u16, body: &[u8]) -> ReportError {
     })
 }
 
-/// Schemat adresu jak `urllib.parse.urlparse(...).scheme == "https"`: bez spacji i znaków
-/// sterujących na początku oraz bez tabulatorów i końców linii w środku.
+/// Address scheme like `urllib.parse.urlparse(...).scheme == "https"`: no spaces or control
+/// characters at the start and no tabs or line breaks inside.
 fn is_https(endpoint: &str) -> bool {
     let cleaned: String = endpoint
         .trim_start_matches(|c: char| c <= ' ')
@@ -934,8 +939,8 @@ fn post(
     content_type: &str,
     version: &str,
 ) -> Result<String, ReportError> {
-    // przekierowania jak urllib w 0.5.x: 307/308 bez ponownego wysłania paczki (błąd z kodem),
-    // 301/302/303 zamieniane na GET, najwyżej 10
+    // redirects as urllib in 0.5.x: 307/308 without sending the bundle again (an error with the code),
+    // 301/302/303 turned into GET, at most 10
     let redirects = reqwest::redirect::Policy::custom(|attempt| {
         if matches!(attempt.status().as_u16(), 307 | 308) || attempt.previous().len() > 10 {
             attempt.stop()
@@ -957,7 +962,7 @@ fn post(
         .map_err(|_| network_error())?;
     let status = response.status();
     if !status.is_success() {
-        // treść błędu nieczytelna - bez komunikatu serwera, jak w 0.5.x
+        // unreadable error body: no server message, as in 0.5.x
         let raw = response.bytes().map(|b| b.to_vec()).unwrap_or_default();
         return Err(http_error(status.as_u16(), &raw));
     }
@@ -965,12 +970,12 @@ fn post(
     Ok(json_field(&raw, "id"))
 }
 
-/// Wysyła paczkę metodą POST (multipart) na serwer zgłoszeń (`[zgloszenia] adres` z config).
-/// Zwraca numer zgłoszenia (pusty, gdy serwer go nie podał).
+/// Sends the bundle with POST (multipart) to the report server (`[zgloszenia] adres` from config).
+/// Returns the report number (empty when the server did not give one).
 ///
-/// Serwer przekazuje opis i paczkę mailem do autora i ich nie przechowuje. `period_s`: okres
-/// logów - idzie osobnym polem "okres" (godziny), bo serwer nie rozpakowuje paczki.
-/// Wywołanie blokujące (do 30 s) - w aplikacji uruchamiać poza wątkiem interfejsu.
+/// The server forwards the description and the bundle by e-mail to the author and does not keep them. `period_s`: the log
+/// period, sent as a separate "okres" field (hours), because the server does not unpack the bundle.
+/// Blocking call (up to 30 s): in the app run it off the UI thread.
 pub fn send_report(
     report: &Path,
     endpoint: &str,
@@ -989,10 +994,10 @@ pub fn send_report(
     post(endpoint, body, &content_type, version)
 }
 
-// --- e-mail i folder ----------------------------------------------------------------------
+// --- e-mail and folder ------------------------------------------------------------------------
 
-/// Link `mailto:` do autora z tematem i treścią (opis + nazwa paczki do dołączenia).
-/// Otwiera go aplikacja (np. opener w Tauri).
+/// `mailto:` link to the author with a subject and body (description + name of the bundle to attach).
+/// The app opens it (e.g. the opener in Tauri).
 pub fn mailto_link(description: &str, report_name: &str, version: &str) -> String {
     let subject = t("report.email.subject", &[("wersja", version)]);
     let body = t(
@@ -1006,7 +1011,7 @@ pub fn mailto_link(description: &str, report_name: &str, version: &str) -> Strin
     )
 }
 
-/// Pokazuje paczkę w Eksploratorze (zapis na dysk zamiast wysyłki). Poza Windows nic nie robi.
+/// Shows the bundle in Explorer (saved to disk instead of uploaded). Does nothing outside Windows.
 pub fn show_in_folder(report: &Path) -> io::Result<()> {
     if cfg!(windows) {
         let full = std::path::absolute(report)?;

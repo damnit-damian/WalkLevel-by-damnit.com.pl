@@ -1,14 +1,14 @@
-//! Drobne odpowiedniki wbudowanych funkcji Pythona, żeby wyniki były bit w bit takie same.
+//! Small equivalents of Python built-ins, so the results match bit for bit.
 
 use serde_json::Value;
 
-/// `round(x, 1)` z Pythona: zaokrąglenie dokładnej wartości do 0,1 (remis do parzystej).
-/// Zwykłe `(x * 10).round() / 10` daje inny wynik np. dla 0,15 (to naprawdę 0,1499...).
+/// Python's `round(x, 1)`: rounds the exact value to 0.1 (ties to even).
+/// Plain `(x * 10).round() / 10` differs e.g. for 0.15 (which is really 0.1499...).
 pub fn round_tenth(x: f64) -> f64 {
     format!("{x:.1}").parse().unwrap_or(x)
 }
 
-/// `sum()` z Pythona 3.12+ dla liczb zmiennoprzecinkowych (kompensacja Neumaiera).
+/// Python 3.12+ `sum()` for floats (Neumaier compensation).
 pub(crate) fn fsum<'a>(values: impl IntoIterator<Item = &'a f64>) -> f64 {
     let mut total = 0.0_f64;
     let mut c = 0.0_f64;
@@ -28,7 +28,7 @@ pub(crate) fn fsum<'a>(values: impl IntoIterator<Item = &'a f64>) -> f64 {
     }
 }
 
-/// `float(v)` z Pythona dla wartości z JSON (liczba, bool, napis); `None` = błąd.
+/// Python's `float(v)` for JSON values (number, bool, string); `None` = error.
 pub(crate) fn py_float(v: &Value) -> Option<f64> {
     match v {
         Value::Number(n) => n.as_f64(),
@@ -38,7 +38,7 @@ pub(crate) fn py_float(v: &Value) -> Option<f64> {
     }
 }
 
-/// `bool(v)` z Pythona dla wartości z JSON.
+/// Python's `bool(v)` for JSON values.
 pub(crate) fn truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
@@ -50,18 +50,18 @@ pub(crate) fn truthy(v: &Value) -> bool {
     }
 }
 
-/// Biały znak jak `str.isspace()` w Pythonie: białe znaki Unicode oraz separatory
-/// U+001C..U+001F (Python liczy je jako białe, Rust nie).
+/// Whitespace as in Python's `str.isspace()`: Unicode whitespace plus the separators
+/// U+001C..U+001F (Python counts them as whitespace, Rust does not).
 pub(crate) fn is_space(c: char) -> bool {
     c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
 }
 
-/// `str.strip()` z Pythona.
+/// Python's `str.strip()`.
 pub(crate) fn strip(text: &str) -> &str {
     text.trim_matches(is_space)
 }
 
-/// `urllib.parse.quote(text, safe="")` z Pythona (fragment ścieżki, temat e-maila).
+/// Python's `urllib.parse.quote(text, safe="")` (path segment, e-mail subject).
 pub(crate) fn quote(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for &b in text.as_bytes() {
@@ -74,7 +74,7 @@ pub(crate) fn quote(text: &str) -> String {
     out
 }
 
-/// `int(v)` z Pythona dla wartości z JSON (ułamek obcinany do zera); `None` = błąd.
+/// Python's `int(v)` for JSON values (fraction truncated toward zero); `None` = error.
 pub(crate) fn py_int(v: &Value) -> Option<i64> {
     match v {
         Value::Number(n) => match n.as_i64() {
@@ -96,7 +96,7 @@ mod tests {
 
     #[test]
     fn round_tenth_matches_python() {
-        // wartości policzone w Pythonie: round(x, 1)
+        // values computed in Python: round(x, 1)
         assert_eq!(round_tenth(0.15), 0.1);
         assert_eq!(round_tenth(0.25), 0.2);
         assert_eq!(round_tenth(0.35), 0.3);
@@ -109,7 +109,7 @@ mod tests {
 
     #[test]
     fn fsum_compensates_like_python() {
-        // sum([0.1] * 10) w Pythonie 3.12+ to dokładnie 1.0
+        // sum([0.1] * 10) in Python 3.12+ is exactly 1.0
         assert_eq!(fsum(&[0.1; 10]), 1.0);
         assert_eq!(fsum(&[]), 0.0);
     }

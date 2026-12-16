@@ -1,5 +1,5 @@
-//! Osoby i profile gier: zapis, przełączanie, kopie profili, migracja z 0.2 (tests/test_dane.py)
-//! oraz zgodność z plikami zapisanymi przez 0.5.x (fixtury z Pythona).
+//! People and game profiles: saving, switching, profile copies, migration from 0.2 (tests/test_dane.py)
+//! and compatibility with files written by 0.5.x (fixtures from Python).
 
 use super::*;
 use serde_json::json;
@@ -49,7 +49,7 @@ fn profile_names(p: &Person) -> Vec<&str> {
 #[test]
 fn migration_puts_old_settings_where_they_belong() {
     let (_dir, store) = store();
-    assert_eq!(store.shared()["device_address"], "A0:24:42:30:E5:B3"); // wspólne
+    assert_eq!(store.shared()["device_address"], "A0:24:42:30:E5:B3"); // shared
     assert_eq!(
         store.person().look,
         obj(json!({"theme": "dark", "floating_button": true}))
@@ -64,7 +64,7 @@ fn migration_puts_old_settings_where_they_belong() {
     assert_eq!(flat["walk_speed"], json!(2.0));
     assert_eq!(flat["theme"], "dark");
     assert_eq!(flat["belt_control"], true);
-    assert_eq!(flat["show_person_switch"], true); // domyślne nowe opcje wyglądu
+    assert_eq!(flat["show_person_switch"], true); // defaults of new look options
     assert_eq!(flat["profile_color"], "Mięta");
     assert_eq!(flat["person_color"], "Morski");
     assert!(!flat.contains_key("nieznany_klucz"));
@@ -103,14 +103,14 @@ fn store_round_trips_through_disk() {
     let raw: Value = serde_json::from_str(&fs::read_to_string(store.path()).unwrap()).unwrap();
     assert_eq!(raw["wersja"], FORMAT_VERSION);
     assert_eq!(raw, store.to_json().unwrap());
-    assert!(!store.path().with_extension("tmp").exists()); // zapis atomowy bez resztek
+    assert!(!store.path().with_extension("tmp").exists()); // atomic write leaves nothing behind
 }
 
 #[test]
 fn file_format_is_like_python() {
     let (_dir, store) = store();
     let text = fs::read_to_string(store.path()).unwrap();
-    // json.dumps(indent=1, ensure_ascii=False): wcięcie 1 spacja, polskie znaki bez \u
+    // json.dumps(indent=1, ensure_ascii=False): 1-space indent, Polish letters without \u
     assert!(
         text.starts_with("{\n \"wersja\": 1,\n \"aktywna\": \""),
         "{text}"
@@ -139,7 +139,7 @@ fn file_format_is_like_python() {
 fn speed_keys_are_shared_and_default_to_f7_f6() {
     use crate::input::Key;
     let (dir, mut store) = store();
-    // dane bez klucza (osoby.json z 0.5.x i świeże) - F7 i F6, jak dotąd
+    // data without the key (osoby.json from 0.5.x and fresh ones): F7 and F6 as before
     let flat = store.flat(&defaults());
     assert!(!flat.contains_key("faster_key") && !flat.contains_key("slower_key"));
     let read = |flat: &Settings, key: &str, default: &Key| {
@@ -160,10 +160,10 @@ fn speed_keys_are_shared_and_default_to_f7_f6() {
     flat.insert("faster_key".into(), faster.to_value());
     flat.insert("slower_key".into(), slower.to_value());
     store.update_flat(&flat).unwrap();
-    assert_eq!(store.shared()["faster_key"], faster.to_value()); // wspólne, nie w profilu
+    assert_eq!(store.shared()["faster_key"], faster.to_value()); // shared, not in the profile
     assert!(!store.profile().settings.contains_key("faster_key"));
 
-    // po ponownym wczytaniu z dysku i u innej osoby - te same klawisze
+    // after reloading from disk and for another person: the same keys
     let loaded = Store::load(store.path()).unwrap();
     let flat = loaded.flat(&defaults());
     assert_eq!(read(&flat, "faster_key", &Key::faster_default()), faster);
@@ -190,7 +190,7 @@ fn settings_go_to_the_active_profile_only() {
         .unwrap()
         .id
         .clone();
-    store.set("walk_speed", json!(3.0)).unwrap(); // zmiana w aktywnym profilu (Elden Ring)
+    store.set("walk_speed", json!(3.0)).unwrap(); // change in the active profile (Elden Ring)
     let find = |s: &Store, id: &str| {
         s.person()
             .profiles()
@@ -203,16 +203,16 @@ fn settings_go_to_the_active_profile_only() {
     assert_eq!(find(&store, &default_id).settings["walk_speed"], json!(2.0));
     store.switch_profile(&default_id).unwrap();
     assert_eq!(store.flat(&defaults())["walk_speed"], json!(2.0));
-    store.set("theme", json!("light")).unwrap(); // wygląd - osoba, nie profil
+    store.set("theme", json!("light")).unwrap(); // look belongs to the person, not the profile
     assert!(!find(&store, &default_id).settings.contains_key("theme"));
     assert_eq!(store.person().look["theme"], "light");
-    store.set("achievement_sound", json!(true)).unwrap(); // powiadomienia - też osoba
+    store.set("achievement_sound", json!(true)).unwrap(); // notifications belong to the person too
     assert_eq!(store.person().look["achievement_sound"], true);
-    store.set("device_name", json!("KS-NACH-X21C")).unwrap(); // wspólne
+    store.set("device_name", json!("KS-NACH-X21C")).unwrap(); // shared
     assert_eq!(store.shared()["device_name"], "KS-NACH-X21C");
-    store.set("tylko_na_teraz", json!(1)).unwrap(); // klucz spoza zestawów - pomijany
-    assert!(!store.flat(&Settings::new()).contains_key("tylko_na_teraz"));
-    // update_flat: każdy klucz tam, gdzie należy
+    store.set("runtime_only", json!(1)).unwrap(); // key outside the sets is skipped
+    assert!(!store.flat(&Settings::new()).contains_key("runtime_only"));
+    // update_flat: each key where it belongs
     store
         .update_flat(&obj(
             json!({"walk_speed": 4.5, "large_text": true, "record": false, "x": 1}),
@@ -260,7 +260,7 @@ fn people_have_separate_profiles_and_settings() {
     store.switch_profile(&second.profiles()[1].id).unwrap();
     store.set("walk_speed", json!(4.0)).unwrap();
     store.switch_person(&first_id).unwrap();
-    // osobne nawet dla tej samej gry
+    // separate even for the same game
     assert_ne!(
         store.person().profile().settings.get("walk_speed"),
         Some(&json!(4.0))
@@ -274,7 +274,7 @@ fn people_have_separate_profiles_and_settings() {
         store.names(),
         ["Szalony Biegacz", "Nocna Wędrowniczka", "Cicha Tropicielka"]
     );
-    // pusta nazwa - Gracz, nieznany kolor - Mięta
+    // empty name gives Gracz, unknown color gives Mięta
     let anon = store.add_person("  ", "Zielony", None).unwrap();
     assert_eq!(
         (anon.name.as_str(), anon.color.as_str()),
@@ -378,13 +378,13 @@ fn duplicate_profile_copies_settings_and_icon() {
     let (_dir, mut store) = store();
     let icons = store.icons_dir();
     fs::create_dir_all(&icons).unwrap();
-    fs::write(icons.join("ikona.png"), b"png").unwrap();
+    fs::write(icons.join("icon.png"), b"png").unwrap();
     let from = store.profile().id.clone();
     let game = store
         .add_profile(
             "PEAK",
             NewProfile {
-                icon_file: Some("ikona.png".into()),
+                icon_file: Some("icon.png".into()),
                 copy_from: Some(from),
                 ..Default::default()
             },
@@ -394,11 +394,11 @@ fn duplicate_profile_copies_settings_and_icon() {
     let dup = store.duplicate_profile(&game.id).unwrap().unwrap().clone();
     assert_eq!(dup.name, "PEAK (kopia)");
     let icon = dup.icon_file.clone().unwrap();
-    assert_ne!(icon, "ikona.png");
+    assert_ne!(icon, "icon.png");
     assert_eq!(fs::read(icons.join(&icon)).unwrap(), b"png");
     assert_eq!(dup.settings, game.settings);
     assert!(store.duplicate_profile("nie-ma").unwrap().is_none());
-    // ikona, której nie ma na dysku - kopia bez ikony
+    // an icon missing from disk: the copy has no icon
     store
         .update_profile(
             &game.id,
@@ -418,7 +418,7 @@ fn corrupted_file_is_backed_up() {
     let data = dir.path().join("dane");
     fs::create_dir_all(&data).unwrap();
     let path = Store::default_path(&data);
-    assert!(Store::load(&path).is_none()); // brak pliku - bez kopii
+    assert!(Store::load(&path).is_none()); // no file, no copy
     assert!(!data.join(BACKUP_DIR).exists());
     fs::write(&path, "{zepsuty").unwrap();
     assert!(Store::load(&path).is_none());
@@ -471,7 +471,7 @@ fn corrupted_file_with_a_copy_starts_over() {
 fn legacy_backup() {
     let dir = tempfile::tempdir().unwrap();
     let old = dir.path().join("dane").join(OLD_SETTINGS);
-    assert!(legacy_settings(&old).is_none()); // nowa instalacja
+    assert!(legacy_settings(&old).is_none()); // fresh install
     assert!(backup_legacy(&old).unwrap().is_none());
     fs::create_dir_all(old.parent().unwrap()).unwrap();
     fs::write(&old, serde_json::to_string(&legacy()).unwrap()).unwrap();
@@ -486,32 +486,32 @@ fn legacy_backup() {
     );
     let copied: Settings = serde_json::from_str(&fs::read_to_string(&backup).unwrap()).unwrap();
     assert_eq!(copied, legacy());
-    assert!(old.exists()); // oryginał zostaje
+    assert!(old.exists()); // the original stays
 }
 
-// --- zgodność z 0.5.x (fixtury z tools/fixtures/dane.py) --------------------
+// --- compatibility with 0.5.x (fixtures from tools/fixtures/dane.py) --------------------
 
 fn is_new_id(v: &Value) -> bool {
     v.as_str()
         .is_some_and(|s| s.len() == 10 && s.chars().all(|c| c.is_ascii_hexdigit()))
 }
 
-/// Porównanie JSON, w którym "<nowe-id>" z Pythona pasuje do dowolnego nowego id.
+/// JSON comparison in which Python's "<nowe-id>" matches any new id.
 fn assert_matches(expected: &Value, actual: &Value, at: &str) {
     match (expected, actual) {
-        (Value::String(s), a) if s == NEW_ID => assert!(is_new_id(a), "{at}: {a} to nie nowe id"),
+        (Value::String(s), a) if s == NEW_ID => assert!(is_new_id(a), "{at}: {a} is not a new id"),
         (Value::Object(e), Value::Object(a)) => {
             let mut ek: Vec<_> = e.keys().collect();
             let mut ak: Vec<_> = a.keys().collect();
             ek.sort();
             ak.sort();
-            assert_eq!(ek, ak, "{at}: klucze");
+            assert_eq!(ek, ak, "{at}: keys");
             for (k, v) in e {
                 assert_matches(v, &a[k], &format!("{at}.{k}"));
             }
         }
         (Value::Array(e), Value::Array(a)) => {
-            assert_eq!(e.len(), a.len(), "{at}: długość");
+            assert_eq!(e.len(), a.len(), "{at}: length");
             for (i, (ev, av)) in e.iter().zip(a).enumerate() {
                 assert_matches(ev, av, &format!("{at}[{i}]"));
             }
@@ -536,12 +536,12 @@ fn loading_matches_python() {
         fs::write(&path, case["wejscie"].as_str().unwrap()).unwrap();
         let store = Store::load(&path);
         match &case["wynik"] {
-            Value::Null => assert!(store.is_none(), "{name}: powinno być None"),
+            Value::Null => assert!(store.is_none(), "{name}: should be None"),
             expected => {
-                let store = store.unwrap_or_else(|| panic!("{name}: nie wczytane"));
+                let store = store.unwrap_or_else(|| panic!("{name}: not loaded"));
                 assert_matches(expected, &store.to_json().unwrap(), name);
                 assert_matches(&case["flat"], &Value::Object(store.flat(&defaults())), name);
-                // niezmienniki: aktywne id wskazują istniejące
+                // invariants: the active ids point to existing ones
                 assert!(
                     store
                         .people()
@@ -570,7 +570,7 @@ fn file_from_0_5_survives_load_and_save_unchanged() {
     let path = Store::default_path(dir.path());
     fs::write(&path, text).unwrap();
     let mut store = Store::load(&path).unwrap();
-    store.set("walk_speed", json!(2.0)).unwrap(); // zapis bez zmiany wartości
+    store.set("walk_speed", json!(2.0)).unwrap(); // a save without changing the value
     let original: Value = serde_json::from_str(text).unwrap();
     let saved: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!(saved, original);
@@ -580,16 +580,12 @@ fn file_from_0_5_survives_load_and_save_unchanged() {
 fn create_matches_python() {
     let f = fixture("new.json");
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("nowy.json");
+    let path = dir.path().join("new.json");
     let legacy = f["legacy"].as_object().unwrap();
     let store = Store::create(&path, "Szalony Biegacz", "Morski", Some(legacy)).unwrap();
-    assert_matches(&f["wynik"], &store.to_json().unwrap(), "nowy");
+    assert_matches(&f["wynik"], &store.to_json().unwrap(), "new");
     let defaults = f["defaults"].as_object().unwrap();
-    assert_matches(
-        &f["flat"],
-        &Value::Object(store.flat(defaults)),
-        "nowy.flat",
-    );
+    assert_matches(&f["flat"], &Value::Object(store.flat(defaults)), "new.flat");
 }
 
 #[test]
@@ -619,8 +615,8 @@ fn python_truthiness_helpers() {
     assert!(is_new_id(&json!(new_id())));
 }
 
-/// Id (10 znaków hex, też w nazwie ikony „<id>.png”) zamienione na kolejne „ID<n>” według
-/// pierwszego wystąpienia - porównanie struktury z odwołaniami bez losowych wartości.
+/// Ids (10 hex characters, also in icon names "<id>.png") replaced with "ID<n>" in order of
+/// first appearance, so the structure and references compare without random values.
 fn canonical_ids(v: &Value, seen: &mut Vec<String>) -> Value {
     match v {
         Value::String(s) => {
@@ -647,7 +643,7 @@ fn canonical_ids(v: &Value, seen: &mut Vec<String>) -> Value {
     }
 }
 
-/// Te same operacje co realistic_store() w tools/fixtures/dane.py dają ten sam plik.
+/// The same operations as realistic_store() in tools/fixtures/dane.py give the same file.
 #[test]
 fn operations_match_python_file() {
     let dir = tempfile::tempdir().unwrap();
@@ -726,7 +722,7 @@ fn operations_match_python_file() {
 
 #[test]
 fn empty_icon_name_is_kept_on_copy() {
-    // 0.5.x: `if src.icon_file:` - pusta nazwa ikony nie jest kopiowana, zostaje pusta
+    // 0.5.x: `if src.icon_file:` - an empty icon name is not copied and stays empty
     let (_dir, mut store) = store();
     let id = store.profile().id.clone();
     store
@@ -757,7 +753,7 @@ fn synced_profile_goes_to_given_person_with_server_id_and_defaults() {
             .add_synced_profile(&first_id, "cccccccccc", " Wiedźmin 3 ", false)
             .unwrap()
     );
-    // ten sam id drugi raz albo nieznana osoba - nic
+    // the same id again or an unknown person: nothing happens
     assert!(
         !store
             .add_synced_profile(&first_id, "cccccccccc", "Inna", true)
@@ -768,7 +764,7 @@ fn synced_profile_goes_to_given_person_with_server_id_and_defaults() {
             .add_synced_profile("brak", "dddddddddd", "Gra", true)
             .unwrap()
     );
-    assert_eq!(store.person().id, second); // aktywna osoba bez zmian
+    assert_eq!(store.person().id, second); // active person unchanged
     let reloaded = Store::load(store.path()).unwrap();
     let first = reloaded.people().iter().find(|p| p.id == first_id).unwrap();
     let p = first

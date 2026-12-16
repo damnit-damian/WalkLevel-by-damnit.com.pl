@@ -1,33 +1,33 @@
-//! Gdzie co leży - port bieznia/paths.py.
+//! Where things live - port of bieznia/paths.py.
 //!
-//! - zasoby (config.toml, ikony, poziomy): obok exe w wersji zainstalowanej, w repozytorium
-//!   przy uruchamianiu z kodu (build debug),
-//! - dane użytkownika (dane/, logs/, nagrania/): %LOCALAPPDATA%\Bieznia w wersji zainstalowanej
-//!   (przetrwają aktualizacje i odinstalowanie, ten sam folder co 0.5.x), bieżący folder przy kodzie.
+//! - resources (config.toml, icons, levels): next to the exe in the installed build, the repository
+//!   when running from source (debug build),
+//! - user data (dane/, logs/, nagrania/): %LOCALAPPDATA%\Bieznia in the installed build
+//!   (survives updates and uninstalling, the same folder as 0.5.x), the current folder from source.
 //!
-//! Zmienna środowiskowa `WALKLEVEL_DANE` wskazuje inny folder danych w obu trybach: testy
-//! i wersja testowa nie ruszają wtedy prawdziwych danych.
+//! The `WALKLEVEL_DANE` environment variable points to another data folder in both modes, so tests
+//! and the test build leave the real data alone.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-/// Nazwa folderu danych w %LOCALAPPDATA% (bez zmian od 0.1 - stare dane wczytują się same).
+/// Data folder name in %LOCALAPPDATA% (unchanged since 0.1, so old data loads by itself).
 pub const APP_DIR_NAME: &str = "Bieznia";
-/// Zmienna środowiskowa z folderem danych (testy, wersja testowa).
+/// Environment variable with the data folder (tests, test build).
 pub const DATA_ENV: &str = "WALKLEVEL_DANE";
-/// Podfolder z danymi użytkownika (osoby.json, konto.json, historia.db).
+/// Subfolder with user data (osoby.json, konto.json, historia.db).
 pub const DATA_SUBDIR: &str = "dane";
-/// Podfolder z logami.
+/// Subfolder with logs.
 pub const LOGS_SUBDIR: &str = "logs";
-/// Podfolder z nagraniami odczytów bieżni.
+/// Subfolder with recorded treadmill readings.
 pub const RECORDINGS_SUBDIR: &str = "nagrania";
 
-/// Wersja zainstalowana (build release) czy uruchamianie z kodu (build debug).
+/// Installed build (release) or running from source (debug build).
 pub fn is_installed() -> bool {
     !cfg!(debug_assertions)
 }
 
-/// Folder zasobów: obok exe w wersji zainstalowanej, katalog główny repozytorium z kodu.
+/// Resource folder: next to the exe in the installed build, the repository root from source.
 pub fn resource_dir() -> PathBuf {
     if is_installed()
         && let Some(dir) = exe_dir()
@@ -37,7 +37,7 @@ pub fn resource_dir() -> PathBuf {
     repo_root()
 }
 
-/// Folder danych użytkownika według zasad z opisu modułu (bez tworzenia go).
+/// User data folder by the rules in the module docs (not created here).
 pub fn data_dir() -> PathBuf {
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     resolve_data_dir(
@@ -49,8 +49,8 @@ pub fn data_dir() -> PathBuf {
     )
 }
 
-/// Wersja aplikacji zapisywana w sesjach: numer z Cargo w wersji zainstalowanej,
-/// "dev" przy uruchamianiu z kodu (jak w Pythonie bez wersja.txt).
+/// App version stored in sessions: the Cargo version in the installed build,
+/// "dev" when running from source (like Python without wersja.txt).
 pub fn app_version() -> &'static str {
     if is_installed() {
         env!("CARGO_PKG_VERSION")
@@ -59,10 +59,10 @@ pub fn app_version() -> &'static str {
     }
 }
 
-/// Logika wyboru folderu danych - osobno, żeby dało się ją sprawdzić bez zmiennych procesu.
+/// Data folder choice, kept separate so it can be tested without process variables.
 ///
-/// Kolejność: `WALKLEVEL_DANE` (względna liczy się od `cwd`), potem w wersji zainstalowanej
-/// %LOCALAPPDATA%\Bieznia (bez LOCALAPPDATA: %USERPROFILE%\AppData\Local\Bieznia), z kodu `cwd`.
+/// Order: `WALKLEVEL_DANE` (relative to `cwd`), then in the installed build
+/// %LOCALAPPDATA%\Bieznia (without LOCALAPPDATA: %USERPROFILE%\AppData\Local\Bieznia), from source `cwd`.
 pub fn resolve_data_dir(
     installed: bool,
     data_env: Option<OsString>,
@@ -88,17 +88,17 @@ pub fn resolve_data_dir(
     base.join(APP_DIR_NAME)
 }
 
-/// Ścieżki aplikacji w jednym miejscu: zasoby i dane użytkownika.
+/// App paths in one place: resources and user data.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppPaths {
-    /// zasoby tylko do odczytu (config.toml i inne pliki dołączone do wydania)
+    /// read-only resources (config.toml and other files shipped with the release)
     pub resources: PathBuf,
-    /// folder danych użytkownika (w nim dane/, logs/, nagrania/, config.local.toml)
+    /// user data folder (holds dane/, logs/, nagrania/, config.local.toml)
     pub data: PathBuf,
 }
 
 impl AppPaths {
-    /// Ścieżki dla bieżącego procesu (zasady z opisu modułu).
+    /// Paths for the current process (rules in the module docs).
     pub fn detect() -> Self {
         Self {
             resources: resource_dir(),
@@ -106,7 +106,7 @@ impl AppPaths {
         }
     }
 
-    /// Ścieżki podane wprost (testy, narzędzia).
+    /// Paths given explicitly (tests, tools).
     pub fn new(resources: impl Into<PathBuf>, data: impl Into<PathBuf>) -> Self {
         Self {
             resources: resources.into(),
@@ -124,12 +124,12 @@ impl AppPaths {
         self.data.join(LOGS_SUBDIR)
     }
 
-    /// nagrania/ - zapisane odczyty bieżni
+    /// nagrania/ - recorded treadmill readings
     pub fn recordings(&self) -> PathBuf {
         self.data.join(RECORDINGS_SUBDIR)
     }
 
-    /// Tworzy folder danych i jego podfoldery dane/ oraz logs/.
+    /// Creates the data folder and its dane/ and logs/ subfolders.
     pub fn ensure(&self) -> std::io::Result<()> {
         std::fs::create_dir_all(self.data_files())?;
         std::fs::create_dir_all(self.logs())
@@ -143,7 +143,7 @@ fn exe_dir() -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
-/// Katalog główny repozytorium (z kodu: tam leży config.toml) - crates/core -> dwa poziomy wyżej.
+/// Repository root (from source config.toml lives there): crates/core -> two levels up.
 fn repo_root() -> PathBuf {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     manifest
@@ -227,7 +227,7 @@ mod tests {
             Path::new("dane-uzytkownika").join("nagrania")
         );
         if !is_installed() {
-            // z kodu zasoby to repozytorium - leży tam config.toml
+            // from source the resources are the repository, where config.toml lives
             assert!(resource_dir().join("config.toml").is_file());
             assert_eq!(app_version(), "dev");
         }

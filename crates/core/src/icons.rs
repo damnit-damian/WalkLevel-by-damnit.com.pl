@@ -1,8 +1,8 @@
-//! Ikona i nazwa profilu z gry - port bieznia/ikony.py.
+//! Profile icon and name from a game - port of bieznia/ikony.py.
 //!
-//! Folder (albo .exe, albo skrót .lnk) -> główny .exe -> ikona PNG 128 px w dane/ikony.
-//! Tylko odczyt plików gry. Ikona z pliku .exe działa tylko na Windows (Win32 GDI);
-//! wybór pliku gry, nazwa profilu i skróty .lnk działają wszędzie.
+//! Folder (or .exe, or a .lnk shortcut) -> main .exe -> a 128 px PNG icon in dane/ikony.
+//! Game files are only read. The icon from an .exe works only on Windows (Win32 GDI);
+//! picking the game file, the profile name and .lnk shortcuts work everywhere.
 
 use std::fs;
 use std::io::{Cursor, Read, Write};
@@ -14,12 +14,12 @@ use serde::Serialize;
 
 use crate::store::palette::{self, Color};
 
-/// Jak głęboko szukać pliku gry w folderze.
+/// How deep to look for the game file in a folder.
 pub const MAX_DEPTH: usize = 4;
-/// Bok ikony profilu w pikselach.
+/// Profile icon side in pixels.
 pub const ICON_PX: u32 = 128;
 
-/// Pliki i foldery, które na pewno nie są grą.
+/// Files and folders that are certainly not a game.
 static SKIP: LazyLock<Option<Regex>> = LazyLock::new(|| {
     Regex::new(
         r"(?i)unins|setup|install|redist|vc_?redist|dxsetup|prereq|crash|report|easyanticheat|eac_|battleye|be(service|launcher)|helper|updater|dotnet|cefprocess|webhelper|unitycrashhandler|quicksfv|oalinst|physx|touchup|cleanup|benchmark|editor|server|dedicated",
@@ -27,12 +27,12 @@ static SKIP: LazyLock<Option<Regex>> = LazyLock::new(|| {
     .ok()
 });
 
-/// Foldery techniczne, z których nazwa profilu nie powinna się brać.
+/// Technical folders that should not give the profile name.
 const GENERIC_DIRS: &[&str] = &[
     "bin", "x64", "x86", "win64", "win32", "binaries", "game", "_retail_", "release",
 ];
 
-/// Znaleziony plik gry i proponowana nazwa profilu (z nazwy folderu gry).
+/// The game file found and the suggested profile name (from the game folder name).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FoundGame {
     pub exe: PathBuf,
@@ -97,8 +97,8 @@ fn pick_exe_with(
     best.map(|(_, p)| p)
 }
 
-/// Przejście folderów jak os.walk (najpierw pliki folderu, potem podfoldery w kolejności),
-/// bez folderów pominiętych i ukrytych (z kropką), bez wchodzenia w dowiązania.
+/// Folder walk like os.walk (the folder's files first, then subfolders in order),
+/// skipping excluded and hidden (dot) folders and never following links.
 fn walk(dir: &Path, depth: usize, max_depth: usize, visit: &mut dyn FnMut(&Path, usize)) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
@@ -129,7 +129,7 @@ fn walk(dir: &Path, depth: usize, max_depth: usize, visit: &mut dyn FnMut(&Path,
     }
 }
 
-/// Nazwa profilu z folderu gry (bez folderów technicznych typu bin, x64).
+/// Profile name from the game folder (skipping technical folders like bin, x64).
 pub fn game_name(path: &Path) -> String {
     let mut folder = if path.is_dir() {
         path
@@ -154,7 +154,7 @@ pub fn game_name(path: &Path) -> String {
     }
 }
 
-/// Folder, plik .exe albo skrót .lnk -> plik gry i proponowana nazwa (`None` - nie znaleziono).
+/// Folder, .exe file or .lnk shortcut -> the game file and a suggested name (`None`: not found).
 pub fn resolve(path: &Path) -> Option<FoundGame> {
     resolve_with(path, &|p| icon_count(p) > 0)
 }
@@ -184,10 +184,10 @@ fn resolve_with(path: &Path, has_icon: &dyn Fn(&Path) -> bool) -> Option<FoundGa
     None
 }
 
-// --- skróty .lnk (format MS-SHLLINK, bez COM) -------------------------------------------------
+// --- .lnk shortcuts (MS-SHLLINK format, no COM) -----------------------------------------------
 
-/// Cel skrótu .lnk: ścieżka lokalna z LinkInfo, a gdy jej nie ma albo jest w kodowaniu ANSI
-/// z polskimi znakami - ścieżka względna z sekcji StringData.
+/// Target of a .lnk shortcut: the local path from LinkInfo, and when it is missing or in an ANSI
+/// encoding with Polish letters, the relative path from the StringData section.
 fn lnk_target(path: &Path) -> Option<PathBuf> {
     let data = fs::read(path).ok()?;
     let u16_at = |o: usize| data.get(o..o + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
@@ -204,7 +204,7 @@ fn lnk_target(path: &Path) -> Option<PathBuf> {
     if flags & 0x1 != 0 {
         pos += 2 + usize::from(u16_at(pos)?); // LinkTargetIDList
     }
-    let mut local: Option<(String, bool)> = None; // (ścieżka, pewna)
+    let mut local: Option<(String, bool)> = None; // (path, certain)
     if flags & 0x2 != 0 {
         let li = pos;
         let size = u32_at(li)? as usize;
@@ -230,7 +230,7 @@ fn lnk_target(path: &Path) -> Option<PathBuf> {
     if let Some((p, true)) = &local {
         return Some(PathBuf::from(p));
     }
-    // StringData: NAME, RELATIVE_PATH, WORKING_DIR... (każde: liczba znaków + znaki)
+    // StringData: NAME, RELATIVE_PATH, WORKING_DIR... (each: character count + characters)
     let mut relative = None;
     for (bit, is_relative) in [(0x4, false), (0x8, true)] {
         if flags & bit == 0 {
@@ -274,7 +274,7 @@ fn wide_cstr(data: &[u8], start: usize) -> Option<String> {
     Some(String::from_utf16_lossy(&wide))
 }
 
-/// Tekst ANSI zakończony zerem; drugi element: czy same znaki ASCII (pewne odczytanie).
+/// Zero-terminated ANSI text; the second element: whether it is all ASCII (a certain read).
 fn ansi_cstr(data: &[u8], start: usize) -> Option<(String, bool)> {
     let rest = data.get(start..)?;
     let bytes: Vec<u8> = rest.iter().copied().take_while(|&b| b != 0).collect();
@@ -282,9 +282,9 @@ fn ansi_cstr(data: &[u8], start: usize) -> Option<(String, bool)> {
     Some((bytes.iter().map(|&b| char::from(b)).collect(), ascii))
 }
 
-// --- ikona z pliku .exe -------------------------------------------------------------------
+// --- icon from an .exe file ---------------------------------------------------------------------
 
-/// Obraz RGBA 8 bit, wiersze od góry.
+/// 8-bit RGBA image, rows from the top.
 #[derive(Debug, Clone, PartialEq)]
 struct Rgba {
     w: usize,
@@ -298,9 +298,9 @@ impl Rgba {
     }
 }
 
-/// Ikona z pliku .exe -> PNG `ICON_PX` px w `out_png` (puste brzegi przycięte, pikselowe
-/// ikony zostają ostre). Zwraca kolor profilu dobrany z ikony, `None` - ikony nie ma
-/// albo nie da się jej zapisać.
+/// Icon from an .exe file -> a PNG of `ICON_PX` px in `out_png` (empty edges cropped, pixel art
+/// icons stay sharp). Returns the profile color picked from the icon, `None` when there is no icon
+/// or it cannot be saved.
 pub fn extract_icon(exe: &Path, out_png: &Path) -> Option<&'static Color> {
     let img = exe_icon_rgba(exe, 256)?;
     let cropped = crop_square(&img)?;
@@ -319,8 +319,8 @@ pub fn extract_icon(exe: &Path, out_png: &Path) -> Option<&'static Color> {
     Some(icon_color_rgba(out.w, out.h, &out.px))
 }
 
-/// Kolor profilu z obrazu RGBA (co drugi piksel w obu osiach, jak z zapisanej ikony w 0.5.x):
-/// najczęstszy nasycony odcień -> najbliższy z palety.
+/// Profile color from an RGBA image (every second pixel on both axes, like from the saved icon in 0.5.x):
+/// the most common saturated hue -> the closest palette color.
 pub fn icon_color_rgba(width: usize, height: usize, rgba: &[u8]) -> &'static Color {
     let mut pixels = Vec::with_capacity(width.div_ceil(2) * height.div_ceil(2));
     for y in (0..height).step_by(2) {
@@ -334,7 +334,7 @@ pub fn icon_color_rgba(width: usize, height: usize, rgba: &[u8]) -> &'static Col
     palette::from_rgb_pixels(&pixels)
 }
 
-/// Kwadrat wokół nieprzezroczystej części (alfa > 16), poza obrazem - przezroczysty.
+/// Square around the opaque part (alpha > 16); outside the image it is transparent.
 fn crop_square(img: &Rgba) -> Option<Rgba> {
     let (mut x0, mut y0, mut x1, mut y1) = (usize::MAX, usize::MAX, 0, 0);
     for y in 0..img.h {
@@ -351,7 +351,7 @@ fn crop_square(img: &Rgba) -> Option<Rgba> {
         return None;
     }
     let side = (x1 - x0).max(y1 - y0) + 1;
-    // wyśrodkowanie bez gubienia skrajnej kolumny (0.5.x przy parzystej szerokości ją ucinał)
+    // centering without losing the edge column (0.5.x cut it off at an even width)
     let left = x0 as isize - ((side - (x1 - x0 + 1)) / 2) as isize;
     let top = y0 as isize - ((side - (y1 - y0 + 1)) / 2) as isize;
     let mut px = vec![0u8; side * side * 4];
@@ -372,9 +372,9 @@ fn crop_square(img: &Rgba) -> Option<Rgba> {
     })
 }
 
-/// Skalowanie kwadratu do `size`: najbliższy piksel (ostre pikselowe ikony) albo gładko
-/// (średnia z obszaru przy zmniejszaniu, dwuliniowo przy powiększaniu), z alfą
-/// przemnożoną, żeby przezroczyste brzegi nie ciemniały.
+/// Scales a square to `size`: nearest pixel (sharp pixel art icons) or smooth
+/// (area average when shrinking, bilinear when enlarging), with premultiplied
+/// alpha so transparent edges do not darken.
 fn scale(img: &Rgba, size: usize, smooth: bool) -> Rgba {
     let side = img.w;
     let mut px = vec![0u8; size * size * 4];
@@ -487,7 +487,7 @@ fn bilinear_sample(
     acc
 }
 
-// --- zapis PNG ------------------------------------------------------------------------------
+// --- PNG writing ------------------------------------------------------------------------------
 
 fn crc32(chunks: &[&[u8]]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
@@ -515,8 +515,8 @@ fn adler32(data: &[u8]) -> u32 {
     (b << 16) | a
 }
 
-/// Surowy strumień deflate. Biblioteki deflate nie mamy wprost - kompresuje ją zip
-/// (wpis Deflated w archiwum w pamięci, odczyt surowych danych); awaryjnie bloki bez kompresji.
+/// Raw deflate stream. There is no deflate library directly, zip compresses it
+/// (a Deflated entry in an in-memory archive, then the raw data is read back); as a fallback, stored blocks.
 fn deflate(data: &[u8]) -> Vec<u8> {
     let compressed = (|| -> Option<Vec<u8>> {
         let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
@@ -554,7 +554,7 @@ fn stored_blocks(data: &[u8]) -> Vec<u8> {
 fn encode_png(img: &Rgba) -> Vec<u8> {
     let mut raw = Vec::with_capacity((img.w * 4 + 1) * img.h);
     for row in img.px.chunks(img.w * 4) {
-        raw.push(0); // filtr: brak
+        raw.push(0); // filter: none
         raw.extend_from_slice(row);
     }
     let mut zlib = vec![0x78, 0x9C];
@@ -580,7 +580,7 @@ fn encode_png(img: &Rgba) -> Vec<u8> {
     png
 }
 
-// --- Win32: liczba ikon i piksele ikony ----------------------------------------------------
+// --- Win32: icon count and icon pixels ---------------------------------------------------------
 
 #[cfg(windows)]
 fn wide_path(path: &Path) -> Option<[u16; 260]> {
@@ -594,15 +594,15 @@ fn wide_path(path: &Path) -> Option<[u16; 260]> {
     Some(buf)
 }
 
-/// Liczba ikon w pliku (0 - bez ikony albo błąd). Poza Windows zawsze 1.
+/// Number of icons in the file (0: no icon or an error). Always 1 outside Windows.
 #[cfg(windows)]
 fn icon_count(path: &Path) -> u32 {
     use windows::Win32::UI::WindowsAndMessaging::PrivateExtractIconsW;
     let Some(name) = wide_path(path) else {
         return 0;
     };
-    // SAFETY: `name` to bufor MAX_PATH zakończony zerem; bez tablicy uchwytów funkcja
-    // tylko liczy ikony i niczego nie zapisuje.
+    // SAFETY: `name` is a zero-terminated MAX_PATH buffer; without a handle array the function
+    // only counts icons and writes nothing.
     let n = unsafe { PrivateExtractIconsW(&name, 0, 0, 0, None, None, 0) };
     if n == u32::MAX { 0 } else { n }
 }
@@ -617,20 +617,20 @@ fn exe_icon_rgba(_exe: &Path, _size: i32) -> Option<Rgba> {
     None
 }
 
-/// Pierwsza ikona pliku w rozmiarze `size` jako RGBA.
+/// The file's first icon at `size` as RGBA.
 #[cfg(windows)]
 fn exe_icon_rgba(exe: &Path, size: i32) -> Option<Rgba> {
     use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, HICON, PrivateExtractIconsW};
     let name = wide_path(exe)?;
     let mut icons = [HICON::default()];
-    // SAFETY: `name` zakończony zerem, tablica na jeden uchwyt; funkcja wpisze co najwyżej
-    // tyle uchwytów, ile ma miejsca.
+    // SAFETY: `name` is zero-terminated and the array holds one handle; the function writes at most
+    // as many handles as fit.
     let n = unsafe { PrivateExtractIconsW(&name, 0, size, size, Some(&mut icons), None, 0) };
     if n == 0 || n == u32::MAX || icons[0].is_invalid() {
         return None;
     }
     let img = hicon_rgba(icons[0]);
-    // SAFETY: uchwyt z PrivateExtractIconsW, zwalniany dokładnie raz.
+    // SAFETY: handle from PrivateExtractIconsW, released exactly once.
     if let Err(e) = unsafe { DestroyIcon(icons[0]) } {
         log::debug!("DestroyIcon: {e}");
     }
@@ -642,15 +642,15 @@ fn hicon_rgba(icon: windows::Win32::UI::WindowsAndMessaging::HICON) -> Option<Rg
     use windows::Win32::Graphics::Gdi::DeleteObject;
     use windows::Win32::UI::WindowsAndMessaging::{GetIconInfo, ICONINFO};
     let mut info = ICONINFO::default();
-    // SAFETY: poprawny uchwyt ikony i wskaźnik na lokalną strukturę.
+    // SAFETY: a valid icon handle and a pointer to a local struct.
     unsafe { GetIconInfo(icon, &mut info) }.ok()?;
     let img = (|| {
         if info.hbmColor.is_invalid() {
-            return None; // ikona monochromatyczna - pomijamy
+            return None; // monochrome icon, skipped
         }
         let (w, h, mut px) = bitmap_bgra(info.hbmColor)?;
         if px.as_chunks::<4>().0.iter().all(|p| p[3] == 0) {
-            // stara ikona bez kanału alfa: przezroczystość z maski (biały = przezroczysty)
+            // old icon without an alpha channel: transparency from the mask (white = transparent)
             let (mw, mh, mask) = bitmap_bgra(info.hbmMask)?;
             if mw == w && mh >= h {
                 for (p, m) in px
@@ -668,7 +668,7 @@ fn hicon_rgba(icon: windows::Win32::UI::WindowsAndMessaging::HICON) -> Option<Rg
         }
         Some(Rgba { w, h, px })
     })();
-    // SAFETY: bitmapy z GetIconInfo należą do nas i trzeba je usunąć.
+    // SAFETY: the bitmaps from GetIconInfo are ours and have to be deleted.
     unsafe {
         let _ = DeleteObject(info.hbmColor.into());
         let _ = DeleteObject(info.hbmMask.into());
@@ -676,7 +676,7 @@ fn hicon_rgba(icon: windows::Win32::UI::WindowsAndMessaging::HICON) -> Option<Rg
     img
 }
 
-/// Piksele bitmapy jako 32 bit BGRA, wiersze od góry.
+/// Bitmap pixels as 32-bit BGRA, rows from the top.
 #[cfg(windows)]
 fn bitmap_bgra(bmp: windows::Win32::Graphics::Gdi::HBITMAP) -> Option<(usize, usize, Vec<u8>)> {
     use windows::Win32::Graphics::Gdi::{
@@ -684,7 +684,7 @@ fn bitmap_bgra(bmp: windows::Win32::Graphics::Gdi::HBITMAP) -> Option<(usize, us
         GetDIBits, GetObjectW,
     };
     let mut bm = BITMAP::default();
-    // SAFETY: wskaźnik na lokalną strukturę BITMAP o podanym rozmiarze.
+    // SAFETY: pointer to a local BITMAP struct of the given size.
     let got = unsafe {
         GetObjectW(
             bmp.into(),
@@ -700,7 +700,7 @@ fn bitmap_bgra(bmp: windows::Win32::Graphics::Gdi::HBITMAP) -> Option<(usize, us
         bmiHeader: BITMAPINFOHEADER {
             biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
             biWidth: bm.bmWidth,
-            biHeight: -bm.bmHeight, // wiersze od góry
+            biHeight: -bm.bmHeight, // rows from the top
             biPlanes: 1,
             biBitCount: 32,
             biCompression: BI_RGB.0,
@@ -709,12 +709,12 @@ fn bitmap_bgra(bmp: windows::Win32::Graphics::Gdi::HBITMAP) -> Option<(usize, us
         ..Default::default()
     };
     let mut buf = vec![0u8; w * h * 4];
-    // SAFETY: kontekst urządzenia tylko do odczytu bitmapy, zwalniany niżej.
+    // SAFETY: the device context is only used to read the bitmap and is released below.
     let dc = unsafe { CreateCompatibleDC(None) };
     if dc.is_invalid() {
         return None;
     }
-    // SAFETY: bufor ma dokładnie w*h*4 bajtów dla 32-bitowego DIB o wymiarach z GetObjectW.
+    // SAFETY: the buffer has exactly w*h*4 bytes for a 32-bit DIB with the size from GetObjectW.
     let lines = unsafe {
         GetDIBits(
             dc,
@@ -726,7 +726,7 @@ fn bitmap_bgra(bmp: windows::Win32::Graphics::Gdi::HBITMAP) -> Option<(usize, us
             DIB_RGB_COLORS,
         )
     };
-    // SAFETY: dc z CreateCompatibleDC, zwalniany raz.
+    // SAFETY: dc from CreateCompatibleDC, released once.
     let _ = unsafe { DeleteDC(dc) };
     if lines <= 0 { None } else { Some((w, h, buf)) }
 }
@@ -760,11 +760,11 @@ mod tests {
         let found = resolve_with(&game, &any).unwrap();
         assert_eq!(found.exe.file_name().unwrap(), "bg3.exe");
         assert_eq!(found.name, "Baldurs Gate 3");
-        // wskazany sam plik w bin - nazwa i tak z folderu gry
+        // the file itself in bin was picked, the name still comes from the game folder
         let direct = resolve_with(&game.join("bin").join("bg3.exe"), &any).unwrap();
         assert_eq!(direct.name, "Baldurs Gate 3");
         assert!(resolve_with(&dir.path().join("nie ma"), &any).is_none());
-        // bez ikon nic nie pasuje
+        // without icons nothing matches
         assert!(resolve_with(&game, &|_: &Path| false).is_none());
     }
 
@@ -840,7 +840,7 @@ mod tests {
             assert_eq!(lnk_target(&ascii), Some(exe.clone()));
             assert_eq!(resolve_with(&ascii, &any).unwrap().exe, exe);
         }
-        // ścieżka względna (Unicode) - działa też z polskimi znakami
+        // relative path (Unicode), works with Polish letters too
         let rel = dir.path().join("względny.lnk");
         fs::write(
             &rel,
@@ -868,7 +868,7 @@ mod tests {
 
     #[test]
     fn crop_keeps_opaque_part_centered_in_square() {
-        // 10x10, nieprzezroczysty prostokąt x 2..=5, y 3..=4
+        // 10x10, an opaque rectangle x 2..=5, y 3..=4
         let img = image(10, 10, |x, y| {
             if (2..=5).contains(&x) && (3..=4).contains(&y) {
                 [255, 0, 0, 255]
@@ -904,8 +904,8 @@ mod tests {
             }
         });
         let small = scale(&big, 128, true);
-        assert_eq!(&small.px[0..4], &[100, 0, 100, 255]); // średnia z obszaru
-        // przezroczyste piksele nie przyciemniają koloru
+        assert_eq!(&small.px[0..4], &[100, 0, 100, 255]); // area average
+        // transparent pixels do not darken the color
         let half = image(256, 256, |x, _| {
             if x % 2 == 0 {
                 [255, 0, 0, 255]
@@ -923,7 +923,7 @@ mod tests {
         let img = image(3, 2, |x, y| [x as u8 * 80, y as u8 * 100, 7, 255]);
         let png = encode_png(&img);
         assert_eq!(&png[..8], &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]);
-        // każdy fragment ma poprawną sumę CRC
+        // every chunk has a valid CRC
         let mut pos = 8;
         let mut kinds = Vec::new();
         while pos < png.len() {
@@ -938,7 +938,7 @@ mod tests {
         assert_eq!(kinds, ["IHDR", "IDAT", "IEND"]);
         assert_eq!(crc32(&[b"123456789"]), 0xCBF4_3926);
         assert_eq!(adler32(b"Wikipedia"), 0x11E6_0398);
-        // bloki bez kompresji: nagłówek + dane
+        // stored blocks: header + data
         let stored = stored_blocks(b"abc");
         assert_eq!(stored, [1, 3, 0, 0xFC, 0xFF, b'a', b'b', b'c']);
     }

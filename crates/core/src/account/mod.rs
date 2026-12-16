@@ -1,19 +1,19 @@
-//! Konto online - OPCJONALNY dodatek (port bieznia/konto). Bez logowania aplikacja działa
-//! w całości lokalnie, nic nie wysyła, a funkcji online w ogóle nie widać.
+//! Online account: an OPTIONAL extra (port of bieznia/konto). Without logging in the app works
+//! entirely locally, sends nothing, and the online features are not shown at all.
 //!
-//! Konto = osoba w aplikacji (jedno konto, jedna osoba; profile gier dalej dowolne).
-//! Zalogowanych może być kilka osób naraz, obok osób bez konta ([`Accounts`]). Token każdej
-//! osoby osobno w Menedżerze poświadczeń ([`vault`]) - albo tylko w pamięci, gdy „Zapamiętaj
-//! logowanie” jest wyłączone. Stan kont (bez tokenu) w dane/konto.json ([`state`]).
+//! Account = a person in the app (one account, one person; game profiles are still free).
+//! Several people can be logged in at once, next to people without an account ([`Accounts`]). Each
+//! person's token is kept separately in the Credential Manager ([`vault`]), or only in memory when
+//! "Zapamiętaj logowanie" is off. The account state (without the token) is in dane/konto.json ([`state`]).
 //!
-//! Na serwer idą wyłącznie sesje JEDNEJ osoby powiązanej z kontem - bez nazw osób i profili
-//! gier, bez sesji z symulatora ([`upload`]). Sesje z innych komputerów tego konta przychodzą
-//! synchronizacją ([`sync`], docs/sync.md).
+//! Only the sessions of ONE person linked to the account go to the server, without names of people
+//! and game profiles and without simulator sessions ([`upload`]). Sessions from other computers of
+//! this account arrive through sync ([`sync`], docs/sync.md).
 //!
-//! Wszystkie metody sieciowe są BLOKUJĄCE (reqwest::blocking) - aplikacja woła je z wątku
-//! roboczego (`spawn_blocking` / osobny wątek), nigdy wewnątrz zadania tokio. Czas (co ile
-//! wysyłka, synchronizacja, odświeżenie) liczy aplikacja przez [`sync::AccountTimers`] -
-//! moduł nie uruchamia własnych wątków.
+//! All network methods are BLOCKING (reqwest::blocking): the app calls them from a worker
+//! thread (`spawn_blocking` / a separate thread), never inside a tokio task. The timing (how often
+//! to upload, sync, refresh) is handled by the app through [`sync::AccountTimers`];
+//! the module starts no threads of its own.
 
 pub mod api;
 pub mod online;
@@ -52,22 +52,22 @@ use state::StateFile;
 pub const VISIBILITY: [&str; 3] = ["prywatna", "znajomi", "publiczna"];
 pub const PROFILE_VISIBILITY: [&str; 3] = ["ukryty", "znajomi", "publiczny"];
 pub const GAMES_VISIBILITY: [&str; 3] = ["ja", "znajomi", "wszyscy"];
-/// Status dla znajomych (0.6.2, zastępuje przełącznik „Na żywo dla znajomych”): gra i tempo /
-/// tylko że chodzę (bez gry) / niewidoczny (bez stanu na żywo).
+/// Status for friends (0.6.2, replaces the "Na żywo dla znajomych" switch): game and pace /
+/// only that I am walking (no game) / invisible (no live state).
 pub const LIVE_STATUS: [&str; 3] = ["wszystko", "chodze", "niewidoczny"];
-/// Opis dla znajomych: najwyżej tyle znaków.
+/// Description for friends: at most this many characters.
 pub const DESCRIPTION_MAX: usize = 40;
 pub const GAME_NAME_MAX: usize = 40;
-/// Sesja odrzucona przez serwer: ponowienie po dobie.
+/// A session rejected by the server: retried after a day.
 pub const REJECTED_RETRY_S: f64 = 24.0 * 3600.0;
-/// Data regulaminu i polityki prywatności konta online (gdy serwer nie poda swojej).
+/// Date of the online account terms and privacy policy (when the server gives none of its own).
 pub const TERMS_VERSION: &str = "2026-11-25";
 pub const NAME_MIN: usize = 3;
 pub const NAME_MAX: usize = 24;
 pub const PASSWORD_MIN: usize = 10;
 pub const CODE_MIN: usize = 4;
-/// Pseudonim jak na serwerze: łacinka z polskimi literami, cyfry, spacja, _, - i kropka
-/// (bez cyrylicy: jej litery wyglądają jak łacińskie - podszywanie się).
+/// Pseudonym as on the server: Latin letters with Polish letters, digits, space, _, - and a dot
+/// (no Cyrillic: its letters look like Latin ones, which allows impersonation).
 pub const NAME_RE: &str = r"^[A-Za-z0-9 _.\-ĄĆĘŁŃÓŚŹŻąćęłńóśźż]+$";
 pub const EMAIL_RE: &str = r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,24}$";
 pub const RESERVED_NAMES: [&str; 6] = [
@@ -78,7 +78,7 @@ pub const RESERVED_NAMES: [&str; 6] = [
     "bieznia",
     "bieżnia",
 ];
-/// Komunikat po „Przypomnij hasło” (zawsze ten sam - nie zdradza, czy konto istnieje).
+/// Message after "Przypomnij hasło" (always the same, so it does not reveal whether the account exists).
 pub fn remind_message() -> String {
     t("account.reset.sent", &[])
 }
@@ -86,28 +86,28 @@ pub fn remind_message() -> String {
 static NAME: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(NAME_RE).ok());
 static EMAIL: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(EMAIL_RE).ok());
 
-// --- błędy -----------------------------------------------------------------------------------
+// --- errors --------------------------------------------------------------------------------------
 
-/// Rodzaj błędu konta (do `CmdError.code` w aplikacji).
+/// Kind of account error (for `CmdError.code` in the app).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum KontoErrorKind {
-    /// złe dane w formularzu (sprawdzone przed wysłaniem)
+    /// bad data in the form (checked before sending)
     Invalid,
-    /// brak połączenia z serwerem
+    /// no connection to the server
     Offline,
-    /// token nieważny albo wygasł - konto zostało już wylogowane lokalnie
+    /// the token is invalid or expired; the account has already been logged out locally
     LoggedOut,
-    /// serwer nie przyjmuje tej wersji aplikacji (426)
+    /// the server does not accept this app version (426)
     UpdateRequired,
-    /// serwer odpowiedział błędem albo w nieznanym formacie
+    /// the server answered with an error or in an unknown format
     Server,
-    /// zapis lokalny (konto.json, historia)
+    /// local write (konto.json, history)
     Io,
 }
 
-/// Błąd konta: komunikat dla użytkownika (po polsku, bez szczegółów technicznych), kod HTTP
-/// (0 - bez odpowiedzi serwera) i podpowiedzi przy polach formularza.
+/// Account error: a message for the user (in Polish, without technical details), the HTTP code
+/// (0: no server response) and hints next to the form fields.
 #[derive(Debug, Clone, PartialEq, Serialize, thiserror::Error)]
 #[serde(rename_all = "camelCase")]
 #[error("{message}")]
@@ -133,7 +133,7 @@ impl KontoError {
         Self::new(KontoErrorKind::Invalid, message, 0)
     }
 
-    /// Błąd przy polu formularza (`code`, `email`, `password`, `name`).
+    /// An error next to a form field (`code`, `email`, `password`, `name`).
     pub fn invalid_field(field: &str, message: &str) -> Self {
         let mut error = Self::invalid(message);
         error.fields.insert(field.to_string(), message.to_string());
@@ -169,9 +169,9 @@ impl From<std::io::Error> for KontoError {
 
 pub type Result<T> = std::result::Result<T, KontoError>;
 
-// --- sprawdzanie pól -------------------------------------------------------------------------
+// --- field checks ----------------------------------------------------------------------------------
 
-/// Pusty tekst = poprawny; inaczej podpowiedź do pola.
+/// Empty text = valid; otherwise a hint for the field.
 pub fn check_name(name: &str) -> String {
     if name != name.trim() {
         return t("account.error.nickname-spaces", &[]);
@@ -222,7 +222,7 @@ pub fn check_password(password: &str) -> String {
     }
 }
 
-/// Zapis dla serwera: małe litery z myślnikami (36 znaków). Lokalnie 32 znaki hex.
+/// Form for the server: lowercase with dashes (36 characters). Locally 32 hex characters.
 pub fn canonical_uuid(session_id: &str) -> String {
     let h = session_id.replace('-', "").to_lowercase();
     if h.chars().count() != 32 || !h.is_ascii() {
@@ -238,33 +238,33 @@ pub fn canonical_uuid(session_id: &str) -> String {
     )
 }
 
-/// Id sesji lokalnie (32 znaki hex) z uuid serwera; None - to nie jest uuid.
+/// Local session id (32 hex characters) from a server uuid; None when it is not a uuid.
 pub fn local_session_id(uuid: &str) -> Option<String> {
     let h = uuid.replace('-', "").to_lowercase();
     (h.len() == 32 && h.bytes().all(|b| b.is_ascii_hexdigit())).then_some(h)
 }
 
-// --- konto jednej osoby ----------------------------------------------------------------------
+// --- account of one person ---------------------------------------------------------------------
 
-/// Gdzie konto zapisuje swój stan.
+/// Where the account stores its state.
 enum Saver {
-    /// samodzielne konto: własny plik
+    /// a standalone account: its own file
     File(PathBuf),
-    /// konto z [`Accounts`]: wspólny plik wszystkich osób
+    /// an account from [`Accounts`]: the file shared by all people
     Shared(Arc<StateFile>),
-    /// konto tymczasowe (logowanie jako nowa osoba) - bez zapisu
+    /// a temporary account (logging in as a new person), not saved
     Nothing,
 }
 
-/// Konto: logowanie, wysyłka i pobieranie sesji, dane online. Metody sieciowe - z wątku
-/// roboczego. Błąd [`KontoErrorKind::LoggedOut`] znaczy, że konto już się wylogowało lokalnie.
+/// Account: login, uploading and downloading sessions, online data. Network methods: from a worker
+/// thread. A [`KontoErrorKind::LoggedOut`] error means the account has already logged out locally.
 pub struct Account {
     pub state: AccountState,
     client: Client,
     store: Arc<dyn TokenStore>,
     saver: Saver,
     enabled: bool,
-    /// serwer bez trasy synchronizacji (404): until this unix time only uploads
+    /// server without the sync route (404): until this unix time only uploads
     sync_missing_until: f64,
 }
 
@@ -279,8 +279,8 @@ impl std::fmt::Debug for Account {
 }
 
 impl Account {
-    /// Samodzielne konto ze stanem z `state_path` (jak `Account(base_url, store, path)`).
-    /// Pusty adres - konto wyłączone; zły adres - błąd.
+    /// A standalone account with its state in `state_path` (like `Account(base_url, store, path)`).
+    /// An empty address means the account is off; a bad address is an error.
     pub fn open(
         base_url: &str,
         store: Arc<dyn TokenStore>,
@@ -329,13 +329,13 @@ impl Account {
             sync_missing_until: 0.0,
         };
         if account.state.logged_in() && account.client.token().is_empty() {
-            // brak tokenu (bez zapamiętania albo inny użytkownik Windows)
+            // no token (not remembered, or another Windows user)
             account.forget();
         }
         Ok(account)
     }
 
-    /// Konto online w ogóle dostępne (adres serwera w config.toml).
+    /// Whether the online account is available at all (a server address in config.toml).
     pub fn enabled(&self) -> bool {
         self.enabled
     }
@@ -344,8 +344,8 @@ impl Account {
         &self.client
     }
 
-    /// Klient do wywołań tras wprost (znajomi, ranking, osoby...). Po błędzie 401 klient sam
-    /// czyści token - wtedy wołaj [`Account::handle`], żeby konto się wylogowało.
+    /// Client for calling routes directly (friends, ranking, people...). After a 401 the client itself
+    /// clears the token; then call [`Account::handle`] so the account logs out.
     pub fn client_mut(&mut self) -> &mut Client {
         &mut self.client
     }
@@ -354,8 +354,8 @@ impl Account {
         &self.store
     }
 
-    /// Wynik wywołania sieciowego: przy [`KontoErrorKind::LoggedOut`] konto się wylogowuje
-    /// (bez pętli ponowień), błąd idzie dalej.
+    /// Result of a network call: on [`KontoErrorKind::LoggedOut`] the account logs out
+    /// (no retry loop) and the error is passed on.
     pub fn handle<T>(&mut self, result: Result<T>) -> Result<T> {
         if let Err(e) = &result
             && e.is_logged_out()
@@ -370,7 +370,7 @@ impl Account {
         result
     }
 
-    /// Zapamiętaj logowanie: token do sejfu (albo z niego usunięty - tylko w pamięci).
+    /// "Zapamiętaj logowanie": the token goes to the vault (or is removed from it and kept only in memory).
     pub fn set_remember(&mut self, on: bool) -> Result<()> {
         self.state.remember = on;
         if on && !self.client.token().is_empty() {
@@ -383,7 +383,7 @@ impl Account {
 
     fn write_vault(&self, token: &str) {
         if let Err(e) = self.store.set(token) {
-            // jak „Menedżer poświadczeń niedostępny” w 0.5.x - logowanie tylko do zamknięcia
+            // like "Credential Manager unavailable" in 0.5.x: logged in only until the app closes
             log::warn!("Konto: nie udało się zapisać tokenu w Menedżerze poświadczeń: {e}");
         }
     }
@@ -397,10 +397,10 @@ impl Account {
         }
     }
 
-    // --- logowanie -----------------------------------------------------------------------
+    // --- login ---------------------------------------------------------------------------------
 
-    /// Zalogowano (rejestracja, logowanie, odświeżenie): token i dane użytkownika. Inne konto
-    /// niż dotąd kasuje kursor synchronizacji i znacznik ponownej wysyłki po regulaminie.
+    /// Logged in (registration, login, refresh): the token and user data. An account other
+    /// than before clears the sync cursor and the post-terms resend marker.
     pub fn signed_in(&mut self, auth: &Auth, person: &str) -> Result<User> {
         self.keep_token(&auth.token);
         if self.state.user_id != auth.user.id {
@@ -419,8 +419,8 @@ impl Account {
         Ok(auth.user.clone())
     }
 
-    /// Konto na kod zaproszenia - od razu zalogowane (rejestracja publiczna zamknięta).
-    /// Złe pola - błąd [`KontoErrorKind::Invalid`] z `fields`, bez pytania serwera.
+    /// An account from an invitation code, logged in right away (public registration is closed).
+    /// Bad fields give a [`KontoErrorKind::Invalid`] error with `fields`, without asking the server.
     pub fn register(
         &mut self,
         code: &str,
@@ -438,7 +438,7 @@ impl Account {
         if let Some((field, problem)) = checks.iter().find(|(_, p)| !p.is_empty()) {
             return Err(KontoError::invalid_field(field, problem));
         }
-        let terms = self.client.terms().unwrap_or_default(); // obowiązująca z serwera
+        let terms = self.client.terms().unwrap_or_default(); // the terms currently in force on the server
         let mut version = terms.version;
         if version.is_empty() {
             version = TERMS_VERSION.to_string();
@@ -454,8 +454,8 @@ impl Account {
     pub fn login(&mut self, email: &str, password: &str, person: &str) -> Result<User> {
         let auth = self.client.login(email.trim(), password)?;
         let user = self.signed_in(&auth, person)?;
-        // regulamin i ustawienia konta od razu (inaczej pola gier czekałyby na odświeżenie);
-        // błąd nie psuje logowania - poprawi je odświeżenie
+        // the terms and account settings right away (otherwise the game fields would wait for a refresh);
+        // an error does not spoil the login, a refresh will fix it
         if let Some(terms) = self.client.terms() {
             self.state.terms_games = terms.games;
         }
@@ -470,7 +470,7 @@ impl Account {
         Ok(user)
     }
 
-    /// Wylogowanie: stan na żywo na serwerze czyszczony (bez znaczenia, czy się uda).
+    /// Logout: the live state on the server is cleared (whether that succeeds or not).
     pub fn logout(&mut self) {
         if self.state.shares_live() && !self.client.token().is_empty() {
             let _ = self.client.clear_live();
@@ -478,7 +478,7 @@ impl Account {
         self.forget();
     }
 
-    /// Usunięcie wymaga hasła - sam token (np. skradziony) nie skasuje konta.
+    /// Deleting needs the password, so a token alone (e.g. a stolen one) cannot delete the account.
     pub fn delete_account(&mut self, password: &str) -> Result<()> {
         if password.is_empty() {
             return Err(KontoError::invalid_field(
@@ -492,7 +492,7 @@ impl Account {
         Ok(())
     }
 
-    /// Nowe hasło: serwer unieważnia stare tokeny, nowy z odpowiedzi zostaje.
+    /// New password: the server invalidates the old tokens and the new one from the response is kept.
     pub fn change_password(&mut self, old: &str, new: &str) -> Result<()> {
         let problem = check_password(new);
         if !problem.is_empty() {
@@ -500,20 +500,20 @@ impl Account {
         }
         let result = self.client.change_password(old, new);
         let auth = self.handle(result)?;
-        self.keep_token(&auth.token); // stary token przestał działać
+        self.keep_token(&auth.token); // the old token stopped working
         Ok(())
     }
 
-    /// Przy starcie i co dobę: świeży token i ustawienia profilu z serwera.
+    /// At start and once a day: a fresh token and the profile settings from the server.
     pub fn refresh(&mut self) -> Result<User> {
         let result = self.client.refresh();
         let auth = self.handle(result)?;
         let user = self.signed_in(&auth, "")?;
-        // od której wersji regulaminu serwer przyjmuje pola gier (brak odpowiedzi - bez zmian)
+        // from which terms version the server accepts game fields (no answer: unchanged)
         if let Some(terms) = self.client.terms() {
             self.state.terms_games = terms.games;
         }
-        // profil bez znaczenia dla odświeżenia (inny błąd pomijamy), ale 401 wylogowuje
+        // the profile does not matter for the refresh (other errors are skipped), but a 401 logs out
         let result = self.client.my_profile();
         match self.handle(result) {
             Ok(profile) => {
@@ -526,7 +526,7 @@ impl Account {
         Ok(user)
     }
 
-    /// Ustawienia konta z `GET /api/bieznia/profil` (bez zapisu).
+    /// Account settings from `GET /api/bieznia/profil` (not saved).
     pub fn apply_profile(&mut self, profile: &Value) {
         let s = &mut self.state;
         if let Some(v) = profile.get("widocznosc_profilu").and_then(Value::as_str)
@@ -546,7 +546,7 @@ impl Account {
             s.terms = value_text(v);
         }
         if let Some(v) = profile.get("verified") {
-            // po kliknięciu linku z maila
+            // after clicking the link in the e-mail
             s.verified = truthy(v);
         }
         match profile.get("opis") {
@@ -556,7 +556,7 @@ impl Account {
         }
     }
 
-    /// Opis dla znajomych (PATCH profil `opis`): do [`DESCRIPTION_MAX`] znaków, pusty czyści.
+    /// Description for friends (PATCH profil `opis`): up to [`DESCRIPTION_MAX`] characters, empty clears it.
     pub fn set_description(&mut self, text: &str) -> Result<()> {
         let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
         if text.chars().count() > DESCRIPTION_MAX {
@@ -578,8 +578,8 @@ impl Account {
         self.save()
     }
 
-    /// Czy adres jest już potwierdzony. Link z maila otwiera się w przeglądarce, więc
-    /// aplikacja nie dostaje sygnału - musi zapytać serwer.
+    /// Whether the address is already confirmed. The e-mail link opens in the browser, so
+    /// the app gets no signal and has to ask the server.
     pub fn check_verified(&mut self) -> Result<bool> {
         let result = self.client.my_profile();
         let profile = self.handle(result)?;
@@ -590,7 +590,7 @@ impl Account {
         Ok(self.state.verified)
     }
 
-    /// Link potwierdzający -> "wyslano" albo "potwierdzony" (wtedy adres oznaczony).
+    /// Confirmation link -> "wyslano" or "potwierdzony" (then the address is marked).
     pub fn send_verification(&mut self) -> Result<String> {
         let result = self.client.send_verification();
         let answer = self.handle(result)?;
@@ -601,12 +601,12 @@ impl Account {
         Ok(answer)
     }
 
-    /// Link do nowego hasła (działa też bez logowania); komunikat: [`REMIND_MESSAGE`].
+    /// Link for a new password (works without logging in too); message: [`REMIND_MESSAGE`].
     pub fn remind_password(&mut self, email: &str) -> Result<()> {
         self.client.remind_password(email)
     }
 
-    /// Wylogowanie lokalne: token z sejfu i z pamięci, osoba i „zapamiętaj” zostają.
+    /// Local logout: the token leaves the vault and memory, the person and "remember" stay.
     pub fn forget(&mut self) {
         self.store.clear();
         self.client.set_token("");
@@ -632,10 +632,10 @@ impl Account {
         Ok(())
     }
 
-    // --- ustawienia konta ----------------------------------------------------------------
+    // --- account settings ---------------------------------------------------------------------
 
-    /// Akceptacja obowiązującego regulaminu. Najbliższa wysyłka ([`Account::upload`]) oznaczy
-    /// całą historię do ponownej wysyłki - z grami i nowszym `zmieniono_utc_s`.
+    /// Accepts the terms currently in force. The next upload ([`Account::upload`]) marks
+    /// the whole history for a new upload, with games and a newer `zmieniono_utc_s`.
     pub fn accept_terms(&mut self) -> Result<()> {
         let version = self.state.terms_current.clone();
         if version.is_empty() {
@@ -679,7 +679,7 @@ impl Account {
         self.save()
     }
 
-    /// Nowy pseudonim (sprawdzony przed wysłaniem).
+    /// New pseudonym (checked before sending).
     pub fn rename(&mut self, name: &str) -> Result<()> {
         let problem = check_name(name);
         if !problem.is_empty() {
@@ -699,8 +699,8 @@ impl Account {
         self.save()
     }
 
-    /// Widoczność wysyłanych sesji; wszystkie sesje osoby pójdą jeszcze raz - z nową
-    /// widocznością i nowszym `zmieniono_utc_s` = `now` (serwer nadpisuje tylko nowszą wersją).
+    /// Visibility of uploaded sessions; all of the person's sessions go again, with the new
+    /// visibility and a newer `zmieniono_utc_s` = `now` (the server only overwrites with a newer version).
     pub fn set_visibility(&mut self, history: &History, visibility: &str, now: f64) -> Result<()> {
         if !VISIBILITY.contains(&visibility) {
             return Err(KontoError::invalid(&t("common.unknown-error", &[])));
@@ -713,13 +713,13 @@ impl Account {
         Ok(())
     }
 
-    /// „Wysyłaj moje sesje” (lokalnie).
+    /// "Wysyłaj moje sesje" (local).
     pub fn set_upload(&mut self, on: bool) -> Result<()> {
         self.state.upload = on;
         self.save()
     }
 
-    /// Status dla znajomych ([`LIVE_STATUS`]); „niewidoczny” czyści stan na serwerze.
+    /// Status for friends ([`LIVE_STATUS`]); "niewidoczny" clears the state on the server.
     pub fn set_live_status(&mut self, value: &str) -> Result<()> {
         if !LIVE_STATUS.contains(&value) {
             return Err(KontoError::invalid(&t("common.unknown-error", &[])));
@@ -733,9 +733,9 @@ impl Account {
         Ok(())
     }
 
-    /// Stan na żywo (co [`sync::LIVE_EVERY_S`] pełna migawka, gdy osoba idzie, a status nie
-    /// jest „niewidoczny”). Dystans, tryb i gra tylko po regulaminie z grami; gra tylko przy
-    /// statusie „Pokazuj grę i tempo”.
+    /// Live state (a full snapshot every [`sync::LIVE_EVERY_S`] while the person walks and the status is
+    /// not "niewidoczny"). Distance, mode and game only after the terms with games; the game only with
+    /// the "Pokazuj grę i tempo" status.
     pub fn live(&mut self, walk: &LiveWalk) -> Result<()> {
         if self.state.logged_in() && self.state.shares_live() {
             let body = api::live_body(
@@ -757,8 +757,8 @@ impl Account {
         Ok(())
     }
 
-    /// Dane konta z serwera do `dane/moje-dane-konto-YYYYmmdd-HHMMSS.json` w folderze danych
-    /// (`stamp` - "YYYYmmdd-HHMMSS" czasu lokalnego). Zwraca ścieżkę pliku.
+    /// Account data from the server to `dane/moje-dane-konto-YYYYmmdd-HHMMSS.json` in the data folder
+    /// (`stamp`: "YYYYmmdd-HHMMSS" in local time). Returns the file path.
     pub fn export_my_data(&mut self, data_dir: &Path, stamp: &str) -> Result<PathBuf> {
         let result = self.client.my_data();
         let data = self.handle(result)?;
@@ -782,12 +782,12 @@ fn value_text(v: &Value) -> String {
     }
 }
 
-// --- konta wszystkich osób -------------------------------------------------------------------
+// --- accounts of all people ----------------------------------------------------------------------
 
-/// Sejf dla osoby (w aplikacji: Menedżer poświadczeń z celem `Bieznia/konto/<osoba>`).
+/// Vault for a person (in the app: the Credential Manager with the target `Bieznia/konto/<person>`).
 pub type StoreFor = Box<dyn Fn(&str) -> Arc<dyn TokenStore> + Send + Sync>;
 
-/// Konta wszystkich osób: osoba -> konto (jedno na osobę). Zapis w dane/konto.json.
+/// Accounts of all people: person -> account (one per person). Saved in dane/konto.json.
 pub struct Accounts {
     base_url: String,
     enabled: bool,
@@ -798,8 +798,8 @@ pub struct Accounts {
 }
 
 impl Accounts {
-    /// Konta aplikacji: dane/konto.json w folderze danych, tokeny w Menedżerze poświadczeń,
-    /// prawdziwa sieć. Pusty albo zły adres serwera - konto online wyłączone.
+    /// The app's accounts: dane/konto.json in the data folder, tokens in the Credential Manager,
+    /// the real network. An empty or bad server address turns the online account off.
     pub fn open(base_url: &str, data_dir: &Path) -> Self {
         let legacy = default_store(TARGET);
         Self::with_parts(
@@ -811,8 +811,8 @@ impl Accounts {
         )
     }
 
-    /// Konta z podanych części (testy: atrapa serwera i sejfy w pamięci). `legacy` - sejf
-    /// wersji z jednym kontem (`Bieznia/konto`), z którego token przenosi się do osoby.
+    /// Accounts from the given parts (tests: a fake server and in-memory vaults). `legacy`: the vault
+    /// of the single-account version (`Bieznia/konto`), from which the token moves to the person.
     pub fn with_parts(
         base_url: &str,
         path: &Path,
@@ -843,7 +843,7 @@ impl Accounts {
                 && store.get().is_empty()
                 && let Some(legacy) = &legacy
             {
-                // wersja z jednym kontem: token pod wspólną nazwą
+                // single-account version: the token under the shared name
                 let token = legacy.get();
                 if !token.is_empty() {
                     match store.set(&token) {
@@ -861,7 +861,7 @@ impl Accounts {
                 Err(e) => log::warn!("Konto: nie wczytano konta: {e}"),
             }
         }
-        // stan po wczytaniu, bez zapisu (plik zmieni się przy pierwszej zmianie)
+        // the state after loading, not saved (the file changes on the first change)
         let _ = accounts.file.replace(loaded);
         accounts.file.finish_loading();
         accounts
@@ -884,7 +884,7 @@ impl Accounts {
         )
     }
 
-    /// Konto online dostępne (adres serwera niepusty i poprawny).
+    /// Online account available (the server address is non-empty and valid).
     pub fn enabled(&self) -> bool {
         self.enabled
     }
@@ -893,14 +893,14 @@ impl Accounts {
         self.file.path()
     }
 
-    /// Konto osoby (wylogowane, jeśli osoba jeszcze nie ma konta).
+    /// The person's account (logged out if the person has no account yet).
     pub fn get(&mut self, person: &str) -> &mut Account {
         if let Some(i) = self.items.iter().position(|a| a.state.person == person) {
             return &mut self.items[i];
         }
         let account = match self.make(AccountState::for_person(person), None, "") {
             Ok(a) => a,
-            // adres sprawdzony w with_parts - tu tylko awaryjnie: konto wyłączone
+            // the address was checked in with_parts, this is only a fallback: account off
             Err(_) => self.disabled_account(person),
         };
         self.items.push(account);
@@ -919,7 +919,7 @@ impl Accounts {
         }
     }
 
-    /// Konto tymczasowe (logowanie jako nowa osoba) - przypinane do osoby po sukcesie.
+    /// A temporary account (logging in as a new person), pinned to the person on success.
     pub fn blank(&self) -> Account {
         let base = if self.enabled {
             self.base_url.as_str()
@@ -939,7 +939,7 @@ impl Accounts {
         }
     }
 
-    /// Zalogowane konto tymczasowe -> konto osoby (token do jej miejsca w sejfie).
+    /// A logged-in temporary account -> the person's account (the token moves to their place in the vault).
     pub fn attach(&mut self, account: Account, person: &str) -> Result<&mut Account> {
         let token = account.client.token().to_string();
         let mut state = account.state;
@@ -953,12 +953,12 @@ impl Accounts {
         Ok(&mut self.items[last])
     }
 
-    /// Zalogowane konta (do wysyłki i synchronizacji każdej osoby jej kontem).
+    /// Logged-in accounts (to upload and sync each person with their own account).
     pub fn logged_in(&self) -> impl Iterator<Item = &Account> {
         self.items.iter().filter(|a| a.state.logged_in())
     }
 
-    /// Osoba, do której przypięte jest konto użytkownika ("" - żadna).
+    /// The person the user's account is pinned to ("" for none).
     pub fn person_of(&self, user_id: &str) -> String {
         self.logged_in()
             .find(|a| a.state.user_id == user_id)
@@ -966,15 +966,15 @@ impl Accounts {
             .unwrap_or_default()
     }
 
-    /// Inna osoba niż `person`, do której jest już przypięte konto `user_id` (jedno konto,
-    /// jedna osoba) - logowanie dla `person` trzeba wtedy odrzucić.
+    /// A person other than `person` to whom the account `user_id` is already pinned (one account,
+    /// one person); logging in for `person` must then be refused.
     pub fn taken_by(&self, user_id: &str, person: &str) -> Option<String> {
         self.logged_in()
             .find(|a| a.state.user_id == user_id && a.state.person != person)
             .map(|a| a.state.person.clone())
     }
 
-    /// Osoba usunięta z aplikacji - jej konto zostaje na serwerze, tu wylogowane.
+    /// A person removed from the app: their account stays on the server, here it is logged out.
     pub fn forget_person(&mut self, person: &str) -> Result<()> {
         if let Some(i) = self.items.iter().position(|a| a.state.person == person) {
             let account = self.items.remove(i);

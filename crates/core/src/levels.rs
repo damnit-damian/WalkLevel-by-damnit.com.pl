@@ -1,17 +1,17 @@
-//! Poziomy, rangi i osiągnięcia WalkLevel liczone z historii sesji - port bieznia/poziomy.
+//! WalkLevel levels, ranks and achievements computed from the session history - port of bieznia/poziomy.
 //!
-//! Definicje (progi, teksty, tabela 100 poziomów) są w `assets/definicje.json` - od 0.6.0
-//! wersja 2 (docs/definitions-v2.json, docs/analysis-trail.md), format pliku ten sam co w 0.5.x,
-//! wspólny dla aplikacji i serwera. Tu tylko liczenie: czyste funkcje bez interfejsu i bez bazy.
+//! The definitions (thresholds, texts, the 100-level table) live in `assets/definicje.json`: since 0.6.0
+//! version 2 (docs/definitions-v2.json, docs/analysis-trail.md), the same file format as in 0.5.x,
+//! shared by the app and the server. This module only computes: pure functions, no UI and no database.
 //!
-//! Zasady (te same co na serwerze):
-//! - liczą się sesje z bieżni, bez symulatora;
-//! - dzień sesji to lokalny dzień jej POCZĄTKU (strefa zapisana przy sesji);
-//! - seria: dzień liczy się od 2 km, jeden dzień wolny na 7 nie przerywa serii;
-//! - XP = 100 za km + mała premia za każde zdobyte osiągnięcie;
-//! - raz zdobytego osiągnięcia nie odbieramy (pilnuje tego zapis w historii, nie ta funkcja).
+//! Rules (the same as on the server):
+//! - treadmill sessions count, simulator sessions do not;
+//! - a session's day is the local day of its START (the time zone stored with the session);
+//! - streak: a day counts from 2 km, one rest day in 7 does not break the streak;
+//! - XP = 100 per km + a small bonus for every earned achievement;
+//! - an earned achievement is never taken back (the history storage ensures that, not this function).
 //!
-//! Użycie: `let defs = Definitions::builtin()?; let walks = walks_from_sessions(&sesje);
+//! Usage: `let defs = Definitions::builtin()?; let walks = walks_from_sessions(&sessions);
 //! let status = evaluate(defs, &walks, &EvalOptions::default());`
 
 use std::cmp::Ordering;
@@ -26,29 +26,29 @@ use thiserror::Error;
 
 use crate::model::Session;
 
-/// Definicje wbudowane w program (wersja 2, kopia docs/definitions-v2.json).
+/// Definitions built into the program (version 2, a copy of docs/definitions-v2.json).
 pub const BUILTIN_DEFINITIONS: &str = include_str!("../assets/definicje.json");
 
-/// Sekundy w dobie.
+/// Seconds in a day.
 pub const DAY_S: f64 = 86400.0;
-/// Tryb sesji: gra (liczy się do osiągnięć gier).
+/// Session mode: game (counts towards game achievements).
 pub const GAME_MODE: &str = "gra";
-/// Tryb sesji: trening (bez gry).
+/// Session mode: training (no game).
 pub const TRAINING_MODE: &str = "trening";
 
-/// Średnio szybciej to nie chód na bieżni (km/h).
+/// A faster average is not walking on a treadmill (km/h).
 pub const MAX_KMH: f64 = 20.0;
-/// Najwięcej kroków na minutę.
+/// The most steps per minute.
 pub const MAX_STEPS_PER_MIN: f64 = 250.0;
-/// Rozsądna długość kroku w metrach (od, do).
+/// A sensible stride length in meters (from, to).
 pub const STEP_M: (f64, f64) = (0.3, 1.3);
-/// Ponad 8 h ruchu w dniu lokalnym nic się nie liczy.
+/// Beyond 8 h of movement in a local day nothing counts.
 pub const DAY_MOTION_CAP_S: f64 = 8.0 * 3600.0;
 
-/// Tolerancja progu (sumy kilometrów typu 10 x 0,1).
+/// Threshold tolerance (km sums like 10 x 0.1).
 const EPS: f64 = 1e-9;
 
-/// Błąd wczytania definicji poziomów.
+/// Error loading the level definitions.
 #[derive(Debug, Clone, PartialEq, Error)]
 pub enum LevelsError {
     #[error("nie udało się odczytać definicji poziomów {path}: {message}")]
@@ -59,29 +59,29 @@ pub enum LevelsError {
     Invalid(String),
 }
 
-// --- definicje ---------------------------------------------------------------------------------
+// --- definitions ----------------------------------------------------------------------------------
 
-/// Osiągnięcie z definicji. `params` to pozostałe pola z JSON (np. `km`, `dni`, `od`, `do`).
+/// An achievement from the definitions. `params` holds the remaining JSON fields (e.g. `km`, `dni`, `od`, `do`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Achievement {
     pub id: String,
     /// dystans, sesja_km, dzien_kroki, seria, gra_pierwsza, gry_km, gra_km, trening,
-    /// start_miedzy, znajomi, polecenia (nieznany typ: zawsze bez postępu)
+    /// start_miedzy, znajomi, polecenia (unknown type: never any progress)
     pub kind: String,
     pub rarity: String,
-    /// znak na odznace (rysowany w interfejsie)
+    /// the mark on the badge (drawn by the UI)
     pub mark: String,
     pub name: String,
-    /// klimat: zdanie ze świata gry albo książki
+    /// flavor: a line from the world of a game or a book
     pub flavor: String,
-    /// suchy warunek
+    /// the plain condition
     pub condition: String,
     pub params: Map<String, Value>,
 }
 
 impl Achievement {
-    /// Próg szlaku (dystans łącznie) - tylko dla osiągnięć typu `dystans`.
+    /// Trail threshold (total distance), only for achievements of type `dystans`.
     pub fn km(&self) -> Option<f64> {
         if self.kind == "dystans" {
             self.param("km")
@@ -90,7 +90,7 @@ impl Achievement {
         }
     }
 
-    /// Parametr liczbowy z definicji.
+    /// A numeric parameter from the definitions.
     pub fn param(&self, key: &str) -> Option<f64> {
         self.params.get(key).and_then(Value::as_f64)
     }
@@ -100,69 +100,85 @@ impl Achievement {
     }
 }
 
-/// Ranga - nazwa gracza od danego poziomu.
+/// Rank: the player's title from a given level.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Rank {
-    /// od którego poziomu
+    /// from which level
     pub level: u32,
     pub name: String,
     pub about: String,
 }
 
-/// Wczytane definicje poziomów, rang i osiągnięć.
+/// Loaded definitions of levels, ranks and achievements.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Definitions {
     pub version: i64,
     pub description: String,
     pub xp_per_km: i64,
-    /// premia XP za zdobyte osiągnięcie danej rzadkości
+    /// XP bonus for an earned achievement of a given rarity
     pub rarity_xp: BTreeMap<String, i64>,
-    /// rzadkości od najczęstszej
+    /// rarities from the most common
     pub rarities: Vec<String>,
-    /// XP potrzebne do poziomu n (indeks n - 1), rosnąco
+    /// XP needed for level n (index n - 1), ascending
     pub levels: Vec<i64>,
     pub ranks: Vec<Rank>,
     pub achievements: Vec<Achievement>,
 }
 
-// Liczby całkowite czytane jako f64 i obcinane jak `int()` w Pythonie - plik z `2.0`
-// zamiast `2` wczytuje się tak samo jak w 0.5.x.
+// Integers are read as f64 and truncated like Python's `int()`, so a file with `2.0`
+// instead of `2` loads the same as in 0.5.x.
 #[derive(Deserialize)]
 struct RawDefinitions {
-    wersja: f64,
-    #[serde(default)]
-    opis: String,
-    xp_za_km: f64,
-    xp_za_rzadkosc: BTreeMap<String, f64>,
-    rzadkosci: Vec<String>,
-    poziomy_xp: Vec<f64>,
-    rangi: Vec<RawRank>,
-    osiagniecia: Vec<RawAchievement>,
+    #[serde(rename = "wersja")]
+    version: f64,
+    #[serde(default, rename = "opis")]
+    description: String,
+    #[serde(rename = "xp_za_km")]
+    xp_per_km: f64,
+    #[serde(rename = "xp_za_rzadkosc")]
+    xp_per_rarity: BTreeMap<String, f64>,
+    #[serde(rename = "rzadkosci")]
+    rarities: Vec<String>,
+    #[serde(rename = "poziomy_xp")]
+    level_xp: Vec<f64>,
+    #[serde(rename = "rangi")]
+    ranks: Vec<RawRank>,
+    #[serde(rename = "osiagniecia")]
+    achievements: Vec<RawAchievement>,
 }
 
 #[derive(Deserialize)]
 struct RawRank {
-    od_poziomu: f64,
-    nazwa: String,
-    opis: String,
+    #[serde(rename = "od_poziomu")]
+    from_level: f64,
+    #[serde(rename = "nazwa")]
+    name: String,
+    #[serde(rename = "opis")]
+    about: String,
 }
 
 #[derive(Deserialize)]
 struct RawAchievement {
     id: String,
-    typ: String,
-    rzadkosc: String,
-    znak: String,
-    nazwa: String,
-    klimat: String,
-    warunek: String,
+    #[serde(rename = "typ")]
+    kind: String,
+    #[serde(rename = "rzadkosc")]
+    rarity: String,
+    #[serde(rename = "znak")]
+    mark: String,
+    #[serde(rename = "nazwa")]
+    name: String,
+    #[serde(rename = "klimat")]
+    flavor: String,
+    #[serde(rename = "warunek")]
+    condition: String,
     #[serde(flatten)]
     params: Map<String, Value>,
 }
 
-/// Wymagane parametry liczbowe znanych typów osiągnięć.
+/// Required numeric parameters of the known achievement types.
 fn required_params(kind: &str) -> &'static [&'static str] {
     match kind {
         "dystans" | "sesja_km" | "gra_km" => &["km"],
@@ -176,7 +192,7 @@ fn required_params(kind: &str) -> &'static [&'static str] {
 }
 
 impl Definitions {
-    /// Definicje wbudowane w program (wczytane raz).
+    /// Definitions built into the program (loaded once).
     pub fn builtin() -> Result<&'static Definitions, LevelsError> {
         static BUILTIN: OnceLock<Result<Definitions, LevelsError>> = OnceLock::new();
         BUILTIN
@@ -185,7 +201,7 @@ impl Definitions {
             .map_err(Clone::clone)
     }
 
-    /// Definicje z innego pliku (np. nowsza wersja pobrana z serwera).
+    /// Definitions from another file (e.g. a newer version downloaded from the server).
     pub fn load_file(path: &Path) -> Result<Definitions, LevelsError> {
         let text = std::fs::read_to_string(path).map_err(|e| LevelsError::Read {
             path: path.display().to_string(),
@@ -194,34 +210,34 @@ impl Definitions {
         Definitions::from_json(&text)
     }
 
-    /// Definicje z tekstu JSON w formacie definicje.json. Nieznane pola są pomijane,
-    /// a dodatkowe pola osiągnięć trafiają do `params` - nowsza wersja pliku się wczyta.
+    /// Definitions from JSON text in the definicje.json format. Unknown fields are skipped
+    /// and extra achievement fields go to `params`, so a newer version of the file still loads.
     pub fn from_json(text: &str) -> Result<Definitions, LevelsError> {
         let raw: RawDefinitions =
             serde_json::from_str(text).map_err(|e| LevelsError::Parse(e.to_string()))?;
-        let levels: Vec<i64> = raw.poziomy_xp.iter().map(|&x| x as i64).collect();
-        let xp_per_km = raw.xp_za_km as i64;
+        let levels: Vec<i64> = raw.level_xp.iter().map(|&x| x as i64).collect();
+        let xp_per_km = raw.xp_per_km as i64;
         if levels.is_empty() {
             return Err(LevelsError::Invalid("pusta tabela poziomów".into()));
         }
         if levels.windows(2).any(|w| w[0] > w[1]) {
             return Err(LevelsError::Invalid("progi poziomów nie rosną".into()));
         }
-        if raw.rangi.is_empty() {
+        if raw.ranks.is_empty() {
             return Err(LevelsError::Invalid("brak rang".into()));
         }
         if xp_per_km <= 0 {
             return Err(LevelsError::Invalid("xp_za_km musi być dodatnie".into()));
         }
         let mut seen = std::collections::HashSet::new();
-        for a in &raw.osiagniecia {
+        for a in &raw.achievements {
             if !seen.insert(a.id.as_str()) {
                 return Err(LevelsError::Invalid(format!(
                     "powtórzone osiągnięcie {}",
                     a.id
                 )));
             }
-            for key in required_params(&a.typ) {
+            for key in required_params(&a.kind) {
                 if a.params.get(*key).and_then(Value::as_f64).is_none() {
                     return Err(LevelsError::Invalid(format!(
                         "osiągnięcie {} bez liczby w polu {key}",
@@ -231,49 +247,49 @@ impl Definitions {
             }
         }
         Ok(Definitions {
-            version: raw.wersja as i64,
-            description: raw.opis,
+            version: raw.version as i64,
+            description: raw.description,
             xp_per_km,
             rarity_xp: raw
-                .xp_za_rzadkosc
+                .xp_per_rarity
                 .into_iter()
                 .map(|(k, v)| (k, v as i64))
                 .collect(),
-            rarities: raw.rzadkosci,
+            rarities: raw.rarities,
             levels,
             ranks: raw
-                .rangi
+                .ranks
                 .into_iter()
                 .map(|r| Rank {
-                    // ujemny próg działa w rank/next_rank tak samo jak 0
-                    level: r.od_poziomu as u32,
-                    name: r.nazwa,
-                    about: r.opis,
+                    // a negative threshold behaves in rank/next_rank the same as 0
+                    level: r.from_level as u32,
+                    name: r.name,
+                    about: r.about,
                 })
                 .collect(),
             achievements: raw
-                .osiagniecia
+                .achievements
                 .into_iter()
                 .map(|a| Achievement {
                     id: a.id,
-                    kind: a.typ,
-                    rarity: a.rzadkosc,
-                    mark: a.znak,
-                    name: a.nazwa,
-                    flavor: a.klimat,
-                    condition: a.warunek,
+                    kind: a.kind,
+                    rarity: a.rarity,
+                    mark: a.mark,
+                    name: a.name,
+                    flavor: a.flavor,
+                    condition: a.condition,
                     params: a.params,
                 })
                 .collect(),
         })
     }
 
-    /// Osiągnięcie o danym id.
+    /// The achievement with a given id.
     pub fn by_id(&self, id: &str) -> Option<&Achievement> {
         self.achievements.iter().find(|a| a.id == id)
     }
 
-    /// Przystanki szlaku (osiągnięcia typu dystans) od najbliższego.
+    /// Trail stops (achievements of type dystans), nearest first.
     pub fn trail(&self) -> Vec<&Achievement> {
         let mut out: Vec<&Achievement> = self
             .achievements
@@ -284,12 +300,12 @@ impl Definitions {
         out
     }
 
-    /// Najwyższy poziom.
+    /// The highest level.
     pub fn max_level(&self) -> u32 {
         u32::try_from(self.levels.len()).unwrap_or(u32::MAX)
     }
 
-    /// Poziom dla danego XP (co najmniej 1).
+    /// Level for a given XP (at least 1).
     pub fn level_of(&self, xp: f64) -> u32 {
         let reached = self
             .levels
@@ -299,13 +315,13 @@ impl Definitions {
         u32::try_from(reached).unwrap_or(u32::MAX).max(1)
     }
 
-    /// XP potrzebne do poziomu (poziom przycinany do 1..=max).
+    /// XP needed for a level (the level is clamped to 1..=max).
     pub fn xp_for(&self, level: u32) -> i64 {
         let level = level.min(self.max_level()).max(1) as usize;
         self.levels.get(level - 1).copied().unwrap_or(0)
     }
 
-    /// Ranga na danym poziomie.
+    /// Rank at a given level.
     pub fn rank(&self, level: u32) -> Rank {
         let mut current = self.ranks.first();
         for r in &self.ranks {
@@ -320,12 +336,12 @@ impl Definitions {
         })
     }
 
-    /// Następna ranga powyżej poziomu (None - już najwyższa).
+    /// The next rank above a level (None: already the highest).
     pub fn next_rank(&self, level: u32) -> Option<Rank> {
         self.ranks.iter().find(|r| r.level > level).cloned()
     }
 
-    /// Najmniej km dziennie, żeby dzień liczył się do serii.
+    /// The fewest km per day for the day to count towards a streak.
     fn min_km_streak_day(&self) -> f64 {
         self.achievements
             .iter()
@@ -336,31 +352,31 @@ impl Definitions {
     }
 }
 
-// --- sesje -> przejścia --------------------------------------------------------------------------
+// --- sessions -> walks ---------------------------------------------------------------------------
 
-/// To, czego potrzebuje liczenie, z jednej sesji historii.
+/// What the computation needs from one history session.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Walk {
-    /// czasy uniksowe UTC
+    /// Unix times UTC
     pub start: f64,
     pub end: f64,
     pub km: f64,
     pub steps: i64,
-    /// identyfikator profilu (gry)
+    /// profile (game) id
     pub game: String,
-    /// "gra" albo "trening"
+    /// "gra" or "trening"
     pub mode: String,
     pub tz_offset_min: i64,
 }
 
 impl Walk {
-    /// Lokalny dzień początku sesji (liczba dni od 1970-01-01).
+    /// Local day of the session start (days since 1970-01-01).
     pub fn day(&self) -> i64 {
         local_day(self.start, self.tz_offset_min)
     }
 
-    /// Lokalna godzina początku sesji (0-23).
+    /// Local hour of the session start (0-23).
     pub fn hour(&self) -> i64 {
         let local = self.start + (self.tz_offset_min * 60) as f64;
         py_floor_div(py_mod(local, DAY_S), 3600.0) as i64
@@ -371,7 +387,7 @@ fn local_day(t: f64, tz_offset_min: i64) -> i64 {
     py_floor_div(t + (tz_offset_min * 60) as f64, DAY_S) as i64
 }
 
-/// Dzielenie całkowite liczb zmiennoprzecinkowych jak `//` w Pythonie (ten sam wynik bit w bit).
+/// Floor division of floats like `//` in Python (the same result bit for bit).
 fn py_floor_div(a: f64, b: f64) -> f64 {
     let m = a % b;
     let mut div = (a - m) / b;
@@ -390,7 +406,7 @@ fn py_floor_div(a: f64, b: f64) -> f64 {
     }
 }
 
-/// Reszta z dzielenia jak `%` w Pythonie (znak dzielnika).
+/// Remainder like `%` in Python (sign of the divisor).
 fn py_mod(a: f64, b: f64) -> f64 {
     let m = a % b;
     if m != 0.0 {
@@ -404,8 +420,8 @@ fn cmp_f64(a: f64, b: f64) -> Ordering {
     a.partial_cmp(&b).unwrap_or(Ordering::Equal)
 }
 
-/// Te same zasady co na serwerze: z bieżni, z ruchem, w ludzkim tempie. Bieżnia, która nie
-/// liczy kroków (0), nie jest sprawdzana pod kątem kroków.
+/// The same rules as on the server: from a treadmill, with movement, at a human pace. A treadmill
+/// that does not count steps (0) is not checked for steps.
 pub fn reliable(s: &Session) -> bool {
     if s.source != "bieznia" {
         return false;
@@ -429,10 +445,10 @@ pub fn reliable(s: &Session) -> bool {
     true
 }
 
-/// Sesje historii -> lista do liczenia, tak samo jak na serwerze: tylko wiarygodne sesje
-/// z bieżni, sesja zaczynająca się przed końcem poprzedniej jest pomijana, a ruch ponad 8 h
-/// w dniu lokalnym nie daje dystansu ani kroków (proporcjonalnie). Wynik od najwcześniej
-/// zakończonej.
+/// History sessions -> the list to compute from, the same as on the server: only trustworthy treadmill
+/// sessions; a session starting before the end of the previous one is skipped, and movement beyond 8 h
+/// in a local day gives no distance or steps (proportionally). Ordered by end time, earliest
+/// first.
 pub fn walks_from_sessions<'a>(sessions: impl IntoIterator<Item = &'a Session>) -> Vec<Walk> {
     let mut ordered: Vec<&Session> = sessions.into_iter().filter(|s| reliable(s)).collect();
     ordered.sort_by(|a, b| cmp_f64(a.start, b.start).then(cmp_f64(a.end, b.end)));
@@ -472,21 +488,21 @@ pub fn walks_from_sessions<'a>(sessions: impl IntoIterator<Item = &'a Session>) 
     out
 }
 
-// --- liczenie ---------------------------------------------------------------------------------
+// --- computation ---------------------------------------------------------------------------------
 
-/// Postęp jednego osiągnięcia.
+/// Progress of one achievement.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Progress {
     pub achievement: Achievement,
-    /// koniec sesji, w której padł próg (UTC); None - jeszcze nie zdobyte
+    /// end of the session in which the threshold was crossed (UTC); None: not earned yet
     pub earned_at: Option<f64>,
     pub current: f64,
     pub target: f64,
 }
 
 impl Progress {
-    /// Postęp bez zdobycia (cel 1).
+    /// Progress without earning (target 1).
     pub fn new(achievement: Achievement) -> Progress {
         Progress {
             achievement,
@@ -496,12 +512,12 @@ impl Progress {
         }
     }
 
-    /// Czy osiągnięcie jest zdobyte.
+    /// Whether the achievement is earned.
     pub fn earned(&self) -> bool {
         self.earned_at.is_some()
     }
 
-    /// Ułamek drogi do celu 0..1 (zdobyte: 1).
+    /// Fraction of the way to the target 0..1 (earned: 1).
     pub fn fraction(&self) -> f64 {
         if self.earned() {
             1.0
@@ -513,41 +529,41 @@ impl Progress {
     }
 }
 
-/// Stan gracza policzony z jego sesji.
+/// Player status computed from their sessions.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
-    /// km łącznie (po regułach wiarygodności)
+    /// total km (after the trustworthiness rules)
     pub km: f64,
     pub xp: i64,
     pub level: u32,
     pub rank: Rank,
     pub next_rank: Option<Rank>,
-    /// XP początku bieżącego poziomu
+    /// XP at the start of the current level
     pub level_floor: i64,
-    /// XP następnego poziomu (na najwyższym: równe level_floor)
+    /// XP of the next level (at the highest: equal to level_floor)
     pub level_ceiling: i64,
-    /// ułamek drogi do następnego poziomu 0..1
+    /// fraction of the way to the next level 0..1
     pub level_fraction: f64,
     pub km_to_next_level: f64,
-    /// postęp wszystkich osiągnięć w kolejności definicji
+    /// progress of all achievements in definition order
     pub progress: Vec<Progress>,
 }
 
 impl Status {
-    /// Postęp osiągnięcia o danym id.
+    /// Progress of the achievement with a given id.
     pub fn get(&self, id: &str) -> Option<&Progress> {
         self.progress.iter().find(|p| p.achievement.id == id)
     }
 
-    /// Zdobyte, od najnowszego.
+    /// Earned, newest first.
     pub fn earned(&self) -> Vec<&Progress> {
         let mut got: Vec<&Progress> = self.progress.iter().filter(|p| p.earned()).collect();
         got.sort_by(|a, b| cmp_f64(b.earned_at.unwrap_or(0.0), a.earned_at.unwrap_or(0.0)));
         got
     }
 
-    /// Niezdobyte najbliżej celu (największy ułamek), najwyżej `limit`.
+    /// Not earned, closest to the target (largest fraction), at most `limit`.
     pub fn closest(&self, limit: usize) -> Vec<&Progress> {
         let mut left: Vec<&Progress> = self
             .progress
@@ -560,22 +576,22 @@ impl Status {
     }
 }
 
-/// Ustawienia liczenia poza samymi sesjami.
+/// Computation settings beyond the sessions themselves.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct EvalOptions {
-    /// liczba znajomych na koncie
+    /// number of friends on the account
     pub friends: u32,
-    /// liczba poleceń
+    /// number of referrals
     pub referrals: u32,
-    /// zapisane wcześniej zdobycze: id -> czas (nie odbieramy ich, nawet gdy sesja zniknie)
+    /// achievements stored earlier: id -> time (never taken back, even when a session disappears)
     pub earned_before: HashMap<String, f64>,
-    /// teraz (UTC); None - zegar systemowy
+    /// now (UTC); None: the system clock
     pub now: Option<f64>,
-    /// ile dni wolnych na 7 nie przerywa serii
+    /// how many rest days in 7 do not break a streak
     pub rest_per_week: usize,
-    /// początek trwającej sesji (zapisywanej co minutę w historii) - „Tryb treningowy” liczy
-    /// się dopiero z ukończonej sesji, nie w trakcie pierwszego treningu
+    /// start of the running session (saved every minute in the history): "Tryb treningowy" counts
+    /// only from a finished session, not during the first training
     pub open_session_start: Option<f64>,
 }
 
@@ -592,7 +608,7 @@ impl Default for EvalOptions {
     }
 }
 
-/// Teraz w sekundach uniksowych.
+/// Now in Unix seconds.
 pub fn now_unix() -> f64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -600,7 +616,7 @@ pub fn now_unix() -> f64 {
         .unwrap_or(0.0)
 }
 
-/// (czas, wartość narastająca) -> czas pierwszego przekroczenia progu.
+/// (time, cumulative value) -> time the threshold was first crossed.
 fn first_crossing(values: &[(f64, f64)], target: f64) -> Option<f64> {
     values
         .iter()
@@ -608,11 +624,11 @@ fn first_crossing(values: &[(f64, f64)], target: f64) -> Option<f64> {
         .map(|(t, _)| *t)
 }
 
-/// Długość serii (dni kalendarzowe od jej początku) na każdy zaliczony dzień oraz początek
-/// serii, która trwa jeszcze po `last_day` (None - przerwana).
+/// Streak length (calendar days from its start) for every counted day, plus the start of the
+/// streak that still runs after `last_day` (None: broken).
 ///
-/// Dzień wolny przerywa serię, gdy jest drugi z rzędu albo gdy w ostatnich 7 dniach serii
-/// był już inny wolny dzień (najwyżej `rest_per_week` wolnych na 7 dni).
+/// A rest day breaks the streak when it is the second in a row or when the last 7 days of the streak
+/// already had another rest day (at most `rest_per_week` rest days in 7 days).
 fn streaks(
     day_done: &BTreeMap<i64, f64>,
     last_day: i64,
@@ -648,7 +664,7 @@ fn streaks(
     (out, start)
 }
 
-/// Stan gracza z jego przejść (z [`walks_from_sessions`], posortowanych po końcu).
+/// Player status from their walks (from [`walks_from_sessions`], sorted by end).
 pub fn evaluate(defs: &Definitions, walks: &[Walk], opts: &EvalOptions) -> Status {
     let now = opts.now.unwrap_or_else(now_unix);
 
@@ -661,7 +677,7 @@ pub fn evaluate(defs: &Definitions, walks: &[Walk], opts: &EvalOptions) -> Statu
     let mut day_done_at: BTreeMap<i64, f64> = BTreeMap::new();
     let mut game_km: HashMap<&str, f64> = HashMap::new();
     let mut best_game: Vec<(f64, f64)> = Vec::new();
-    // seria (czas, liczba gier z co najmniej `km`) dla każdego osiągnięcia gry_km
+    // series (time, number of games with at least `km`) for each gry_km achievement
     let mut games_over: HashMap<&str, Vec<(f64, f64)>> = HashMap::new();
     let mut first_game: Option<f64> = None;
     let mut first_training: Option<f64> = None;
@@ -733,8 +749,8 @@ pub fn evaluate(defs: &Definitions, walks: &[Walk], opts: &EvalOptions) -> Statu
         }
     }
 
-    // dzisiejszy dzień jeszcze trwa, więc nie jest dniem wolnym: seria trwa, jeśli przetrwała
-    // do wczoraj
+    // today is not over yet, so it is not a rest day: the streak goes on if it lasted
+    // until yesterday
     let today = local_day(now, walks.last().map_or(0, |w| w.tz_offset_min));
     let (streak, open_start) = streaks(&day_done_at, today - 1, opts.rest_per_week);
     let alive = match (open_start, day_done_at.keys().next_back()) {
@@ -803,7 +819,7 @@ pub fn evaluate(defs: &Definitions, walks: &[Walk], opts: &EvalOptions) -> Statu
             _ => {}
         }
         if let Some(&before) = opts.earned_before.get(&a.id) {
-            // nie odbieramy
+            // never taken back
             p.earned_at = Some(p.earned_at.map_or(before, |at| at.min(before)));
         }
         progress.push(p);
@@ -848,35 +864,35 @@ pub fn evaluate(defs: &Definitions, walks: &[Walk], opts: &EvalOptions) -> Statu
     }
 }
 
-// --- kolejka popupów ----------------------------------------------------------------------------
+// --- popup queue -----------------------------------------------------------------------------------
 
-/// Najwięcej popupów osiągnięć z jednego przeliczenia (próg zbiorczego popupu z 0.5.x).
+/// The most achievement popups from one recount (the threshold for the summary popup from 0.5.x).
 pub const MAX_POPUPS_AT_ONCE: usize = 4;
 
-/// Nowe osiągnięcia z jednego przeliczenia rozdzielone na popupy.
+/// New achievements from one recount split into popups.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PopupQueue<'a> {
-    /// pokazywane pojedynczo, od najstarszego
+    /// shown one by one, oldest first
     pub single: Vec<&'a Progress>,
-    /// reszta do jednego zbiorczego popupu „+N kolejnych”, od najstarszego (puste - bez niego)
+    /// the rest for one summary popup "+N more", oldest first (empty: no summary popup)
     pub grouped: Vec<&'a Progress>,
 }
 
 impl PopupQueue<'_> {
-    /// Ile popupów osiągnięć to daje (pojedyncze + ewentualny zbiorczy).
+    /// How many achievement popups this gives (single ones + the optional summary).
     pub fn popups(&self) -> usize {
         self.single.len() + usize::from(!self.grouped.is_empty())
     }
 }
 
-/// Kolejka popupów dla nowych osiągnięć (np. kilka progów szlaku w jednej sesji).
+/// Popup queue for new achievements (e.g. several trail thresholds in one session).
 ///
-/// Kolejność od najstarszego (`earned_at`, brak czasu jak 0 w 0.5.x; przy równym czasie
-/// kolejność definicji). Do `max` nowych - każde osobno. Więcej - najwyżej `max` popupów
-/// razem: `max - 1` najrzadszych osobno, reszta w jednym zbiorczym. Przy równej rzadkości
-/// osobno idzie nowsze (przy równym czasie wcześniejsze w definicjach) - jak `max(...)`
-/// w `show_new` z 0.5.x, więc `max` 2 daje dokładnie popupy 0.5.x. `max` 0 działa jak 1
-/// (sam zbiorczy). Popup awansu dokłada wywołujący, poza tym limitem.
+/// Oldest first (`earned_at`; a missing time counts as 0 as in 0.5.x; equal times keep
+/// definition order). Up to `max` new ones: each on its own. More: at most `max` popups
+/// together, the `max - 1` rarest on their own and the rest in one summary. With equal rarity
+/// the newer one goes alone (with equal time the one earlier in the definitions), like `max(...)`
+/// in `show_new` from 0.5.x, so `max` 2 gives exactly the 0.5.x popups. `max` 0 works like 1
+/// (only the summary). The caller adds the level-up popup, outside this limit.
 pub fn popup_queue<'a>(
     defs: &Definitions,
     new: impl IntoIterator<Item = &'a Progress>,
@@ -899,7 +915,7 @@ pub fn popup_queue<'a>(
             grouped: Vec::new(),
         };
     }
-    // nieznana rzadkość (0.5.x by tu padło) - poniżej najczęstszej
+    // unknown rarity (0.5.x would fail here): below the most common one
     let tier = |p: &Progress| {
         defs.rarities
             .iter()
@@ -908,7 +924,7 @@ pub fn popup_queue<'a>(
     };
     let time = |i: usize| all[i].earned_at.unwrap_or(0.0);
     let mut by_rarity: Vec<usize> = (0..all.len()).collect();
-    // najrzadsze, potem nowsze; przy równym czasie indeks (= kolejność definicji) rośnie
+    // rarest first, then newer; with equal time the index (= definition order) goes up
     by_rarity.sort_by(|&i, &j| {
         tier(all[j])
             .cmp(&tier(all[i]))
@@ -929,7 +945,7 @@ pub fn popup_queue<'a>(
 
 #[cfg(test)]
 mod tests {
-    //! Port tests/test_poziomy.py (bez testu migracji bazy 0.3 - to moduł history).
+    //! Port of tests/test_poziomy.py (without the 0.3 database migration test, that is in the history module).
 
     use super::*;
 
@@ -965,7 +981,7 @@ mod tests {
     }
 
     fn p<'a>(s: &'a Status, id: &str) -> &'a Progress {
-        s.get(id).expect("osiągnięcie")
+        s.get(id).expect("achievement")
     }
 
     fn sess(i: u32, start: f64, end: f64, steps: i64, km: f64, active: f64) -> Session {
@@ -1031,7 +1047,7 @@ mod tests {
             .filter(|w| w[1] <= 2865.0)
             .map(|w| w[1] - w[0])
             .fold(0.0, f64::max);
-        assert!(max_gap <= 150.0); // do Mordoru przystanek co ok. 30 dni przy 5 km dziennie
+        assert!(max_gap <= 150.0); // a stop towards Mordor about every 30 days at 5 km a day
     }
 
     #[test]
@@ -1048,7 +1064,7 @@ mod tests {
         let walks = [walk(0, 1.5), walk(1, 4.5), walk(2, 0.3)];
         let s = evaluate(d, &walks, &at(T0 + 3.0 * DAY));
         assert_eq!(p(&s, "km1").earned_at, Some(walks[0].end));
-        assert_eq!(p(&s, "km2").earned_at, Some(walks[1].end)); // 1,5 + 4,5 = 6 km
+        assert_eq!(p(&s, "km2").earned_at, Some(walks[1].end)); // 1.5 + 4.5 = 6 km
         assert_eq!(p(&s, "km57").earned_at, Some(walks[1].end));
         assert!(!p(&s, "km113").earned());
         assert!((s.km - 6.3).abs() < 1e-9);
@@ -1072,7 +1088,7 @@ mod tests {
 
     #[test]
     fn streak_allows_one_rest_day_in_seven() {
-        // dni 0-7 z przerwą w dniu 3: seria 8 dni kalendarzowych
+        // days 0-7 with a break on day 3: a streak of 8 calendar days
         let walks: Vec<Walk> = (0..8).filter(|&i| i != 3).map(|i| walk(i, 2.5)).collect();
         let s = evaluate(defs(), &walks, &at(T0 + 7.0 * DAY + 3600.0));
         assert!(p(&s, "seria3").earned());
@@ -1089,7 +1105,7 @@ mod tests {
         let s = evaluate(defs(), &walks, &at(T0 + 8.0 * DAY + 3600.0));
         assert!(!p(&s, "seria7").earned());
         assert!(p(&s, "seria3").earned());
-        assert_eq!(p(&s, "seria7").current, 4.0); // od dnia 5
+        assert_eq!(p(&s, "seria7").current, 4.0); // from day 5
     }
 
     #[test]
@@ -1098,7 +1114,7 @@ mod tests {
         walks.push(walk(4, 1.0));
         let s = evaluate(defs(), &walks, &at(T0 + 20.0 * DAY));
         assert!(p(&s, "seria3").earned());
-        assert_eq!(p(&s, "seria7").current, 0.0); // seria dawno przerwana
+        assert_eq!(p(&s, "seria7").current, 0.0); // the streak was broken long ago
     }
 
     #[test]
@@ -1109,7 +1125,7 @@ mod tests {
             walk_full(1, 1.0, 100, "g1", "gra", 23),
         ];
         let s = evaluate(defs(), &walks, &at(T0 + 2.0 * DAY));
-        assert_eq!(p(&s, "d7").earned_at, Some(walks[1].end)); // 7 500 kroków w dniu 0
+        assert_eq!(p(&s, "d7").earned_at, Some(walks[1].end)); // 7,500 steps on day 0
         assert_eq!(p(&s, "s3").earned_at, Some(walks[0].end));
         assert_eq!(p(&s, "rano").earned_at, Some(walks[0].end));
         assert_eq!(p(&s, "noc").earned_at, Some(walks[2].end));
@@ -1125,10 +1141,10 @@ mod tests {
         ];
         let s = evaluate(defs(), &walks, &at(T0 + 4.0 * DAY));
         assert_eq!(p(&s, "gra1").earned_at, Some(walks[0].end));
-        assert!(!p(&s, "gry3").earned()); // trening nie liczy się do gry
+        assert!(!p(&s, "gry3").earned()); // training does not count towards games
         assert_eq!(p(&s, "gry3").current, 2.0);
         assert_eq!(p(&s, "trening").earned_at, Some(walks[3].end));
-        // trwający pierwszy trening (zapisany już w historii) jeszcze nie daje osiągnięcia
+        // the first training in progress (already saved in the history) does not give the achievement yet
         let open = EvalOptions {
             open_session_start: Some(walks[3].start),
             ..at(T0 + 4.0 * DAY)
@@ -1169,7 +1185,7 @@ mod tests {
                 d.rarities
                     .iter()
                     .position(|r| *r == a.rarity)
-                    .expect("rzadkość")
+                    .expect("rarity")
             })
             .collect();
         assert!(tiers.windows(2).all(|w| w[0] <= w[1]));
@@ -1180,9 +1196,9 @@ mod tests {
         let ok = sess(1, T0, T0 + 3600.0, 6000, 4.5, 3600.0);
         let too_fast = sess(2, T0 + 4000.0, T0 + 7600.0, 30000, 25.0, 3600.0); // 25 km/h
         let too_many_steps = sess(3, T0 + 8000.0, T0 + 8600.0, 3000, 2.0, 600.0); // 300/min
-        let weird_step = sess(4, T0 + 9000.0, T0 + 12600.0, 1000, 4.0, 3600.0); // krok 4 m
+        let weird_step = sess(4, T0 + 9000.0, T0 + 12600.0, 1000, 4.0, 3600.0); // 4 m stride
         let no_motion = sess(5, T0 + 13000.0, T0 + 13600.0, 0, 0.0, 0.0);
-        let no_steps = sess(6, T0 + 14000.0, T0 + 17600.0, 0, 4.0, 3600.0); // bez licznika
+        let no_steps = sess(6, T0 + 14000.0, T0 + 17600.0, 0, 4.0, 3600.0); // no step counter
         let walks = walks_from_sessions(&[
             ok,
             too_fast,
@@ -1199,11 +1215,11 @@ mod tests {
         let h = 3600.0;
         let first = sess(1, T0, T0 + 3.0 * h, 20000, 15.0, 3.0 * h);
         let overlap = sess(2, T0 + h, T0 + 2.0 * h, 6000, 4.0, h);
-        let later = sess(3, T0 + 4.0 * h, T0 + 10.0 * h, 40000, 30.0, 6.0 * h); // razem 9 h
+        let later = sess(3, T0 + 4.0 * h, T0 + 10.0 * h, 40000, 30.0, 6.0 * h); // 9 h in total
         let walks = walks_from_sessions(&[first, overlap, later]);
         assert_eq!(walks.len(), 2);
         assert_eq!(walks[0].km, 15.0);
-        assert!((walks[1].km - 25.0).abs() < 1e-9); // z 6 h liczy się 5 h
+        assert!((walks[1].km - 25.0).abs() < 1e-9); // of 6 h, 5 h count
     }
 
     #[test]
@@ -1232,7 +1248,7 @@ mod tests {
                  "nazwa": "N", "klimat": "K", "warunek": "W"}
             ]
         }"#;
-        let d = Definitions::from_json(text).expect("wersja 2");
+        let d = Definitions::from_json(text).expect("version 2");
         assert_eq!(d.version, 2);
         assert_eq!(
             d.achievements[0].params.get("ikona_v2"),
@@ -1256,7 +1272,7 @@ mod tests {
     }
 
     fn got(id: &str, earned_at: Option<f64>) -> Progress {
-        let mut p = Progress::new(defs().by_id(id).expect("osiągnięcie").clone());
+        let mut p = Progress::new(defs().by_id(id).expect("achievement").clone());
         p.earned_at = earned_at;
         p
     }
@@ -1270,8 +1286,8 @@ mod tests {
         let list = [
             got("km57", Some(T0 + 50.0)),
             got("km2", Some(T0 + 10.0)),
-            got("km1", Some(T0 + 10.0)), // ten sam czas - kolejność definicji
-            got("noc", None),            // bez czasu jak 0 w 0.5.x
+            got("km1", Some(T0 + 10.0)), // the same time: definition order
+            got("noc", None),            // no time counts as 0 as in 0.5.x
         ];
         let q = popup_queue(defs(), &list, MAX_POPUPS_AT_ONCE);
         assert_eq!(ids(&q.single), ["noc", "km1", "km2", "km57"]);
@@ -1291,15 +1307,15 @@ mod tests {
             got("km1", Some(T0 + 1.0)),
         ];
         let q = popup_queue(defs(), &list, MAX_POPUPS_AT_ONCE);
-        // 3 najrzadsze (przy równej rzadkości nowsze) osobno, od najstarszego
+        // the 3 rarest (with equal rarity the newer) on their own, oldest first
         assert_eq!(ids(&q.single), ["km160", "km483", "km30"]);
         assert_eq!(ids(&q.grouped), ["km1", "km2"]);
         assert_eq!(q.popups(), MAX_POPUPS_AT_ONCE);
-        // limit 2 - jak 0.5.x: najrzadsze i zbiorczy
+        // limit 2, as in 0.5.x: the rarest one and the summary
         let q2 = popup_queue(defs(), &list, 2);
         assert_eq!(ids(&q2.single), ["km483"]);
         assert_eq!(q2.grouped.len(), 4);
-        // limit 1 i 0 - tylko zbiorczy
+        // limits 1 and 0: only the summary
         for max in [0, 1] {
             let q = popup_queue(defs(), &list, max);
             assert!(q.single.is_empty());
@@ -1319,8 +1335,8 @@ mod tests {
 
     #[test]
     fn limit_two_picks_the_same_popup_as_0_5() {
-        // 0.5.x (show_new): > 4 nowe - max(new, key=rzadkość) po liście od najnowszego,
-        // czyli pierwsze najrzadsze od najnowszego, i zbiorczy „+(n-1) kolejnych”
+        // 0.5.x (show_new): > 4 new ones means max(new, key=rarity) over the list from the newest,
+        // i.e. the first rarest from the newest, plus the summary "+(n-1) more"
         let walks: Vec<Walk> = [12.0, 13.0, 0.5]
             .into_iter()
             .enumerate()
@@ -1347,7 +1363,7 @@ mod tests {
         let q = popup_queue(defs(), new.iter().copied(), 2);
         assert_eq!(ids(&q.single), ids(&[best]));
         assert_eq!(q.grouped.len(), new.len() - 1);
-        // równe rzadkości i czasy: wygrywa wcześniejsze w definicjach (jak w 0.5.x)
+        // equal rarities and times: the one earlier in the definitions wins (as in 0.5.x)
         let same = [
             got("km2", Some(T0)),
             got("km1", Some(T0)),
@@ -1360,7 +1376,7 @@ mod tests {
 
     #[test]
     fn one_long_first_session_queues_its_trail_stops() {
-        // jedna sesja 12 km z v2: km1, km2, km57, km113 i inne progi naraz
+        // one 12 km session in v2: km1, km2, km57, km113 and other thresholds at once
         let walks = [Walk {
             end: T0 + 3.0 * 3600.0,
             ..walk_full(0, 12.0, 0, "g1", "gra", 0)

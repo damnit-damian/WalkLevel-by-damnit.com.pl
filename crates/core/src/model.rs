@@ -1,42 +1,42 @@
-//! Wspólne typy domeny używane przez wiele modułów (historia, poziomy, konto, kopia).
-//! Pola i ich znaczenie 1:1 z bieznia/historia.py (Session) - baza historia.db się nie zmienia.
+//! Shared domain types used by several modules (history, levels, account, backup).
+//! Fields and their meaning match bieznia/historia.py (Session) 1:1; the historia.db schema does not change.
 
 use serde::{Deserialize, Serialize};
 
-/// Sesja chodzenia - jeden wiersz tabeli `sesje` (schemat 5, kolejność kolumn jak w Pythonie).
+/// A walking session: one row of the `sesje` table (schema 5, column order as in Python).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Session {
-    /// 32 znaki hex (UUID v7 bez kresek); na serwer idzie z kreskami (konto::canonical_uuid)
+    /// 32 hex characters (UUID v7 without dashes); the server gets it with dashes (account::canonical_uuid)
     pub id: String,
-    /// id osoby (10 znaków hex) i jej nazwa w chwili sesji
+    /// person id (10 hex characters) and their name at the time of the session
     pub person: String,
     pub person_name: String,
-    /// id profilu gry i jego nazwa w chwili sesji
+    /// game profile id and its name at the time of the session
     pub profile: String,
     pub profile_name: String,
-    /// czasy uniksowe UTC w sekundach
+    /// Unix time UTC in seconds
     pub start: f64,
     pub end: f64,
     pub steps: i64,
     pub distance_km: f64,
-    /// czas ruchu taśmy w sekundach
+    /// belt movement time in seconds
     pub active_s: f64,
     pub device_model: String,
-    /// "kingsmith", "ftms", "" (stare sesje bez zapisanego sterownika)
+    /// "kingsmith", "ftms", "" (old sessions without a stored driver)
     pub driver: String,
     pub device_profile: String,
     pub firmware: String,
     pub app_version: String,
-    /// "bieznia" albo "symulator"
+    /// "bieznia" or "symulator"
     pub source: String,
     /// "prywatna" | "znajomi" | "publiczna"
     pub visibility: String,
-    /// strefa czasowa w chwili startu (minuty od UTC)
+    /// time zone at the start (minutes from UTC)
     pub tz_offset_min: i64,
-    /// kiedy ostatnio zmieniona (do wysyłki zmienionych sesji)
+    /// when it was last changed (to upload changed sessions)
     pub updated: f64,
-    /// "gra" albo "trening"
+    /// "gra" or "trening"
     pub mode: String,
 }
 
@@ -46,7 +46,7 @@ impl Session {
     }
 }
 
-/// Suma kroków, dystansu i czasu ruchu.
+/// Sum of steps, distance and movement time.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Totals {

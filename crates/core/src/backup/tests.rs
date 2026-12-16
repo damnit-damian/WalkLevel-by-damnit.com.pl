@@ -1,5 +1,5 @@
-//! Kopia danych: eksport z filtrami, sprawdzanie pliku, import, przywracanie (tests/test_kopia.py)
-//! oraz format wierszy historia.jsonl i odczyt kopii z 0.3.x.
+//! Data backup: export with filters, file checks, import, restore (tests/test_kopia.py)
+//! plus the historia.jsonl line format and reading backups from 0.3.x.
 
 use super::*;
 use crate::history::new_session;
@@ -11,7 +11,7 @@ fn png() -> Vec<u8> {
     [PNG_MAGIC, b"ikona"].concat()
 }
 
-/// Folder danych testu: `dane/osoby.json`, `dane/historia.db`, `dane/ikony`, `logs`.
+/// Test data folder: `dane/osoby.json`, `dane/historia.db`, `dane/ikony`, `logs`.
 struct World {
     store: Store,
     history: History,
@@ -236,7 +236,7 @@ fn export_respects_person_profile_and_content_filters() {
         1000
     );
     assert!(!names.iter().any(|n| n.starts_with("logi/")));
-    // podsumowanie na żywo daje te same liczby (bez rozmiaru)
+    // the live summary gives the same numbers (without the size)
     let live = summarize(&w.store, Some(&w.history), &choice).unwrap();
     assert_eq!(
         live,
@@ -251,7 +251,7 @@ fn export_respects_person_profile_and_content_filters() {
 fn full_person_export_keeps_sessions_of_removed_profiles() {
     let w = world();
     let a = w.store.people()[0].clone();
-    // sesja profilu, którego już nie ma (usunięty albo z dawnej wersji)
+    // a session of a profile that no longer exists (deleted or from an old version)
     let mut orphan = session(
         "s4",
         &a,
@@ -267,8 +267,11 @@ fn full_person_export_keeps_sessions_of_removed_profiles() {
     let every: HashSet<String> = a.profiles().iter().map(|p| p.id.clone()).collect();
     let all = ExportChoice::new(BTreeMap::from([(a.id.clone(), Some(every))]));
     let summary = summarize(&w.store, Some(&w.history), &all).unwrap();
-    assert_eq!(summary.sessions, 3, "s1, s2 i sesja usuniętego profilu");
-    // część profili - tylko ich sesje
+    assert_eq!(
+        summary.sessions, 3,
+        "s1, s2 and the session of the deleted profile"
+    );
+    // some of the profiles: only their sessions
     let cp = ids(&w.store, &a.name)["Cyberpunk 2077"].clone();
     let part = ExportChoice::new(BTreeMap::from([(a.id.clone(), Some(HashSet::from([cp])))]));
     assert_eq!(
@@ -302,7 +305,7 @@ fn export_results_only_and_logs() {
     assert!(!names.contains("logi/inne.txt"));
     assert!(!names.iter().any(|n| n.starts_with("ikony/")));
     let people: Value = serde_json::from_str(&zip_text(&out, "osoby.json")).unwrap();
-    // bez ustawień sterowania: profil to id, nazwa i kolor, pusty wygląd
+    // without control settings a profile is id, name and color, with an empty look
     let first = people["osoby"][0]["profile"][0].as_object().unwrap();
     assert_eq!(first.keys().collect::<Vec<_>>(), ["id", "kolor", "nazwa"]);
     assert_eq!(people["osoby"][0]["wyglad"], json!({}));
@@ -530,10 +533,10 @@ fn import_on_another_computer_adds_people_profiles_icons_and_results() {
     let icon = cp.icon_file.as_deref().unwrap();
     assert_eq!(fs::read(mine.icons_dir().join(icon)).unwrap(), png());
     assert_eq!(cp.settings["walk_speed"], 2.2);
-    assert_eq!(mine.person().name, "Cicha Tropicielka"); // aktywna osoba bez zmian
+    assert_eq!(mine.person().name, "Cicha Tropicielka"); // active person unchanged
     let backup = report.backup.unwrap();
     assert!(backup.join("osoby.json").exists());
-    // zapisane na dysku
+    // stored on disk
     let again = Store::load(mine.path()).unwrap();
     assert_eq!(again.names(), mine.names());
 }
@@ -545,7 +548,7 @@ fn import_merge_keeps_or_replaces_profile_settings() {
     let a_id = w.store.people()[0].id.clone();
     let cp_id = ids(&w.store, "Szalony Biegacz")["Cyberpunk 2077"].clone();
     w.store.switch_profile(&cp_id).unwrap();
-    w.store.set("walk_speed", json!(9.9)).unwrap(); // zmiana po eksporcie
+    w.store.set("walk_speed", json!(9.9)).unwrap(); // a change after the export
     let speed = |store: &Store| store.people()[0].profiles()[1].settings["walk_speed"].clone();
     let preview = read(&file).unwrap();
     let hp = w.history_path();
@@ -554,7 +557,7 @@ fn import_merge_keeps_or_replaces_profile_settings() {
         ..ImportChoice::new(HashSet::from([a_id.clone()]))
     };
     let r1 = apply_import(&mut w.store, &w.history, &preview, &keep, &hp).unwrap();
-    assert_eq!((r1.people_merged, r1.sessions_added), (1, 0)); // te same sesje - bez dublowania
+    assert_eq!((r1.people_merged, r1.sessions_added), (1, 0)); // the same sessions, no duplicates
     assert_eq!(speed(&w.store), 9.9);
     let replace = ImportChoice::new(HashSet::from([a_id.clone()]));
     let r2 = apply_import(&mut w.store, &w.history, &preview, &replace, &hp).unwrap();
@@ -569,7 +572,7 @@ fn import_merge_keeps_or_replaces_profile_settings() {
     let last = w.store.people().last().unwrap();
     assert_eq!(last.name, "Szalony Biegacz 2");
     assert_ne!(last.id, a_id);
-    assert_eq!(r3.sessions_added, 2); // wyniki skopiowane pod nową osobę
+    assert_eq!(r3.sessions_added, 2); // results copied under the new person
     let copied = w.history.sessions(0.0, Some(&last.id), None, None).unwrap();
     let profile_ids: HashSet<&str> = last.profiles().iter().map(|p| p.id.as_str()).collect();
     assert!(copied.iter().all(|s| {
@@ -584,7 +587,7 @@ fn merge_adds_new_profile_with_free_id_and_icon() {
     let file = full_export(&w, "pelna.bieznia");
     let a_id = w.store.people()[0].id.clone();
     let cp_id = ids(&w.store, "Szalony Biegacz")["Cyberpunk 2077"].clone();
-    // profil przemianowany po eksporcie: z kopii wraca „Cyberpunk 2077” pod nowym id
+    // a profile renamed after the export: "Cyberpunk 2077" comes back from the backup under a new id
     w.store
         .update_profile(
             &cp_id,
@@ -713,7 +716,7 @@ fn restore_brings_back_data_from_before_import() {
     restore(&backup, w.store.path(), &hp).unwrap();
     let again = Store::load(w.store.path()).unwrap();
     assert_eq!(again.people().len(), 2);
-    // otwarte połączenie widzi przywróconą bazę
+    // the open connection sees the restored database
     assert_eq!(w.history.count().unwrap(), 3);
 }
 
@@ -721,17 +724,17 @@ fn restore_brings_back_data_from_before_import() {
 fn latest_backup_picks_newest_folder() {
     let dir = tempfile::tempdir().unwrap();
     assert_eq!(latest_backup(dir.path()), None);
-    let kopie = dir.path().join(BACKUP_DIR);
+    let backups = dir.path().join(BACKUP_DIR);
     for n in [
         "przed-importem-20260101-120000",
         "przed-importem-20261126-080000",
         "ustawienia-0.2.json",
     ] {
-        fs::create_dir_all(kopie.join(n)).unwrap();
+        fs::create_dir_all(backups.join(n)).unwrap();
     }
     assert_eq!(
         latest_backup(dir.path()),
-        Some(kopie.join("przed-importem-20261126-080000"))
+        Some(backups.join("przed-importem-20261126-080000"))
     );
 }
 
@@ -758,7 +761,7 @@ fn unpacked_limit_is_shared_by_all_entries() {
     entry(&mut zip, "a", &mut budget).unwrap();
     entry(&mut zip, "b", &mut budget).unwrap();
     assert_eq!(budget, 0);
-    // limit wspólny: drugi plik już się nie mieści, choć sam jest mały
+    // the limit is shared: the second file no longer fits, although it is small on its own
     let mut budget = 15;
     entry(&mut zip, "a", &mut budget).unwrap();
     assert!(matches!(
@@ -772,13 +775,13 @@ fn failed_export_leaves_no_partial_file_and_overwrite_is_whole() {
     let w = world();
     let choice = ExportChoice::new(all_people(&w.store));
     let logs = w.root().join("logs");
-    // pod nazwą pliku jest folder - zapis się nie uda, nie zostaje plik tymczasowy
+    // there is a folder under the file name: the write fails and no temporary file is left
     let taken = w.root().join("folder.bieznia");
     fs::create_dir_all(&taken).unwrap();
     assert!(export(&w.store, Some(&w.history), &choice, &taken, &logs).is_err());
     assert!(!w.root().join("folder.bieznia.tmp").exists());
     assert!(taken.is_dir());
-    // nadpisanie starej kopii pod tą samą nazwą
+    // overwriting an old backup under the same name
     let out = w.root().join("kopia.bieznia");
     fs::write(&out, b"stara kopia").unwrap();
     let summary = export(&w.store, Some(&w.history), &choice, &out, &logs).unwrap();
@@ -849,7 +852,7 @@ fn import_report_serializes_like_contract() {
     assert!(v["backup"].as_str().unwrap().ends_with("przed-importem-x"));
 }
 
-/// Podgląd z ręcznie podanymi osobami (bez pliku).
+/// A preview with people given by hand (no file).
 fn preview_of(people: Value) -> Preview {
     Preview {
         path: PathBuf::new(),
@@ -872,8 +875,8 @@ fn merge_adds_every_new_profile_even_with_repeated_name() {
     let mut w = world();
     let a = w.store.people()[0].clone();
     let taken_id = a.profiles()[0].id.clone();
-    // dwa profile „Nowa” z pliku: oba dochodzą (po nazwie łączy się tylko z profilami sprzed
-    // importu, jak by_name w 0.5.x), drugi ma zajęte id - dostaje nowe
+    // two "Nowa" profiles from the file: both are added (by name it merges only with profiles from before
+    // the import, like by_name in 0.5.x), the second has its id taken and gets a new one
     let preview = preview_of(json!([{"id": a.id, "nazwa": "inna nazwa", "profile": [
         {"id": "n1", "nazwa": "Nowa", "ustawienia": {"walk_speed": 3.0}},
         {"id": taken_id, "nazwa": "Nowa"},
@@ -892,7 +895,7 @@ fn merge_adds_every_new_profile_even_with_repeated_name() {
         (1, 0, 2)
     );
     let merged = &w.store.people()[0];
-    assert_eq!(merged.name, a.name); // nazwa osoby przy łączeniu bez zmian
+    assert_eq!(merged.name, a.name); // the person's name does not change when merging
     let new: Vec<&Profile> = merged
         .profiles()
         .iter()
@@ -918,7 +921,7 @@ fn as_new_without_conflict_keeps_ids_from_file() {
     let r = apply_import(&mut w.store, &w.history, &preview, &choice, &hp).unwrap();
     assert_eq!(r.people_added, 1);
     let added = w.store.people().last().unwrap();
-    // id wolne - zostaje; nazwa zajęta - „... 2”
+    // a free id stays; a taken name becomes "... 2"
     assert_eq!(
         (added.id.as_str(), added.name.as_str()),
         ("obca", "Szalony Biegacz 2")

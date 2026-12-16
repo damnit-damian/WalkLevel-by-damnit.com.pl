@@ -1,23 +1,23 @@
-//! Aktualizacja na żądanie z GitHub Releases (port `bieznia/aktualizacje.py`).
+//! On-demand update from GitHub Releases (port of `bieznia/aktualizacje.py`).
 //!
-//! 1. Pytamy API GitHuba o najnowsze wydanie TEGO repozytorium ([`fetch_latest`]).
-//! 2. Jeśli jest nowsza wersja ([`is_newer`]), pobieramy jej instalator i podpis wyłącznie
-//!    z `github.com/<REPOSITORY>/releases/download/...` i z CDN GitHuba, na który to
-//!    przekierowuje ([`download`]).
-//! 3. Sprawdzamy SHA-256 z danych wydania i podpis minisign kluczem autora
-//!    ([`SIGNING_PUBLIC_KEY`], docs/release-signing.md) - inna suma, brak podpisu albo zły
-//!    podpis = plik odrzucony i usunięty.
-//! 4. Uruchamiamy instalator w trybie cichym ([`run_installer`]); aplikacja zaraz potem się
-//!    zamyka, instalator podmienia pliki i uruchamia nową wersję. Dane użytkownika zostają.
+//! 1. We ask the GitHub API for the latest release of THIS repository ([`fetch_latest`]).
+//! 2. If there is a newer version ([`is_newer`]), we download its installer and signature only
+//!    from `github.com/<REPOSITORY>/releases/download/...` and from the GitHub CDN it
+//!    redirects to ([`download`]).
+//! 3. We check the SHA-256 from the release data and the minisign signature with the author's key
+//!    ([`SIGNING_PUBLIC_KEY`], docs/release-signing.md): a different hash, a missing signature or a bad
+//!    signature means the file is rejected and deleted.
+//! 4. We run the installer in silent mode ([`run_installer`]); the app closes right after,
+//!    the installer replaces the files and starts the new version. User data stays.
 //!
-//! Bez kliknięcia nic nie jest pobierane ani instalowane. Sieć idzie przez [`HttpClient`],
-//! więc testy podstawiają własne odpowiedzi. [`ReqwestClient`] jest blokujący - w aplikacji
-//! wywołuj te funkcje z wątku roboczego (np. `spawn_blocking`), nie z zadania async.
+//! Nothing is downloaded or installed without a click. The network goes through [`HttpClient`],
+//! so tests supply their own responses. [`ReqwestClient`] is blocking: in the app
+//! call these functions from a worker thread (e.g. `spawn_blocking`), not from an async task.
 //!
-//! Świadome różnice względem 0.5.x (tam kończyły się wyjątkiem albo były luką): adres musi
-//! wskazywać ten sam host także według parsera reqwest; nazwa zasobu z końcowym "\n" nie
-//! pasuje; dziwny `size` (ujemny, nieliczbowy) to rozmiar nieznany; `assets` innego typu niż
-//! lista to brak instalatora; błąd tworzenia folderu to zwykły [`UpdateError::DownloadFailed`].
+//! Deliberate differences from 0.5.x (where these raised an exception or were a hole): the address must
+//! point to the same host also by the reqwest parser; an asset name with a trailing "\n" does not
+//! match; an odd `size` (negative, not a number) is an unknown size; `assets` of a type other than
+//! a list means no installer; a failure to create the folder is a plain [`UpdateError::DownloadFailed`].
 
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
@@ -34,9 +34,9 @@ use sha2::{Digest, Sha256};
 
 use crate::compat::{strip as py_strip, truthy};
 
-/// Repozytorium z wydaniami (konto przemianowane w 0.6.4; stara nazwa jest wolna).
+/// Repository with the releases (the account was renamed in 0.6.4; the old name is free).
 pub const REPOSITORY: &str = "damnit-damian/WalkLevel-by-damnit.com.pl";
-/// Adres API z najnowszym wydaniem.
+/// API address of the latest release.
 pub const API_LATEST: &str =
     "https://api.github.com/repos/damnit-damian/WalkLevel-by-damnit.com.pl/releases/latest";
 /// Host API. Its answer is checked by host only: after a rename GitHub redirects the API to
@@ -77,11 +77,11 @@ const fn starts_with(text: &[u8], prefix: &[u8]) -> bool {
     true
 }
 
-/// Górny limit rozmiaru instalatora.
+/// Upper limit of the installer size.
 pub const MAX_SIZE: u64 = 200 * 1024 * 1024;
-/// Limit czasu połączenia i każdego odczytu.
+/// Timeout for connecting and for every read.
 pub const TIMEOUT: Duration = Duration::from_secs(20);
-/// Parametry cichej instalacji (Inno Setup), jak w 0.5.x.
+/// Silent install parameters (Inno Setup), as in 0.5.x.
 pub const INSTALLER_ARGS: [&str; 4] = [
     "/VERYSILENT",
     "/SUPPRESSMSGBOXES",
@@ -103,7 +103,7 @@ static SUFFIXED: LazyLock<Option<Regex>> = LazyLock::new(|| {
     Regex::new(r"^v?(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$").ok()
 });
 
-/// Błąd aktualizacji. `Display` to gotowy komunikat dla użytkownika (po polsku).
+/// Update error. `Display` is a ready message for the user (in Polish).
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateError {
     #[error("{}", crate::texts::t("update.reason.address", &[]))]
@@ -138,38 +138,38 @@ pub enum UpdateError {
     Launch(#[source] io::Error),
 }
 
-/// Błąd warstwy HTTP zwracany przez [`HttpClient`].
+/// HTTP layer error returned by [`HttpClient`].
 #[derive(Debug, thiserror::Error)]
 pub enum TransportError {
-    /// Serwer odpowiedział kodem spoza 2xx.
+    /// The server answered with a code outside 2xx.
     #[error("HTTP {0}")]
     Status(u16),
-    /// Brak sieci, przekroczony czas, błąd TLS itp.
+    /// No network, a timeout, a TLS error and so on.
     #[error("{0}")]
     Other(String),
 }
 
-/// Odpowiedź HTTP: adres końcowy (po przekierowaniach) i treść do czytania strumieniowo.
+/// HTTP response: the final address (after redirects) and the body to read as a stream.
 pub struct HttpResponse {
-    /// Adres po wszystkich przekierowaniach (sprawdzany tak jak adres początkowy).
+    /// Address after all redirects (checked the same way as the initial address).
     pub final_url: String,
-    /// Treść odpowiedzi.
+    /// Response body.
     pub body: Box<dyn Read + Send>,
 }
 
-/// Klient HTTP GET - w aplikacji [`ReqwestClient`], w testach odpowiedzi z pamięci.
+/// HTTP GET client: [`ReqwestClient`] in the app, responses from memory in tests.
 pub trait HttpClient {
-    /// Wysyła GET z nagłówkami; kod spoza 2xx zwraca jako [`TransportError::Status`].
+    /// Sends a GET with headers; a code outside 2xx comes back as [`TransportError::Status`].
     fn get(&self, url: &str, headers: &[(&str, &str)]) -> Result<HttpResponse, TransportError>;
 }
 
-/// Prawdziwy klient (reqwest, blokujący, rustls) z limitem czasu [`TIMEOUT`].
+/// The real client (reqwest, blocking, rustls) with the [`TIMEOUT`] limit.
 pub struct ReqwestClient {
     client: reqwest::blocking::Client,
 }
 
 impl ReqwestClient {
-    /// Tworzy klienta. Nie wolno go tworzyć ani używać wewnątrz zadania async (tokio).
+    /// Creates the client. It must not be created or used inside an async (tokio) task.
     pub fn new() -> Result<Self, UpdateError> {
         let client = reqwest::blocking::Client::builder()
             .timeout(TIMEOUT)
@@ -203,27 +203,27 @@ impl HttpClient for ReqwestClient {
     }
 }
 
-/// Wydanie z instalatorem gotowym do pobrania.
+/// A release with an installer ready to download.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Release {
-    /// Numer wersji bez "v", np. "0.6.1".
+    /// Version number without "v", e.g. "0.6.1".
     pub version: String,
-    /// Opis wydania (Markdown z GitHuba), przycięty.
+    /// Release notes (Markdown from GitHub), trimmed.
     pub notes: String,
-    /// Adres pobrania instalatora (sprawdzony host GitHuba).
+    /// Installer download address (checked GitHub host).
     pub url: String,
-    /// Oczekiwana suma SHA-256 (małe litery hex).
+    /// Expected SHA-256 (lowercase hex).
     pub sha256: String,
-    /// Zapowiadany rozmiar w bajtach; 0 = nieznany.
+    /// Announced size in bytes; 0 = unknown.
     pub size: u64,
-    /// Nazwa pliku, np. "WalkLevel-Setup-0.6.4.exe".
+    /// File name, e.g. "WalkLevel-Setup-0.6.4.exe".
     pub name: String,
     /// Address of `<name>.sig` (checked like `url`); `None` when the release has no signature.
     #[serde(skip)]
     pub signature_url: Option<String>,
 }
 
-/// "v1.2.3" / "1.2.3" -> (1, 2, 3). Wszystko inne (np. "dev") to (0, 0, 0), czyli najstarsza.
+/// "v1.2.3" / "1.2.3" -> (1, 2, 3). Anything else (e.g. "dev") is (0, 0, 0), i.e. the oldest.
 pub fn parse_version(text: &str) -> (u64, u64, u64) {
     let Some(re) = VERSION.as_ref() else {
         return (0, 0, 0);
@@ -252,12 +252,12 @@ fn version_order(text: &str) -> ((u64, u64, u64), bool) {
     }
 }
 
-/// Czy `candidate` jest nowsza niż `current` (np. `crate::version()`).
+/// Whether `candidate` is newer than `current` (e.g. `crate::version()`).
 pub fn is_newer(candidate: &str, current: &str) -> bool {
     version_order(candidate) > version_order(current)
 }
 
-/// Odpowiednik `str()` z Pythona dla wartości JSON.
+/// Equivalent of Python's `str()` for JSON values.
 fn py_str(value: Option<&Value>) -> String {
     match value {
         None | Some(Value::Null) => "None".to_owned(),
@@ -268,7 +268,7 @@ fn py_str(value: Option<&Value>) -> String {
     }
 }
 
-/// Odpowiednik `str(obj.get(key, ""))`.
+/// Equivalent of `str(obj.get(key, ""))`.
 fn py_get_str(obj: &Value, key: &str) -> String {
     match obj.get(key) {
         None => String::new(),
@@ -276,7 +276,7 @@ fn py_get_str(obj: &Value, key: &str) -> String {
     }
 }
 
-/// Odpowiednik `str(x or "")`: wartość "fałszywa" daje pusty tekst.
+/// Equivalent of `str(x or "")`: a "falsy" value gives empty text.
 fn py_str_or_empty(value: Option<&Value>) -> String {
     if value.is_some_and(truthy) {
         py_str(value)
@@ -285,7 +285,7 @@ fn py_str_or_empty(value: Option<&Value>) -> String {
     }
 }
 
-/// Odpowiednik `int(x or 0)`; ujemne i nieczytelne wartości dają 0 (rozmiar nieznany).
+/// Equivalent of `int(x or 0)`; negative and unreadable values give 0 (unknown size).
 fn py_size(value: Option<&Value>) -> u64 {
     match value {
         Some(Value::Number(n)) => n
@@ -298,7 +298,7 @@ fn py_size(value: Option<&Value>) -> u64 {
     }
 }
 
-/// Schemat i host tak, jak widzi je `urllib.parse.urlparse` w 0.5.x (małe litery).
+/// Scheme and host as `urllib.parse.urlparse` in 0.5.x sees them (lowercase).
 fn py_scheme_host(url: &str) -> Option<(String, String)> {
     let url: String = url
         .trim_start_matches(|c: char| c <= ' ')
@@ -349,8 +349,8 @@ fn is_release_download(path: &str) -> bool {
         && segments.iter().all(|s| !s.is_empty())
 }
 
-/// Tylko https i host GitHuba - zarówno według reguł 0.5.x (`urlparse`), jak i według parsera,
-/// którym reqwest naprawdę łączy (np. `\` czy `%68` w adresie nie przemyci innego hosta).
+/// Only https and a GitHub host, both by the 0.5.x rules (`urlparse`) and by the parser
+/// reqwest really connects with (so `\` or `%68` in the address cannot smuggle in another host).
 fn check_url(url: &str, target: Target) -> Result<(), UpdateError> {
     let Some((scheme, host)) = py_scheme_host(url) else {
         return Err(UpdateError::UnexpectedUrl);
@@ -373,7 +373,7 @@ fn check_url(url: &str, target: Target) -> Result<(), UpdateError> {
     }
 }
 
-/// Sprawdza adres i wysyła GET z nagłówkami jak w 0.5.x.
+/// Checks the address and sends a GET with headers as in 0.5.x.
 fn request(
     client: &dyn HttpClient,
     url: &str,
@@ -389,8 +389,8 @@ fn request(
     Ok(client.get(url, &headers))
 }
 
-/// Wybiera z odpowiedzi API wydanie z instalatorem `WalkLevel-Setup-X.Y.Z.exe` (a gdy go nie
-/// ma, `Bieznia-Setup-X.Y.Z.exe`), jego sumą i adresem podpisu `<nazwa>.sig`.
+/// Picks from the API response the release with a `WalkLevel-Setup-X.Y.Z.exe` installer (and when it is
+/// missing, `Bieznia-Setup-X.Y.Z.exe`), its hash and the address of the `<name>.sig` signature.
 pub fn parse_release(data: &Value) -> Result<Release, UpdateError> {
     let version = py_get_str(data, "tag_name");
     if parse_version(&version) == (0, 0, 0) {
@@ -445,7 +445,7 @@ pub fn parse_release(data: &Value) -> Result<Release, UpdateError> {
     })
 }
 
-/// Pyta API GitHuba o najnowsze wydanie i zwraca je (bez porównania wersji).
+/// Asks the GitHub API for the latest release and returns it (without comparing versions).
 pub fn fetch_latest(client: &dyn HttpClient) -> Result<Release, UpdateError> {
     let response = request(client, API_LATEST, Target::Api)?.map_err(|e| match e {
         TransportError::Status(404) => UpdateError::NoReleases,
@@ -465,7 +465,7 @@ pub fn fetch_latest(client: &dyn HttpClient) -> Result<Release, UpdateError> {
             log::warn!("Aktualizacje: przerwany odczyt odpowiedzi: {e}");
             UpdateError::Network
         })?;
-    // json.loads(bytes) w Pythonie pomija BOM UTF-8.
+    // json.loads(bytes) in Python skips a UTF-8 BOM.
     let json = raw.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&raw);
     let data: Value = serde_json::from_slice(json).map_err(|e| {
         log::warn!("Aktualizacje: odpowiedź GitHuba to nie JSON: {e}");
@@ -477,7 +477,7 @@ pub fn fetch_latest(client: &dyn HttpClient) -> Result<Release, UpdateError> {
     parse_release(&data)
 }
 
-/// Kopiuje strumień do pliku, pilnując rozmiaru i sumy SHA-256.
+/// Copies a stream to a file, watching the size and the SHA-256.
 fn copy_verified(
     source: &mut dyn Read,
     target: &mut dyn Write,
@@ -615,11 +615,11 @@ fn fetch_signature(client: &dyn HttpClient, release: &Release) -> Result<String,
     String::from_utf8(raw).map_err(|_| UpdateError::BadSignature)
 }
 
-/// Pobiera instalator do `directory` (domyślnie folder tymczasowy) i sprawdza SHA-256 oraz
-/// podpis kluczem [`SIGNING_PUBLIC_KEY`].
+/// Downloads the installer to `directory` (the temporary folder by default) and checks the SHA-256 and
+/// the signature with the [`SIGNING_PUBLIC_KEY`] key.
 ///
-/// `progress(pobrane, rozmiar)` dostaje bajty po każdym kawałku (`rozmiar` 0 = nieznany).
-/// Przy błędzie nic nie zostaje na dysku. Zwraca ścieżkę gotowego instalatora.
+/// `progress(downloaded, size)` gets the bytes after every chunk (`size` 0 = unknown).
+/// On error nothing is left on disk. Returns the path of the ready installer.
 pub fn download(
     release: &Release,
     directory: Option<&Path>,
@@ -649,7 +649,7 @@ fn download_signed_by(
             log::warn!("Aktualizacje: pobieranie nieudane: {e}");
             UpdateError::DownloadFailed
         })?;
-        // przekierowanie też musi prowadzić do GitHuba
+        // a redirect must also lead to GitHub
         check_url(&response.final_url, Target::AssetRedirect)?;
         let mut out = File::create(&partial).map_err(|e| {
             log::warn!("Aktualizacje: nie da się zapisać {partial:?}: {e}");
@@ -669,8 +669,8 @@ fn download_signed_by(
     result.map(|()| target)
 }
 
-/// Uruchamia instalator w trybie cichym, odłączony od aplikacji; po instalacji sam uruchomi
-/// nową wersję. Aplikacja powinna zamknąć się zaraz po udanym wywołaniu (0.5.x: po 400 ms).
+/// Runs the installer in silent mode, detached from the app; after installing it starts
+/// the new version by itself. The app should close right after a successful call (0.5.x: after 400 ms).
 pub fn run_installer(installer: &Path) -> Result<(), UpdateError> {
     #[cfg(windows)]
     {
@@ -770,7 +770,7 @@ mod tests {
     type Reply = Box<dyn Fn(&str) -> Result<HttpResponse, TransportError>>;
     type Headers = Vec<(String, String)>;
 
-    /// Klient testowy: zapamiętuje zapytania i zwraca przygotowaną odpowiedź.
+    /// Test client: remembers the requests and returns a prepared response.
     struct Fake {
         reply: Reply,
         seen: RefCell<Vec<(String, Headers)>>,
@@ -839,7 +839,7 @@ mod tests {
         assert_eq!(parse_version("v1.2.10"), (1, 2, 10));
         assert!(is_newer("0.3.0", "0.2.9"));
         assert!(!is_newer("0.2.0", "0.2.0"));
-        assert!(is_newer("0.0.1", "dev")); // kod uruchomiony z repo jest zawsze najstarszy
+        assert!(is_newer("0.0.1", "dev")); // code run from the repository is always the oldest
         assert!(!is_newer("0.6.0", crate::version()));
     }
 
@@ -1262,7 +1262,7 @@ mod tests {
         impl Read for Broken {
             fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
                 if self.0 == 0 {
-                    return Err(io::Error::other("zerwane połączenie"));
+                    return Err(io::Error::other("connection dropped"));
                 }
                 self.0 -= 1;
                 buf[0] = b'M';
@@ -1322,7 +1322,7 @@ mod tests {
         assert!(ReqwestClient::new().is_ok());
     }
 
-    // --- zgodność z Pythonem (fixtury z tools/fixtures/updates.py) ---
+    // --- compatibility with Python (fixtures from tools/fixtures/updates.py) ---
 
     #[test]
     fn versions_match_python() {
@@ -1356,7 +1356,7 @@ mod tests {
             match parse_release(&case["input"]) {
                 Ok(r) => {
                     let expected = &case["release"];
-                    assert!(expected.is_object(), "{name}: Python zwrócił błąd");
+                    assert!(expected.is_object(), "{name}: Python returned an error");
                     assert_eq!(serde_json::to_value(&r).unwrap(), *expected, "{name}");
                 }
                 Err(e) => assert_eq!(old_error(case), e.to_string(), "{name}"),
@@ -1364,13 +1364,13 @@ mod tests {
         }
     }
 
-    /// Błąd z fixtury 0.5.2 w brzmieniu 0.6.0 (docs/texts.md, update.*).
+    /// Error from a 0.5.2 fixture in its 0.6.0 wording (docs/texts.md, update.*).
     fn old_error(case: &Value) -> String {
         crate::texts::from_052(case["error"].as_str().unwrap_or_default(), &["update."])
     }
 
-    /// Odpowiedź klienta testowego wg opisu przypadku z fixtury (status / brak sieci / treść);
-    /// `*.sig` dostaje `signature` (0.5.x nie miało podpisów).
+    /// Test client response from the fixture case description (status / no network / body);
+    /// `*.sig` gets `signature` (0.5.x had no signatures).
     fn fake_for(case: &Value, body: Option<Vec<u8>>, signature: Option<String>) -> Fake {
         let status = case["status"].as_u64().map(|s| s as u16);
         let final_url = case["final_url"].as_str().map(str::to_owned);
@@ -1466,11 +1466,11 @@ mod tests {
         }
     }
 
-    // --- świadome różnice względem 0.5.x (Python zachowuje się tu gorzej) ---
+    // --- deliberate differences from 0.5.x (Python behaves worse here) ---
 
     #[test]
     fn url_must_point_where_reqwest_connects() {
-        // urlparse widzi tu host github.com, a reqwest połączyłby się z evil.example.
+        // urlparse sees the host github.com here, while reqwest would connect to evil.example.
         let path = "/damnit-damian/WalkLevel-by-damnit.com.pl/releases/download/v1/x.exe";
         for target in [Target::Asset, Target::AssetRedirect] {
             assert!(
@@ -1492,7 +1492,7 @@ mod tests {
 
     #[test]
     fn asset_name_with_trailing_newline_is_skipped() {
-        // W Pythonie `$` dopuszcza końcowe "\n" i nazwa pliku z "\n" psuła pobieranie.
+        // In Python `$` allowed a trailing "\n", and a file name with "\n" broke the download.
         let data = release_json(serde_json::json!({"name": "WalkLevel-Setup-0.3.0.exe\n"}));
         assert!(matches!(
             parse_release(&data),
@@ -1502,7 +1502,7 @@ mod tests {
 
     #[test]
     fn installer_url_must_be_this_repository_since_0_6_4() {
-        // 0.5.x-0.6.3 przyjmowały każdy adres na hostach GitHuba (fixtura drugi_host).
+        // 0.5.x-0.6.3 accepted any address on GitHub hosts (the drugi_host fixture).
         let cdn = "https://objects.githubusercontent.com/x/WalkLevel-Setup-0.3.0.exe";
         let data = release_json(serde_json::json!({"browser_download_url": cdn}));
         assert!(matches!(

@@ -1,24 +1,24 @@
-//! Ustawienia z config.toml + opcjonalnego config.local.toml - port bieznia/config.py
-//! i `apply_settings` z bieznia/settings.py.
+//! Settings from config.toml + an optional config.local.toml - port of bieznia/config.py
+//! and `apply_settings` from bieznia/settings.py.
 //!
-//! Kolejność ważności: config.toml (zasoby) < config.local.toml (folder danych) < ustawienia
-//! z okna. Konfiguracja trzymana jest jako mapa JSON (jak słownik w Pythonie), żeby ustawienia
-//! z plików JSON i okno Tauri dało się do niej dołożyć bez przekształceń.
+//! Precedence: config.toml (resources) < config.local.toml (data folder) < settings
+//! from the window. The configuration is kept as a JSON map (like a Python dict), so settings
+//! from JSON files and the Tauri window can be merged into it without conversion.
 
 use std::path::{Path, PathBuf};
 
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-/// Domyślne ustawienia w folderze zasobów.
+/// Default settings in the resource folder.
 pub const DEFAULT_FILE: &str = "config.toml";
-/// Lokalne nadpisania w folderze danych (nie trafiają do gita ani do wydania).
+/// Local overrides in the data folder (never in git or in the release).
 pub const LOCAL_FILE: &str = "config.local.toml";
-/// Regulamin konta online, gdy config.toml nie ma `[konto] regulamin` (jak w 0.5.x).
+/// Online account terms when config.toml has no `[konto] regulamin` (as in 0.5.x).
 pub const DEFAULT_TERMS_URL: &str = "https://bieznia.damnit-live.pl/bieznia";
 
-/// Klucze ustawień zapisywanych w oknie i sekcja config.toml, do której należą
-/// (1:1 z `SECTIONS` w bieznia/settings.py).
+/// Keys of settings saved from the window and the config.toml section each belongs to
+/// (1:1 with `SECTIONS` in bieznia/settings.py).
 pub const SETTINGS_SECTIONS: &[(&str, &str)] = &[
     ("stand_below", "mapping"),
     ("run_on", "mapping"),
@@ -51,7 +51,7 @@ pub const SETTINGS_SECTIONS: &[(&str, &str)] = &[
     ("last_version", "ui"),
 ];
 
-/// Błędy wczytywania konfiguracji.
+/// Errors while loading the configuration.
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
     #[error("Nie da się odczytać {path}: {source}")]
@@ -76,20 +76,20 @@ pub enum ConfigError {
     },
 }
 
-/// Wczytana konfiguracja: sekcje config.toml jako mapa JSON.
+/// Loaded configuration: config.toml sections as a JSON map.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Config {
-    /// cała konfiguracja (sekcja -> klucze), tak jak słownik w Pythonie
+    /// the whole configuration (section -> keys), like the Python dict
     pub values: Map<String, Value>,
 }
 
 impl Config {
-    /// Sekcja jako mapa (None, gdy jej nie ma albo nie jest tabelą).
+    /// A section as a map (None when it is missing or not a table).
     pub fn section(&self, name: &str) -> Option<&Map<String, Value>> {
         self.values.get(name)?.as_object()
     }
 
-    /// Sekcja odczytana jako typ modułu (np. ustawienia mapowania prędkości).
+    /// A section read as a module type (e.g. speed mapping settings).
     pub fn section_as<T: DeserializeOwned>(&self, name: &str) -> Result<T, ConfigError> {
         let value = self
             .values
@@ -102,19 +102,19 @@ impl Config {
         })
     }
 
-    /// Tekst `[sekcja] klucz` (None, gdy brak albo to nie tekst).
+    /// Text at `[section] key` (None when missing or not text).
     pub fn str_value(&self, section: &str, key: &str) -> Option<&str> {
         self.section(section)?.get(key)?.as_str()
     }
 
-    /// Adres serwera kont (`[konto] adres`); None, gdy pusty - wtedy sekcji konta nie widać.
+    /// Account server address (`[konto] adres`); None when empty, and then the account section is hidden.
     pub fn account_url(&self) -> Option<&str> {
         self.str_value("konto", "adres")
             .filter(|s| !s.trim().is_empty())
     }
 
-    /// Link do regulaminu konta online (`[konto] regulamin`); bez tego klucza adres
-    /// [`DEFAULT_TERMS_URL`] (jak w Pythonie), None tylko przy pustym wpisie.
+    /// Link to the online account terms (`[konto] regulamin`); without that key the address
+    /// [`DEFAULT_TERMS_URL`] (as in Python), None only for an empty entry.
     pub fn terms_url(&self) -> Option<&str> {
         match self.section("konto").and_then(|k| k.get("regulamin")) {
             None => Some(DEFAULT_TERMS_URL),
@@ -122,21 +122,21 @@ impl Config {
         }
     }
 
-    /// Adres wysyłki zgłoszeń (`[zgloszenia] adres` bez spacji na brzegach, jak `strip()`
-    /// w Pythonie); None = zgłoszenie mailem.
+    /// Problem report upload address (`[zgloszenia] adres` trimmed, like `strip()`
+    /// in Python); None = report by e-mail.
     pub fn reports_url(&self) -> Option<&str> {
         self.str_value("zgloszenia", "adres")
             .map(str::trim)
             .filter(|s| !s.is_empty())
     }
 
-    /// Dokłada ustawienia z okna (patrz [`apply_settings`]).
+    /// Merges in settings from the window (see [`apply_settings`]).
     pub fn apply_settings(&mut self, settings: &Map<String, Value>) {
         apply_settings(&mut self.values, settings);
     }
 }
 
-/// Domyślne ustawienia z `resources`/config.toml + `data`/config.local.toml, jeśli jest.
+/// Default settings from `resources`/config.toml + `data`/config.local.toml if present.
 pub fn load_config(resources: &Path, data: &Path) -> Result<Config, ConfigError> {
     let mut values = read_toml(&resources.join(DEFAULT_FILE))?;
     let local = data.join(LOCAL_FILE);
@@ -146,9 +146,9 @@ pub fn load_config(resources: &Path, data: &Path) -> Result<Config, ConfigError>
     Ok(Config { values })
 }
 
-/// Jak [`load_config`], a gdy się nie da (brak pliku obok exe, błędny plik) - `embedded`
-/// (config.toml wbudowany w program) z config.local.toml, jeśli ten jest poprawny.
-/// Drugi element: powód użycia wbudowanego (do logu).
+/// Like [`load_config`], but when that fails (no file next to the exe, broken file) `embedded`
+/// (config.toml built into the program) with config.local.toml if that one is valid.
+/// Second element: why the embedded one was used (for the log).
 pub fn load_config_or(
     resources: &Path,
     data: &Path,
@@ -168,7 +168,7 @@ pub fn load_config_or(
     }
 }
 
-/// Łączy dwie mapy: tabele w obu łączą się rekurencyjnie, resztę zastępuje `over`.
+/// Merges two maps: tables present in both merge recursively, anything else is replaced by `over`.
 pub fn merge(base: &Map<String, Value>, over: &Map<String, Value>) -> Map<String, Value> {
     let mut result = base.clone();
     for (key, value) in over {
@@ -181,7 +181,7 @@ pub fn merge(base: &Map<String, Value>, over: &Map<String, Value>) -> Map<String
     result
 }
 
-/// Sekcja config.toml dla klucza ustawień z okna (None dla nieznanych kluczy).
+/// config.toml section for a settings key from the window (None for unknown keys).
 pub fn settings_section(key: &str) -> Option<&'static str> {
     SETTINGS_SECTIONS
         .iter()
@@ -189,8 +189,8 @@ pub fn settings_section(key: &str) -> Option<&'static str> {
         .map(|(_, s)| *s)
 }
 
-/// Wpisuje ustawienia z okna do konfiguracji: klucz trafia do swojej sekcji, a `output`
-/// do `[output] type`. Nieznane klucze są pomijane (Python odfiltrowuje je przy wczytaniu).
+/// Writes settings from the window into the configuration: a key goes to its section and `output`
+/// to `[output] type`. Unknown keys are skipped (Python filters them out on load).
 pub fn apply_settings(config: &mut Map<String, Value>, settings: &Map<String, Value>) {
     for (key, value) in settings {
         let Some(section) = settings_section(key) else {
@@ -245,7 +245,7 @@ mod tests {
         serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
     }
 
-    /// Katalog główny repozytorium z config.toml.
+    /// Repository root with config.toml.
     fn repo_root() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .ancestors()
@@ -262,7 +262,7 @@ mod tests {
         let (c, why) = load_config_or(res.path(), data.path(), embedded);
         assert!(matches!(why, Some(ConfigError::Read { .. })));
         assert_eq!(c.str_value("ui", "theme"), Some("dark"));
-        // poprawny config.local.toml dokłada się do wbudowanego, zepsuty jest pomijany
+        // a valid config.local.toml is merged into the embedded one, a broken one is skipped
         fs::write(data.path().join(LOCAL_FILE), "[ui]\ntheme = \"light\"\n").unwrap();
         let (c, _) = load_config_or(res.path(), data.path(), embedded);
         assert_eq!(c.str_value("ui", "theme"), Some("light"));
@@ -270,7 +270,7 @@ mod tests {
         fs::write(data.path().join(LOCAL_FILE), "[ui\n").unwrap();
         let (c, _) = load_config_or(res.path(), data.path(), embedded);
         assert_eq!(c.str_value("ui", "theme"), Some("dark"));
-        // plik obok exe jest - wbudowany nieużywany
+        // the file next to the exe exists, so the embedded one is not used
         fs::remove_file(data.path().join(LOCAL_FILE)).unwrap();
         fs::write(res.path().join(DEFAULT_FILE), "[ui]\ntheme = \"system\"\n").unwrap();
         let (c, why) = load_config_or(res.path(), data.path(), embedded);
@@ -280,10 +280,10 @@ mod tests {
 
     #[test]
     fn repo_config_is_valid() {
-        // bez config.local.toml: folder danych bez tego pliku
+        // without config.local.toml: a data folder without that file
         let empty = tempfile::tempdir().unwrap();
         let config = load_config(&repo_root(), empty.path()).unwrap();
-        // domyślnie bezpiecznie: nic nie naciska
+        // safe default: presses nothing
         assert_eq!(config.str_value("output", "type"), Some("dry"));
         assert_eq!(
             config.section("output").unwrap()["start_enabled"],
@@ -390,7 +390,7 @@ mod tests {
         let config = |v: Value| Config {
             values: v.as_object().unwrap().clone(),
         };
-        // brak klucza regulaminu: adres domyślny jak w oknie 0.5.x
+        // no terms key: the default address, as in the 0.5.x window
         let none = config(json!({}));
         assert_eq!(none.terms_url(), Some(DEFAULT_TERMS_URL));
         assert_eq!(none.account_url(), None);
@@ -400,7 +400,7 @@ mod tests {
             "zgloszenia": {"adres": " https://x/z \n"},
         }));
         assert_eq!(set.terms_url(), Some("https://x/r"));
-        assert_eq!(set.account_url(), None); // pusty po strip(): konto wyłączone
+        assert_eq!(set.account_url(), None); // empty after strip(): account disabled
         assert_eq!(set.reports_url(), Some("https://x/z"));
         let empty = config(json!({"konto": {"regulamin": ""}}));
         assert_eq!(empty.terms_url(), None);
@@ -412,13 +412,13 @@ mod tests {
         struct Ble {
             pad_steps: Vec<(f64, f64)>,
             #[serde(default)]
-            brak: Option<i64>,
+            missing: Option<i64>,
         }
         let empty = tempfile::tempdir().unwrap();
         let config = load_config(&repo_root(), empty.path()).unwrap();
         let ble: Ble = config.section_as("ble").unwrap();
         assert_eq!(ble.pad_steps.first(), Some(&(0.0, 1.0)));
-        assert!(ble.brak.is_none());
-        assert!(config.section_as::<Ble>("nie_ma").is_err());
+        assert!(ble.missing.is_none());
+        assert!(config.section_as::<Ble>("no_such_section").is_err());
     }
 }
