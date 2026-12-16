@@ -1,13 +1,14 @@
-//! Protokół KingSmith (WalkingPad R2 / X21 / G1 / X23): kodowanie wiadomości i odbiór danych
-//! (port bieznia/sterowniki/kingsmith/protokol.py i części odbiorczej sterownika).
+//! KingSmith protocol (WalkingPad R2 / X21 / G1 / X23): message encoding and data reception
+//! (port of bieznia/sterowniki/kingsmith/protokol.py and the receiving part of the driver).
 //!
-//! Na podstawie otwartego sterownika QZ (qdomyos-zwift, GPL-3.0). Wiadomość to tekst, np.
-//! "servers getProp 1 2 7", który idzie tak: UTF-8 -> base64 -> podstawienie znaków tablicą
-//! -> znak '\r' -> kawałki po 16 bajtów. Odpowiedzi wracają tak samo, np.
+//! Based on the open-source QZ driver (qdomyos-zwift, GPL-3.0). A message is text such as
+//! "servers getProp 1 2 7", sent as: UTF-8 -> base64 -> character substitution with a table
+//! -> a '\r' terminator -> 16-byte chunks. Replies come back the same way, e.g.
 //! "props CurrentSpeed 3.5 spm 98".
 //!
-//! Bieżnie różnią się tablicą podstawień (QZ zna 7 wariantów). Nie zgadujemy: tablicę
-//! wykrywamy z odpowiedzi bieżni, bo tylko właściwa daje sensowny tekst.
+//! Treadmills differ in their substitution table (QZ knows 7 variants). We do not guess: the
+//! table is detected from the treadmill's replies, since only the right one yields sensible
+//! text.
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -19,14 +20,14 @@ use regex::Regex;
 use super::contract::{Capabilities, Counts, GattCharacteristic, GattService, py_split};
 use super::telemetry::TelemetryFrame;
 
-/// km na milę - `unit 1` to jednostki imperialne.
+/// Kilometres per mile; `unit 1` means imperial units.
 pub const MILE_KM: f64 = 1.609344;
 
-/// Alfabet base64 w kolejności, w której tablice podają zamienniki.
+/// The base64 alphabet in the order in which the tables list their substitutes.
 pub const PLAINTEXT: &[u8; 65] =
     b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
 
-/// Tablice podstawień (nazwa, tablica) - kolejność jak w QZ.
+/// Substitution tables (name, table), in the same order as QZ.
 pub const TABLES: [(&str, &[u8; 65]); 7] = [
     (
         "v1",
@@ -62,7 +63,7 @@ pub const END: u8 = b'\r';
 pub const CHUNK: usize = 16;
 pub const MAX_BUFFER: usize = 4096;
 
-/// Pierwsze słowa odpowiedzi, które na pewno pochodzą od bieżni KingSmith.
+/// First words of replies that certainly come from a KingSmith treadmill.
 pub const KNOWN_WORDS: [&str; 9] = [
     "props",
     "shake",
@@ -75,8 +76,8 @@ pub const KNOWN_WORDS: [&str; 9] = [
     "format",
 ];
 
-/// Sekwencja startowa jak w QZ (bez niej bieżnia nie odpowiada na odczyty).
-/// `{now}` zastępuje [`init_commands`] czasem uniksowym.
+/// Startup sequence as in QZ (without it the treadmill does not answer reads).
+/// [`init_commands`] replaces `{now}` with the Unix time.
 pub const INIT_COMMANDS: [&str; 6] = [
     "shake",
     "net",
@@ -86,19 +87,21 @@ pub const INIT_COMMANDS: [&str; 6] = [
     "version",
 ];
 pub const GET_PROPS: &str = "servers getProp 1 2 7 12 23 24 31";
-/// Subskrypcja telemetrii oficjalnej aplikacji KS Fit (wg opisu protokołu z projektu
-/// beltcontrol). Tylko odczyt. Na części modeli daje częstsze, częściowe ramki "props".
+/// Telemetry subscription used by the official KS Fit app (per the protocol notes from the
+/// beltcontrol project). Read only. On some models it gives more frequent, partial "props"
+/// frames.
 pub const TELEMETRY_PROPS: &str = "servers getProp 1 9 15 2 10 11 12 13 14";
 
-/// Start: przejęcie sterowania (ControlMode 1) i ruch (runState 1) - taśma rusza ze stałą
-/// prędkością startową bieżni (X21: 1,0 km/h). Stop i pauza to to samo polecenie.
+/// Start: take control (ControlMode 1) and run (runState 1). The belt starts at the
+/// treadmill's fixed start speed (X21: 1.0 km/h). Stop and pause are the same command.
 pub const CMD_CONTROL: &str = "props ControlMode 1";
 pub const CMD_START: &str = "props runState 1";
 pub const CMD_STOP: &str = "props runState 0";
 pub const SPEED_MIN: f64 = 0.5;
 pub const SPEED_MAX: f64 = 12.0;
 
-/// Domyślne możliwości modułu - profil modelu (np. kingsmith-x21.json) je uzupełnia.
+/// Default capabilities of the module; the model profile (e.g. kingsmith-x21.json) fills in
+/// the rest.
 pub const DEFAULT_CAPS: Capabilities = Capabilities {
     speed_min: SPEED_MIN,
     speed_max: SPEED_MAX,
@@ -114,14 +117,14 @@ pub const DEFAULT_CAPS: Capabilities = Capabilities {
     control: true,
 };
 
-/// Najdłuższa przerwa między ramkami z prędkością, przy której potwierdzenia odpytywania
-/// jeszcze podtrzymują ostatnią prędkość (X21 wysyła ją co ok. 2 s).
+/// The longest gap between speed frames for which poll acknowledgements still keep the last
+/// speed alive (X21 sends it about every 2 s).
 pub const PROPS_TIMEOUT_S: f64 = 6.0;
-/// Kody błędów od producenta (MIoT: -9999..-5000) = odmowa polecenia.
+/// Vendor error codes (MIoT: -9999..-5000) mean the command was refused.
 pub const VENDOR_ERRORS: std::ops::Range<i64> = -9999..-4999;
 
-/// Dekoder base64 jak `base64.b64decode(..., validate=True)` w Pythonie 3.13: wymagane
-/// poprawne dopełnienie, nadmiarowe bity ostatniego znaku pomijane.
+/// Base64 decoder matching `base64.b64decode(..., validate=True)` in Python 3.13: correct
+/// padding is required, extra bits in the last character are ignored.
 const B64: GeneralPurpose = GeneralPurpose::new(
     &base64::alphabet::STANDARD,
     GeneralPurposeConfig::new()
@@ -136,7 +139,7 @@ fn table(name: &str) -> Option<&'static [u8; 65]> {
     TABLES.iter().find(|(n, _)| *n == name).map(|(_, t)| *t)
 }
 
-/// Nazwy wszystkich tablic w kolejności QZ.
+/// Names of all tables in QZ order.
 pub fn table_names() -> Vec<&'static str> {
     TABLES.iter().map(|(n, _)| *n).collect()
 }
@@ -145,7 +148,7 @@ fn static_name(name: &str) -> Option<&'static str> {
     TABLES.iter().find(|(n, _)| *n == name).map(|(n, _)| *n)
 }
 
-/// Polecenia startowe z bieżącym czasem uniksowym w `time_posix`.
+/// Startup commands with the current Unix time in `time_posix`.
 pub fn init_commands(now_unix: i64) -> Vec<String> {
     INIT_COMMANDS
         .iter()
@@ -153,17 +156,18 @@ pub fn init_commands(now_unix: i64) -> Vec<String> {
         .collect()
 }
 
-/// Prędkość w zakresie bieżni. Dokładnie 0 przechodzi bez zmian (test: 0 km/h bez stopu).
+/// Speed clamped to the treadmill's range. Exactly 0 passes through unchanged (test: 0 km/h
+/// without a stop).
 pub fn speed_command(kmh: f64) -> String {
     if kmh <= 0.0 {
         return "props CurrentSpeed 0".to_string();
     }
     let value = crate::compat::round_tenth(SPEED_MAX.min(SPEED_MIN.max(kmh)));
-    // jak `{value:g}` w Pythonie: liczba bez zbędnych zer, np. "1.5", "3"
+    // like Python's `{value:g}`: no trailing zeros, e.g. "1.5", "3"
     format!("props CurrentSpeed {value}")
 }
 
-/// Kolejność prób: X23 (KS-NACH-MXG) używa v7, reszta zwykle v1.
+/// Order of attempts: X23 (KS-NACH-MXG) uses v7, the rest usually v1.
 pub fn table_order(device_name: &str) -> Vec<&'static str> {
     let mut order = table_names();
     if device_name.to_uppercase().starts_with("KS-NACH-MXG") {
@@ -173,7 +177,7 @@ pub fn table_order(device_name: &str) -> Vec<&'static str> {
     order
 }
 
-/// Gotowa wiadomość do wysłania (razem z kończącym '\r'). None dla nieznanej tablicy.
+/// A message ready to send (including the terminating '\r'). None for an unknown table.
 pub fn encode(text: &str, table_name: &str) -> Option<Vec<u8>> {
     let table = table(table_name)?;
     let plain = base64::engine::general_purpose::STANDARD.encode(text.as_bytes());
@@ -190,12 +194,12 @@ pub fn encode(text: &str, table_name: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// Kawałki po `size` bajtów (zapis do charakterystyki).
+/// Chunks of `size` bytes (for writing to the characteristic).
 pub fn chunks(data: &[u8], size: usize) -> impl Iterator<Item = &[u8]> {
     data.chunks(size.max(1))
 }
 
-/// Odszyfrowuje jedną ramkę (bez '\r'). None, jeśli tablica nie pasuje.
+/// Decrypts one frame (without '\r'). None if the table does not match.
 pub fn decode(frame: &[u8], table_name: &str) -> Option<String> {
     let table = table(table_name)?;
     if frame.is_empty() {
@@ -211,7 +215,7 @@ pub fn decode(frame: &[u8], table_name: &str) -> Option<String> {
         return None;
     }
     let text = String::from_utf8(raw).ok()?;
-    // X21 kończy odpowiedzi znakiem CR/LF wewnątrz zaszyfrowanej treści
+    // X21 ends its replies with CR/LF inside the encrypted content
     let text = text.trim_end_matches(['\r', '\n']);
     let printable = text
         .chars()
@@ -219,10 +223,10 @@ pub fn decode(frame: &[u8], table_name: &str) -> Option<String> {
     printable.then(|| text.to_string())
 }
 
-/// Odpowiedź, która na pewno jest poprawnie odszyfrowana.
+/// A reply that is certainly decrypted correctly.
 ///
-/// Zła tablica zmienia pojedyncze znaki (np. 'props ;urrentSpeed', 'shake 0?'), więc oprócz
-/// znanego pierwszego słowa wymagamy samych „zwykłych” znaków.
+/// A wrong table changes single characters (e.g. 'props ;urrentSpeed', 'shake 0?'), so besides
+/// a known first word we require only "plain" characters.
 pub fn is_known_reply(text: &str) -> bool {
     let Some(first) = py_split(text).next() else {
         return false;
@@ -231,7 +235,7 @@ pub fn is_known_reply(text: &str) -> bool {
     KNOWN_WORDS.contains(&first.to_lowercase().as_str()) && strict
 }
 
-/// Skleja powiadomienia BLE w pełne ramki zakończone '\r'.
+/// Joins BLE notifications into complete frames terminated by '\r'.
 #[derive(Debug, Clone, Default)]
 pub struct FrameBuffer {
     buffer: Vec<u8>,
@@ -242,11 +246,11 @@ impl FrameBuffer {
         Self::default()
     }
 
-    /// Dokleja dane i zwraca pełne, niepuste ramki (bez '\r').
+    /// Appends data and returns complete, non-empty frames (without '\r').
     pub fn feed(&mut self, data: &[u8]) -> Vec<Vec<u8>> {
         self.buffer.extend_from_slice(data);
         if self.buffer.len() > MAX_BUFFER {
-            // śmieci bez '\r' - nie rośnij w nieskończoność
+            // garbage with no '\r', do not grow forever
             self.buffer.clear();
             return Vec::new();
         }
@@ -260,19 +264,18 @@ impl FrameBuffer {
     }
 }
 
-/// Odszyfrowany tekst i czy można mu ufać (wszystkie możliwe tablice dają ten sam tekst).
+/// Decrypted text and whether it can be trusted (all possible tables yield the same text).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Decoded {
     pub text: String,
     pub trusted: bool,
 }
 
-/// Szyfrowanie z wykrywaniem tablicy na podstawie odpowiedzi bieżni.
+/// Encryption with table detection based on the treadmill's replies.
 ///
-/// Tablice różnią się tylko kilkoma znakami, więc jedna ramka często pasuje do kilku z nich.
-/// Trzymamy zbiór kandydatów i zawężamy go każdą poprawną ramką. Tekst oznaczamy jako pewny
-/// tylko wtedy, gdy wszyscy kandydaci odszyfrowują go identycznie - dzięki temu nigdy nie
-/// podamy błędnej prędkości.
+/// The tables differ in only a few characters, so one frame often matches several of them.
+/// We keep a set of candidates and narrow it with every valid frame. Text is marked as trusted
+/// only when all candidates decrypt it identically, so a wrong speed is never reported.
 #[derive(Debug, Clone)]
 pub struct Codec {
     candidates: Vec<&'static str>,
@@ -286,7 +289,7 @@ impl Default for Codec {
 }
 
 impl Codec {
-    /// Kolejność prób (nazwy tablic); pusta albo bez znanych nazw = wszystkie tablice.
+    /// Order of attempts (table names); empty or with no known names means all tables.
     pub fn new(order: &[&str]) -> Self {
         let mut candidates: Vec<&'static str> =
             order.iter().filter_map(|n| static_name(n)).collect();
@@ -297,12 +300,12 @@ impl Codec {
         Self { candidates, table }
     }
 
-    /// Tablica, którą szyfrujemy wysyłane wiadomości.
+    /// The table used to encrypt outgoing messages.
     pub fn table(&self) -> &'static str {
         self.table
     }
 
-    /// Tablice, które wciąż pasują do odpowiedzi bieżni.
+    /// Tables that still match the treadmill's replies.
     pub fn candidates(&self) -> &[&'static str] {
         &self.candidates
     }
@@ -331,7 +334,7 @@ impl Codec {
             .collect();
         let mut good = known_tables(&texts);
         if good.is_empty() {
-            // Nic pewnego (albo bieżnia zmieniła zachowanie) - sprawdź wszystkie tablice.
+            // Nothing certain (or the treadmill changed its behaviour), so check all tables.
             texts = TABLES.iter().map(|(n, _)| (*n, decode(frame, n))).collect();
             good = known_tables(&texts);
             if good.is_empty() {
@@ -354,7 +357,7 @@ impl Codec {
         Some(Decoded { text, trusted })
     }
 
-    /// Bieżnia milczy - wysyłaj kolejną z pozostałych tablic.
+    /// The treadmill is silent, so send with the next remaining table.
     pub fn try_next_table(&mut self) {
         if !self.locked() {
             let i = self
@@ -380,8 +383,8 @@ fn known_tables(texts: &[(&'static str, Option<String>)]) -> Vec<&'static str> {
 
 /// 'props CurrentSpeed 3.5 spm 98 ...' -> {'CurrentSpeed': 3.5, 'spm': 98.0}.
 ///
-/// Jak w QZ: pary klucz-wartość, 'Error' kończy listę, wartości tekstowe pomijamy. Ten sam
-/// klucz drugi raz nadpisuje pierwszy.
+/// As in QZ: key-value pairs, 'Error' ends the list, text values are skipped. A repeated key
+/// overwrites the first one.
 pub fn parse_props(text: &str) -> BTreeMap<String, f64> {
     let parts: Vec<&str> = py_split(text).collect();
     let mut props = BTreeMap::new();
@@ -402,7 +405,7 @@ pub fn parse_props(text: &str) -> BTreeMap<String, f64> {
     props
 }
 
-/// `float(tekst)` z Pythona: także "inf", "nan", "1e3", ".5" i podkreślenia między cyframi.
+/// Python's `float(text)`: also "inf", "nan", "1e3", ".5" and underscores between digits.
 fn py_float(text: &str) -> Option<f64> {
     let cleaned = if text.contains('_') {
         let bytes = text.as_bytes();
@@ -433,9 +436,9 @@ fn py_float(text: &str) -> Option<f64> {
     cleaned.parse().ok()
 }
 
-// --- usługi GATT ---------------------------------------------------------------------------
+// --- GATT services --------------------------------------------------------------------------
 
-/// Kanał KingSmith: usługa z charakterystykami zapisu (fed7) i powiadomień (fed8).
+/// A KingSmith channel: a service with write (fed7) and notify (fed8) characteristics.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Channel {
     pub service_uuid: String,
@@ -444,13 +447,13 @@ pub struct Channel {
 }
 
 impl Channel {
-    /// Krótka etykieta do logu (pierwsze 8 znaków UUID usługi).
+    /// Short label for the log (the first 8 characters of the service UUID).
     pub fn label(&self) -> &str {
         self.service_uuid.get(..8).unwrap_or(&self.service_uuid)
     }
 }
 
-/// UUID KingSmith: 0000fed7-…, 0001fed7-…, 0002fed7-… (zależnie od wersji firmware X21).
+/// KingSmith UUIDs: 0000fed7-…, 0001fed7-…, 0002fed7-… (depending on the X21 firmware version).
 fn short_uuid(uuid: &str) -> Option<&'static str> {
     let lower = uuid.to_lowercase();
     let rest = lower.strip_prefix("000")?;
@@ -464,12 +467,12 @@ fn short_uuid(uuid: &str) -> Option<&'static str> {
         .find(|s| tail.strip_prefix(s) == Some("-0000-1000-8000-00805f9b34fb"))
 }
 
-/// Usługa bieżni KingSmith (xxxx1234-…), do rozpoznawania w wynikach skanowania.
+/// The KingSmith treadmill service (xxxx1234-…), for recognising it in scan results.
 pub fn is_kingsmith_service(uuid: &str) -> bool {
     short_uuid(uuid) == Some("1234")
 }
 
-/// Kanały KingSmith w kolejności preferencji usług (0002, 0001, 0000, reszta).
+/// KingSmith channels in order of service preference (0002, 0001, 0000, the rest).
 pub fn find_channels(services: &[GattService]) -> Vec<Channel> {
     let mut channels = Vec::new();
     for service in services {
@@ -501,41 +504,41 @@ pub fn find_channels(services: &[GattService]) -> Vec<Channel> {
     channels
 }
 
-// --- odbiór danych --------------------------------------------------------------------------
+// --- receiving data -------------------------------------------------------------------------
 
-/// Część odbiorcza sterownika KingSmith: ramki -> odczyty i stan taśmy.
+/// The receiving part of the KingSmith driver: frames -> readings and belt state.
 ///
-/// Sterownik (połączenie BLE) podaje tu każde powiadomienie z czasem z zegara monotonicznego;
-/// wynik to odczyty dla silnika i stan potrzebny do startu, stopu i pilnowania prędkości.
+/// The driver (BLE connection) passes every notification here with a monotonic clock time; the
+/// output is readings for the engine and the state needed for start, stop and the speed guard.
 #[derive(Debug, Clone)]
 pub struct Telemetry {
     pub codec: Codec,
     pub last_speed: f64,
     pub last_steps: Option<i64>,
-    /// czas ostatniej ramki z danymi (`f64::NEG_INFINITY` = jeszcze żadnej)
+    /// time of the last data frame (`f64::NEG_INFINITY` = none yet)
     pub last_props_at: f64,
     pub run_state: Option<i64>,
     pub control_mode: Option<i64>,
     pub last_error: Option<i64>,
-    /// wersja z odpowiedzi "version ..." (pusta, dopóki nie przyjdzie)
+    /// version from the "version ..." reply (empty until it arrives)
     pub firmware: String,
     pub counts: Counts,
-    /// rośnie przy każdej ramce, która rozstrzyga o stanie (dla oczekujących na start/stop)
+    /// incremented by every frame that settles the state (for whoever waits on start/stop)
     pub state_changes: u64,
-    /// rośnie przy każdej odszyfrowanej ramce (bieżnia żyje)
+    /// incremented by every decrypted frame (the treadmill is alive)
     pub replies: u64,
-    /// czas ostatniej odszyfrowanej ramki (0 = jeszcze żadnej, jak `last_reply` w Pythonie)
+    /// time of the last decrypted frame (0 = none yet, like `last_reply` in Python)
     pub last_reply_at: f64,
-    /// kanał (UUID usługi), z którego przyszła pierwsza odszyfrowana ramka - potem polecenia
-    /// idą tylko nim (None = wysyłaj wszystkimi)
+    /// channel (service UUID) the first decrypted frame came from; from then on commands go
+    /// only through it (None = send on all of them)
     pub active: Option<String>,
-    /// `unit` z ramek: 0 metryczne, 1 imperialne (None - bieżnia nie powiedziała)
+    /// `unit` from the frames: 0 metric, 1 imperial (None = the treadmill has not said)
     pub unit: Option<i64>,
     buffers: BTreeMap<String, FrameBuffer>,
 }
 
 impl Telemetry {
-    /// `order` - kolejność tablic (np. z [`table_order`] i opcji profilu "table").
+    /// `order`: table order (e.g. from [`table_order`] and the profile option "table").
     pub fn new(order: &[&str]) -> Self {
         Self {
             codec: Codec::new(order),
@@ -556,7 +559,7 @@ impl Telemetry {
         }
     }
 
-    /// Kolejność tablic dla modelu: X23 najpierw v7, opcja profilu "table" na początek.
+    /// Table order for a model: v7 first for X23, the profile option "table" goes to the front.
     pub fn order_for(device_name: &str, profile_table: Option<&str>) -> Vec<&'static str> {
         let mut order = table_order(device_name);
         if let Some(name) = profile_table.and_then(static_name)
@@ -568,17 +571,18 @@ impl Telemetry {
         order
     }
 
-    /// Czy taśma jedzie (runState z ramek); None, gdy jeszcze nie wiadomo.
+    /// Whether the belt is moving (runState from the frames); None while still unknown.
     pub fn belt_running(&self) -> Option<bool> {
         self.run_state.map(|s| s == 1)
     }
 
-    /// Prędkość z ostatniej ramki z danymi i czas tej ramki.
+    /// Speed from the last data frame and that frame's time.
     pub fn belt_speed(&self) -> Option<(f64, f64)> {
         (self.last_props_at != f64::NEG_INFINITY).then_some((self.last_speed, self.last_props_at))
     }
 
-    /// Powiadomienie z kanału (`channel` - UUID usługi; każdy kanał ma własny bufor ramek).
+    /// Handles a notification from a channel (`channel` is the service UUID; each channel has
+    /// its own frame buffer).
     pub fn feed(&mut self, channel: &str, data: &[u8], now: f64) -> Vec<TelemetryFrame> {
         let frames = self
             .buffers
@@ -594,7 +598,7 @@ impl Telemetry {
             };
             self.counts.frames += 1;
             if decoded.text.starts_with("servers") {
-                self.counts.acks += 1; // odpowiedź na zapytanie - liczona, nie zapisywana
+                self.counts.acks += 1; // a reply to a poll is counted, not logged
             } else {
                 log::debug!(
                     "   {}{}",
@@ -612,22 +616,22 @@ impl Telemetry {
             self.replies += 1;
             self.last_reply_at = now;
             if decoded.trusted {
-                // niepewny tekst mógłby mieć przekłamaną cyfrę prędkości
+                // untrusted text could have a garbled speed digit
                 readings.extend(self.handle(&decoded.text, now));
             }
         }
         readings
     }
 
-    /// Jedna pewna odpowiedź bieżni: stan taśmy i odczyt (jeśli coś niesie).
+    /// Handles one trusted treadmill reply: belt state and a reading (if it carries one).
     pub fn handle(&mut self, text: &str, now: f64) -> Option<TelemetryFrame> {
         self.track_state(text);
         let props = parse_props(text);
         if props.is_empty() {
-            // X21 wysyła prędkość sam co ok. 2 s, a na nasze odpytywanie odpowiada krótkim
-            // "servers 0". To potwierdzenie = bieżnia żyje, prędkość bez zmian. Bez świeżej
-            // ramki z prędkością (PROPS_TIMEOUT_S) nic nie oddajemy - wtedy bezpiecznik
-            // w silniku zatrzyma postać.
+            // X21 sends the speed on its own about every 2 s and answers our polls with a short
+            // "servers 0". That acknowledgement means the treadmill is alive and the speed is
+            // unchanged. Without a fresh speed frame (PROPS_TIMEOUT_S) nothing is returned, so
+            // the engine's safety check stops the character.
             if text.starts_with("servers") && now - self.last_props_at < PROPS_TIMEOUT_S {
                 let steps = self.last_steps.and_then(|s| u64::try_from(s).ok());
                 return Some(TelemetryFrame::heartbeat(
@@ -639,7 +643,7 @@ impl Telemetry {
             return None;
         }
         self.last_props_at = now;
-        self.state_changes += 1; // każda ramka rozstrzyga, czy polecenie zadziałało
+        self.state_changes += 1; // every frame settles whether the command worked
         if let Some(unit) = props.get("unit").and_then(|u| py_int(*u)) {
             if self.unit != Some(unit) {
                 log::info!("Bieżnia podaje jednostki: unit {unit}");
@@ -650,7 +654,7 @@ impl Telemetry {
             self.last_speed = speed.max(0.0);
         }
         if props.get("runState") == Some(&0.0) {
-            self.last_speed = 0.0; // taśma zatrzymana
+            self.last_speed = 0.0; // belt stopped
         }
         let counter = |key: &str| {
             props
@@ -662,23 +666,23 @@ impl Telemetry {
         if let Some(steps) = props.get("RunningSteps").and_then(|s| py_int(*s)) {
             self.last_steps = Some(steps);
         }
-        // Każda ramka z danymi = żywa bieżnia, nawet jeśli prędkość się nie zmieniła.
+        // Every data frame means a live treadmill, even if the speed did not change.
         Some(TelemetryFrame {
             steps,
-            // przy milach licznik dystansu wyłączony, dopóki jednostka nie jest sprawdzona
+            // in miles the distance counter stays off until the unit has been verified
             distance_m: counter("RunningDistance").filter(|_| !self.imperial()),
             elapsed_s: counter("RunningTotalTime"),
             ..TelemetryFrame::data(now, Some(self.speed_kmh()))
         })
     }
 
-    /// Bieżnia podaje mile (`unit 1`).
+    /// The treadmill reports miles (`unit 1`).
     pub fn imperial(&self) -> bool {
         self.unit == Some(1)
     }
 
-    /// Prędkość do polecenia w jednostkach bieżni (przy milach przeliczona z km/h, co 0,1) -
-    /// w tych samych jednostkach co `last_speed`, którym pilnujemy, czy taśma posłuchała.
+    /// Command speed in the treadmill's units (converted from km/h for miles, in 0.1 steps),
+    /// the same units as `last_speed`, which is used to check that the belt obeyed.
     pub fn native_speed(&self, kmh: f64) -> f64 {
         if self.imperial() {
             crate::compat::round_tenth(kmh / MILE_KM)
@@ -687,7 +691,7 @@ impl Telemetry {
         }
     }
 
-    /// Ostatnia prędkość w km/h (przy milach przeliczona, zaokrąglona do 0,01).
+    /// Last speed in km/h (converted for miles, rounded to 0.01).
     pub fn speed_kmh(&self) -> f64 {
         if self.imperial() {
             (self.last_speed * MILE_KM * 100.0).round() / 100.0
@@ -696,7 +700,7 @@ impl Telemetry {
         }
     }
 
-    /// Stan taśmy i odpowiedzi na polecenia (start/stop, odmowa).
+    /// Tracks belt state and command replies (start/stop, refusal).
     fn track_state(&mut self, text: &str) {
         let parts: Vec<&str> = py_split(text).collect();
         if parts.len() == 2 && parts[0] == "version" && self.firmware.is_empty() {
@@ -727,14 +731,15 @@ impl Telemetry {
     }
 }
 
-/// `int(liczba)` - obcięcie w stronę zera. Nieskończoność i NaN: None (Python rzuca wyjątek
-/// i stan zostaje bez zmian - nie udajemy, że taśma stoi).
+/// Python's `int(number)`: truncation towards zero. Infinity and NaN give None (Python raises
+/// and the state stays unchanged; we do not pretend the belt has stopped).
 fn py_int(value: f64) -> Option<i64> {
     value.is_finite().then(|| value.trunc() as i64)
 }
 
-/// `int(tekst)` z Pythona: liczba całkowita, opcjonalny znak, podkreślenia między cyframi.
-/// Poza zakresem i64 - wartość skrajna (Python ma dowolnie duże liczby; i tak to nie odmowa).
+/// Python's `int(text)`: an integer with an optional sign and underscores between digits.
+/// Outside the i64 range it saturates (Python has arbitrarily large integers; it is not a
+/// refusal either way).
 fn py_int_text(text: &str) -> Option<i64> {
     let digits = text.trim_start_matches(['+', '-']);
     if digits.is_empty()
@@ -750,7 +755,7 @@ fn py_int_text(text: &str) -> Option<i64> {
     let cleaned = text.replace('_', "");
     match cleaned.parse() {
         Ok(value) => Some(value),
-        // jeden znak przed cyframi (dwa, np. "+-5", Python odrzuca)
+        // one sign before the digits (Python rejects two, e.g. "+-5")
         Err(_) if text.len() - digits.len() <= 1 => Some(if text.starts_with('-') {
             i64::MIN
         } else {
@@ -779,7 +784,7 @@ mod tests {
     fn encode_decode_round_trip() {
         for name in table_names() {
             let text = "props CurrentSpeed 3.5 spm 98";
-            let data = encode(text, name).expect("tablica");
+            let data = encode(text, name).expect("table");
             assert_eq!(data.last(), Some(&END));
             assert_eq!(decode(&data[..data.len() - 1], name).as_deref(), Some(text));
         }
@@ -790,7 +795,7 @@ mod tests {
         let v1 = table("v1").expect("v1");
         let mut expected: Vec<u8> = b"c2hha2U="
             .iter()
-            .map(|c| v1[PLAINTEXT.iter().position(|p| p == c).expect("znak")])
+            .map(|c| v1[PLAINTEXT.iter().position(|p| p == c).expect("char")])
             .collect();
         expected.push(END);
         assert_eq!(encode("shake", "v1"), Some(expected));
@@ -808,8 +813,8 @@ mod tests {
         for name in table_names() {
             let mut codec = Codec::default();
             for reply in replies {
-                let data = encode(reply, name).expect("tablica");
-                let decoded = codec.decode(&data[..data.len() - 1]).expect("odpowiedź");
+                let data = encode(reply, name).expect("table");
+                let decoded = codec.decode(&data[..data.len() - 1]).expect("reply");
                 if decoded.trusted {
                     assert_eq!(decoded.text, reply);
                 }
@@ -901,7 +906,7 @@ mod tests {
         assert_eq!(py_int(-7.5), Some(-7));
     }
 
-    /// Przypadki D7-D11 z docs/analysis-distance.md: pełna ramka z liczników bieżni.
+    /// Cases D7-D11 from docs/analysis-distance.md: a full frame from the treadmill counters.
     #[test]
     fn full_frames_like_analysis_d7_to_d11() {
         use crate::treadmill::telemetry::FrameKind;
@@ -912,7 +917,7 @@ mod tests {
                  RunningSteps 232 RunningDistance 100 BurnCalories 6800",
                 1.0,
             )
-            .expect("ramka");
+            .expect("frame");
         assert_eq!(d7.kind, FrameKind::Data);
         assert_eq!(
             (d7.speed_kmh, d7.elapsed_s, d7.steps, d7.distance_m),
@@ -924,24 +929,24 @@ mod tests {
                  RunningDistance 0 BurnCalories 0",
                 2.0,
             )
-            .expect("ramka");
-        assert_eq!(d8.steps, None); // nie 0
-        assert_eq!(t.last_steps, Some(232)); // poprzednia wartość bez zmian
-        let d11 = t.handle("servers 0", 3.0).expect("sygnał życia");
+            .expect("frame");
+        assert_eq!(d8.steps, None); // not 0
+        assert_eq!(t.last_steps, Some(232)); // previous value unchanged
+        let d11 = t.handle("servers 0", 3.0).expect("heartbeat");
         assert_eq!(d11.kind, FrameKind::Heartbeat);
         assert_eq!(d11.speed_kmh, Some(2.0));
         let d10 = t
             .handle("props runState 0 CurrentSpeed 1.5", 4.0)
-            .expect("ramka");
+            .expect("frame");
         assert_eq!(d10.speed_kmh, Some(0.0));
         let mut miles = Telemetry::new(&["v1"]);
         let d9 = miles
             .handle("props CurrentSpeed 2.0 unit 1 RunningDistance 50", 1.0)
-            .expect("ramka");
+            .expect("frame");
         assert_eq!(d9.speed_kmh, Some(3.22));
-        assert_eq!(d9.distance_m, None); // licznik dystansu wyłączony
-        assert_eq!(miles.last_speed, 2.0); // pilnowanie prędkości w jednostkach bieżni
-        assert_eq!(miles.native_speed(3.2), 2.0); // polecenie też w milach
+        assert_eq!(d9.distance_m, None); // distance counter off
+        assert_eq!(miles.last_speed, 2.0); // speed guard in treadmill units
+        assert_eq!(miles.native_speed(3.2), 2.0); // the command is in miles too
         assert_eq!(t.native_speed(3.2), 3.2);
     }
 
@@ -952,7 +957,7 @@ mod tests {
         t.handle("props runState inf ControlMode nan", 2.0);
         assert_eq!((t.run_state, t.control_mode), (Some(1), Some(1)));
         t.handle("props Error 99999999999999999999", 3.0);
-        assert_eq!(t.last_error, Some(i64::MAX)); // błąd, ale nie odmowa producenta
+        assert_eq!(t.last_error, Some(i64::MAX)); // an error, but not a vendor refusal
         let msg = encode("version 0014", "v1").expect("v1");
         t.feed("00011234", &msg, 4.0);
         t.feed("00001234", &msg, 5.0);

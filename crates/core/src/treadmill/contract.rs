@@ -1,10 +1,10 @@
-//! Kontrakt sterownika bieżni - to, co rdzeń aplikacji wie o każdej bieżni (port
+//! Treadmill driver contract: what the app core knows about every treadmill (port of
 //! bieznia/sterowniki/kontrakt.py).
 //!
-//! Okno i wątek Bluetooth nie pytają o model, tylko o możliwości ([`Capabilities`]): zakres
-//! prędkości, odliczanie przed ruszeniem, czy bieżnia potwierdza polecenia, czy zna pauzę,
-//! czy podaje kroki. Każdy moduł (KingSmith, FTMS, symulator) spełnia ten sam kontrakt
-//! ([`Driver`]).
+//! The window and the Bluetooth thread ask about capabilities ([`Capabilities`]) instead of
+//! the model: speed range, countdown before the belt moves, whether the treadmill acknowledges
+//! commands, whether it knows pause, whether it reports steps. Every module (KingSmith, FTMS,
+//! simulator) implements the same contract ([`Driver`]).
 
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
@@ -14,7 +14,8 @@ use serde::{Deserialize, Serialize};
 
 pub use super::telemetry::TelemetryFrame;
 
-/// Moduł sterownika. Nazwy tekstowe jak w Pythonie - trafiają do historii (`Session::driver`).
+/// Driver module. Text names match the Python ones because they are stored in the history
+/// (`Session::driver`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DriverKind {
     #[serde(rename = "kingsmith")]
@@ -35,7 +36,7 @@ impl DriverKind {
         }
     }
 
-    /// Odwrotność [`DriverKind::as_str`].
+    /// Inverse of [`DriverKind::as_str`].
     pub fn parse(text: &str) -> Option<Self> {
         match text {
             "kingsmith" => Some(DriverKind::KingSmith),
@@ -46,37 +47,38 @@ impl DriverKind {
     }
 }
 
-/// Co bieżnia potrafi - dane, nie kod. Część z profilu modelu, część z samej bieżni.
+/// What the treadmill can do, as data. Part comes from the model profile, part from the
+/// treadmill itself.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Capabilities {
-    /// km/h - najwolniej, jak taśma pojedzie
+    /// km/h, the slowest the belt will go
     pub speed_min: f64,
     pub speed_max: f64,
     pub speed_step: f64,
-    /// z taką prędkością taśma rusza po starcie
+    /// the belt starts at this speed
     pub start_speed: f64,
-    /// wbudowane odliczanie przed ruszeniem (nie da się wyłączyć)
+    /// built-in countdown before the belt moves (cannot be turned off)
     pub start_delay_s: f64,
-    /// każde polecenie dostaje odpowiedź z wynikiem
+    /// every command gets a reply with its result
     pub acks_commands: bool,
-    /// pauza różna od stopu (bieżnia trzyma sesję)
+    /// pause is distinct from stop (the treadmill keeps the session)
     pub pause: bool,
-    /// bieżnia podaje licznik kroków
+    /// the treadmill reports a step counter
     pub steps: bool,
-    /// (od, do, co) w %
+    /// (from, to, step) in %
     pub incline: Option<(f64, f64, f64)>,
-    /// typowo co tyle sekund przychodzi ramka z prędkością
+    /// a frame with the speed typically arrives this often, in seconds
     pub telemetry_s: f64,
-    /// Najkrótszy odstęp między poleceniami prędkości: przy szybkim ruszaniu gałką liczy się
-    /// tylko najnowsza prędkość (bieżnie z potwierdzeniem nie lubią serii).
+    /// Shortest gap between speed commands: when the stick moves quickly only the latest
+    /// speed counts (treadmills that acknowledge commands do not like bursts).
     pub min_command_gap_s: f64,
-    /// aplikacja może uruchamiać, zatrzymywać i zmieniać prędkość
+    /// the app can start, stop and change the speed
     pub control: bool,
 }
 
 impl Capabilities {
-    /// Wartości domyślne kontraktu (jak `Capabilities()` w Pythonie).
+    /// Contract defaults (like `Capabilities()` in Python).
     pub const DEFAULT: Capabilities = Capabilities {
         speed_min: 0.5,
         speed_max: 6.0,
@@ -92,7 +94,7 @@ impl Capabilities {
         control: true,
     };
 
-    /// Prędkość, którą taśma naprawdę pojedzie (0 = stop zostaje 0).
+    /// The speed the belt will actually run at (0 means stop and stays 0).
     pub fn clamp(&self, kmh: f64) -> f64 {
         if kmh <= 0.0 {
             return 0.0;
@@ -100,7 +102,7 @@ impl Capabilities {
         crate::compat::round_tenth(self.speed_max.min(self.speed_min.max(kmh)))
     }
 
-    /// Zakres zgłoszony przez samą bieżnię wygrywa z profilem (sprawdzone: Urevo).
+    /// The range reported by the treadmill itself wins over the profile (verified on Urevo).
     pub fn with_range(&self, lo: f64, hi: f64, step: f64) -> Capabilities {
         if !(0.0 < lo && lo < hi) {
             return *self;
@@ -120,16 +122,16 @@ impl Default for Capabilities {
     }
 }
 
-/// Co to za bieżnia - zapisywane przy każdej sesji w historii.
+/// Which treadmill this is, saved with every session in the history.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeviceInfo {
-    /// czytelna nazwa, np. "Urevo SpaceWalk 5L"
+    /// readable name, e.g. "Urevo SpaceWalk 5L"
     pub model: String,
     pub driver: DriverKind,
-    /// id profilu modelu albo ""
+    /// model profile id or ""
     pub profile: String,
-    /// nazwa Bluetooth, np. "URTM054"
+    /// Bluetooth name, e.g. "URTM054"
     pub name: String,
     pub firmware: String,
 }
@@ -140,7 +142,8 @@ impl DeviceInfo {
     }
 }
 
-/// Wynik startu taśmy: ruszyła / bieżnia odmówiła / brak odpowiedzi (prędkość pokaże).
+/// Result of a belt start: started, refused by the treadmill, or no reply (the speed will
+/// tell).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum StartResult {
@@ -151,7 +154,7 @@ pub enum StartResult {
 }
 
 impl StartResult {
-    /// "started" | "refused" | "unknown" | "unsupported" (jak w Pythonie)
+    /// "started" | "refused" | "unknown" | "unsupported" (as in Python)
     pub fn as_str(self) -> &'static str {
         match self {
             StartResult::Started => "started",
@@ -162,20 +165,20 @@ impl StartResult {
     }
 }
 
-/// Odbiorca ramek telemetrii (wątek Bluetooth -> silnik sterowania i licznik sesji).
+/// Receiver of telemetry frames (Bluetooth thread -> control engine and session meter).
 pub type FrameCallback = Arc<dyn Fn(TelemetryFrame) + Send + Sync>;
 
-/// Zegar monotoniczny w sekundach (w testach podmieniany).
+/// Monotonic clock in seconds (replaced in tests).
 pub type Clock = Arc<dyn Fn() -> f64 + Send + Sync>;
 
-/// Zegar monotoniczny procesu (odpowiednik `time.monotonic`).
+/// Monotonic process clock (the equivalent of `time.monotonic`).
 pub fn monotonic_clock() -> Clock {
     static START: OnceLock<Instant> = OnceLock::new();
     let start = *START.get_or_init(Instant::now);
     Arc::new(move || start.elapsed().as_secs_f64())
 }
 
-/// Liczniki jednego połączenia (do podsumowania w logu). Moduł używa tych, które ma.
+/// Counters for one connection (for the summary in the log). A module uses the ones it has.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Counts {
@@ -187,33 +190,33 @@ pub struct Counts {
     pub polls: u64,
 }
 
-/// Błędy sterownika i połączenia.
+/// Driver and connection errors.
 #[derive(Debug, thiserror::Error)]
 pub enum DriverError {
-    /// Urządzenie nie ma żadnej znanej usługi bieżni.
+    /// The device has no known treadmill service.
     #[error(
         "{}", crate::texts::t("ble.reason.unsupported", &[])
     )]
     UnsupportedDevice,
-    /// Błąd Bluetooth (zapis, odczyt, subskrypcja).
+    /// Bluetooth error (write, read, subscribe).
     #[error("{}", crate::texts::t("ble.reason.other", &[("szczegoly", .0)]))]
     Gatt(String),
-    /// Połączenie zerwane.
+    /// Connection dropped.
     #[error("{}", crate::texts::t("ble.reason.dropped", &[]))]
     Disconnected,
 }
 
-/// Charakterystyka GATT (UUID małymi literami w pełnej postaci 128-bitowej).
+/// GATT characteristic (UUIDs in lowercase, full 128-bit form).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GattCharacteristic {
     pub service_uuid: String,
     pub uuid: String,
-    /// np. "read", "write", "write-without-response", "notify", "indicate"
+    /// e.g. "read", "write", "write-without-response", "notify", "indicate"
     pub properties: Vec<String>,
 }
 
-/// Usługa GATT z charakterystykami.
+/// GATT service with its characteristics.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GattService {
@@ -221,8 +224,8 @@ pub struct GattService {
     pub characteristics: Vec<GattCharacteristic>,
 }
 
-/// Podzbiór klienta BLE, którego używają sterowniki (btleplug w aplikacji, wirtualna bieżnia
-/// w testach). Powiadomienia z subskrybowanych charakterystyk worker przekazuje do
+/// The subset of a BLE client the drivers use (btleplug in the app, a virtual treadmill in
+/// tests). The worker passes notifications from subscribed characteristics to
 /// [`Driver::on_notification`].
 pub trait GattClient: Send + Sync {
     fn services(&self) -> Vec<GattService>;
@@ -245,14 +248,15 @@ pub trait GattClient: Send + Sync {
     ) -> BoxFuture<'a, Result<(), DriverError>>;
 }
 
-/// Sterownik jednej bieżni. Metody biorą `&self` (stan wewnątrz pod zamkiem), żeby wątek
-/// Bluetooth mógł podawać powiadomienia i pytać o stan, gdy start albo stop jest w toku:
+/// Driver for one treadmill. Methods take `&self` (state lives behind a lock inside) so the
+/// Bluetooth thread can pass notifications and query state while a start or stop is running:
 ///
-/// - `start()`: subskrypcje i rozpoznanie bieżni; potem `capabilities()` i `info()` są pewne,
-/// - `poll()`: co `poll_interval()` - odpytanie i pilnowanie zadanej prędkości,
-/// - `start_belt()` / `stop_belt()`: z ponawianiem do skutku albo do limitu prób,
-/// - `set_speed()`: prędkość docelowa; sterownik sam pilnuje, żeby taśma jej posłuchała,
-/// - `belt_speed()` / `belt_running()`: ostatni stan z danych bieżni (None = nie wiadomo).
+/// - `start()`: subscriptions and treadmill detection; afterwards `capabilities()` and
+///   `info()` are reliable,
+/// - `poll()`: every `poll_interval()`, polls and keeps the belt at the requested speed,
+/// - `start_belt()` / `stop_belt()`: retried until they succeed or hit the attempt limit,
+/// - `set_speed()`: target speed; the driver itself makes sure the belt follows it,
+/// - `belt_speed()` / `belt_running()`: latest state from treadmill data (None = unknown).
 pub trait Driver: Send + Sync {
     /// "KingSmith" | "FTMS" | "symulator"
     fn protocol(&self) -> &'static str;
@@ -263,7 +267,7 @@ pub trait Driver: Send + Sync {
 
     fn counts(&self) -> Counts;
 
-    /// Liczniki poleceń prędkości (jeśli moduł je prowadzi).
+    /// Speed command counters (if the module keeps them).
     fn speed_stats(&self) -> Option<super::watchdog::SpeedStats> {
         None
     }
@@ -272,37 +276,37 @@ pub trait Driver: Send + Sync {
 
     fn poll(&self) -> BoxFuture<'_, Result<(), DriverError>>;
 
-    /// Co ile sekund wołać `poll()`.
+    /// How often to call `poll()`, in seconds.
     fn poll_interval(&self) -> f64;
 
     fn describe(&self) -> String;
 
     fn start_belt(&self) -> BoxFuture<'_, Result<StartResult, DriverError>>;
 
-    /// `verify = false` przy zamykaniu aplikacji (pełny stop zamiast pauzy). Wynik: czy
-    /// bieżnia potwierdziła zatrzymanie (bez sprawdzania - zawsze `true`).
+    /// `verify = false` when the app is closing (full stop instead of pause). Returns whether
+    /// the treadmill confirmed the stop (always `true` without verification).
     fn stop_belt(&self, verify: bool) -> BoxFuture<'_, Result<bool, DriverError>>;
 
-    /// Liczniki tej bieżni (zakresy, rozdzielczość) dla [`super::telemetry::Meter`].
+    /// This treadmill's counters (ranges, resolution) for [`super::telemetry::Meter`].
     fn telemetry_spec(&self) -> super::telemetry::TelemetrySpec {
         super::telemetry::TelemetrySpec::for_driver(self.info().driver, &self.capabilities())
     }
 
     fn set_speed(&self, kmh: f64) -> BoxFuture<'_, Result<bool, DriverError>>;
 
-    /// Prędkość z ostatniej ramki i czas tej ramki (zegar sterownika).
+    /// Speed from the latest frame and that frame's time (driver clock).
     fn belt_speed(&self) -> Option<(f64, f64)>;
 
     fn belt_running(&self) -> Option<bool>;
 
-    /// Start albo stop w toku - wtedy prędkości nie pilnujemy.
+    /// A start or stop is in progress, so the speed is not enforced.
     fn busy(&self) -> bool;
 
-    /// Powiadomienie z charakterystyki (UUID małymi literami).
+    /// Notification from a characteristic (UUID in lowercase).
     fn on_notification(&self, _characteristic_uuid: &str, _data: &[u8]) {}
 }
 
-/// `str.split()` bez argumentów.
+/// `str.split()` without arguments.
 pub(crate) fn py_split(text: &str) -> impl Iterator<Item = &str> {
     text.split(crate::compat::is_space)
         .filter(|part| !part.is_empty())

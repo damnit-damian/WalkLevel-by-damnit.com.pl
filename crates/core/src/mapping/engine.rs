@@ -1,5 +1,5 @@
-//! Silnik mostu: odczyt -> mapowanie -> wyjście, jedno wywołanie [`Bridge::tick`] na klatkę.
-//! Port bieznia/engine.py; źródło odczytów i nagrywanie są po stronie wywołującego.
+//! Bridge engine: reading -> mapping -> output, one [`Bridge::tick`] call per frame.
+//! Port of bieznia/engine.py; the source of readings and recording belong to the caller.
 
 use std::collections::VecDeque;
 
@@ -7,36 +7,36 @@ use serde::{Deserialize, Serialize};
 
 use super::speed::{Control, MappingConfig, SpeedMapper};
 
-/// Historia prędkości do wykresu: ostatnia minuta.
+/// Speed history for the chart: the last minute.
 pub const HISTORY_S: f64 = 60.0;
-/// Najwięcej punktów historii (20 klatek/s -> do 1200 punktów na minutę).
+/// Maximum number of history points (20 frames/s gives up to 1200 points per minute).
 pub const HISTORY_LEN: usize = 1300;
-/// Kadencja z ostatnich tylu odczytów licznika kroków.
+/// Cadence is computed from this many recent step counter readings.
 const STEPS_WINDOW: usize = 20;
 
-/// Skąd przyszło włączenie albo wyłączenie sterowania (dopisek w dzienniku).
+/// Where turning control on or off came from (noted in the log).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ControlSource {
-    /// klawisz włączania sterowania (etykieta klawisza, np. „F8”, „]”)
+    /// the control toggle key (key label, e.g. "F8", "]")
     Hotkey(String),
-    /// przycisk pada działający jak klawisz włączania (nazwa przycisku)
+    /// a pad button acting as the toggle key (button name)
     PadButton(String),
-    /// przełącznik na ekranie głównym; `keyboard` - Enter albo spacja zamiast kliknięcia
+    /// the switch on the main screen; `keyboard`: Enter or Space instead of a click
     WindowSwitch { keyboard: bool },
-    /// kliknięcie przycisku na ekranie (nad grą)
+    /// a click on the on-screen button (over the game)
     Bubble,
-    /// Stop pod przyciskiem na ekranie poza Treningiem
+    /// Stop under the on-screen button outside Training
     BubbleStop,
-    /// Stop w Treningu (ekran główny albo przycisk na ekranie)
+    /// Stop in Training (main screen or the on-screen button)
     TrainingStop,
-    /// wybór poziomu Treningu włącza sterowanie (numer poziomu od 1)
+    /// choosing a Training level turns control on (level number from 1)
     TrainingLevel(usize),
-    /// polecenie bez wskazanego miejsca (komenda `control_toggle`, testy)
+    /// a request with no known origin (the `control_toggle` command, tests)
     Command,
 }
 
 impl ControlSource {
-    /// Dopisek do dziennika, np. „klawisz F8”, „okno: przełącznik”.
+    /// Note for the log, e.g. "klawisz F8", "okno: przełącznik".
     pub fn label(&self) -> String {
         match self {
             Self::Hotkey(key) => format!("klawisz {key}"),
@@ -52,7 +52,7 @@ impl ControlSource {
     }
 }
 
-/// Linia dziennika przy zmianie stanu sterowania - zawsze ze źródłem w nawiasie.
+/// Log line for a change of the control state, always with the source in parentheses.
 pub fn control_log_line(enabled: bool, source: &ControlSource) -> String {
     let label = source.label();
     let label = if label.trim().is_empty() {
@@ -66,15 +66,16 @@ pub fn control_log_line(enabled: bool, source: &ControlSource) -> String {
     )
 }
 
-/// Co robimy z wyliczonym sterowaniem. Realizacje: [`DryOutput`] i klawiatura (moduł input).
+/// What happens to the computed control. Implemented by [`DryOutput`] and the keyboard
+/// (input module).
 pub trait Output {
-    /// Ustawia stan wyjścia zgodnie ze sterowaniem (wywoływane co klatkę).
+    /// Sets the output state to match the control (called every frame).
     fn apply(&mut self, control: &Control);
-    /// Puszcza wszystko (pauza, błąd, wyjście z programu).
+    /// Releases everything (pause, error, program exit).
     fn release_all(&mut self);
 }
 
-/// Rodzaj wyjścia z ustawień ("dry" - podgląd, "keys" - klawiatura).
+/// Output kind from the settings ("dry" is preview only, "keys" is the keyboard).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum OutputKind {
@@ -84,7 +85,7 @@ pub enum OutputKind {
 }
 
 impl OutputKind {
-    /// Wartość z ustawień; nieznana -> "dry" (jak `normalize` w 0.5.x).
+    /// Value from the settings; an unknown one becomes "dry" (like `normalize` in 0.5.x).
     pub fn from_setting(value: &str) -> Self {
         if value == "keys" {
             Self::Keys
@@ -93,7 +94,7 @@ impl OutputKind {
         }
     }
 
-    /// Wartość do zapisu w ustawieniach.
+    /// Value to save in the settings.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Dry => "dry",
@@ -102,7 +103,7 @@ impl OutputKind {
     }
 }
 
-/// Wyjście „na sucho”: niczego nie naciska, tylko zapisuje zmiany stanu do logu.
+/// Dry output: presses nothing and only logs state changes.
 #[derive(Debug, Default)]
 pub struct DryOutput {
     state: (bool, bool),
@@ -131,37 +132,37 @@ impl Output for DryOutput {
     }
 }
 
-/// Jeden odczyt z bieżni.
+/// One reading from the treadmill.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Reading {
-    /// czas odczytu (zegar monotoniczny, sekundy)
+    /// reading time (monotonic clock, seconds)
     pub t: f64,
-    /// prędkość taśmy (km/h)
+    /// belt speed (km/h)
     pub speed_kmh: f64,
-    /// licznik kroków bieżni, jeśli go podaje
+    /// the treadmill's step counter, if it reports one
     pub steps: Option<i64>,
 }
 
-/// Stan do pokazania w interfejsie.
+/// State shown in the interface.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
-    /// sterowanie włączone (klawisze trafiają do wyjścia)
+    /// control is on (keys go to the output)
     pub enabled: bool,
     pub output: OutputKind,
-    /// sterowanie z ostatniego odczytu
+    /// control from the last reading
     pub control: Control,
-    /// ostatni licznik kroków bieżni
+    /// last step counter value from the treadmill
     pub steps: Option<i64>,
-    /// kroki na minutę
+    /// steps per minute
     pub cadence: Option<f64>,
-    /// czy dane z bieżni są świeże
+    /// whether the treadmill data is fresh
     pub live: bool,
     pub distance_km: f64,
-    /// czas ruchu (sekundy)
+    /// time in motion (seconds)
     pub active_s: f64,
-    /// (czas, km/h) z ostatniej minuty
+    /// (time, km/h) from the last minute
     pub history: VecDeque<(f64, f64)>,
 }
 
@@ -181,7 +182,7 @@ impl Snapshot {
     }
 }
 
-/// Most: odczyty bieżni -> sterowanie -> wyjście, z bezpiecznikiem nieświeżych danych.
+/// Bridge: treadmill readings -> control -> output, with a safety stop on stale data.
 pub struct Bridge {
     mapping: MappingConfig,
     mapper: SpeedMapper,
@@ -193,7 +194,7 @@ pub struct Bridge {
 }
 
 impl Bridge {
-    /// Nowy most. `output` musi odpowiadać `kind` (np. [`DryOutput`] dla [`OutputKind::Dry`]).
+    /// New bridge. `output` must match `kind` (e.g. [`DryOutput`] for [`OutputKind::Dry`]).
     pub fn new(
         mapping: MappingConfig,
         kind: OutputKind,
@@ -211,23 +212,24 @@ impl Bridge {
         }
     }
 
-    /// Stan do pokazania w interfejsie.
+    /// State shown in the interface.
     pub fn state(&self) -> &Snapshot {
         &self.state
     }
 
-    /// Bieżące progi.
+    /// Current thresholds.
     pub fn mapping(&self) -> &MappingConfig {
         &self.mapping
     }
 
-    /// Bieżący rodzaj wyjścia.
+    /// Current output kind.
     pub fn output_kind(&self) -> OutputKind {
         self.state.output
     }
 
-    /// Inny rodzaj wyjścia - stare najpierw puszcza wszystko. Ten sam rodzaj: nic się nie
-    /// zmienia, a `output` przepada (jak `set_output` w 0.5.x - bez puszczania klawiszy).
+    /// A different output kind: the old output releases everything first. For the same kind
+    /// nothing changes and `output` is dropped (like `set_output` in 0.5.x, without releasing
+    /// keys).
     pub fn set_output(&mut self, kind: OutputKind, output: Box<dyn Output + Send>) {
         if kind == self.state.output {
             return;
@@ -244,22 +246,22 @@ impl Bridge {
         );
     }
 
-    /// To samo wyjście z nowymi klawiszami chodu/biegu (`set_keys` w 0.5.x) - stare
-    /// klawisze są najpierw puszczane.
+    /// The same output with new walk/run keys (`set_keys` in 0.5.x); the old keys are
+    /// released first.
     pub fn replace_output(&mut self, output: Box<dyn Output + Send>) {
         self.output.release_all();
         self.output = output;
     }
 
-    /// Nowe progi - mapowanie od nowa (bez biegu i hamowania).
+    /// New thresholds; mapping starts over (no running, no braking).
     pub fn set_mapping(&mut self, mapping: MappingConfig) {
         self.mapping = mapping;
         self.mapper = SpeedMapper::new(mapping);
     }
 
-    /// Włącza albo wyłącza sterowanie; wyłączenie puszcza klawisze. Każda zmiana trafia do
-    /// dziennika razem ze źródłem ([`control_log_line`]) - zgłoszenia „samo się wyłącza”
-    /// rozstrzyga dopiero to, skąd przyszło polecenie. Zwraca, czy stan się zmienił.
+    /// Turns control on or off; turning it off releases the keys. Every change is logged with
+    /// its source ([`control_log_line`]), because only the origin of the request settles
+    /// reports of control "turning itself off". Returns whether the state changed.
     pub fn set_enabled(&mut self, enabled: bool, source: &ControlSource) -> bool {
         if enabled == self.state.enabled {
             log::debug!(
@@ -277,13 +279,13 @@ impl Bridge {
         true
     }
 
-    /// Przełącza sterowanie; zwraca nowy stan.
+    /// Toggles control and returns the new state.
     pub fn toggle(&mut self, source: &ControlSource) -> bool {
         self.set_enabled(!self.state.enabled, source);
         self.state.enabled
     }
 
-    /// Nowe (albo żadne) źródło odczytów: postać staje, dane przestają być świeże.
+    /// A new source of readings (or none): the character stops and the data is no longer fresh.
     pub fn reset_source(&mut self) {
         self.go_idle();
     }
@@ -310,8 +312,8 @@ impl Bridge {
         }
     }
 
-    /// Jedna klatka z chwili `now`. `toggle` - wciśnięty skrót włączania; `reading` - nowy
-    /// odczyt z bieżni od poprzedniej klatki (albo `None`).
+    /// One frame at `now`. `toggle`: the toggle hotkey was pressed; `reading`: a new treadmill
+    /// reading since the previous frame (or `None`).
     pub fn tick(&mut self, now: f64, toggle: bool, reading: Option<Reading>) -> &Snapshot {
         if toggle {
             self.toggle(&ControlSource::Command);
@@ -359,7 +361,7 @@ impl Bridge {
         &self.state
     }
 
-    /// Koniec pracy: puszcza wszystko. Źródło zamyka wywołujący.
+    /// Shutdown: releases everything. The caller closes the source.
     pub fn shutdown(&mut self) {
         self.output.release_all();
     }
@@ -423,8 +425,8 @@ mod tests {
                 .control
                 .walk
         );
-        assert!(bridge.tick(1.0, false, None).control.walk); // jeszcze świeże
-        let state = bridge.tick(4.0, false, None); // dłużej niż stale_after_s (3 s)
+        assert!(bridge.tick(1.0, false, None).control.walk); // still fresh
+        let state = bridge.tick(4.0, false, None); // longer than stale_after_s (3 s)
         assert!(!state.control.walk && !state.live);
         assert_eq!(spy.lock().expect("spy").applied.last(), Some(&false));
     }
@@ -446,7 +448,7 @@ mod tests {
         for source in &sources {
             for on in [true, false] {
                 let line = control_log_line(on, source);
-                let (head, tail) = line.split_once(" (").expect("źródło w nawiasie");
+                let (head, tail) = line.split_once(" (").expect("source in parentheses");
                 assert_eq!(
                     head,
                     if on {
@@ -468,7 +470,7 @@ mod tests {
         );
         let (mut bridge, _) = make(false);
         assert!(bridge.set_enabled(true, &ControlSource::Bubble));
-        assert!(!bridge.set_enabled(true, &ControlSource::Bubble)); // bez zmiany - bez wpisu info
+        assert!(!bridge.set_enabled(true, &ControlSource::Bubble)); // no change, no info entry
     }
 
     #[test]
@@ -483,7 +485,7 @@ mod tests {
     fn distance_time_and_cadence() {
         let (mut bridge, _) = make(true);
         for i in 0..41_i64 {
-            // 10 s co 0,25 s przy 6 km/h i 2 krokach na sekundę
+            // 10 s every 0.25 s at 6 km/h and 2 steps per second
             let t = i as f64 * 0.25;
             bridge.tick(t, false, reading(t, 6.0, Some(i / 2)));
         }
@@ -500,10 +502,7 @@ mod tests {
             bridge.tick(i as f64 * 0.5, false, None);
         }
         let h = &bridge.state().history;
-        let (first, last) = (
-            h.front().expect("historia").0,
-            h.back().expect("historia").0,
-        );
+        let (first, last) = (h.front().expect("history").0, h.back().expect("history").0);
         assert!(last - first <= 60.0);
     }
 
@@ -521,10 +520,10 @@ mod tests {
         let (mut bridge, spy) = make(true);
         bridge.tick(0.0, false, reading(0.0, 4.0, None));
         bridge.set_output(OutputKind::Dry, Box::new(DryOutput::default()));
-        assert_eq!(spy.lock().expect("spy").released, 0); // nic nie puszczone
+        assert_eq!(spy.lock().expect("spy").released, 0); // nothing released
         bridge.tick(0.1, false, None);
-        assert_eq!(spy.lock().expect("spy").applied.len(), 2); // nadal stare wyjście
-        bridge.replace_output(Box::new(DryOutput::default())); // nowe klawisze
+        assert_eq!(spy.lock().expect("spy").applied.len(), 2); // still the old output
+        bridge.replace_output(Box::new(DryOutput::default())); // new keys
         assert_eq!(spy.lock().expect("spy").released, 1);
     }
 

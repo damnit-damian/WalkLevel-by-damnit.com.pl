@@ -1,5 +1,5 @@
-//! Zgodność modułu mapping z Pythonem 0.5.x: te same wejścia -> te same wyniki, bit w bit.
-//! Fixtury generuje tools/fixtures/mapping.py z prawdziwej implementacji.
+//! The mapping module matches Python 0.5.x: the same inputs give the same results, bit for bit.
+//! The fixtures come from tools/fixtures/mapping.py, run against the real implementation.
 
 use std::sync::{Arc, Mutex};
 
@@ -16,21 +16,21 @@ fn fixture(name: &str) -> Vec<Value> {
         "{}/tests/fixtures/mapping/{name}.json",
         env!("CARGO_MANIFEST_DIR")
     );
-    let text = std::fs::read_to_string(&path).expect("plik fixtury");
-    serde_json::from_str(&text).expect("JSON fixtury")
+    let text = std::fs::read_to_string(&path).expect("fixture file");
+    serde_json::from_str(&text).expect("fixture JSON")
 }
 
 fn f(v: &Value) -> f64 {
-    v.as_f64().expect("liczba")
+    v.as_f64().expect("number")
 }
 
-/// Porównanie JSON bit w bit. Ułamki z Pythona są zapisane jako "f64:<repr>" i czytane
-/// przez `str::parse` (dokładnie) - serde_json bez cechy `float_roundtrip` potrafi pomylić
-/// się o 1 ULP przy 17 cyfrach. Wejścia fixtur to krótkie liczby, więc czyta je dokładnie.
+/// Bit-for-bit JSON comparison. Floats from Python are stored as "f64:<repr>" and read with
+/// `str::parse` (exact), because serde_json without the `float_roundtrip` feature can be off
+/// by 1 ULP at 17 digits. Fixture inputs are short numbers, so it reads those exactly.
 fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Number(x), Value::String(s)) if s.starts_with("f64:") => {
-            let want: f64 = s[4..].parse().expect("liczba z Pythona");
+            let want: f64 = s[4..].parse().expect("number from Python");
             x.as_f64().is_some_and(|x| x.to_bits() == want.to_bits())
         }
         (Value::Number(x), Value::Number(y)) if x.is_f64() || y.is_f64() => {
@@ -55,11 +55,11 @@ fn mapper_matches_python() {
     let cases = fixture("mapper");
     assert!(cases.len() > 20);
     for case in cases {
-        let name = case["name"].as_str().expect("nazwa");
-        let config = MappingConfig::from_value(&case["config"]).expect("ustawienia");
+        let name = case["name"].as_str().expect("name");
+        let config = MappingConfig::from_value(&case["config"]).expect("settings");
         let mut m = SpeedMapper::new(config);
-        let inputs = case["inputs"].as_array().expect("wejścia");
-        let outputs = case["outputs"].as_array().expect("wyniki");
+        let inputs = case["inputs"].as_array().expect("inputs");
+        let outputs = case["outputs"].as_array().expect("outputs");
         assert_eq!(inputs.len(), outputs.len());
         for (i, (input, want)) in inputs.iter().zip(outputs).enumerate() {
             let c = m.update(f(&input[0]), f(&input[1]));
@@ -71,9 +71,9 @@ fn mapper_matches_python() {
             }
             assert!(
                 same(&got, want),
-                "{name}, odczyt {i}
-  jest: {got}
-  ma być: {want}"
+                "{name}, reading {i}
+  got: {got}
+  want: {want}"
             );
         }
     }
@@ -85,8 +85,8 @@ fn config_matches_python() {
         let got = MappingConfig::from_value(&case["input"]);
         if case["ok"] == json!(true) {
             let want: MappingConfig =
-                serde_json::from_value(case["config"].clone()).expect("ustawienia z Pythona");
-            assert_eq!(got.expect("poprawne"), want, "{}", case["input"]);
+                serde_json::from_value(case["config"].clone()).expect("settings from Python");
+            assert_eq!(got.expect("valid"), want, "{}", case["input"]);
         } else {
             assert!(got.is_err(), "{}", case["input"]);
         }
@@ -110,21 +110,21 @@ impl Output for SpyOutput {
 #[test]
 fn bridge_matches_python() {
     for case in fixture("bridge") {
-        let name = case["name"].as_str().expect("nazwa");
-        let config = MappingConfig::from_value(&case["config"]).expect("ustawienia");
+        let name = case["name"].as_str().expect("name");
+        let config = MappingConfig::from_value(&case["config"]).expect("settings");
         let events = Arc::new(Mutex::new(Vec::new()));
         let enabled = case["enabled"].as_bool().expect("enabled");
         let output = Box::new(SpyOutput(events.clone()));
         let mut bridge = Bridge::new(config, OutputKind::Dry, output, enabled);
         bridge.reset_source();
-        let ticks = case["ticks"].as_array().expect("klatki");
-        let outputs = case["outputs"].as_array().expect("wyniki");
+        let ticks = case["ticks"].as_array().expect("frames");
+        let outputs = case["outputs"].as_array().expect("outputs");
         for (i, (tick, want)) in ticks.iter().zip(outputs).enumerate() {
             if tick.get("new_source").is_some() {
                 bridge.reset_source();
             }
             if let Some(cfg) = tick.get("mapping") {
-                bridge.set_mapping(MappingConfig::from_value(cfg).expect("ustawienia"));
+                bridge.set_mapping(MappingConfig::from_value(cfg).expect("settings"));
             }
             let r = &tick["reading"];
             let reading = (!r.is_null()).then(|| Reading {
@@ -151,9 +151,9 @@ fn bridge_matches_python() {
             });
             assert!(
                 same(&got, want),
-                "{name}, klatka {i}
-  jest: {got}
-  ma być: {want}"
+                "{name}, frame {i}
+  got: {got}
+  want: {want}"
             );
         }
     }
@@ -162,7 +162,7 @@ fn bridge_matches_python() {
 #[test]
 fn pad_steps_match_python() {
     for case in fixture("pad_steps") {
-        let want: Vec<PadStep> = serde_json::from_value(case["output"].clone()).expect("skoki");
+        let want: Vec<PadStep> = serde_json::from_value(case["output"].clone()).expect("steps");
         assert_eq!(parse_pad_steps(&case["input"]), want, "{}", case["input"]);
     }
 }
@@ -171,16 +171,16 @@ fn pad_steps_match_python() {
 fn step_picker_matches_python() {
     for case in fixture("step_picker") {
         let mut picker = StepPicker::default();
-        let inputs = case["inputs"].as_array().expect("wejścia");
-        let outputs = case["outputs"].as_array().expect("wyniki");
+        let inputs = case["inputs"].as_array().expect("inputs");
+        let outputs = case["outputs"].as_array().expect("outputs");
         for (i, (input, want)) in inputs.iter().zip(outputs).enumerate() {
-            let count = input[0].as_u64().expect("liczba skoków") as usize;
-            let steps = pad_preset(count).expect("gotowe skoki");
+            let count = input[0].as_u64().expect("step count") as usize;
+            let steps = pad_preset(count).expect("preset steps");
             let got = picker.update(&steps, f(&input[1]));
             assert_eq!(
                 Some(got as u64),
                 want.as_u64(),
-                "{}, krok {i}",
+                "{}, step {i}",
                 case["name"]
             );
         }
@@ -190,7 +190,7 @@ fn step_picker_matches_python() {
 #[test]
 fn training_levels_match_python() {
     for case in fixture("training_levels") {
-        let want: [f64; 4] = serde_json::from_value(case["output"].clone()).expect("poziomy");
+        let want: [f64; 4] = serde_json::from_value(case["output"].clone()).expect("levels");
         assert_eq!(
             parse_training_levels(&case["input"]),
             want,
@@ -228,7 +228,8 @@ fn command_json(c: &BeltCommand) -> Value {
     }
 }
 
-/// Odpowiednik ControlScreen.set_training_level: poziom, a gdy wyłączone - włącza sterowanie.
+/// Counterpart of ControlScreen.set_training_level: sets the level and, if control is off,
+/// turns it on.
 fn set_level(
     b: &mut BeltSteering,
     s: &mut SteeringSettings,
@@ -250,13 +251,13 @@ fn steering_matches_python() {
     let cases = fixture("steering");
     let mut seen_commands = 0;
     for case in cases {
-        let name = case["name"].as_str().expect("nazwa");
+        let name = case["name"].as_str().expect("name");
         let mut s = settings_from(&case["settings"]);
         let belt_allowed = case["caps_control"].as_bool().expect("caps_control");
         let mut b = BeltSteering::new();
         let mut enabled = false;
-        let ops = case["ops"].as_array().expect("operacje");
-        let outputs = case["outputs"].as_array().expect("wyniki");
+        let ops = case["ops"].as_array().expect("operations");
+        let outputs = case["outputs"].as_array().expect("outputs");
         for (i, (op, want)) in ops.iter().zip(outputs).enumerate() {
             let mut got = json!({});
             let commands: Vec<BeltCommand> = match op["op"].as_str().expect("op") {
@@ -286,29 +287,29 @@ fn steering_matches_python() {
                     commands
                 }
                 "direction" => {
-                    s.direction = Direction::from_setting(op["value"].as_str().expect("kierunek"));
+                    s.direction = Direction::from_setting(op["value"].as_str().expect("direction"));
                     b.forget_target();
                     Vec::new()
                 }
                 "setting" => {
                     let value = &op["value"];
-                    match op["key"].as_str().expect("klucz") {
+                    match op["key"].as_str().expect("key") {
                         "belt_control" => s.belt_control = value.as_bool().expect("bool"),
                         "pad_idle" => {
-                            s.pad_idle = PadIdle::from_setting(value.as_str().expect("napis"))
+                            s.pad_idle = PadIdle::from_setting(value.as_str().expect("string"))
                         }
                         "pad_steps" => s.pad_steps = parse_pad_steps(value),
                         "walk_speed" => s.walk_speed = f(value),
-                        other => panic!("nieznane ustawienie {other}"),
+                        other => panic!("unknown setting {other}"),
                     }
                     Vec::new()
                 }
                 "training_level" => {
-                    let level = op["value"].as_i64().expect("poziom");
+                    let level = op["value"].as_i64().expect("level");
                     set_level(&mut b, &mut s, &mut enabled, level, belt_allowed)
                 }
                 "training_step" => {
-                    let step = op["value"].as_i64().expect("krok");
+                    let step = op["value"].as_i64().expect("step");
                     match step_training_level(s.training_level, step) {
                         Some(level) => {
                             set_level(&mut b, &mut s, &mut enabled, level as i64, belt_allowed)
@@ -317,12 +318,12 @@ fn steering_matches_python() {
                     }
                 }
                 "training_speed" => {
-                    let index = op["index"].as_u64().expect("indeks") as usize;
+                    let index = op["index"].as_u64().expect("index") as usize;
                     s.training_levels[index] = round_tenth(f(&op["value"]));
                     b.forget_target();
                     Vec::new()
                 }
-                other => panic!("nieznana operacja {other}"),
+                other => panic!("unknown operation {other}"),
             };
             seen_commands += commands.len();
             got["commands"] = commands.iter().map(command_json).collect();
@@ -330,14 +331,14 @@ fn steering_matches_python() {
             got["training_level"] = json!(s.training_level);
             assert!(
                 same(&got, want),
-                "{name}, operacja {i}: {op}
-  jest: {got}
-  ma być: {want}"
+                "{name}, operation {i}: {op}
+  got: {got}
+  want: {want}"
             );
         }
     }
     assert!(
         seen_commands > 100,
-        "za mało poleceń w fixturach: {seen_commands}"
+        "too few commands in the fixtures: {seen_commands}"
     );
 }

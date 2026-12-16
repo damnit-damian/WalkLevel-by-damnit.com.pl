@@ -1,14 +1,17 @@
-//! Telemetria bieżni: pełna ramka z każdego sterownika i jedna procedura liczników
-//! (docs/analysis-distance.md, rekomendacje R1-R6).
+//! Treadmill telemetry: a full frame from every driver and a single counter procedure
+//! (docs/analysis-distance.md, recommendations R1-R6).
 //!
-//! Sterownik oddaje [`TelemetryFrame`] - prędkość i surowe liczniki bieżni (dystans, kroki,
-//! czas). [`Meter`] zamienia je na wartości sesji niezależne od mapowania gry:
+//! A driver emits [`TelemetryFrame`]s with the speed and the treadmill's raw counters
+//! (distance, steps, time). [`Meter`] turns them into session values that do not depend on
+//! the game mapping:
 //!
-//! - liczniki ([`Counter`]): przyrost, przepełnienie, zerowanie, pojedynczy błędny odczyt
-//!   i skok (inna bieżnia, długa przerwa) - bez fantomowych kroków,
-//! - dystans: całka prędkości po czasie, pilnowana licznikiem bieżni (±1 kwant, 10 m),
-//! - czas ruchu: zegar ramek, gdy taśma jedzie; przerwy uzupełnia licznik czasu bieżni,
-//! - kadencja: okno 15 s z próbek licznika kroków.
+//! - counters ([`Counter`]): increase, wraparound, reset, a single bad reading and a jump
+//!   (another treadmill, a long gap), all without phantom steps,
+//! - distance: the integral of speed over time, kept in check by the treadmill counter
+//!   (±1 quantum, 10 m),
+//! - moving time: the frame clock while the belt runs; gaps are filled from the treadmill's
+//!   time counter,
+//! - cadence: a 15 s window of step counter samples.
 
 use std::collections::VecDeque;
 
@@ -16,46 +19,47 @@ use serde::{Deserialize, Serialize};
 
 use super::contract::{Capabilities, DriverKind};
 
-/// Taśma uznawana za jadącą powyżej tej prędkości (km/h).
+/// The belt counts as moving above this speed (km/h).
 pub const MOVING_KMH: f64 = 0.05;
-/// Okno kadencji (s).
+/// Cadence window (s).
 pub const CADENCE_WINDOW_S: f64 = 15.0;
-/// Najmniejsza rozpiętość próbek, przy której kadencja ma sens (X21 podaje kroki co 2 s).
+/// Smallest sample span for which cadence makes sense (the X21 reports steps every 2 s).
 pub const CADENCE_MIN_SPAN_S: f64 = 6.0;
-/// Tyle sekund stania taśmy kasuje kadencję.
+/// After the belt has stood still this many seconds the cadence is cleared.
 pub const CADENCE_STOPPED_S: f64 = 3.0;
-/// Po takiej przerwie w danych liczniki zaczynają od nowego punktu odniesienia.
+/// After a gap this long in the data the counters start from a new reference point.
 pub const COUNTERS_RESET_AFTER_S: f64 = 120.0;
-/// Licznik dystansu stoi, choć taśma przejechała tyle metrów (albo 10 kwantów, jeśli więcej) -
-/// bieżnia go nie liczy (np. stałe 0), dalej sama całka prędkości.
+/// If the distance counter stands still while the belt covers this many metres (or 10 quanta,
+/// whichever is more), the treadmill does not count it (e.g. a constant 0) and only the speed
+/// integral is used from then on.
 pub const DISTANCE_STUCK_M: f64 = 100.0;
 
-/// Rodzaj ramki: dane z bieżni albo sam sygnał życia (KingSmith „servers 0”).
+/// Frame kind: treadmill data or a bare heartbeat (KingSmith "servers 0").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum FrameKind {
     Data,
-    /// Bieżnia żyje - odnawia świeżość danych, nie zmienia liczników ani kadencji.
+    /// The treadmill is alive: refreshes data freshness, leaves counters and cadence alone.
     Heartbeat,
 }
 
-/// Jedna ramka z bieżni. `None` = pola nie ma w tej ramce (NIE zero).
+/// One frame from the treadmill. `None` means the field is absent from this frame (NOT zero).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TelemetryFrame {
-    /// s, zegar monotoniczny w chwili odbioru
+    /// s, monotonic clock at the moment of receipt
     pub t: f64,
     pub kind: FrameKind,
-    /// km/h (KingSmith w jednostkach imperialnych - już przeliczone)
+    /// km/h (KingSmith reports imperial units, already converted)
     pub speed_kmh: Option<f64>,
-    /// surowe liczniki bieżni
+    /// raw treadmill counters
     pub distance_m: Option<u64>,
     pub steps: Option<u64>,
     pub elapsed_s: Option<u64>,
 }
 
 impl TelemetryFrame {
-    /// Ramka z danymi bez liczników.
+    /// Data frame without counters.
     pub fn data(t: f64, speed_kmh: Option<f64>) -> Self {
         Self {
             t,
@@ -67,8 +71,8 @@ impl TelemetryFrame {
         }
     }
 
-    /// Sygnał życia z ostatnią znaną prędkością (dla sterowania) i ostatnimi krokami (dla
-    /// podglądu) - [`Meter`] bierze z niego tylko czas.
+    /// Heartbeat with the last known speed (for control) and the last steps (for display);
+    /// [`Meter`] only takes the time from it.
     pub fn heartbeat(t: f64, speed_kmh: Option<f64>, steps: Option<u64>) -> Self {
         Self {
             kind: FrameKind::Heartbeat,
@@ -82,7 +86,7 @@ impl TelemetryFrame {
     }
 }
 
-/// Licznik bieżni: zakres (przekręca się po `modulus`) i rozdzielczość.
+/// Treadmill counter: range (wraps around at `modulus`) and resolution.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CounterSpec {
@@ -90,20 +94,20 @@ pub struct CounterSpec {
     pub quantum: u64,
 }
 
-/// Co wiemy o licznikach danej bieżni (z modułu sterownika i możliwości).
+/// What is known about a treadmill's counters (from the driver module and capabilities).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TelemetrySpec {
     pub distance: Option<CounterSpec>,
     pub steps: Option<CounterSpec>,
     pub elapsed: Option<CounterSpec>,
-    /// typowo co tyle sekund ramka z prędkością
+    /// a frame with the speed typically arrives this often, in seconds
     pub telemetry_s: f64,
     pub speed_max_kmh: f64,
 }
 
 impl Default for TelemetrySpec {
-    /// Nieznana bieżnia: liczniki bez przepełnienia, dystans co 10 m.
+    /// Unknown treadmill: counters without wraparound, distance in 10 m steps.
     fn default() -> Self {
         Self {
             distance: Some(CounterSpec {
@@ -125,8 +129,8 @@ impl Default for TelemetrySpec {
 }
 
 impl TelemetrySpec {
-    /// Liczniki modułu: FTMS - dystans uint24 (Urevo co 10 m), kroki i czas uint16;
-    /// KingSmith i symulator - bez przepełnienia, dystans co 10 m.
+    /// Module counters. FTMS: distance uint24 (Urevo in 10 m steps), steps and time uint16.
+    /// KingSmith and the simulator: no wraparound, distance in 10 m steps.
     pub fn for_driver(kind: DriverKind, caps: &Capabilities) -> Self {
         let plain = |quantum| {
             Some(CounterSpec {
@@ -153,31 +157,31 @@ impl TelemetrySpec {
         }
     }
 
-    /// Dłuższy odstęp między ramkami z prędkością to przerwa w danych (nie całkujemy).
+    /// A longer interval between speed frames is a gap in the data (not integrated).
     pub fn gap_s(&self) -> f64 {
         3.0_f64.max(3.0 * self.telemetry_s)
     }
 }
 
-/// Jak szybko licznik może rosnąć: na sekundę i zapas na kwant odczytu.
+/// How fast a counter can grow: per second, plus slack for the reading quantum.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CounterRate {
     pub per_s: f64,
     pub slack: u64,
 }
 
-/// Kroki: najwyżej 4/s (240/min), zapas 5.
+/// Steps: at most 4/s (240/min), slack 5.
 pub const STEPS_RATE: CounterRate = CounterRate {
     per_s: 4.0,
     slack: 5,
 };
-/// Czas: 1 s/s, zapas 2.
+/// Time: 1 s/s, slack 2.
 pub const ELAPSED_RATE: CounterRate = CounterRate {
     per_s: 1.0,
     slack: 2,
 };
 
-/// Dystans: najszybciej, jak taśma jedzie (m/s), bez zapasu.
+/// Distance: as fast as the belt can go (m/s), no slack.
 pub fn distance_rate(speed_max_kmh: f64) -> CounterRate {
     CounterRate {
         per_s: speed_max_kmh.max(0.0) / 3.6,
@@ -185,7 +189,7 @@ pub fn distance_rate(speed_max_kmh: f64) -> CounterRate {
     }
 }
 
-/// Jeden licznik bieżni: suma wiarygodnych przyrostów (docs/analysis-distance.md, R2).
+/// One treadmill counter: the sum of plausible increases (docs/analysis-distance.md, R2).
 #[derive(Debug, Clone)]
 pub struct Counter {
     name: &'static str,
@@ -210,42 +214,42 @@ impl Counter {
         }
     }
 
-    /// Suma przyrostów od utworzenia licznika.
+    /// Sum of increases since the counter was created.
     pub fn total(&self) -> u64 {
         self.total
     }
 
-    /// Jest punkt odniesienia (przyszła co najmniej jedna wartość).
+    /// There is a reference point (at least one value has arrived).
     pub fn has_value(&self) -> bool {
         self.last.is_some()
     }
 
-    /// Następna wartość będzie nowym punktem odniesienia (suma zostaje).
+    /// The next value becomes a new reference point (the total is kept).
     pub fn forget(&mut self) {
         self.last = None;
         self.pending = None;
     }
 
-    /// Największy wiarygodny przyrost w czasie `dt`.
+    /// Largest plausible increase over `dt`.
     fn limit(&self, dt: f64) -> u64 {
         let growth = (self.rate.per_s * dt.max(1.0) * 1.25).ceil();
-        // `as` nasyca wartości spoza zakresu - bez paniki przy dziwnym zegarze
+        // `as` saturates out-of-range values, so an odd clock cannot cause a panic
         (growth as u64)
             .saturating_add(self.spec.quantum)
             .saturating_add(self.rate.slack)
     }
 
-    /// Nowy odczyt `raw` w chwili `t`. Zwraca przyrost doliczony do sumy.
+    /// New reading `raw` at time `t`. Returns the increase added to the total.
     pub fn feed(&mut self, raw: u64, t: f64) -> u64 {
         let Some(last) = self.last else {
-            self.last = Some(raw); // punkt odniesienia - liczniki sprzed połączenia nie liczą się
+            self.last = Some(raw); // reference point: counts from before connecting are ignored
             self.last_t = t;
             return 0;
         };
         let limit = self.limit(t - self.last_t);
         self.last_t = t;
         let added = if raw >= last {
-            // także koniec podejrzanego spadku: to był jednorazowy błąd odczytu
+            // this also ends a suspicious drop: it was a one-off bad reading
             self.pending = None;
             self.last = Some(raw);
             let d = raw - last;
@@ -266,20 +270,20 @@ impl Counter {
             .map(|rest| rest.saturating_add(raw))
             .filter(|d| *d <= limit)
         {
-            self.last = Some(raw); // przepełnienie
+            self.last = Some(raw); // wraparound
             self.pending = None;
             wrapped
         } else if raw <= limit {
             log::info!("Licznik {}: wyzerowany ({last} -> {raw})", self.name);
-            self.last = Some(raw); // zerowanie do 0 i dalszy ruch
+            self.last = Some(raw); // reset to 0 followed by further movement
             self.pending = None;
             raw
         } else if let Some(pending) = self.pending.take() {
             log::info!("Licznik {}: nowy punkt odniesienia {raw}", self.name);
-            self.last = Some(raw); // spadek potwierdzony drugim odczytem
+            self.last = Some(raw); // drop confirmed by a second reading
             raw.saturating_sub(pending)
         } else {
-            self.pending = Some(raw); // podejrzany spadek - czekamy na następny odczyt
+            self.pending = Some(raw); // suspicious drop: wait for the next reading
             0
         };
         self.total = self.total.saturating_add(added);
@@ -287,7 +291,7 @@ impl Counter {
     }
 }
 
-/// Wartości narastające od utworzenia [`Meter`] (sesja liczy z nich przyrosty).
+/// Running totals since the [`Meter`] was created (the session computes increases from them).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MeterTotals {
@@ -296,7 +300,7 @@ pub struct MeterTotals {
     pub moving_s: f64,
 }
 
-/// Poprzednia ramka z prędkością i stan liczników w tej chwili.
+/// The previous speed frame and the counter state at that moment.
 #[derive(Debug, Clone, Copy)]
 struct SpeedPoint {
     t: f64,
@@ -305,14 +309,14 @@ struct SpeedPoint {
     distance_total: u64,
 }
 
-/// Dystans, czas ruchu, kroki i kadencja z ramek jednej bieżni (R2-R6).
+/// Distance, moving time, steps and cadence from one treadmill's frames (R2-R6).
 #[derive(Debug, Clone)]
 pub struct Meter {
     spec: TelemetrySpec,
     distance: Counter,
     steps: Counter,
     elapsed: Counter,
-    /// dystans w metrach: całka prędkości pilnowana licznikiem
+    /// distance in metres: the speed integral kept in check by the counter
     integral: f64,
     moving_s: f64,
     prev: Option<SpeedPoint>,
@@ -322,13 +326,14 @@ pub struct Meter {
     cadence: VecDeque<(f64, u64)>,
     steps_seen: bool,
     distance_seen: bool,
-    /// licznik dystansu stoi mimo jazdy - nie pilnuje już całki
+    /// the distance counter stands still while the belt moves, so it no longer bounds the
+    /// integral
     distance_stuck: bool,
-    /// całka bez ograniczenia od ostatniego przyrostu licznika dystansu (m)
+    /// unbounded integral since the last distance counter increase (m)
     since_counter_m: f64,
-    /// dystans (po ograniczeniu) w chwili ostatniego przyrostu licznika
+    /// distance (after bounding) at the last counter increase
     at_counter_m: f64,
-    /// całka w chwili pierwszej wartości licznika dystansu (jego zero)
+    /// integral at the first distance counter value (the counter's zero)
     counter_base_m: f64,
 }
 
@@ -373,12 +378,12 @@ impl Meter {
         &self.spec
     }
 
-    /// Bieżnia podaje licznik kroków (przyszła co najmniej jedna ramka z krokami).
+    /// The treadmill reports a step counter (at least one frame with steps has arrived).
     pub fn has_steps(&self) -> bool {
         self.steps_seen
     }
 
-    /// Dystans pilnowany licznikiem bieżni (inaczej sama całka prędkości).
+    /// Distance is bounded by the treadmill counter (otherwise it is the speed integral alone).
     pub fn has_distance_counter(&self) -> bool {
         self.distance_seen && !self.distance_stuck
     }
@@ -391,12 +396,12 @@ impl Meter {
         }
     }
 
-    /// Surowy przyrost licznika dystansu bieżni (m) - do diagnostyki.
+    /// Raw increase of the treadmill distance counter (m), for diagnostics.
     pub fn counter_distance_m(&self) -> u64 {
         self.distance.total()
     }
 
-    /// Nowa sesja: kadencja liczy się od nowa.
+    /// New session: cadence starts over.
     pub fn clear_cadence(&mut self) {
         self.cadence.clear();
     }
@@ -405,7 +410,7 @@ impl Meter {
         if let Some(seen) = self.last_seen
             && frame.t - seen > COUNTERS_RESET_AFTER_S
         {
-            // długa przerwa: liczniki od nowa, bez doliczania tego, co było w przerwie
+            // long gap: counters start over, nothing from the gap is added
             self.distance.forget();
             self.steps.forget();
             self.elapsed.forget();
@@ -415,7 +420,7 @@ impl Meter {
         }
         self.last_seen = Some(self.last_seen.map_or(frame.t, |s| s.max(frame.t)));
         if !frame.is_data() {
-            return; // sygnał życia: tylko świeżość
+            return; // heartbeat: freshness only
         }
         self.last_data = Some(frame.t);
         let gap = self.spec.gap_s();
@@ -441,7 +446,7 @@ impl Meter {
         let mut distance_grew = false;
         if let (Some(raw), Some(_)) = (frame.distance_m, self.spec.distance) {
             if !self.distance_seen {
-                // licznik pojawił się dopiero teraz - pilnuje dystansu od tej chwili
+                // the counter only appeared now and bounds the distance from this point on
                 self.counter_base_m = self.integral;
                 self.at_counter_m = self.integral;
                 self.since_counter_m = 0.0;
@@ -467,7 +472,7 @@ impl Meter {
                 distance_total: self.distance.total(),
             };
             match self.prev {
-                // zegar się cofnął albo duplikat - odcinek pomijamy
+                // the clock went backwards or the frame is a duplicate: skip the segment
                 Some(p) if frame.t - p.t <= 0.0 => {}
                 Some(p) if frame.t - p.t > gap => {
                     after_gap = true;
@@ -497,7 +502,8 @@ impl Meter {
                 self.since_counter_m = 0.0;
                 self.at_counter_m = self.integral;
             } else if self.since_counter_m > DISTANCE_STUCK_M.max(10.0 * q) {
-                // licznik nie rośnie, a taśma jedzie: bez niego, z odzyskaniem ściętej całki
+                // the counter does not grow while the belt moves: drop it and recover the
+                // clipped integral
                 log::warn!(
                     "Licznik dystansu bieżni stoi od {:.0} m jazdy - liczę dystans z prędkości",
                     self.since_counter_m
@@ -508,7 +514,8 @@ impl Meter {
         }
     }
 
-    /// Czas ruchu z przerwy w danych: z licznika czasu bieżni albo z przyrostu dystansu.
+    /// Moving time during a data gap: from the treadmill's time counter or from the distance
+    /// increase.
     fn fill_gap(&mut self, before: SpeedPoint, dt: f64) {
         if self.elapsed.has_value() {
             let ran = self.elapsed.total().saturating_sub(before.elapsed_total) as f64;
@@ -519,8 +526,8 @@ impl Meter {
         }
     }
 
-    /// Kadencja (kroki/min) w chwili `now` (zegar ramek); None, gdy taśma stoi, dane nie są
-    /// świeże albo próbek jest za mało.
+    /// Cadence (steps/min) at `now` (frame clock); None when the belt is stopped, the data is
+    /// stale or there are too few samples.
     pub fn cadence(&self, now: f64) -> Option<f64> {
         let fresh = self.last_data.is_some_and(|t| now - t <= self.spec.gap_s());
         let stopped = self
@@ -570,7 +577,7 @@ mod tests {
             (&[(0.0, 2400), (50.0, 2460)], 60),
         ];
         for (i, (samples, want)) in cases.iter().enumerate() {
-            assert_eq!(run(&mut steps_counter(), samples), *want, "przypadek {i}");
+            assert_eq!(run(&mut steps_counter(), samples), *want, "case {i}");
         }
     }
 
@@ -620,7 +627,8 @@ mod tests {
         assert_eq!(run(&mut elapsed, &samples), 2);
     }
 
-    /// C13: ramki bez kroków nie zerują licznika - pierwsza wartość to punkt odniesienia.
+    /// C13: frames without steps do not reset the counter; the first value is the reference
+    /// point.
     #[test]
     fn steps_appear_later_c13() {
         let mut meter = Meter::default();
@@ -638,8 +646,8 @@ mod tests {
         assert_eq!(meter.totals().steps, 1);
     }
 
-    /// Bieżnia z polem dystansu, które zawsze ma 0: po 100 m jazdy dystans z samej całki,
-    /// bez utraty metrów ściętych przez licznik.
+    /// Treadmill whose distance field is always 0: after 100 m the distance comes from the
+    /// integral alone, without losing the metres the counter clipped.
     #[test]
     fn stuck_distance_counter_falls_back_to_speed() {
         let mut meter = Meter::default();
@@ -653,7 +661,8 @@ mod tests {
         assert!((meter.totals().distance_m - 200.0).abs() < 1e-9);
     }
 
-    /// Licznik dystansu pojawia się w ramkach dopiero po 50 m: dystans się nie cofa.
+    /// The distance counter only shows up in frames after 50 m and the distance must not go
+    /// back.
     #[test]
     fn late_distance_counter_keeps_earlier_distance() {
         let mut meter = Meter::default();
@@ -669,7 +678,7 @@ mod tests {
         }
         assert!(meter.has_distance_counter());
         let d = meter.totals().distance_m;
-        assert!((d - 80.0).abs() <= 10.0, "dystans {d}");
+        assert!((d - 80.0).abs() <= 10.0, "distance {d}");
         assert!(d >= 70.0);
     }
 

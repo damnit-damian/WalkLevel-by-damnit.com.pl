@@ -1,9 +1,10 @@
-//! Sterownik FTMS (standard Bluetooth Fitness Machine Service, np. Urevo SpaceWalk 5L) na
-//! połączeniu GATT (port bieznia/sterowniki/ftms/sterownik.py).
+//! FTMS driver (the standard Bluetooth Fitness Machine Service, e.g. Urevo SpaceWalk 5L) over a
+//! GATT connection (port of bieznia/sterowniki/ftms/sterownik.py).
 //!
-//! Dane co ok. 1 s (Treadmill Data), stan maszyny (Machine Status), polecenia przez Control
-//! Point - każde z odpowiedzią. Stop z okna to pauza (bieżnia trzyma sesję), przy zamykaniu
-//! aplikacji - pełny stop. Dziwactwa modeli (zakres, odliczanie) opisują profile JSON.
+//! Data arrives about once a second (Treadmill Data), the machine state comes from Machine
+//! Status, and commands go through the Control Point, each with a response. Stop from the
+//! window is a pause (the treadmill keeps the session); closing the app sends a full stop.
+//! Model quirks (speed range, countdown) are described by the JSON profiles.
 
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -23,23 +24,24 @@ use super::ftms_proto::{
 };
 use super::watchdog::SpeedStats;
 
-/// Urevo: pierwszy Start po Stopie bywa przyjęty, a taśma nie rusza.
+/// Urevo: the first Start after a Stop is sometimes accepted while the belt does not move.
 pub const START_ATTEMPTS: u32 = 2;
 pub const STOP_ATTEMPTS: u32 = 3;
-/// Słaby sygnał: polecenie albo odpowiedź potrafi przepaść.
+/// With a weak signal a command or its response can get lost.
 pub const SPEED_ATTEMPTS: u32 = 2;
 pub const RAW_FRAMES_AFTER_CONNECT: u32 = 40;
 
-/// Czasy oczekiwania (testy je skracają).
+/// Wait times (tests shorten them).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Timing {
-    /// każde polecenie dostaje odpowiedź - tyle na nią czekamy
+    /// every command gets a response; this is how long we wait for it
     pub response_s: f64,
-    /// Urevo: po Start taśma rusza po ok. 1-3 s (odliczanie 3-2-1)
+    /// Urevo: after Start the belt moves within about 1-3 s (3-2-1 countdown)
     pub start_wait_s: f64,
-    /// po przyjętej pauzie taśma hamuje kilka sekund, zanim bieżnia zgłosi „zatrzymana”
+    /// after an accepted pause the belt brakes for a few seconds before the treadmill
+    /// reports "stopped"
     pub stop_wait_s: f64,
-    /// tyle, żeby było widać hamowanie w ramkach (co ok. 1 s)
+    /// long enough for the braking to show in the frames (about one per second)
     pub stop_slowing_s: f64,
 }
 
@@ -58,13 +60,13 @@ fn secs(s: f64) -> Duration {
     Duration::try_from_secs_f64(s.max(0.0)).unwrap_or(Duration::ZERO)
 }
 
-/// Polecenie czekające na odpowiedź Control Point.
+/// A command waiting for its Control Point response.
 struct Pending {
     op: u8,
     reply: oneshot::Sender<u8>,
 }
 
-/// Bieżnia FTMS na połączeniu GATT (patrz opis modułu).
+/// An FTMS treadmill over a GATT connection (see the module docs).
 pub struct FtmsDriver {
     client: Arc<dyn GattClient>,
     on_frame: FrameCallback,
@@ -80,7 +82,7 @@ pub struct FtmsDriver {
     pending: Mutex<Option<Pending>>,
     command_lock: tokio::sync::Mutex<()>,
     speed_stats: Mutex<SpeedStats>,
-    /// rośnie, gdy taśma ruszyła / stanęła (dla czekających na start i stop)
+    /// incremented when the belt starts or stops (for whoever waits on start and stop)
     started: AtomicU64,
     stopped: AtomicU64,
     changed: Notify,
@@ -88,7 +90,7 @@ pub struct FtmsDriver {
     raw_budget: AtomicU32,
 }
 
-/// Zdejmuje znacznik „start/stop w toku” także przy przerwaniu.
+/// Clears the "start/stop in progress" marker, also when the future is cancelled.
 struct Busy<'a>(&'a AtomicU32);
 
 impl<'a> Busy<'a> {
@@ -109,7 +111,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl FtmsDriver {
-    /// `caps` - możliwości z profilu (bez Control Point: `control = false`).
+    /// `caps`: capabilities from the profile (without a Control Point, `control = false`).
     pub fn new(
         client: Arc<dyn GattClient>,
         services: &[GattService],
@@ -147,7 +149,7 @@ impl FtmsDriver {
         }
     }
 
-    /// Inne czasy oczekiwania (testy).
+    /// Custom wait times (tests).
     pub fn with_timing(mut self, timing: Timing) -> Self {
         self.timing = timing;
         self
@@ -161,12 +163,13 @@ impl FtmsDriver {
         lock(&self.rx).last_speed.map_or(0.0, |s| s.0)
     }
 
-    /// Prędkość, którą bieżnia naprawdę pojedzie (zakres zgłoszony przez bieżnię).
+    /// The speed the treadmill will actually run at (within the range it reports).
     pub fn reachable_speed(&self, kmh: f64) -> f64 {
         lock(&self.rx).reachable_speed(kmh)
     }
 
-    /// Polecenie i jego wynik (1 = przyjęte) albo None, gdy bieżnia nie odpowiedziała.
+    /// Sends a command and returns its result (1 = accepted), or None when the treadmill did
+    /// not respond.
     async fn send(&self, payload: &[u8], what: &str) -> Result<Option<u8>, DriverError> {
         let Some(cp) = &self.control else {
             return Ok(None);
@@ -234,7 +237,7 @@ impl FtmsDriver {
         Ok(())
     }
 
-    /// Polecenie z przejęciem kontroli, gdy bieżnia jej jeszcze nie oddała.
+    /// Sends a command, requesting control first if the treadmill has not granted it yet.
     async fn command(&self, payload: &[u8], what: &str) -> Result<Option<u8>, DriverError> {
         if !lock(&self.rx).has_control {
             self.take_control().await?;
@@ -249,7 +252,7 @@ impl FtmsDriver {
         Ok(result)
     }
 
-    /// Czeka, aż licznik `seq` przekroczy `start` (albo minie czas).
+    /// Waits until the `seq` counter goes past `start` (or the timeout runs out).
     async fn wait_seq(&self, seq: &AtomicU64, start: u64, timeout_s: f64) -> bool {
         let deadline = tokio::time::Instant::now() + secs(timeout_s);
         loop {
@@ -333,8 +336,8 @@ impl FtmsDriver {
         Ok(StartResult::Unknown)
     }
 
-    /// Bezpieczeństwo przede wszystkim: dopóki bieżnia nie zgłosi, że stoi, ponawiamy -
-    /// kolejne próby to już pełny stop (Urevo potrafi zgubić polecenie albo odpowiedź).
+    /// Safety first: we retry until the treadmill reports that it has stopped, and every
+    /// retry is a full stop (Urevo can lose a command or its response).
     async fn stop_belt_inner(&self, verify: bool) -> Result<bool, DriverError> {
         let began = self.now();
         let can_pause = lock(&self.rx).capabilities.pause;
@@ -362,7 +365,7 @@ impl FtmsDriver {
         Ok(false)
     }
 
-    /// Po przyjętym stopie: czekamy na „zatrzymana”, dopóki taśma zwalnia.
+    /// After an accepted stop, waits for "stopped" as long as the belt keeps slowing down.
     async fn stopping(&self, before: f64, seq: u64) -> bool {
         let start = self.now();
         while self.now() - start < self.timing.stop_wait_s {
@@ -374,20 +377,21 @@ impl FtmsDriver {
             if self.now() - start >= self.timing.stop_slowing_s {
                 let speed = self.last_speed();
                 if speed <= 0.0 {
-                    // taśma stoi - zgłoszenie stanu przyjdzie za chwilę
+                    // the belt is still; the status report will follow shortly
                     lock(&self.rx).running = Some(false);
                     return true;
                 }
                 if speed >= before - 0.05 {
-                    return false; // przyjęte, a taśma nie zwalnia - ponawiamy
+                    return false; // accepted, but the belt is not slowing down, so retry
                 }
             }
         }
         false
     }
 
-    /// Prędkość w zakresie bieżni - poza nim Urevo w ogóle nie odpowiada (0,5 i 0,6 km/h
-    /// bez odpowiedzi), więc niżej niż minimum nie wysyłamy. Bez odpowiedzi - jeszcze raz.
+    /// Keeps the speed within the treadmill's range: outside it Urevo does not respond at all
+    /// (no response to 0.5 and 0.6 km/h), so nothing below the minimum is sent. Without a
+    /// response the command is sent once more.
     async fn set_speed_inner(&self, kmh: f64) -> Result<bool, DriverError> {
         let target = self.reachable_speed(kmh);
         let Ok(payload) = proto::encode_set_speed(target) else {
@@ -443,7 +447,7 @@ impl Driver for FtmsDriver {
     }
 
     fn poll(&self) -> BoxFuture<'_, Result<(), DriverError>> {
-        async { Ok(()) }.boxed() // bieżnia sama wysyła dane co ok. 1 s
+        async { Ok(()) }.boxed() // the treadmill sends data on its own about once a second
     }
 
     fn poll_interval(&self) -> f64 {
@@ -495,7 +499,7 @@ impl Driver for FtmsDriver {
                 .is_some_and(|c| c.uuid.eq_ignore_ascii_case(characteristic_uuid))
         };
         if is(&self.data) {
-            // budżet surowych ramek (wyścig o jedną linię logu nie szkodzi)
+            // raw frame budget (a race over one extra log line does no harm)
             if self.raw_budget.load(Ordering::SeqCst) > 0 {
                 self.raw_budget.fetch_sub(1, Ordering::SeqCst);
                 log::debug!("<< FTMS {}", hex::encode(data));
@@ -528,7 +532,7 @@ impl Driver for FtmsDriver {
             if pending.as_ref().is_some_and(|p| p.op == op)
                 && let Some(p) = pending.take()
             {
-                let _ = p.reply.send(result); // czekający mógł już zrezygnować
+                let _ = p.reply.send(result); // the waiter may have given up already
             }
         }
     }

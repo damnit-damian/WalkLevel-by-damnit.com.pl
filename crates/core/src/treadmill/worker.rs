@@ -1,10 +1,12 @@
-//! Bluetooth na runtime tokio: skanowanie, połączenie z zapamiętaną bieżnią z ponawianiem,
-//! polecenia taśmy, symulator zamiennie z bieżnią (port bieznia/ble/worker.py).
+//! Bluetooth on the tokio runtime: scanning, connecting to the remembered treadmill with
+//! retries, belt commands, and the simulator as a drop-in for the treadmill (port of
+//! bieznia/ble/worker.py).
 //!
-//! Interfejs wywołuje metody [`BleWorker`] (nie blokują) i odbiera [`WorkerEvent`] z kanału:
-//! stan połączenia, wyniki skanu, opis bieżni, pełne ramki telemetrii, wyniki poleceń
-//! taśmy i komunikaty o problemach (po polsku, docs/texts.md). Worker nie zna modeli
-//! bieżni - rozmawia ze sterownikiem przez kontrakt ([`Driver`]).
+//! The UI calls [`BleWorker`] methods (they do not block) and receives [`WorkerEvent`]s from a
+//! channel: connection state, scan results, the treadmill description, full telemetry frames,
+//! belt command results and problem messages (user-facing texts, docs/texts.md). The worker
+//! knows nothing about treadmill models and talks to the driver through the contract
+//! ([`Driver`]).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -25,35 +27,36 @@ use super::telemetry::{TelemetryFrame, TelemetrySpec};
 use super::watchdog::{ResumeSpeed, SpeedStats};
 use crate::texts::t;
 
-/// Tyle razy prędkość bez potwierdzenia idzie od nowa (co odpytanie).
+/// How many times an unconfirmed speed is sent again (once per poll).
 pub const SPEED_ATTEMPTS: u32 = 3;
-/// Tyle nieudanych odpytań z rzędu (np. zapis GATT do bieżni, której już nie ma) i łączymy
-/// od nowa - w 0.5 każdy błąd odpytania kończył połączenie.
+/// After this many failed polls in a row (e.g. a GATT write to a treadmill that is gone) the
+/// worker reconnects; in 0.5 any poll error ended the connection.
 pub const POLL_FAILURES: u32 = 3;
-/// Tempo sprzed zatrzymania idzie tyle sekund po rozruchu bieżni (`start_delay_s`).
+/// The pace from before the stop is sent this many seconds after the treadmill's start-up
+/// (`start_delay_s`).
 pub const RESUME_AFTER_START_S: f64 = 1.0;
-/// Taśma już jedzie tym tempem (km/h) - nic nie wysyłamy.
+/// The belt already runs at that pace (km/h), so nothing is sent.
 pub const RESUME_TOLERANCE_KMH: f64 = 0.15;
 
-/// Stan połączenia z bieżnią (wartości jak w 0.5, w JSON-ie camelCase).
+/// Treadmill connection state (values as in 0.5, camelCase in JSON).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Link {
-    /// nic nie robimy
+    /// doing nothing
     Idle,
-    /// skan albo szukanie zapamiętanej bieżni
+    /// scanning or looking for the remembered treadmill
     Searching,
     Connecting,
-    /// połączono, rozpoznajemy bieżnię
+    /// connected, recognizing the treadmill
     Connected,
-    /// dane płyną
+    /// data is flowing
     Streaming,
     Retrying,
     BluetoothOff,
     Unsupported,
 }
 
-/// Urządzenie z listy skanu (bieżnie pierwsze). Pusta nazwa = urządzenie bez nazwy.
+/// Device from the scan list (treadmills first). An empty name means an unnamed device.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FoundDevice {
@@ -61,11 +64,11 @@ pub struct FoundDevice {
     pub name: String,
     pub rssi: i16,
     pub treadmill: bool,
-    /// czytelny model (`model_name`) - gdy równy nazwie, UI pisze „Bieżnia”
+    /// readable model (`model_name`); when it equals the name, the UI shows "Treadmill"
     pub model: String,
 }
 
-/// Polecenie taśmy z okna.
+/// Belt command from the window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum BeltCommand {
@@ -73,7 +76,7 @@ pub enum BeltCommand {
     Stop,
 }
 
-/// Wynik polecenia taśmy.
+/// Belt command result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum BeltOutcome {
@@ -98,7 +101,7 @@ impl BeltOutcome {
         }
     }
 
-    /// Komunikat dla użytkownika (docs/texts.md, belt.*).
+    /// Message for the user (docs/texts.md, belt.*).
     pub fn message(self) -> String {
         let key = match self {
             BeltOutcome::Started => "belt.started",
@@ -123,7 +126,7 @@ impl From<StartResult> for BeltOutcome {
     }
 }
 
-/// Komunikat: bieżnia nie potwierdziła zatrzymania (pokazać, nie tylko w logu).
+/// Message: the treadmill did not confirm the stop (shown to the user as well as logged).
 pub fn stop_not_confirmed() -> String {
     t("ble.stop-unconfirmed", &[])
 }
@@ -134,7 +137,7 @@ pub fn stop_not_sent() -> String {
     t("ble.stop-not-sent", &[])
 }
 
-/// Raport diagnostyczny w toku, zapisany i nieudany (docs/texts.md, dziennik.raport_*).
+/// Diagnostic report in progress, saved, and failed (docs/texts.md, log.report-*).
 pub fn report_busy() -> String {
     t("log.report-busy", &[])
 }
@@ -145,12 +148,12 @@ pub fn report_failed() -> String {
     t("log.report-error", &[])
 }
 
-/// Komunikat: bieżnia nie przyjmuje prędkości.
+/// Message: the treadmill does not accept the speed.
 pub fn speed_refused_text(kmh: f64) -> String {
     t("ble.speed-refused", &[("kmh", &crate::texts::kmh(kmh))])
 }
 
-/// Zdarzenie dla interfejsu (kanał z [`BleWorker::spawn`]).
+/// Event for the UI (the channel from [`BleWorker::spawn`]).
 #[derive(Debug, Clone, PartialEq)]
 pub enum WorkerEvent {
     Link {
@@ -162,31 +165,32 @@ pub enum WorkerEvent {
         link: Link,
         text: String,
     },
-    /// co to za bieżnia, co potrafi i jakie ma liczniki (po połączeniu i przy zmianie)
+    /// which treadmill it is, what it can do and which counters it has (after connecting and
+    /// on change)
     Device {
-        /// adres, z którym połączono (po nazwie mógł się zmienić)
+        /// the address that was connected (it may have changed when found by name)
         address: String,
-        /// w pudełku - najczęstsze zdarzenie (ramka) zostaje małe
+        /// boxed so the most frequent event (a frame) stays small
         info: Box<DeviceInfo>,
         caps: Capabilities,
         spec: TelemetrySpec,
     },
     Frame(TelemetryFrame),
     Belt(BeltOutcome),
-    /// problem do pokazania jako komunikat
+    /// a problem to show as a message
     Problem(String),
-    /// raport diagnostyczny: ścieżka albo komunikat dla użytkownika (szczegóły w logu)
+    /// diagnostic report: the path or a message for the user (details in the log)
     Report(Result<PathBuf, String>),
 }
 
-/// Czasy workera (testy je skracają).
+/// Worker timings (tests shorten them).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WorkerTiming {
     pub scan_s: f64,
     pub find_s: f64,
     pub connect_s: f64,
     pub retry_max_s: f64,
-    /// odstęp kolejnych prób: `retry_step_s · próba`, najwyżej `retry_max_s`
+    /// interval between attempts: `retry_step_s · attempt`, at most `retry_max_s`
     pub retry_step_s: f64,
     pub diagnostics_listen_s: f64,
 }
@@ -212,7 +216,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// Liczniki jednego połączenia - na koniec jedna linia podsumowania w logu.
+/// Counters for one connection, logged as a single summary line at the end.
 #[derive(Debug, Clone, Default)]
 pub struct SessionStats {
     pub began: f64,
@@ -222,7 +226,7 @@ pub struct SessionStats {
 }
 
 impl SessionStats {
-    /// Linia podsumowania (jak `log_summary` w Pythonie).
+    /// Summary line (like `log_summary` in Python).
     pub fn summary(
         &self,
         now: f64,
@@ -256,21 +260,21 @@ impl SessionStats {
     }
 }
 
-/// Prośba okna o prędkość - liczy się tylko najnowsza.
+/// Speed request from the window; only the latest one counts.
 #[derive(Debug, Clone, Copy, Default)]
 struct Requests {
     target: Option<f64>,
     auto_start: bool,
 }
 
-/// Wspólne dla workera i zadania połączenia.
+/// Shared by the worker and the connection task.
 struct Ctx {
     events: mpsc::UnboundedSender<WorkerEvent>,
     registry: ProfileRegistry,
     clock: Clock,
     timing: WorkerTiming,
     requests: Mutex<Requests>,
-    /// dane płyną, polecenia taśmy mają dokąd iść
+    /// data is flowing, so belt commands have somewhere to go
     streaming: Mutex<bool>,
     /// data has flowed since the session started, so the belt may be moving when it stops flowing
     streamed: Mutex<bool>,
@@ -278,7 +282,7 @@ struct Ctx {
 
 impl Ctx {
     fn emit(&self, event: WorkerEvent) {
-        let _ = self.events.send(event); // odbiorca zamknięty = aplikacja się zamyka
+        let _ = self.events.send(event); // a closed receiver means the app is shutting down
     }
 
     fn link(&self, link: Link, text: impl Into<String>) {
@@ -318,19 +322,19 @@ pub enum StopNow {
     NotSent,
 }
 
-/// Polecenia dla trwającego połączenia.
+/// Commands for the active connection.
 enum SessionCmd {
     Belt(BeltCommand),
     Speed,
     SpeedDue,
     StopNow(oneshot::Sender<StopNow>),
     SimRemote(i32),
-    /// wynik zadania taśmy (id zadania, wynik)
+    /// belt job result (job id, result)
     Started(u64, Result<StartResult, String>),
     Stopped(u64, Result<bool, String>),
     /// speed job result (job id, requested target or None for the resumed pace, result)
     SpeedSent(u64, Option<f64>, Result<bool, String>),
-    /// po rozruchu: prędkość sprzed zatrzymania (numer startu)
+    /// after start-up: the speed from before the stop (start number)
     ResumeDue(u64),
 }
 
@@ -345,14 +349,14 @@ enum Cmd {
     Shutdown(oneshot::Sender<()>),
 }
 
-/// Uchwyt workera. Metody wysyłają polecenie i wracają od razu.
+/// Worker handle. Methods send a command and return immediately.
 #[derive(Clone)]
 pub struct BleWorker {
     tx: mpsc::UnboundedSender<Cmd>,
 }
 
 impl BleWorker {
-    /// Uruchamia workera na runtime `runtime`; zdarzenia przychodzą z odbiornika.
+    /// Starts the worker on `runtime`; events arrive on the returned receiver.
     pub fn spawn(
         runtime: &tokio::runtime::Handle,
         backend: Arc<dyn BleBackend>,
@@ -362,7 +366,7 @@ impl BleWorker {
         Self::spawn_with(runtime, backend, registry, clock, WorkerTiming::default())
     }
 
-    /// Jak [`BleWorker::spawn`], z własnymi czasami (testy).
+    /// Like [`BleWorker::spawn`], with custom timings (tests).
     pub fn spawn_with(
         runtime: &tokio::runtime::Handle,
         backend: Arc<dyn BleBackend>,
@@ -394,7 +398,7 @@ impl BleWorker {
     }
 
     fn send(&self, cmd: Cmd) {
-        let _ = self.tx.send(cmd); // worker zakończony - nie ma komu przekazać
+        let _ = self.tx.send(cmd); // the worker has finished, nobody to pass it to
     }
 
     pub fn scan(&self) {
@@ -408,12 +412,12 @@ impl BleWorker {
         });
     }
 
-    /// Symulator bieżni zamiast Bluetooth - ten sam kontrakt i to samo sterowanie.
+    /// Treadmill simulator instead of Bluetooth, with the same contract and the same control.
     pub fn connect_simulator(&self) {
         self.send(Cmd::Simulator);
     }
 
-    /// Pilot symulatora (F6/F7): prędkość zmienia sama bieżnia.
+    /// Simulator remote (F6/F7): the treadmill itself changes the speed.
     pub fn sim_remote(&self, steps: i32) {
         self.send(Cmd::Session(SessionCmd::SimRemote(steps)));
     }
@@ -426,13 +430,14 @@ impl BleWorker {
         self.send(Cmd::Diagnose(path));
     }
 
-    /// Start albo stop taśmy. Wynik przychodzi jako [`WorkerEvent::Belt`].
+    /// Belt start or stop. The result arrives as [`WorkerEvent::Belt`].
     pub fn belt(&self, command: BeltCommand) {
         self.send(Cmd::Session(SessionCmd::Belt(command)));
     }
 
-    /// Prędkość docelowa taśmy. Liczy się tylko najnowsza - starsze prośby przepadają.
-    /// `start_if_stopped`: stojącą taśmę najpierw uruchom (pad: ruch gałki budzi bieżnię).
+    /// Target belt speed. Only the latest counts; older requests are dropped.
+    /// `start_if_stopped`: start a stopped belt first (Pad: moving the stick wakes the
+    /// treadmill).
     pub fn set_speed(&self, kmh: f64, start_if_stopped: bool) {
         self.send(Cmd::Speed {
             kmh: crate::compat::round_tenth(kmh),
@@ -440,7 +445,7 @@ impl BleWorker {
         });
     }
 
-    /// Stop taśmy z czekaniem (zamykanie aplikacji), najwyżej `timeout`.
+    /// Belt stop that waits for the result (app shutdown), for at most `timeout`.
     pub async fn stop_belt_now(&self, timeout: Duration) -> StopNow {
         let (reply, answer) = oneshot::channel();
         self.send(Cmd::Session(SessionCmd::StopNow(reply)));
@@ -453,7 +458,7 @@ impl BleWorker {
         }
     }
 
-    /// Rozłącza i kończy workera.
+    /// Disconnects and shuts the worker down.
     pub async fn shutdown(&self, timeout: Duration) {
         let (reply, done) = oneshot::channel();
         self.send(Cmd::Shutdown(reply));
@@ -463,7 +468,7 @@ impl BleWorker {
     }
 }
 
-/// Trwające połączenie (bieżnia albo symulator).
+/// The active connection (treadmill or simulator).
 struct Session {
     tx: mpsc::UnboundedSender<SessionCmd>,
     /// Stop and StopNow, handled before anything else
@@ -476,20 +481,21 @@ struct Worker {
     backend: Arc<dyn BleBackend>,
     ctx: Arc<Ctx>,
     session: Option<Session>,
-    /// zapamiętana bieżnia trwającego połączenia (adres, nazwa)
+    /// remembered treadmill of the active connection (address, name)
     target: Option<(String, String)>,
-    /// trwa symulator (wraca po skanie i raporcie diagnostycznym jak bieżnia)
+    /// the simulator is active (it comes back after a scan or diagnostic report, like a
+    /// treadmill)
     simulator: bool,
     rssi: HashMap<String, i16>,
 }
 
-/// Co wznowić po skanie albo raporcie diagnostycznym.
+/// What to resume after a scan or diagnostic report.
 enum Resume {
     Device(String, String),
     Simulator,
 }
 
-/// Komunikat i stan połączenia dla błędu (docs/texts.md, ble.reason.*).
+/// Message and connection state for an error (docs/texts.md, ble.reason.*).
 pub fn friendly_error(error: &BleError) -> (Link, String) {
     let link = match error {
         BleError::BluetoothOff => Link::BluetoothOff,
@@ -540,7 +546,8 @@ impl Worker {
         self.stop_session(true).await;
     }
 
-    /// Polecenie dla połączenia; bez danych z bieżni polecenia taśmy nie mają dokąd iść.
+    /// Command for the connection; without data from the treadmill, belt commands have nowhere
+    /// to go.
     fn to_session(&self, cmd: SessionCmd) {
         let streaming = *lock(&self.ctx.streaming);
         let session = self.session.as_ref().filter(|_| streaming);
@@ -667,7 +674,7 @@ impl Worker {
         });
     }
 
-    /// Wstrzymuje połączenie na czas skanu albo raportu; zwraca, co potem wznowić.
+    /// Pauses the connection for a scan or report; returns what to resume afterwards.
     async fn pause_session(&mut self) -> Option<Resume> {
         let resume = if self.simulator {
             Some(Resume::Simulator)
@@ -680,11 +687,12 @@ impl Worker {
         resume
     }
 
-    /// Wznawia wstrzymane połączenie; bez niego - stan `link` z tekstem.
+    /// Resumes the paused connection; without one, sets the `link` state with the text.
     async fn resume_or(&mut self, resume: Option<Resume>, link: Link, text: String) {
         match resume {
             Some(Resume::Device(address, name)) => self.start_session(address, name).await,
-            // w 0.5.x symulator po skanie albo raporcie zostawał rozłączony (taśma „niepołączona”)
+            // in 0.5.x the simulator stayed disconnected after a scan or report (belt "not
+            // connected")
             Some(Resume::Simulator) => self.start_simulator().await,
             None => self.ctx.link(link, text),
         }
@@ -707,7 +715,8 @@ impl Worker {
                     link,
                     text: text.clone(),
                 });
-                // wstrzymane połączenie wraca (w 0.5 zostawało rozłączone po nieudanym skanie)
+                // the paused connection comes back (in 0.5 it stayed disconnected after a
+                // failed scan)
                 self.resume_or(resume, link, text).await;
                 return;
             }
@@ -788,12 +797,12 @@ impl Inbox {
     }
 }
 
-/// Kończy się, gdy okno zamknie połączenie (albo worker zniknie).
+/// Completes when the window closes the connection (or the worker goes away).
 async fn wait_closed(closed: &mut watch::Receiver<bool>) {
     let _ = closed.wait_for(|c| *c).await;
 }
 
-/// Czeka na `future` albo zamknięcie połączenia (wtedy None).
+/// Waits for `future` or for the connection to close (then None).
 async fn unless_closed<F: Future>(
     closed: &mut watch::Receiver<bool>,
     future: F,
@@ -839,7 +848,7 @@ async fn session_loop(
         .await;
         *lock(&ctx.streaming) = false;
         match result {
-            None => return, // zamknięte z okna
+            None => return, // closed from the window
             Some(Ok(())) => {
                 log::warn!("[ble-disconnected] Bieżnia się rozłączyła");
                 ctx.link(Link::Retrying, DriverError::Disconnected.to_string());
@@ -880,8 +889,8 @@ async fn session_loop(
     }
 }
 
-/// Jedno połączenie: szukanie, łączenie, sterownik, dane. None - zamknięte z okna,
-/// Ok - bieżnia się rozłączyła.
+/// One connection: find, connect, driver, data. None means closed from the window, Ok means
+/// the treadmill disconnected.
 #[allow(clippy::too_many_arguments)]
 async fn connect_once(
     ctx: &Arc<Ctx>,
@@ -971,7 +980,8 @@ async fn run_link(
         rssi.map_or("?".to_string(), |r| r.to_string())
     );
     *attempt = 0;
-    // powiadomienia do sterownika osobnym zadaniem - start sterownika czeka na odpowiedzi
+    // notifications reach the driver from a separate task because the driver's start waits
+    // for replies
     let (lost_tx, lost_rx) = oneshot::channel::<()>();
     let pumped = driver.clone();
     let pump = tokio::spawn(async move {
@@ -1008,15 +1018,15 @@ struct SpeedJob {
     handle: JoinHandle<()>,
 }
 
-/// Zadanie taśmy w toku (start albo stop).
+/// Belt job in progress (start or stop).
 struct BeltJob {
     id: u64,
     kind: BeltCommand,
     handle: JoinHandle<()>,
 }
 
-/// Wspólne dla bieżni i symulatora: start sterownika, polecenia, pilnowanie, podsumowanie.
-/// Ok(true) - bieżnia się rozłączyła, Ok(false) - zamknięte z okna.
+/// Shared by the treadmill and the simulator: driver start, commands, watchdog, summary.
+/// Ok(true) means the treadmill disconnected, Ok(false) means closed from the window.
 #[allow(clippy::too_many_arguments)]
 async fn drive(
     ctx: &Arc<Ctx>,
@@ -1056,7 +1066,7 @@ async fn drive(
             &[("model", &driver.info().model)],
         ),
     );
-    // polecenia sprzed połączenia nie dotyczą tej taśmy
+    // commands from before the connection do not concern this belt
     rx.drain();
     ctx.clear_requests();
     *lock(&ctx.streaming) = true;
@@ -1067,7 +1077,7 @@ async fn drive(
     result
 }
 
-/// Pętla połączenia: odpytywanie, polecenia taśmy i prędkość (port `_stream`).
+/// Connection loop: polling, belt commands and speed (port of `_stream`).
 struct Stream {
     ctx: Arc<Ctx>,
     driver: Arc<dyn Driver>,
@@ -1075,7 +1085,7 @@ struct Stream {
     tx: mpsc::UnboundedSender<SessionCmd>,
     caps: Capabilities,
     belt: Option<BeltJob>,
-    /// speed being sent - Stop interrupts it
+    /// speed being sent; Stop interrupts it
     speed: Option<SpeedJob>,
     /// a newer speed came while one was being sent
     speed_again: bool,
@@ -1087,9 +1097,9 @@ struct Stream {
     speed_later: bool,
     speed_failures: u32,
     stats: SessionStats,
-    /// Chodzenie: tempo sprzed zatrzymania, ustawiane raz po starcie z aplikacji
+    /// Walking mode: the pace from before the stop, set once after a start from the app
     resume: ResumeSpeed,
-    /// start, po którym czeka ustawienie tego tempa (stop je kasuje)
+    /// the start after which that pace is still to be set (a stop cancels it)
     resume_pending: Option<u64>,
 }
 
@@ -1159,12 +1169,12 @@ impl Stream {
                         log::warn!("Odpytywanie bieżni: {e}");
                         failures += 1;
                         if failures >= POLL_FAILURES {
-                            return Err(e); // połączenie martwe, choć nikt nie zgłosił rozłączenia
+                            return Err(e); // the connection is dead although nobody reported it
                         }
                     }
                 }
                 if self.driver.capabilities() != self.caps {
-                    // bieżnia potrafi zdradzić więcej w trakcie (np. Urevo: kroki w danych)
+                    // a treadmill can reveal more along the way (e.g. Urevo: steps in the data)
                     self.announce(address);
                 }
                 if let Some((kmh, at)) = self.driver.belt_speed() {
@@ -1203,7 +1213,7 @@ impl Stream {
     }
 
     fn busy(&self, kind: BeltCommand) -> bool {
-        // zadanie trwa, dopóki pętla nie przyjmie jego wyniku
+        // a job lasts until the loop takes its result
         self.belt.as_ref().is_some_and(|job| job.kind == kind)
     }
 
@@ -1211,7 +1221,7 @@ impl Stream {
         *lock(&self.ctx.requests)
     }
 
-    /// Pad wychylony, a taśma stoi (albo właśnie ją zatrzymujemy) - trzeba ją uruchomić.
+    /// The stick is deflected while the belt stands (or is being stopped), so it must start.
     fn needs_start(&self) -> bool {
         let r = self.requests();
         if !r.auto_start || r.target.unwrap_or(0.0) <= 0.0 || self.busy(BeltCommand::Start) {
@@ -1249,9 +1259,9 @@ impl Stream {
 
     fn begin_start(&mut self) {
         if self.busy(BeltCommand::Start) {
-            return; // start już w toku
+            return; // a start is already in progress
         }
-        self.cancel_belt(); // sprawdzanie stopu przerwane nowym startem
+        self.cancel_belt(); // a new start interrupts checking the stop
         self.cancel_speed(); // the start result sets the speed again
         self.start_sent = true;
         self.stats.starts += 1;
@@ -1271,7 +1281,7 @@ impl Stream {
     }
 
     fn begin_stop(&mut self) {
-        self.cancel_belt(); // stop przerywa start w toku
+        self.cancel_belt(); // a stop interrupts a start in progress
         self.cancel_speed();
         self.sent_speed = None;
         self.resume.stop_requested();
@@ -1298,7 +1308,7 @@ impl Stream {
             self.belt = None;
             true
         } else {
-            false // wynik przerwanego zadania
+            false // result of an interrupted job
         }
     }
 
@@ -1308,7 +1318,7 @@ impl Stream {
                 if self.needs_start() {
                     self.begin_start();
                 } else if !self.busy(BeltCommand::Start) {
-                    // w trakcie startu prędkość ustawi wynik startu
+                    // during a start, the start result sets the speed
                     self.apply_speed();
                 }
             }
@@ -1328,9 +1338,9 @@ impl Stream {
                 self.cancel_speed();
                 self.resume_pending = None;
                 let result = if !starting && self.driver.belt_running() == Some(false) {
-                    StopNow::NotNeeded // taśma stoi - nic nie wysyłamy
+                    StopNow::NotNeeded // the belt stands, nothing to send
                 } else {
-                    // zamykanie: pełny stop bez czekania na potwierdzenie
+                    // shutting down: full stop without waiting for confirmation
                     match self.driver.stop_belt(false).await {
                         Ok(_) => StopNow::Sent,
                         Err(e) => {
@@ -1362,7 +1372,8 @@ impl Stream {
                 }
                 // Unknown: the belt may still start after its countdown
                 self.start_sent = outcome == BeltOutcome::Unknown;
-                // po starcie taśma jedzie z prędkością startową bieżni - docelowa jeszcze raz
+                // after a start the belt runs at the treadmill's start speed, so the target goes
+                // out again
                 self.sent_speed = None;
                 self.sent_at = 0.0;
                 if matches!(outcome, BeltOutcome::Started | BeltOutcome::Unknown) {
@@ -1389,8 +1400,9 @@ impl Stream {
         }
     }
 
-    /// Chodzenie (nikt nie prosi o prędkość): po rozruchu ustaw raz tempo sprzed zatrzymania -
-    /// KingSmith rusza z prędkością startową z aplikacji producenta (np. 1 km/h).
+    /// Walking mode (nobody requests a speed): after start-up, set the pace from before the
+    /// stop once, because KingSmith starts at the start speed from the manufacturer's app
+    /// (e.g. 1 km/h).
     fn schedule_resume(&mut self, id: u64) {
         if self.requests().target.is_some() || self.resume.target().is_none() {
             return;
@@ -1406,7 +1418,7 @@ impl Stream {
 
     fn resume_speed(&mut self, id: u64) {
         if self.resume_pending != Some(id) {
-            return; // w międzyczasie stop albo nowy start
+            return; // a stop or a new start came in the meantime
         }
         self.resume_pending = None;
         let Some(wanted) = self.resume.target() else {
@@ -1425,7 +1437,7 @@ impl Stream {
         };
         let now = self.driver.belt_speed().map(|(v, _)| v);
         if now.is_some_and(|v| (v - kmh).abs() <= RESUME_TOLERANCE_KMH) {
-            return; // już jedzie tym tempem
+            return; // already running at that pace
         }
         log::info!(
             "Taśma ruszyła z {} km/h - ustawiam {kmh:.1} km/h sprzed zatrzymania",
@@ -1447,7 +1459,7 @@ impl Stream {
         }
         let wait = self.caps.min_command_gap_s - (self.ctx.now() - self.sent_at);
         if wait > 0.0 {
-            // za szybko po poprzednim - wyślemy najnowszą prędkość za chwilę
+            // too soon after the previous one: the latest speed goes out shortly
             if !self.speed_later {
                 self.speed_later = true;
                 let tx = self.tx.clone();
@@ -1463,7 +1475,7 @@ impl Stream {
 
     fn speed_sent(&mut self, id: u64, target: Option<f64>, result: Result<bool, String>) {
         if !self.speed.as_ref().is_some_and(|job| job.id == id) {
-            return; // wynik przerwanego zadania
+            return; // result of an interrupted job
         }
         self.speed = None;
         let ok = matches!(result, Ok(true));
@@ -1479,7 +1491,7 @@ impl Stream {
             Some(target) => {
                 self.speed_failures += 1;
                 if self.speed_failures >= SPEED_ATTEMPTS {
-                    // dalej nie walczymy - nowa prośba spróbuje
+                    // stop insisting; a new request will try again
                     log::warn!(
                         "[speed-refused] Bieżnia nie przyjęła {target:.1} km/h po {SPEED_ATTEMPTS} próbach (taśma {}, start z pada {})",
                         match self.driver.belt_running() {
@@ -1505,11 +1517,12 @@ impl Stream {
         }
     }
 
-    /// Co odpytanie: stojąca taśma przy wychylonej gałce rusza, a prędkość, której bieżnia
-    /// nie przyjęła, idzie jeszcze raz. Czy taśma posłuchała, pilnuje już sam sterownik.
+    /// On every poll: a stopped belt starts when the stick is deflected, and a speed the
+    /// treadmill did not accept goes out again. The driver itself checks whether the belt
+    /// obeyed.
     fn check_speed(&mut self) {
         if self.needs_start() {
-            // np. taśmę zatrzymał pilot albo zgubiony start
+            // e.g. the remote stopped the belt, or a start was lost
             log::info!(
                 "Taśma stoi, a pad chce {:.1} km/h - uruchamiam",
                 self.requests().target.unwrap_or(0.0)
@@ -1522,7 +1535,7 @@ impl Stream {
         }
         let target = self.requests().target;
         if target.is_some() && target != self.sent_speed && self.sent_at > 0.0 {
-            self.apply_speed(); // poprzednia próba nie dostała potwierdzenia
+            self.apply_speed(); // the previous attempt was not confirmed
         }
     }
 }

@@ -1,9 +1,9 @@
-//! Wyjścia sterowania: klawisze przez SendInput (port bieznia/outputs/keyboard.py) i wyjście
-//! „na sucho” (outputs/dry.py).
+//! Control outputs: keys through SendInput (port of bieznia/outputs/keyboard.py) and a dry
+//! run output (outputs/dry.py).
 //!
-//! Chód = klawisz chodu, bieg = klawisz biegu + chodu. Klawisz jest wciśnięty przez cały czas
-//! chodu, a jak na prawdziwej klawiaturze trzymany klawisz chodu powtarza się po chwili - gry,
-//! które czytają zdarzenia zamiast stanu klawisza, też widzą ciągły ruch.
+//! Walk = the walk key, run = the run key + the walk key. The key stays down for the whole walk,
+//! and as on a real keyboard a held walk key starts repeating after a moment, so games that read
+//! key events instead of key state also see continuous movement.
 
 use super::InputError;
 use super::keys::Key;
@@ -13,15 +13,15 @@ pub const INPUT_KEYBOARD: u32 = 1;
 pub const KEYEVENTF_EXTENDEDKEY: u32 = 0x0001;
 pub const KEYEVENTF_KEYUP: u32 = 0x0002;
 pub const KEYEVENTF_SCANCODE: u32 = 0x0008;
-/// Znacznik w `dwExtraInfo`, po którym da się rozpoznać nasze wstrzyknięte klawisze.
+/// Tag in `dwExtraInfo` that marks the keys we injected.
 pub const INJECT_TAG: usize = 0xB1E5;
 
-/// Jak domyślne opóźnienie powtarzania w Windows.
+/// Same as the default repeat delay in Windows.
 pub const REPEAT_DELAY_S: f64 = 0.35;
-/// Ok. 20 powtórzeń na sekundę.
+/// About 20 repeats a second.
 pub const REPEAT_EVERY_S: f64 = 0.05;
 
-/// Zawartość zdarzenia klawiatury dla SendInput (pola KEYBDINPUT; wVk zawsze 0).
+/// Keyboard event data for SendInput (KEYBDINPUT fields; wVk is always 0).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KeyEvent {
     pub scan: u16,
@@ -30,11 +30,11 @@ pub struct KeyEvent {
 }
 
 impl KeyEvent {
-    /// Naciśnięcie albo puszczenie klawisza po kodzie skanowania.
+    /// Press or release of a key by scan code.
     pub fn new(scan: u16, down: bool, extended: bool) -> KeyEvent {
         let mut flags = KEYEVENTF_SCANCODE | if down { 0 } else { KEYEVENTF_KEYUP };
         if extended {
-            // strzałki, prawy Ctrl/Alt, Insert, Home...
+            // arrows, right Ctrl/Alt, Insert, Home...
             flags |= KEYEVENTF_EXTENDEDKEY;
         }
         KeyEvent {
@@ -45,12 +45,12 @@ impl KeyEvent {
     }
 }
 
-/// Wysyłanie klawiszy - prawdziwe ([`SystemSender`]) albo udawane w testach.
+/// Sends keys, for real ([`SystemSender`]) or faked in tests.
 pub trait KeySender: Send {
     fn send(&mut self, scan: u16, down: bool, extended: bool) -> Result<(), InputError>;
 }
 
-/// Klawisze przez SendInput (poza Windows - nic).
+/// Keys through SendInput (does nothing outside Windows).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SystemSender;
 
@@ -60,15 +60,15 @@ impl KeySender for SystemSender {
     }
 }
 
-/// Co robimy z wyliczonym sterowaniem (wywoływane co klatkę).
+/// What to do with the computed control (called every frame).
 pub trait Output: Send {
-    /// Ustawia stan wyjścia: chód, bieg (bieg naciska też chód) i prędkość do logu.
+    /// Sets the output state: walk, run (run also presses walk) and the speed for the log.
     fn apply(&mut self, walk: bool, run: bool, speed: f64);
-    /// Puszcza wszystko (pauza, błąd, wyjście).
+    /// Releases everything (pause, error, exit).
     fn release_all(&mut self);
 }
 
-/// Wyjście po nazwie z konfiguracji: "dry" albo "keys".
+/// Output by its name in the config: "dry" or "keys".
 pub fn create_output(kind: &str, walk: Key, run: Key) -> Result<Box<dyn Output>, InputError> {
     match kind {
         "dry" => Ok(Box::new(DryOutput::default())),
@@ -83,7 +83,7 @@ enum Which {
     Run,
 }
 
-/// Klawisze chodu i biegu naciskane przez [`KeySender`].
+/// Walk and run keys pressed through a [`KeySender`].
 pub struct KeyboardOutput<S: KeySender = SystemSender> {
     pub walk: Key,
     pub run: Key,
@@ -97,14 +97,14 @@ pub struct KeyboardOutput<S: KeySender = SystemSender> {
 }
 
 impl KeyboardOutput<SystemSender> {
-    /// Prawdziwe klawisze (SendInput) i zegar monotoniczny.
+    /// Real keys (SendInput) and a monotonic clock.
     pub fn new(walk: Key, run: Key) -> KeyboardOutput<SystemSender> {
         KeyboardOutput::with_sender(walk, run, SystemSender, Box::new(system::monotonic_s))
     }
 }
 
 impl<S: KeySender> KeyboardOutput<S> {
-    /// Własne wysyłanie i zegar (sekundy) - do testów.
+    /// Custom sender and clock (seconds), for tests.
     pub fn with_sender(walk: Key, run: Key, sender: S, clock: Box<dyn Fn() -> f64 + Send>) -> Self {
         KeyboardOutput {
             walk,
@@ -119,7 +119,7 @@ impl<S: KeySender> KeyboardOutput<S> {
         }
     }
 
-    /// Dostęp do wysyłania (w testach - odczyt wysłanych zdarzeń).
+    /// Access to the sender (tests use it to read the sent events).
     pub fn sender(&self) -> &S {
         &self.sender
     }
@@ -137,7 +137,7 @@ impl<S: KeySender> KeyboardOutput<S> {
             (k.scan, k.extended)
         };
         if let Err(e) = self.sender.send(scan, down, extended) {
-            // Np. ekran blokady, okno UAC albo Ctrl+Alt+Del - spróbujemy w następnej klatce.
+            // E.g. the lock screen, a UAC prompt or Ctrl+Alt+Del: try again next frame.
             if !self.failing {
                 log::warn!("{e}");
                 self.failing = true;
@@ -152,7 +152,7 @@ impl<S: KeySender> KeyboardOutput<S> {
     }
 
     fn set(&mut self, which: Which, down: bool) {
-        // Ten sam klawisz chodu i biegu ma jeden wspólny stan (w Pythonie jeden wpis w słowniku).
+        // The same walk and run key shares one state (one dict entry in Python).
         let shared = self.walk == self.run;
         let is_walk = which == Which::Walk || shared;
         let state = if is_walk {
@@ -180,15 +180,15 @@ impl<S: KeySender> KeyboardOutput<S> {
         let now = (self.clock)();
         let held = now - self.walk_since;
         if held >= REPEAT_DELAY_S && now - self.last_repeat >= REPEAT_EVERY_S {
-            self.send(Which::Walk, true); // kolejne „wciśnięcie” bez puszczania = powtórzenie
+            self.send(Which::Walk, true); // another "press" without a release = a repeat
             self.last_repeat = now;
         }
     }
 
-    /// Stan klawiszy: chód, bieg (bieg trzyma też klawisz chodu).
+    /// Key state: walk, run (run also holds the walk key).
     pub fn set_keys(&mut self, walk: bool, run: bool) {
         if run {
-            // Najpierw klawisz biegu, potem chodu - gra od razu widzi bieg.
+            // Run key first, then walk, so the game sees running right away.
             self.set(Which::Run, true);
             self.set(Which::Walk, true);
         } else if walk {
@@ -203,7 +203,7 @@ impl<S: KeySender> KeyboardOutput<S> {
         }
     }
 
-    /// Puszcza oba klawisze, także gdy zapamiętany stan się rozjechał.
+    /// Releases both keys, also when the remembered state has drifted.
     pub fn release(&mut self) {
         self.set_keys(false, false);
         for which in [Which::Walk, Which::Run] {
@@ -228,7 +228,7 @@ impl<S: KeySender> Output for KeyboardOutput<S> {
     }
 }
 
-/// Wyjście „na sucho”: niczego nie naciska, tylko zapisuje zmiany stanu do logu.
+/// Dry run output: presses nothing and only logs state changes.
 #[derive(Debug, Default)]
 pub struct DryOutput {
     state: (bool, bool),
@@ -265,7 +265,7 @@ mod tests {
         fn send(&mut self, scan: u16, down: bool, extended: bool) -> Result<(), InputError> {
             self.calls += 1;
             if self.calls <= self.fail_first {
-                return Err(InputError::SendRejected("ekran blokady".into()));
+                return Err(InputError::SendRejected("lock screen".into()));
             }
             self.sent.lock().unwrap().push((scan, down, extended));
             Ok(())
@@ -345,8 +345,8 @@ mod tests {
     #[test]
     fn rejected_key_is_retried_instead_of_crashing() {
         let (mut out, sent) = output(Key::walk_default(), Key::run_default(), 1, Arc::default());
-        out.set_keys(true, false); // odrzucone
-        out.set_keys(true, false); // ponowiona próba
+        out.set_keys(true, false); // rejected
+        out.set_keys(true, false); // retried
         assert_eq!(out.sender().calls, 2);
         assert_eq!(*sent.lock().unwrap(), [(W, true, false)]);
     }

@@ -1,14 +1,15 @@
-//! Bieżnia: kontrakt, KingSmith, FTMS, symulator, profile modeli, pilnowanie (port
+//! Treadmill: contract, KingSmith, FTMS, simulator, model profiles, watchdog (port of
 //! bieznia/sterowniki).
 //!
-//! Rdzeń aplikacji używa tego modułu i kontraktu ([`kontrakt`]). Moduły protokołów:
-//! [`kingsmith_proto`] (WalkingPad), [`ftms_proto`] (standard Bluetooth, np. Urevo) i
-//! [`simulator`]. Model rozpoznajemy po usługach GATT (który moduł) i nazwie Bluetooth
-//! (który profil - dane w [`profiles`]). Sterowniki połączenia: [`kingsmith`] i [`ftms`]
-//! (na [`GattClient`]), warstwa Bluetooth [`ble`] (btleplug, raport diagnostyczny) i
-//! [`worker`] (skanowanie, łączenie z ponawianiem, polecenia taśmy, zdarzenia przez kanał).
-//! Każdy sterownik oddaje pełne ramki [`telemetry::TelemetryFrame`]; dystans, czas ruchu,
-//! kroki i kadencję liczy z nich [`telemetry::Meter`] - niezależnie od mapowania gry.
+//! The app core uses this module and the [`contract`]. Protocol modules:
+//! [`kingsmith_proto`] (WalkingPad), [`ftms_proto`] (the Bluetooth standard, e.g. Urevo) and
+//! [`simulator`]. The model is recognized by its GATT services (which module) and its
+//! Bluetooth name (which profile, data in [`profiles`]). Connection drivers: [`kingsmith`] and
+//! [`ftms`] (on top of [`GattClient`]), the Bluetooth layer [`ble`] (btleplug, diagnostic
+//! report) and [`worker`] (scanning, connecting with retries, belt commands, events over a
+//! channel). Every driver emits full [`telemetry::TelemetryFrame`]s; [`telemetry::Meter`]
+//! computes distance, moving time, steps and cadence from them, independently of the game
+//! mapping.
 
 pub mod ble;
 pub mod contract;
@@ -35,8 +36,9 @@ pub use telemetry::{CounterSpec, FrameKind, Meter, MeterTotals, TelemetryFrame, 
 pub use watchdog::{BrakeWatch, Braking, ResumeSpeed, SpeedGuard, SpeedStats};
 pub use worker::{BeltCommand, BeltOutcome, BleWorker, FoundDevice, Link, StopNow, WorkerEvent};
 
-/// Sterownik dla połączonej bieżni: moduł po usługach GATT, profil po nazwie (jak
-/// `make_driver` w Pythonie). Urządzenie bez usług bieżni: [`DriverError::UnsupportedDevice`].
+/// Driver for a connected treadmill: module chosen by GATT services, profile by name (like
+/// `make_driver` in Python). A device without treadmill services gives
+/// [`DriverError::UnsupportedDevice`].
 pub fn make_driver(
     client: std::sync::Arc<dyn GattClient>,
     device_name: &str,
@@ -62,7 +64,7 @@ pub fn make_driver(
     })
 }
 
-/// Możliwości modułu bez profilu.
+/// Module capabilities without a profile.
 pub fn default_capabilities(kind: DriverKind) -> Capabilities {
     match kind {
         DriverKind::KingSmith => kingsmith_proto::DEFAULT_CAPS,
@@ -71,7 +73,7 @@ pub fn default_capabilities(kind: DriverKind) -> Capabilities {
     }
 }
 
-/// Rozpoznana bieżnia po połączeniu: moduł, kanały i profil modelu.
+/// Treadmill recognized after connecting: module, channels and model profile.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Detected {
     KingSmith {
@@ -97,7 +99,8 @@ impl Detected {
         }
     }
 
-    /// Możliwości modułu poprawione profilem (FTMS bez Control Point: bez sterowania).
+    /// Module capabilities adjusted by the profile (FTMS without a Control Point has no
+    /// control).
     pub fn capabilities(&self, services: &[GattService]) -> Capabilities {
         let base = default_capabilities(self.kind());
         let mut caps = self.profile().map_or(base, |p| p.apply(&base));
@@ -109,7 +112,7 @@ impl Detected {
         caps
     }
 
-    /// Opis bieżni do historii (firmware uzupełnia sterownik po połączeniu).
+    /// Treadmill description for the history (the driver fills in firmware after connecting).
     pub fn device_info(&self, device_name: &str) -> DeviceInfo {
         let fallback = match self.kind() {
             DriverKind::Ftms => "Bieżnia FTMS",
@@ -135,7 +138,7 @@ impl Detected {
     }
 }
 
-/// Moduł dla połączonej bieżni: po usługach GATT, profil po nazwie (jak make_driver).
+/// Module for a connected treadmill: by GATT services, profile by name (like make_driver).
 pub fn detect(
     services: &[GattService],
     device_name: &str,
@@ -157,8 +160,8 @@ pub fn detect(
     Err(DriverError::UnsupportedDevice)
 }
 
-/// Możliwości przed połączeniem (z profilu po zapamiętanej nazwie) - okno nie czeka na
-/// bieżnię, żeby pokazać właściwy zakres prędkości.
+/// Capabilities before connecting (from the profile matching the remembered name), so the
+/// window can show the right speed range without waiting for the treadmill.
 pub fn known_capabilities(
     registry: &ProfileRegistry,
     device_name: &str,
@@ -174,17 +177,17 @@ pub fn known_capabilities(
     }
 }
 
-/// Czytelna nazwa modelu z profilu (URTM054 -> Urevo SpaceWalk 5L).
+/// Readable model name from the profile (URTM054 -> Urevo SpaceWalk 5L).
 pub fn model_name(registry: &ProfileRegistry, device_name: &str) -> String {
     match registry.profile_for(device_name, None) {
         None => device_name.to_string(),
-        // ogólny profil marki: model zostaje z nazwy Bluetooth
+        // generic brand profile: the model comes from the Bluetooth name
         Some(profile) if profile.id == "urevo" => format!("Urevo {device_name}"),
         Some(profile) => profile.name.clone(),
     }
 }
 
-/// Do sortowania wyników skanowania: znany model (profil) albo usługa bieżni.
+/// For sorting scan results: a known model (profile) or a treadmill service.
 pub fn looks_like_treadmill<S: AsRef<str>>(
     registry: &ProfileRegistry,
     name: Option<&str>,
@@ -246,7 +249,7 @@ mod tests {
                 char_(service, ftms_proto::CONTROL_POINT),
             ],
         }];
-        let found = detect(&services, "URTM054", &registry).expect("bieżnia");
+        let found = detect(&services, "URTM054", &registry).expect("treadmill");
         assert_eq!(found.kind(), DriverKind::Ftms);
         assert_eq!(found.device_info("URTM054").model, "Urevo SpaceWalk 5L");
         let caps = found.capabilities(&services);

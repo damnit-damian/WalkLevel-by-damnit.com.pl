@@ -1,6 +1,6 @@
-//! Odczyt padów w Windows: XInput, winmm (joyGetPosEx) i pady Sony wprost przez HID.
-//! winmm, SetupAPI, hid.dll i CreateFileW/ReadFile/CancelIoEx są zadeklarowane tutaj
-//! (raw-dylib), bo crate `windows` nie ma włączonych tych funkcji.
+//! Pad reading on Windows: XInput, winmm (joyGetPosEx) and Sony pads directly over HID.
+//! winmm, SetupAPI, hid.dll and CreateFileW/ReadFile/CancelIoEx are declared here (raw-dylib)
+//! because those functions are not enabled in the `windows` crate.
 
 use std::collections::BTreeSet;
 use std::ffi::c_void;
@@ -15,7 +15,7 @@ use super::pad::{PadSource, PadState, axis, parse_sony, parse_sony_buttons, xinp
 
 const SONY: u16 = 0x054C;
 const MICROSOFT: u16 = 0x045E;
-const BT_HID: &str = "00001124-0000-1000-8000-00805f9b34fb"; // usługa HID Bluetooth w ścieżce
+const BT_HID: &str = "00001124-0000-1000-8000-00805f9b34fb"; // Bluetooth HID service in the path
 
 fn sony_model(pid: u16) -> Option<&'static str> {
     match pid {
@@ -30,7 +30,7 @@ fn is_dualsense(pid: u16) -> bool {
     matches!(pid, 0x0CE6 | 0x0DF2)
 }
 
-// --- deklaracje Win32 -------------------------------------------------------------
+// --- Win32 declarations ----------------------------------------------------------
 
 #[repr(C)]
 #[derive(Default)]
@@ -109,7 +109,7 @@ const JOY_RETURNX: u32 = 0x01;
 const JOY_RETURNY: u32 = 0x02;
 const JOY_RETURNBUTTONS: u32 = 0x80;
 const GENERIC_READ: u32 = 0x8000_0000;
-const SHARE_READ_WRITE: u32 = 0x3; // Steam i gra czytają pada równolegle - nikomu go nie zabieramy
+const SHARE_READ_WRITE: u32 = 0x3; // Steam and the game read the pad at the same time
 const OPEN_EXISTING: u32 = 3;
 const DIGCF_PRESENT_INTERFACE: u32 = 0x12;
 const INVALID: isize = -1;
@@ -178,13 +178,14 @@ unsafe extern "system" {
 }
 
 fn close(handle: isize) {
-    // SAFETY: uchwyt pochodzi z CreateFileW i jest zamykany dokładnie raz.
+    // SAFETY: the handle comes from CreateFileW and is closed exactly once.
     let _ = unsafe { CloseHandle(HANDLE(handle as *mut c_void)) };
 }
 
 fn open(path: &str, access: u32) -> Option<isize> {
     let wide: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
-    // SAFETY: ścieżka zakończona zerem żyje do końca wywołania, pozostałe argumenty są stałe.
+    // SAFETY: the null-terminated path lives until the call returns; the other arguments are
+    // constants.
     let handle = unsafe {
         create_file_w(
             wide.as_ptr(),
@@ -218,7 +219,7 @@ impl PadSource for XInputSource {
 
     fn read(&mut self) -> Option<PadState> {
         let mut state = XINPUT_STATE::default();
-        // SAFETY: state to poprawny wskaźnik na lokalną strukturę XINPUT_STATE.
+        // SAFETY: state is a valid pointer to a local XINPUT_STATE.
         if unsafe { XInputGetState(self.slot, &mut state) } != 0 {
             return None;
         }
@@ -275,13 +276,13 @@ impl PadSource for WinmmSource {
             flags: JOY_RETURNX | JOY_RETURNY | JOY_RETURNBUTTONS,
             ..JoyInfoEx::default()
         };
-        // SAFETY: info ma ustawiony rozmiar i jest poprawnym wskaźnikiem na lokalną strukturę.
+        // SAFETY: info has its size set and is a valid pointer to a local struct.
         if unsafe { joyGetPosEx(self.joy_id, &mut info) } != 0 {
             return None;
         }
         let (xmin, xmax, ymin, ymax) = self.range;
         let x = axis(info.x, xmin, xmax);
-        let y = -axis(info.y, ymin, ymax); // w DirectInput oś Y rośnie w dół
+        let y = -axis(info.y, ymin, ymax); // in DirectInput the Y axis grows downwards
         let buttons = (0..32)
             .filter(|i| info.buttons & (1 << i) != 0)
             .map(|i| format!("b{}", i + 1))
@@ -295,14 +296,14 @@ impl PadSource for WinmmSource {
     }
 }
 
-// --- pady Sony przez HID ------------------------------------------------------------------
+// --- Sony pads over HID ------------------------------------------------------------------
 
-/// Ścieżki urządzeń HID firmy Sony (pady) i ich PID.
+/// Paths of Sony HID devices (pads) and their PIDs.
 fn sony_hid_paths() -> Vec<(String, u16)> {
     let mut guid = Guid::default();
-    // SAFETY: guid to poprawny wskaźnik na lokalną strukturę GUID.
+    // SAFETY: guid is a valid pointer to a local GUID.
     unsafe { HidD_GetHidGuid(&mut guid) };
-    // SAFETY: guid żyje do końca wywołania, pozostałe argumenty są puste albo stałe.
+    // SAFETY: guid lives until the call returns; the other arguments are null or constants.
     let info = unsafe { SetupDiGetClassDevsW(&guid, std::ptr::null(), 0, DIGCF_PRESENT_INTERFACE) };
     if info == 0 || info == INVALID {
         return Vec::new();
@@ -313,7 +314,7 @@ fn sony_hid_paths() -> Vec<(String, u16)> {
             size: std::mem::size_of::<SpDeviceInterfaceData>() as u32,
             ..Default::default()
         };
-        // SAFETY: info z SetupDiGetClassDevsW, data ma ustawiony rozmiar.
+        // SAFETY: info comes from SetupDiGetClassDevsW and data has its size set.
         if unsafe { SetupDiEnumDeviceInterfaces(info, std::ptr::null(), &guid, index, &mut data) }
             == 0
         {
@@ -325,15 +326,15 @@ fn sony_hid_paths() -> Vec<(String, u16)> {
             found.push((path, pid));
         }
     }
-    // SAFETY: info z SetupDiGetClassDevsW, zwalniane raz.
+    // SAFETY: info comes from SetupDiGetClassDevsW and is freed once.
     unsafe { SetupDiDestroyDeviceInfoList(info) };
     found
 }
 
-/// Ścieżka urządzenia z SP_DEVICE_INTERFACE_DETAIL_DATA_W (DWORD cbSize + WCHAR[]).
+/// Device path from SP_DEVICE_INTERFACE_DETAIL_DATA_W (DWORD cbSize + WCHAR[]).
 fn interface_path(info: isize, data: &SpDeviceInterfaceData) -> Option<String> {
     let mut need = 0u32;
-    // SAFETY: pytanie o rozmiar - bez bufora, need to poprawny wskaźnik.
+    // SAFETY: asks for the size only, with no buffer; need is a valid pointer.
     unsafe {
         SetupDiGetDeviceInterfaceDetailW(
             info,
@@ -347,14 +348,14 @@ fn interface_path(info: isize, data: &SpDeviceInterfaceData) -> Option<String> {
     if need <= 4 {
         return None;
     }
-    // bufor z wyrównaniem do DWORD; cbSize struktury: 8 w 64 bitach, 6 w 32 bitach
+    // DWORD-aligned buffer; the struct's cbSize is 8 on 64-bit and 6 on 32-bit
     let mut buf = vec![0u32; (need as usize).div_ceil(4) + 1];
     buf[0] = if cfg!(target_pointer_width = "64") {
         8
     } else {
         6
     };
-    // SAFETY: bufor ma co najmniej `need` bajtów i ustawione cbSize.
+    // SAFETY: the buffer holds at least `need` bytes and has cbSize set.
     let ok = unsafe {
         SetupDiGetDeviceInterfaceDetailW(
             info,
@@ -378,7 +379,7 @@ fn interface_path(info: isize, data: &SpDeviceInterfaceData) -> Option<String> {
     Some(wide_to_string(&wide))
 }
 
-/// PID pada Sony pod ścieżką albo None (cudzych urządzeń nie otwieramy).
+/// PID of the Sony pad at the path, or None (devices of other vendors are never opened).
 fn sony_pad_pid(path: &str) -> Option<u16> {
     let lower = path.to_lowercase();
     if !lower.contains("vid_054c") && !lower.contains("vid&0002054c") {
@@ -389,7 +390,7 @@ fn sony_pad_pid(path: &str) -> Option<u16> {
         size: std::mem::size_of::<HiddAttributes>() as u32,
         ..Default::default()
     };
-    // SAFETY: uchwyt z CreateFileW, attrs ma ustawiony rozmiar.
+    // SAFETY: the handle comes from CreateFileW and attrs has its size set.
     let ok = unsafe { HidD_GetAttributes(handle, &mut attrs) } != 0;
     close(handle);
     (ok && attrs.vendor == SONY && sony_model(attrs.product).is_some()).then_some(attrs.product)
@@ -402,13 +403,13 @@ struct HidShared {
     at: Option<Instant>,
 }
 
-/// Pad Sony czytany w osobnym wątku (pad sam wysyła raporty setki razy na sekundę).
+/// Sony pad read on its own thread (the pad sends reports by itself hundreds of times a second).
 struct HidSource {
     path: String,
     name: String,
     dualsense: bool,
     shared: Arc<Mutex<HidShared>>,
-    /// uchwyt otwarty przez wątek odczytu; None = zamknięty
+    /// handle opened by the reading thread; None = closed
     handle: Arc<Mutex<Option<isize>>>,
     stop: Arc<AtomicBool>,
 }
@@ -486,7 +487,8 @@ fn read_loop(
     let mut buf = vec![0u8; 1024];
     while !stop.load(Ordering::SeqCst) {
         let mut got = 0u32;
-        // SAFETY: uchwyt otwarty do odczytu, bufor ma podaną długość, odczyt synchroniczny.
+        // SAFETY: the handle is open for reading, the buffer has the given length, the read is
+        // synchronous.
         let ok = unsafe {
             read_file(
                 handle,
@@ -497,7 +499,7 @@ fn read_loop(
             )
         };
         if ok == 0 {
-            break; // pad odłączony albo odczyt przerwany
+            break; // pad unplugged or read cancelled
         }
         let report = &buf[..(got as usize).min(buf.len())];
         let Some(xy) = parse_sony(report) else {
@@ -547,7 +549,8 @@ impl PadSource for HidSource {
         if let Ok(h) = self.handle.lock()
             && let Some(handle) = *h
         {
-            // SAFETY: uchwyt jest otwarty, dopóki trzymamy blokadę (wątek zamyka go pod nią).
+            // SAFETY: the handle stays open while we hold the lock (the thread closes it while
+            // holding the lock).
             unsafe { cancel_io_ex(handle, std::ptr::null_mut()) };
         }
     }
@@ -559,7 +562,7 @@ impl Drop for HidSource {
     }
 }
 
-/// Podłączone pady: Sony przez HID, potem XInput, potem pozostałe przez winmm.
+/// Connected pads: Sony over HID, then XInput, then the rest over winmm.
 pub fn discover() -> Vec<Box<dyn PadSource>> {
     let mut found: Vec<Box<dyn PadSource>> = Vec::new();
     for (path, pid) in sony_hid_paths() {
@@ -578,12 +581,12 @@ pub fn discover() -> Vec<Box<dyn PadSource>> {
             found.push(Box::new(source));
         }
     }
-    // SAFETY: joyGetNumDevs nie przyjmuje argumentów.
+    // SAFETY: joyGetNumDevs takes no arguments.
     let count = unsafe { joyGetNumDevs() }.min(16);
     for joy_id in 0..count {
-        // SAFETY: JOYCAPSW to same liczby i tablice - same zera są poprawną wartością.
+        // SAFETY: JOYCAPSW holds only numbers and arrays, so all zeros is a valid value.
         let mut caps: JoyCapsW = unsafe { std::mem::zeroed() };
-        // SAFETY: caps to poprawny wskaźnik na strukturę o podanym rozmiarze.
+        // SAFETY: caps is a valid pointer to a struct of the given size.
         if unsafe {
             joyGetDevCapsW(
                 joy_id as usize,
@@ -596,10 +599,10 @@ pub fn discover() -> Vec<Box<dyn PadSource>> {
         }
         let mut source = WinmmSource::new(joy_id, &caps);
         if !found.is_empty() && source.vendor == MICROSOFT {
-            continue; // ten sam pad Xbox już jest przez XInput
+            continue; // the same Xbox pad is already there through XInput
         }
         if sony_hid && source.vendor == SONY {
-            continue; // ten sam pad Sony już jest przez HID (pewniej, także przez BT)
+            continue; // the same Sony pad is already there through HID (more reliable, BT too)
         }
         if source.read().is_some() {
             found.push(Box::new(source));

@@ -1,4 +1,4 @@
-//! Zgodność modułu input z Pythonem (0.5.x): fixtury z tools/fixtures/wejscie.py.
+//! The input module matches Python (0.5.x): fixtures from tools/fixtures/wejscie.py.
 
 use std::sync::{Arc, Mutex};
 
@@ -37,7 +37,7 @@ fn close(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-12
 }
 
-/// Tekst z fixtury 0.5.2 w brzmieniu 0.6.0 (docs/texts.md).
+/// A text from a 0.5.2 fixture in its 0.6.0 wording (docs/texts.md).
 fn old(text: &str) -> String {
     walklevel_core::texts::from_052(text, &["key.", "pad."])
 }
@@ -194,7 +194,7 @@ impl KeySender for Flaky {
         let call = self.calls;
         self.calls += 1;
         if self.fail_at.contains(&call) {
-            return Err(InputError::SendRejected("odrzucone".into()));
+            return Err(InputError::SendRejected("rejected".into()));
         }
         self.sent.lock().unwrap().push((scan, down, extended));
         Ok(())

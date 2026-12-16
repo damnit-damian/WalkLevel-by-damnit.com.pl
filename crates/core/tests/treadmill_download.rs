@@ -1,5 +1,5 @@
-//! Pobieranie profili bieżni (port tests/test_pobieranie.py): tylko dane z GitHuba tego
-//! repozytorium, sprawdzone sumą i formatem. Bez sieci - serwer jest podróbką.
+//! Treadmill profile download (port of tests/test_pobieranie.py): only data from this
+//! repository on GitHub, checked by checksum and format. No network; the server is a fake.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -13,8 +13,8 @@ use walklevel_core::treadmill::profiles::{
 fn new_profile() -> Value {
     json!({
         "format": 1,
-        "id": "nowa-bieznia",
-        "name": "Nowa Bieżnia 9",
+        "id": "new-treadmill",
+        "name": "New Treadmill 9",
         "driver": "ftms",
         "match": ["NB9"],
         "capabilities": {"speed_min": 0.8, "speed_max": 6.0},
@@ -31,7 +31,7 @@ impl Fetcher for FakeServer {
         let name = url.rsplit('/').next().unwrap_or("");
         let body = self.files.get(name).ok_or(FetchError::Status(404))?;
         let final_url = self.redirect.clone().unwrap_or_else(|| url.to_string());
-        // jak prawdziwy klient: najwyżej MAX_BYTES + 1 bajtów
+        // like the real client: at most MAX_BYTES + 1 bytes
         Ok(Fetched {
             final_url,
             body: body.iter().take(MAX_BYTES + 1).copied().collect(),
@@ -58,13 +58,13 @@ fn catalog(extra: &[(&str, Vec<u8>)]) -> BTreeMap<String, Vec<u8>> {
     let index = profiles::build_index(&list);
     files.insert(
         INDEX.to_string(),
-        serde_json::to_vec(&index).expect("indeks"),
+        serde_json::to_vec(&index).expect("index"),
     );
     files
 }
 
 fn registry() -> (tempfile::TempDir, PathBuf, ProfileRegistry) {
-    let tmp = tempfile::tempdir().expect("folder");
+    let tmp = tempfile::tempdir().expect("temp dir");
     let user_dir = tmp.path().join("profile");
     let registry = ProfileRegistry::load(&user_dir);
     (tmp, user_dir, registry)
@@ -76,7 +76,7 @@ fn base() -> String {
 
 #[test]
 fn index_in_repo_matches_builtin_profiles() {
-    let saved: Value = serde_json::from_str(BUILTIN_INDEX).expect("indeks");
+    let saved: Value = serde_json::from_str(BUILTIN_INDEX).expect("index");
     let files: Vec<(String, Vec<u8>)> = BUILTIN
         .iter()
         .map(|(n, t)| (n.to_string(), t.as_bytes().to_vec()))
@@ -88,21 +88,21 @@ fn index_in_repo_matches_builtin_profiles() {
 fn new_model_is_downloaded_and_known_ones_are_skipped() {
     let (_tmp, user_dir, mut registry) = registry();
     let files = catalog(&[(
-        "nowa-bieznia.json",
+        "new-treadmill.json",
         serde_json::to_vec(&new_profile()).expect("json"),
     )]);
     let result = registry
         .download(&server(files.clone()), &base())
-        .expect("pobranie");
-    assert_eq!(result.added, ["Nowa Bieżnia 9"]);
+        .expect("download");
+    assert_eq!(result.added, ["New Treadmill 9"]);
     assert!(result.rejected.is_empty());
-    assert_eq!(result.same, files.len() - 2); // wbudowane już są
-    assert!(user_dir.join("nowa-bieznia.json").exists());
-    let found = registry.profile_for("NB9-1234", None).expect("profil");
+    assert_eq!(result.same, files.len() - 2); // the built-in ones are already there
+    assert!(user_dir.join("new-treadmill.json").exists());
+    let found = registry.profile_for("NB9-1234", None).expect("profile");
     assert_eq!(found.source, profiles::SOURCE_USER);
     let again = registry
         .download(&server(files), &base())
-        .expect("pobranie");
+        .expect("download");
     assert!(again.added.is_empty() && again.updated.is_empty());
 }
 
@@ -114,7 +114,7 @@ fn changed_model_is_updated() {
     let files = catalog(&[("urevo.json", serde_json::to_vec(&changed).expect("json"))]);
     let result = registry
         .download(&server(files), &base())
-        .expect("pobranie");
+        .expect("download");
     assert_eq!(result.updated, ["Urevo"]);
     let urevo = registry.profile_for("URTM061", None).expect("urevo");
     assert_eq!(urevo.capabilities.start_delay_s, Some(3.0));
@@ -126,23 +126,23 @@ fn wrong_checksum_and_bad_profile_are_rejected() {
     let mut bad = new_profile();
     bad["driver"] = json!("python");
     let mut files = catalog(&[
-        ("zly.json", serde_json::to_vec(&bad).expect("json")),
+        ("bad.json", serde_json::to_vec(&bad).expect("json")),
         (
-            "nowa-bieznia.json",
+            "new-treadmill.json",
             serde_json::to_vec(&new_profile()).expect("json"),
         ),
     ]);
     let mut swapped = new_profile();
-    swapped["name"] = json!("Podmieniony"); // suma nie gra
+    swapped["name"] = json!("Swapped"); // checksum does not match
     files.insert(
-        "nowa-bieznia.json".into(),
+        "new-treadmill.json".into(),
         serde_json::to_vec(&swapped).expect("json"),
     );
     let mut result = registry
         .download(&server(files), &base())
-        .expect("pobranie");
+        .expect("download");
     result.rejected.sort();
-    assert_eq!(result.rejected, ["nowa-bieznia.json", "zly.json"]);
+    assert_eq!(result.rejected, ["bad.json", "new-treadmill.json"]);
     let saved = std::fs::read_dir(&user_dir).map(|d| d.count()).unwrap_or(0);
     assert_eq!(saved, 0);
 }
@@ -174,7 +174,7 @@ fn only_github_over_https() {
     let (_tmp, _user_dir, mut registry) = registry();
     let redirected = FakeServer {
         files: catalog(&[]),
-        redirect: Some("https://zly.example/indeks.json".into()),
+        redirect: Some("https://evil.example/indeks.json".into()),
     };
     let result = registry.download(&redirected, &base());
     assert!(
@@ -212,21 +212,21 @@ fn missing_catalog_and_huge_file_have_clear_messages() {
 #[test]
 fn profile_from_file_and_removal() {
     let (tmp, _user_dir, mut registry) = registry();
-    let good = tmp.path().join("moja.json");
-    std::fs::write(&good, serde_json::to_vec(&new_profile()).expect("json")).expect("zapis");
+    let good = tmp.path().join("mine.json");
+    std::fs::write(&good, serde_json::to_vec(&new_profile()).expect("json")).expect("write");
     assert_eq!(
-        registry.install_from_file(&good).expect("profil").name,
-        "Nowa Bieżnia 9"
+        registry.install_from_file(&good).expect("profile").name,
+        "New Treadmill 9"
     );
     assert!(registry.profile_for("NB9", None).is_some());
-    assert!(registry.remove_user_profile("nowa-bieznia"));
+    assert!(registry.remove_user_profile("new-treadmill"));
     assert!(registry.profile_for("NB9", None).is_none());
-    let broken = tmp.path().join("zly.json");
+    let broken = tmp.path().join("bad.json");
     std::fs::write(
         &broken,
         r#"{"format": 1, "id": "x", "name": "X", "driver": "dll"}"#,
     )
-    .expect("zapis");
+    .expect("write");
     let result = registry.install_from_file(&broken);
     assert!(
         matches!(&result, Err(e) if e.to_string().contains("nie jest poprawny profil")),

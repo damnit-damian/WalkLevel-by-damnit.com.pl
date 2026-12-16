@@ -1,5 +1,5 @@
-//! Kontrakt sterownika (port tests/test_kontrakt.py) na symulatorze - te same scenariusze
-//! przejdą moduły KingSmith i FTMS, gdy druga fala doda ich połączenie BLE.
+//! Driver contract (port of tests/test_kontrakt.py) run on the simulator. The KingSmith and
+//! FTMS modules will pass the same scenarios once the second wave adds their BLE connection.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -22,7 +22,8 @@ impl Harness {
         let clock = Arc::new(AtomicU64::new(0f64.to_bits()));
         let readings = Arc::new(Mutex::new(Vec::new()));
         let sink_readings = readings.clone();
-        let sink: FrameCallback = Arc::new(move |r| sink_readings.lock().expect("odczyty").push(r));
+        let sink: FrameCallback =
+            Arc::new(move |r| sink_readings.lock().expect("readings").push(r));
         let tick = clock.clone();
         let now: Clock = Arc::new(move || f64::from_bits(tick.load(Ordering::SeqCst)));
         let caps = Capabilities {
@@ -33,7 +34,7 @@ impl Harness {
         driver.start().await.expect("start");
         let stop = Arc::new(AtomicBool::new(false));
         let (pumped, stopped) = (driver.clone(), stop.clone());
-        // bieżnia „żyje” w tle - jak prawdziwa, co chwilę ramka
+        // the treadmill stays alive in the background and sends frames, like a real one
         let pump = tokio::spawn(async move {
             while !stopped.load(Ordering::SeqCst) {
                 let t = f64::from_bits(clock.load(Ordering::SeqCst)) + 1.0;
@@ -62,7 +63,7 @@ impl Harness {
 
     async fn finish(self) {
         self.stop.store(true, Ordering::SeqCst);
-        self.pump.await.expect("pompa");
+        self.pump.await.expect("pump");
     }
 }
 
@@ -91,7 +92,7 @@ async fn start_speed_stop() {
         StartResult::Started
     );
     assert!(h.settle(|d| d.belt_running() == Some(true)).await);
-    assert!(h.driver.set_speed(2.5).await.expect("prędkość"));
+    assert!(h.driver.set_speed(2.5).await.expect("speed"));
     assert!(
         h.settle(|d| (speed_of(d) - 2.5).abs() < 0.15).await,
         "{}",
@@ -101,8 +102,8 @@ async fn start_speed_stop() {
     assert!(h.settle(|d| d.belt_running() == Some(false)).await);
     assert!(!h.driver.busy());
     assert!(
-        !h.readings.lock().expect("odczyty").is_empty(),
-        "sterownik nie oddał żadnego odczytu"
+        !h.readings.lock().expect("readings").is_empty(),
+        "the driver returned no reading"
     );
     h.finish().await;
 }
@@ -112,7 +113,7 @@ async fn speed_stays_within_capabilities() {
     let h = Harness::new().await;
     let caps = h.driver.capabilities();
     h.driver.start_belt().await.expect("start");
-    h.driver.set_speed(99.0).await.expect("prędkość");
+    h.driver.set_speed(99.0).await.expect("speed");
     assert!(h.settle(|d| speed_of(d) > 0.0).await);
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert!(speed_of(&h.driver) <= caps.speed_max + 0.05);

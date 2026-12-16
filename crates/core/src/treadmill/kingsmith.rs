@@ -1,9 +1,10 @@
-//! Sterownik KingSmith (WalkingPad R2 / X21 / G1 / X23) na połączeniu GATT (port
+//! KingSmith driver (WalkingPad R2 / X21 / G1 / X23) over a GATT connection (port of
 //! bieznia/sterowniki/kingsmith/sterownik.py).
 //!
-//! Bieżnia nie potwierdza poleceń - czy posłuchała, widać w ramkach z danymi. Dlatego start
-//! i stop sprawdzamy w danych i ponawiamy, a zadanej prędkości pilnuje [`SpeedGuard`].
-//! Kodowanie i odbiór ramek: [`super::kingsmith_proto`].
+//! The treadmill does not acknowledge commands; whether it obeyed only shows in the data
+//! frames. So start and stop are verified against the data and retried, and [`SpeedGuard`]
+//! keeps the belt at the requested speed. Frame encoding and decoding live in
+//! [`super::kingsmith_proto`].
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -25,33 +26,36 @@ use super::watchdog::{BrakeWatch, Braking, SpeedGuard, SpeedStats};
 
 pub const START_ATTEMPTS: u32 = 4;
 pub const STOP_ATTEMPTS: u32 = 3;
-/// Gdy bieżnia sama wysyła dane (subskrypcja KS Fit, co ok. 2 s), odpytujemy rzadziej.
+/// While the treadmill pushes data on its own (KS Fit subscription, about every 2 s), we poll
+/// less often.
 pub const CALM_POLL_S: f64 = 2.0;
-/// ControlMode i runState jedno po drugim - drugie potrafi przepaść.
+/// ControlMode and runState back to back; the second one can get lost.
 pub const BUSY_POLL_S: f64 = 0.75;
-/// Surowy zapis szesnastkowy tylko na początku połączenia (wykrywanie tablicy szyfru).
+/// Raw hex logging only at the start of the connection (cipher table detection).
 pub const RAW_FRAMES_AFTER_CONNECT: u32 = 40;
-/// Ile czekamy na prędkość po przejściu na subskrypcję KS Fit, zanim wrócimy do listy z QZ.
+/// How long to wait for a speed after switching to the KS Fit subscription before going back to
+/// the QZ property list.
 pub const TELEMETRY_FALLBACK_S: f64 = 5.0;
-/// Co ile sekund zapisać do logu, jak często bieżnia podaje prędkość.
+/// How often (in seconds) to log how frequently the treadmill reports its speed.
 pub const STATS_EVERY_S: f64 = 30.0;
 
-/// Odstępy i czasy oczekiwania (testy je skracają).
+/// Gaps and wait times (tests shorten them).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Timing {
-    /// odstęp po każdym fragmencie i po całej wiadomości (jak KS Fit)
+    /// gap after each fragment and after the whole message (as in KS Fit)
     pub fragment_gap_s: f64,
     pub line_gap_s: f64,
-    /// czekanie na odpowiedź przy rozpoznawaniu
+    /// wait for a reply while probing the treadmill
     pub reply_wait_s: f64,
     pub first_reply_s: f64,
-    /// werdykt: pierwsza ramka co najmniej tyle po poleceniu, najpóźniej po `verdict_max_s`
+    /// verdict: the first frame at least this long after the command, at most `verdict_max_s`
     pub verdict_frame_s: f64,
     pub verdict_max_s: f64,
     pub control_gap_s: f64,
-    /// X21 gubi polecenia wysłane tuż po jego własnej ramce z danymi
+    /// X21 drops commands sent right after its own data frame
     pub quiet_after_push_s: f64,
-    /// stop: prędkość nie spada od tylu sekund - ponowienie; po `brake_max_s` wciąż jedzie - alarm
+    /// stop: no speed drop for this many seconds triggers a resend; still moving after
+    /// `brake_max_s` raises the alarm
     pub brake_no_drop_s: f64,
     pub brake_max_s: f64,
 }
@@ -77,7 +81,7 @@ fn secs(s: f64) -> Duration {
     Duration::try_from_secs_f64(s.max(0.0)).unwrap_or(Duration::ZERO)
 }
 
-/// Stan odbioru i sterowania (pod jednym zamkiem, nigdy przez `.await`).
+/// Receive and control state (under one lock, never held across `.await`).
 struct Rx {
     t: proto::Telemetry,
     guard: SpeedGuard,
@@ -96,7 +100,7 @@ enum Verdict {
     No,
 }
 
-/// WalkingPad na połączeniu GATT (patrz opis modułu).
+/// A WalkingPad over a GATT connection (see the module docs).
 pub struct KingSmithDriver {
     client: Arc<dyn GattClient>,
     channels: Vec<Channel>,
@@ -111,7 +115,7 @@ pub struct KingSmithDriver {
     belt_busy: AtomicU32,
 }
 
-/// Zdejmuje znacznik „start/stop w toku” także przy przerwaniu.
+/// Clears the "start/stop in progress" marker, also when the future is cancelled.
 struct Busy<'a>(&'a AtomicU32);
 
 impl<'a> Busy<'a> {
@@ -128,7 +132,7 @@ impl Drop for Busy<'_> {
 }
 
 impl KingSmithDriver {
-    /// `order` - kolejność tablic szyfru ([`proto::Telemetry::order_for`]).
+    /// `order`: cipher table order ([`proto::Telemetry::order_for`]).
     pub fn new(
         client: Arc<dyn GattClient>,
         channels: Vec<Channel>,
@@ -162,7 +166,7 @@ impl KingSmithDriver {
         }
     }
 
-    /// Inne odstępy (testy).
+    /// Custom gaps (tests).
     pub fn with_timing(mut self, timing: Timing) -> Self {
         self.timing = timing;
         self
@@ -178,39 +182,39 @@ impl KingSmithDriver {
         (self.clock)()
     }
 
-    /// Tablice szyfru, które wciąż pasują do odpowiedzi bieżni.
+    /// Cipher tables that still match the treadmill's replies.
     pub fn table_candidates(&self) -> Vec<&'static str> {
         self.rx().t.codec.candidates().to_vec()
     }
 
-    /// Tablica, którą szyfrujemy wysyłane wiadomości.
+    /// The table used to encrypt outgoing messages.
     pub fn table(&self) -> &'static str {
         self.rx().t.codec.table()
     }
 
-    /// Kanał (UUID usługi), którym bieżnia odpowiada.
+    /// The channel (service UUID) the treadmill replies on.
     pub fn active_channel(&self) -> Option<String> {
         self.rx().t.active.clone()
     }
 
-    /// Bieżące polecenie odpytywania (QZ albo subskrypcja KS Fit).
+    /// The current poll command (QZ or the KS Fit subscription).
     pub fn poll_command(&self) -> &'static str {
         self.rx().poll_command
     }
 
-    /// Ostatni błąd zgłoszony przez bieżnię (np. -5000 = odmowa).
+    /// The last error reported by the treadmill (e.g. -5000 = refused).
     pub fn last_error(&self) -> Option<i64> {
         self.rx().t.last_error
     }
 
-    /// Wynik z ramek: tryb sterowania (1 = aplikacja steruje).
+    /// Control mode from the frames (1 = the app is in control).
     pub fn control_mode(&self) -> Option<i64> {
         self.rx().t.control_mode
     }
 
-    // --- wysyłanie ----------------------------------------------------------
+    // --- sending ------------------------------------------------------------
 
-    /// Jedna wiadomość: szyfrowanie, kawałki po 16 bajtów, odstępy jak w KS Fit.
+    /// Sends one message: encryption, 16-byte chunks, gaps as in KS Fit.
     pub async fn send(&self, text: &str) -> Result<(), DriverError> {
         let (data, targets) = {
             let mut rx = self.rx();
@@ -241,7 +245,7 @@ impl KingSmithDriver {
                 .collect();
             (data, targets)
         };
-        // całe wiadomości nie mogą się przeplatać
+        // whole messages must not interleave
         let write = self.write_lock.clone().lock_owned().await;
         let client = self.client.clone();
         let timing = self.timing;
@@ -267,15 +271,15 @@ impl KingSmithDriver {
             .unwrap_or_else(|e| Err(DriverError::Gatt(e.to_string())))
     }
 
-    /// Wysyła wiadomość i czeka na odszyfrowaną odpowiedź najwyżej `timeout_s` (liczy się
-    /// też odpowiedź, która przyszła jeszcze w trakcie wysyłania).
+    /// Sends a message and waits at most `timeout_s` for a decrypted reply (a reply that
+    /// arrived while still sending counts too).
     async fn ask(&self, text: &str, timeout_s: f64) -> Result<bool, DriverError> {
         let start = self.rx().t.replies;
         self.send(text).await?;
         Ok(self.wait_until(timeout_s, |rx| rx.t.replies > start).await)
     }
 
-    /// Czeka, aż warunek na stanie odbioru będzie spełniony (albo minie czas).
+    /// Waits until the condition on the receive state holds (or the timeout runs out).
     async fn wait_until(&self, timeout_s: f64, done: impl Fn(&Rx) -> bool) -> bool {
         let deadline = tokio::time::Instant::now() + secs(timeout_s);
         loop {
@@ -291,7 +295,7 @@ impl KingSmithDriver {
         }
     }
 
-    /// Chwila ciszy po ramce z danymi - polecenia wysłane tuż po niej X21 często gubi.
+    /// A moment of quiet after a data frame: X21 often drops commands sent right after one.
     async fn quiet(&self) {
         let since_push = self.now() - self.rx().t.last_props_at;
         if (0.0..self.timing.quiet_after_push_s).contains(&since_push) {
@@ -299,7 +303,7 @@ impl KingSmithDriver {
         }
     }
 
-    /// Ok (runState == want), Error (odmowa) albo No (świeża ramka bez zmiany).
+    /// Ok (runState == want), Error (refused) or No (a fresh frame with no change).
     async fn verdict(&self, sent_at: f64, want: i64) -> Verdict {
         let deadline = sent_at + self.timing.verdict_max_s;
         let frame_after = sent_at + self.timing.verdict_frame_s;
@@ -370,8 +374,8 @@ impl KingSmithDriver {
         for channel in &self.channels {
             self.client.subscribe(&channel.notify).await?;
         }
-        // Pusta wiadomość nie zależy od tablicy - odpowiedź („format error”) od razu mówi,
-        // którą tablicą szyfruje ta bieżnia.
+        // An empty message does not depend on the table, and the reply ("format error") tells
+        // right away which table this treadmill encrypts with.
         self.ask("", self.timing.first_reply_s).await?;
         let now_unix = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -379,8 +383,8 @@ impl KingSmithDriver {
         for command in proto::init_commands(now_unix) {
             self.ask(&command, self.timing.reply_wait_s).await?;
         }
-        // Odczyt zawiera znaki, którymi tablice się różnią - jeśli bieżnia milczy, od razu
-        // próbujemy kolejnej z pozostałych tablic.
+        // The read contains characters on which the tables differ. If the treadmill stays
+        // silent, we move straight on to the next remaining table.
         let candidates = self.rx().t.codec.candidates().len();
         for _ in 0..candidates {
             if self.ask(GET_PROPS, self.timing.reply_wait_s * 2.0).await? {
@@ -388,8 +392,8 @@ impl KingSmithDriver {
             }
             self.rx().t.codec.try_next_table();
         }
-        // Próba szybszej telemetrii (jak KS Fit). Gdy prędkość przestanie przychodzić,
-        // poll() sam wróci do listy z QZ, która na X21 działa na pewno.
+        // Try faster telemetry (as KS Fit does). If the speed stops coming, poll() falls back
+        // on its own to the QZ property list, which is known to work on X21.
         {
             let now = self.now();
             let mut rx = self.rx();
@@ -450,7 +454,7 @@ impl KingSmithDriver {
         for attempt in 1..=START_ATTEMPTS {
             self.rx().t.last_error = None;
             self.quiet().await;
-            // jak QZ: przejęcie sterowania tylko, gdy potrzebne
+            // as in QZ: request control only when needed
             if self.rx().t.control_mode != Some(1) {
                 self.send(CMD_CONTROL).await?;
                 tokio::time::sleep(secs(self.timing.control_gap_s)).await;
@@ -470,7 +474,7 @@ impl KingSmithDriver {
                         "Bieżnia odmówiła startu (kod {:?}), próba {attempt}",
                         rx.t.last_error
                     );
-                    rx.t.control_mode = None; // następna próba z przejęciem sterowania
+                    rx.t.control_mode = None; // next attempt requests control first
                 }
                 Verdict::No => {
                     log::info!(
@@ -483,14 +487,15 @@ impl KingSmithDriver {
         Ok(if refused {
             StartResult::Refused
         } else {
-            StartResult::Unknown // brak odpowiedzi - prędkość pokaże, czy taśma jedzie
+            StartResult::Unknown // no reply; the speed will show whether the belt is moving
         })
     }
 
-    /// Stop. Potwierdzeniem jest runState 0 albo SPADAJĄCA prędkość: X21C hamuje stopniami
-    /// (3,5 › 3,0 › 2,0 › 1,0) z runState 1 do końca - wtedy czekamy spokojnie ([`BrakeWatch`]).
-    /// Stop idzie jeszcze raz, gdy prędkość nie spada od ok. 3 s; alarm (false) dopiero, gdy
-    /// po ponowieniach dalej nie spada albo taśma po ok. 15 s wciąż jedzie.
+    /// Stop. Confirmation is runState 0 or a FALLING speed: X21C brakes in steps
+    /// (3.5 › 3.0 › 2.0 › 1.0) with runState 1 until the end, so we wait patiently
+    /// ([`BrakeWatch`]). Stop is sent again when the speed has not dropped for about 3 s; the
+    /// alarm (false) comes only when it still does not drop after the retries or the belt is
+    /// still moving after about 15 s.
     async fn stop_belt_inner(&self, verify: bool) -> Result<bool, DriverError> {
         let mut watch = BrakeWatch::new(self.now(), self.rx().t.belt_speed())
             .with_limits(self.timing.brake_no_drop_s, self.timing.brake_max_s);
@@ -510,7 +515,7 @@ impl KingSmithDriver {
                         watch.feed(kmh, at);
                     }
                     if rx.t.last_error.is_some() {
-                        Braking::Stuck // odmowa - ponawiamy jak przy braku reakcji
+                        Braking::Stuck // refused, retry as if there was no reaction
                     } else {
                         watch.state(now, rx.t.belt_running())
                     }
@@ -625,14 +630,14 @@ impl Driver for KingSmithDriver {
         .boxed()
     }
 
-    /// Prędkość docelowa - wysyłana od razu, a w poll() pilnowana (X21 gubi polecenia).
+    /// Target speed: sent right away and enforced in poll() (X21 drops commands).
     fn set_speed(&self, kmh: f64) -> BoxFuture<'_, Result<bool, DriverError>> {
         async move {
             let kmh = {
                 let now = self.now();
                 let mut rx = self.rx();
                 let belt = rx.t.belt_speed();
-                // bieżnia w milach: polecenie i pilnowanie w jej jednostkach
+                // a treadmill in miles gets the command and the guard in its own units
                 let native = rx.t.native_speed(kmh);
                 rx.guard.set(native, now, belt)
             };
@@ -687,7 +692,7 @@ impl Driver for KingSmithDriver {
         };
         self.changed.notify_waiters();
         for frame in frames {
-            (self.on_frame)(frame); // poza zamkiem - odbiorca może pytać sterownik o stan
+            (self.on_frame)(frame); // outside the lock, the receiver may query the driver
         }
     }
 }

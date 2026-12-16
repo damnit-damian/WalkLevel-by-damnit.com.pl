@@ -1,8 +1,9 @@
-//! Warstwa Bluetooth: skanowanie, wyszukanie zapamiętanej bieżni, połączenie GATT i raport
-//! diagnostyczny (port części bieznia/ble/worker.py i bieznia/ble/diagnostics.py).
+//! Bluetooth layer: scanning, finding the remembered treadmill, the GATT connection and the
+//! diagnostic report (port of parts of bieznia/ble/worker.py and bieznia/ble/diagnostics.py).
 //!
-//! Worker i sterowniki znają tylko cechy [`BleBackend`] i [`BleLink`] - w aplikacji to
-//! btleplug ([`BtleplugBackend`]), w testach wirtualna bieżnia bez radia.
+//! The worker and the drivers only know the [`BleBackend`] and [`BleLink`] traits. In the app
+//! they are backed by btleplug ([`BtleplugBackend`]), in tests by a virtual treadmill with no
+//! radio.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -19,27 +20,27 @@ use super::contract::{
 };
 use super::profiles::ProfileRegistry;
 
-/// Urządzenie z ogłoszenia Bluetooth (skan).
+/// A device from a Bluetooth advertisement (scan).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Advertisement {
-    /// "AA:BB:CC:DD:EE:FF" (jak w 0.5 - zapamiętany adres bieżni w osoby.json)
+    /// "AA:BB:CC:DD:EE:FF" (as in 0.5, the remembered treadmill address in osoby.json)
     pub address: String,
     pub name: Option<String>,
     pub rssi: Option<i16>,
-    /// UUID usług z ogłoszenia (małe litery)
+    /// Service UUIDs from the advertisement (lowercase)
     pub services: Vec<String>,
     pub manufacturer: Vec<(u16, Vec<u8>)>,
 }
 
-/// Powiadomienie z subskrybowanej charakterystyki.
+/// A notification from a subscribed characteristic.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Notification {
-    /// UUID charakterystyki (małe litery)
+    /// Characteristic UUID (lowercase)
     pub characteristic_uuid: String,
     pub data: Vec<u8>,
 }
 
-/// Błędy Bluetooth z komunikatem dla użytkownika (docs/texts.md, ble.reason.*).
+/// Bluetooth errors with a message for the user (docs/texts.md, ble.reason.*).
 #[derive(Debug, thiserror::Error)]
 pub enum BleError {
     #[error("{}", t("ble.reason.bt-off", &[]))]
@@ -54,12 +55,12 @@ pub enum BleError {
     Driver(#[from] DriverError),
 }
 
-/// Radio Bluetooth: skan, wyszukanie urządzenia, połączenie.
+/// The Bluetooth radio: scan, device lookup, connection.
 pub trait BleBackend: Send + Sync + 'static {
-    /// Urządzenia widoczne przez `duration`.
+    /// Devices seen during `duration`.
     fn scan(&self, duration: Duration) -> BoxFuture<'_, Result<Vec<Advertisement>, BleError>>;
 
-    /// Zapamiętana bieżnia: po adresie, a gdy adresu nie widać - po tej samej nazwie.
+    /// The remembered treadmill: by address, or by the same name when the address is not seen.
     fn find(
         &self,
         address: String,
@@ -67,7 +68,7 @@ pub trait BleBackend: Send + Sync + 'static {
         timeout: Duration,
     ) -> BoxFuture<'_, Result<Option<Advertisement>, BleError>>;
 
-    /// Połączenie z urządzeniem (adres z [`BleBackend::find`] albo skanu).
+    /// Connects to a device (address from [`BleBackend::find`] or a scan).
     fn connect(
         &self,
         address: String,
@@ -75,9 +76,9 @@ pub trait BleBackend: Send + Sync + 'static {
     ) -> BoxFuture<'_, Result<Arc<dyn BleLink>, BleError>>;
 }
 
-/// Połączone urządzenie: GATT i strumień powiadomień.
+/// A connected device: GATT and the notification stream.
 pub trait BleLink: GattClient {
-    /// Powiadomienia ze wszystkich subskrypcji; `None` z odbiornika = połączenie zerwane.
+    /// Notifications from all subscriptions; `None` from the receiver means the link dropped.
     fn notifications(
         &self,
     ) -> BoxFuture<'_, Result<mpsc::UnboundedReceiver<Notification>, BleError>>;
@@ -85,7 +86,7 @@ pub trait BleLink: GattClient {
     fn disconnect(&self) -> BoxFuture<'_, ()>;
 }
 
-/// Wybór z listy ogłoszeń: adres (bez względu na wielkość liter), potem nazwa.
+/// Picks from a list of advertisements: by address (case-insensitive), then by name.
 pub fn pick<'a>(
     found: &'a [Advertisement],
     address: &str,
@@ -173,7 +174,7 @@ pub fn adapter_summary() -> String {
     })
 }
 
-/// Bluetooth Windows (WinRT) przez btleplug. Adapter pobierany przy pierwszym użyciu.
+/// Windows Bluetooth (WinRT) through btleplug. The adapter is fetched on first use.
 #[derive(Default)]
 pub struct BtleplugBackend {
     adapter: tokio::sync::Mutex<Option<Adapter>>,
@@ -243,7 +244,7 @@ impl BleBackend for BtleplugBackend {
                 .await
                 .map_err(ble_error)?;
             tokio::time::sleep(duration).await;
-            let _ = adapter.stop_scan().await; // skan i tak kończy się sam
+            let _ = adapter.stop_scan().await; // the scan ends on its own anyway
             Ok(Self::advertisements(&adapter)
                 .await?
                 .into_iter()
@@ -272,7 +273,8 @@ impl BleBackend for BtleplugBackend {
                     .into_iter()
                     .map(|(_, a)| a)
                     .collect();
-                // adres wygrywa; po nazwie dopiero pod koniec czasu (adres mógł się zmienić)
+                // the address wins; the name only counts at the deadline (the address may
+                // have changed)
                 let by_address = ads
                     .iter()
                     .find(|a| a.address.eq_ignore_ascii_case(&address))
@@ -315,7 +317,7 @@ impl BleBackend for BtleplugBackend {
                     .map_err(ble_error)
             };
             if let Err(e) = ready.await {
-                // połączenie w połowie (np. bez listy usług) nie może zostać otwarte
+                // a half-open connection (e.g. without the service list) must not stay open
                 let _ = peripheral.disconnect().await;
                 return Err(e);
             }
@@ -349,7 +351,7 @@ impl BleBackend for BtleplugBackend {
     }
 }
 
-/// Połączenie btleplug.
+/// A btleplug connection.
 struct BtleplugLink {
     adapter: Adapter,
     peripheral: Peripheral,
@@ -429,11 +431,12 @@ impl BleLink for BtleplugLink {
             let mut events = self.adapter.events().await.map_err(ble_error)?;
             let id = self.peripheral.id();
             let (tx, rx) = mpsc::unbounded_channel();
-            // jedno zadanie: powiadomienia do kanału, koniec przy rozłączeniu urządzenia
+            // one task forwards notifications to the channel and ends when the device
+            // disconnects
             tokio::spawn(async move {
                 loop {
                     tokio::select! {
-                        // odbiorca zamknięty (koniec połączenia) - zadanie nie czeka dalej
+                        // receiver closed (connection over), so the task stops waiting
                         () = tx.closed() => break,
                         value = values.next() => match value {
                             Some(v) => {
@@ -470,15 +473,15 @@ impl BleLink for BtleplugLink {
     }
 }
 
-// --- raport diagnostyczny ------------------------------------------------------------------
+// --- diagnostic report --------------------------------------------------------------------
 
-/// Tyle sekund słuchamy powiadomień w raporcie.
+/// How many seconds the report listens for notifications.
 pub const LISTEN_S: f64 = 12.0;
 
-/// Raport diagnostyczny Bluetooth - jeden plik tekstowy do wysłania, gdy coś nie działa:
-/// urządzenia w pobliżu, usługi i charakterystyki bieżni, odczyt charakterystyk (zakresy,
-/// firmware), surowe powiadomienia i próba rozmowy sterownikiem. Bez danych osobowych poza
-/// nazwami i adresami urządzeń Bluetooth w pobliżu.
+/// Bluetooth diagnostic report, a single text file to send when something does not work:
+/// nearby devices, the treadmill's services and characteristics, characteristic reads (ranges,
+/// firmware), raw notifications and an attempt to talk to it through the driver. It holds no
+/// personal data apart from the names and addresses of nearby Bluetooth devices.
 pub async fn run_diagnostics(
     backend: &dyn BleBackend,
     registry: &ProfileRegistry,
@@ -698,7 +701,7 @@ async fn listen(
                     .push(format!("Start sterownika: {e}"));
             }
             while tokio::time::Instant::now() < deadline {
-                let _ = d.poll().await; // błędy widać w powiadomieniach i w logu
+                let _ = d.poll().await; // errors show up in the notifications and the log
                 tokio::time::sleep(Duration::from_millis(750)).await;
             }
         }

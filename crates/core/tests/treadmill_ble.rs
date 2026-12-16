@@ -1,5 +1,5 @@
-//! Sterowniki KingSmith i FTMS na wirtualnej bieżni oraz worker na atrapie Bluetooth (port
-//! tests/test_ble.py). Bez radia i bez prawdziwej bieżni.
+//! KingSmith and FTMS drivers on a virtual treadmill, and the worker on a fake Bluetooth stack
+//! (port of tests/test_ble.py). No radio and no real treadmill.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -28,7 +28,7 @@ fn ch(service: &str, uuid: &str, props: &[&str]) -> GattCharacteristic {
     }
 }
 
-/// Wspólne dla wirtualnych bieżni: kanał powiadomień jak w btleplug.
+/// Shared by the virtual treadmills: a notification channel like in btleplug.
 #[derive(Default)]
 struct Radio {
     tx: Mutex<Option<mpsc::UnboundedSender<Notification>>>,
@@ -50,13 +50,13 @@ impl Radio {
         rx
     }
 
-    /// Zerwane połączenie: odbiornik dostaje None.
+    /// Dropped connection: the receiver gets None.
     fn drop_link(&self) {
         self.tx.lock().expect("radio").take();
     }
 }
 
-// --- wirtualny WalkingPad ------------------------------------------------------------------
+// --- virtual WalkingPad --------------------------------------------------------------------
 
 #[derive(Clone)]
 struct KsConfig {
@@ -67,13 +67,13 @@ struct KsConfig {
     extra_silent_channel: bool,
     running: bool,
     refuse_start: bool,
-    /// tyle poleceń start/stop przepada bez śladu (jak w X21)
+    /// this many start/stop commands are lost without a trace (as on the X21)
     drop_commands: u32,
-    /// pierwsze polecenie prędkości przepada
+    /// the first speed command is lost
     lose_first_speed: bool,
-    /// zapis GATT się nie udaje (bieżnia zniknęła bez zgłoszenia rozłączenia)
+    /// GATT writes fail (the treadmill vanished without reporting a disconnect)
     fail_writes: bool,
-    /// po stopie prędkości kolejnych ramek z runState 1 (hamowanie X21C), potem runState 0
+    /// after a stop, speeds of the following frames with runState 1 (X21C braking), then runState 0
     braking: Vec<f64>,
     /// speed in miles per hour (`unit 1`)
     miles: bool,
@@ -106,7 +106,7 @@ struct KsState {
     braking_left: Vec<f64>,
 }
 
-/// Odszyfrowuje polecenia i odpowiada jak X21 (wg sterownika QZ).
+/// Decrypts commands and answers like an X21 (following the QZ driver).
 struct FakeKs {
     services: Vec<GattService>,
     state: Mutex<KsState>,
@@ -147,15 +147,15 @@ impl FakeKs {
     }
 
     fn received(&self) -> Vec<String> {
-        self.state.lock().expect("stan").received.clone()
+        self.state.lock().expect("state").received.clone()
     }
 
     fn running(&self) -> bool {
-        self.state.lock().expect("stan").cfg.running
+        self.state.lock().expect("state").cfg.running
     }
 
     fn fail_writes(&self, fail: bool) {
-        self.state.lock().expect("stan").cfg.fail_writes = fail;
+        self.state.lock().expect("state").cfg.fail_writes = fail;
     }
 
     fn count(&self, text: &str) -> usize {
@@ -164,7 +164,7 @@ impl FakeKs {
 
     fn reply(&self, s: &KsState, text: &str) {
         let notify = format!("{}fed8{BASE}", s.cfg.prefix);
-        let data = ks::encode(text, s.cfg.table).expect("tablica");
+        let data = ks::encode(text, s.cfg.table).expect("table");
         for chunk in ks::chunks(&data, ks::CHUNK) {
             self.radio.notify(&notify, chunk.to_vec());
         }
@@ -178,7 +178,7 @@ impl FakeKs {
             return;
         }
         let Some(text) = ks::decode(frame, s.cfg.table) else {
-            return; // zła tablica - prawdziwa bieżnia milczy
+            return; // wrong table, a real treadmill stays silent
         };
         s.received.push(text.clone());
         let word = text.split_whitespace().next().unwrap_or("").to_string();
@@ -209,13 +209,13 @@ impl FakeKs {
                 self.reply(s, "props runState 1");
             }
         } else if text == ks::CMD_STOP && !s.cfg.braking.is_empty() {
-            s.braking_left = s.cfg.braking.clone(); // hamuje stopniami, runState 1 do końca
+            s.braking_left = s.cfg.braking.clone(); // brakes in steps, runState 1 until the end
         } else if text == ks::CMD_STOP {
             s.cfg.running = false;
             self.reply(s, "props runState 0");
         } else if let Some(v) = text.strip_prefix("props CurrentSpeed ") {
             if s.cfg.lose_first_speed && !s.speed_lost {
-                s.speed_lost = true; // przepada bez śladu
+                s.speed_lost = true; // lost without a trace
                 return;
             }
             s.cfg.speed = v.parse().unwrap_or(s.cfg.speed);
@@ -243,7 +243,7 @@ impl GattClient for FakeKs {
         data: &'a [u8],
         _with_response: bool,
     ) -> BoxFuture<'a, Result<(), DriverError>> {
-        let mut s = self.state.lock().expect("stan");
+        let mut s = self.state.lock().expect("state");
         if s.cfg.fail_writes {
             return async { Err(DriverError::Gatt("zapis nieudany".into())) }.boxed();
         }
@@ -304,7 +304,7 @@ fn info(model: &str, driver: DriverKind) -> DeviceInfo {
     }
 }
 
-/// Sterownik KingSmith z wirtualną bieżnią; powiadomienia płyną osobnym zadaniem.
+/// KingSmith driver with a virtual treadmill; notifications flow through a separate task.
 struct KsRig {
     fake: Arc<FakeKs>,
     driver: Arc<KingSmithDriver>,
@@ -315,7 +315,7 @@ async fn ks_rig(cfg: KsConfig, clock: Clock) -> KsRig {
     let fake = FakeKs::new(cfg);
     let frames = Arc::new(Mutex::new(Vec::new()));
     let sink = frames.clone();
-    let on_frame: FrameCallback = Arc::new(move |f| sink.lock().expect("ramki").push(f));
+    let on_frame: FrameCallback = Arc::new(move |f| sink.lock().expect("frames").push(f));
     let channels = ks::find_channels(&fake.services());
     let order = ks::table_order("KS-HDSY-X21C");
     let gatt: Arc<dyn GattClient> = fake.clone();
@@ -331,7 +331,7 @@ async fn ks_rig(cfg: KsConfig, clock: Clock) -> KsRig {
         )
         .with_timing(fast()),
     );
-    let mut rx = fake.notifications().await.expect("powiadomienia");
+    let mut rx = fake.notifications().await.expect("notifications");
     let pumped = driver.clone();
     tokio::spawn(async move {
         while let Some(n) = rx.recv().await {
@@ -349,7 +349,7 @@ async fn started(cfg: KsConfig, polls: u32) -> KsRig {
     let rig = ks_rig(cfg, monotonic_clock()).await;
     rig.driver.start().await.expect("start");
     for _ in 0..polls {
-        rig.driver.poll().await.expect("odpytanie");
+        rig.driver.poll().await.expect("poll");
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     rig
@@ -358,7 +358,7 @@ async fn started(cfg: KsConfig, polls: u32) -> KsRig {
 fn last_speed(rig: &KsRig) -> Option<f64> {
     rig.frames
         .lock()
-        .expect("ramki")
+        .expect("frames")
         .last()
         .and_then(|f| f.speed_kmh)
 }
@@ -370,11 +370,11 @@ async fn x21_default_table_streams_speed() {
     assert!(rig.driver.table_candidates().contains(&"v1"));
     assert_eq!(rig.fake.received()[..2], ["shake", "net"]);
     assert!(rig.fake.count(ks::GET_PROPS) >= 1);
-    // pełna ramka: kroki z licznika bieżni
+    // full frame: steps from the treadmill counter
     assert!(
         rig.frames
             .lock()
-            .expect("ramki")
+            .expect("frames")
             .iter()
             .any(|f| f.steps == Some(120))
     );
@@ -421,7 +421,7 @@ async fn driver_picks_the_channel_that_answers() {
         1,
     )
     .await;
-    let active = rig.driver.active_channel().expect("kanał");
+    let active = rig.driver.active_channel().expect("channel");
     assert!(active.starts_with("0002"), "{active}");
     assert_eq!(last_speed(&rig), Some(3.5));
 }
@@ -433,7 +433,7 @@ async fn ks_fit_telemetry_is_tried_first() {
     assert_eq!(rig.driver.poll_command(), ks::TELEMETRY_PROPS);
 }
 
-/// Bieżnia co chwilę wysyła ramki z danymi (odpytywanie w tle, jak X21 co 2 s).
+/// The treadmill keeps sending data frames (background polling, like the X21 every 2 s).
 fn pusher(rig: &KsRig) -> tokio::task::JoinHandle<()> {
     let driver = rig.driver.clone();
     tokio::spawn(async move {
@@ -461,7 +461,7 @@ async fn start_belt_takes_control_and_starts() {
     let i = received
         .iter()
         .position(|t| t == ks::CMD_CONTROL)
-        .expect("przejęcie sterowania");
+        .expect("take control");
     assert_eq!(received[i + 1], ks::CMD_START);
 }
 
@@ -499,8 +499,8 @@ async fn stop_belt_stops() {
     assert_eq!(rig.driver.belt_running(), Some(false));
 }
 
-/// Zgłoszenie Velczera (KS-NACH-X21C): po stopie taśma hamuje 3,5 › 3,0 › 2,0 › 1,0 z runState 1
-/// do końca - spadająca prędkość to potwierdzenie, bez ponawiania i bez alarmu.
+/// Velczer's report (KS-NACH-X21C): after a stop the belt brakes 3.5 › 3.0 › 2.0 › 1.0 with
+/// runState 1 until the end. The falling speed confirms the stop, with no resend and no alarm.
 #[tokio::test]
 async fn braking_x21c_confirms_stop_without_resend() {
     let rig = started(
@@ -529,9 +529,11 @@ async fn lost_start_is_resent_without_control_mode() {
         1,
     )
     .await;
-    // z ramek: bieżnia już jest w trybie sterowania
-    rig.fake
-        .reply(&rig.fake.state.lock().expect("stan"), "props ControlMode 1");
+    // from the frames: the treadmill is already in control mode
+    rig.fake.reply(
+        &rig.fake.state.lock().expect("state"),
+        "props ControlMode 1",
+    );
     tokio::time::sleep(Duration::from_millis(30)).await;
     assert_eq!(rig.driver.control_mode(), Some(1));
     let push = pusher(&rig);
@@ -581,12 +583,12 @@ async fn lost_stop_is_resent_and_quit_does_not_wait() {
 #[tokio::test]
 async fn driver_sends_speed_and_resends_lost_speed_while_polling() {
     let rig = started(KsConfig::default(), 1).await;
-    assert!(rig.driver.set_speed(2.5).await.expect("prędkość"));
+    assert!(rig.driver.set_speed(2.5).await.expect("speed"));
     assert_eq!(
         rig.fake.received().last().map(String::as_str),
         Some("props CurrentSpeed 2.5")
     );
-    // zegar sterownika ręczny - ponowienie po RESEND_S bez czekania
+    // manual driver clock, so the resend after RESEND_S needs no waiting
     let now = Arc::new(AtomicU64::new(100f64.to_bits()));
     let tick = now.clone();
     let clock: Clock = Arc::new(move || f64::from_bits(tick.load(Ordering::SeqCst)));
@@ -600,13 +602,13 @@ async fn driver_sends_speed_and_resends_lost_speed_while_polling() {
     )
     .await;
     lossy.driver.start().await.expect("start");
-    lossy.driver.poll().await.expect("odpytanie");
+    lossy.driver.poll().await.expect("poll");
     tokio::time::sleep(Duration::from_millis(20)).await;
-    lossy.driver.set_speed(2.5).await.expect("prędkość");
+    lossy.driver.set_speed(2.5).await.expect("speed");
     for _ in 0..6 {
         let t = f64::from_bits(now.load(Ordering::SeqCst)) + 1.0;
         now.store(t.to_bits(), Ordering::SeqCst);
-        lossy.driver.poll().await.expect("odpytanie");
+        lossy.driver.poll().await.expect("poll");
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     let sent: Vec<String> = lossy
@@ -625,12 +627,12 @@ async fn polling_calms_down_when_treadmill_pushes_data() {
     let rig = ks_rig(KsConfig::default(), monotonic_clock()).await;
     assert_eq!(rig.driver.poll_interval(), kingsmith::BUSY_POLL_S);
     rig.driver.start().await.expect("start");
-    rig.driver.poll().await.expect("odpytanie");
+    rig.driver.poll().await.expect("poll");
     tokio::time::sleep(Duration::from_millis(20)).await;
     assert_eq!(rig.driver.poll_interval(), kingsmith::CALM_POLL_S);
 }
 
-// --- wirtualna bieżnia FTMS ---------------------------------------------------------------
+// --- virtual FTMS treadmill ----------------------------------------------------------------
 
 struct FtmsState {
     speed: f64,
@@ -678,14 +680,14 @@ impl FakeFtms {
         })
     }
 
-    /// Ramka Treadmill Data jak z Urevo (0x259C): prędkość, dystans, czas, kroki.
+    /// A Treadmill Data frame like the Urevo sends (0x259C): speed, distance, time, steps.
     fn data(&self, speed: f64, distance: u32, elapsed: u16, steps: u16) {
         let mut raw = vec![0x9c, 0x25];
         raw.extend_from_slice(&((speed * 100.0).round() as u16).to_le_bytes());
         raw.extend_from_slice(&distance.to_le_bytes()[..3]);
-        raw.extend_from_slice(&[0; 4 + 4]); // nachylenie, przewyższenie
-        raw.extend_from_slice(&[0; 5]); // energia
-        raw.push(0); // tętno
+        raw.extend_from_slice(&[0; 4 + 4]); // incline, elevation gain
+        raw.extend_from_slice(&[0; 5]); // energy
+        raw.push(0); // heart rate
         raw.extend_from_slice(&elapsed.to_le_bytes());
         raw.extend_from_slice(&steps.to_le_bytes());
         raw.push(0);
@@ -716,7 +718,7 @@ impl GattClient for FakeFtms {
         data: &'a [u8],
         _with_response: bool,
     ) -> BoxFuture<'a, Result<(), DriverError>> {
-        let mut s = self.state.lock().expect("stan");
+        let mut s = self.state.lock().expect("state");
         s.commands.push(data.to_vec());
         if s.silent > 0 {
             s.silent -= 1;
@@ -782,12 +784,12 @@ async fn ftms_rig(
     let fake = FakeFtms::new(control);
     let frames = Arc::new(Mutex::new(Vec::new()));
     let sink = frames.clone();
-    let on_frame: FrameCallback = Arc::new(move |f| sink.lock().expect("ramki").push(f));
+    let on_frame: FrameCallback = Arc::new(move |f| sink.lock().expect("frames").push(f));
     let gatt: Arc<dyn GattClient> = fake.clone();
     let registry = ProfileRegistry::builtin();
-    let driver = make_driver(gatt, "URTM054", &registry, on_frame, monotonic_clock())
-        .expect("sterownik FTMS");
-    let mut rx = fake.notifications().await.expect("powiadomienia");
+    let driver =
+        make_driver(gatt, "URTM054", &registry, on_frame, monotonic_clock()).expect("FTMS driver");
+    let mut rx = fake.notifications().await.expect("notifications");
     let pumped = driver.clone();
     tokio::spawn(async move {
         while let Some(n) = rx.recv().await {
@@ -808,7 +810,7 @@ async fn ftms_driver_reads_range_firmware_and_full_frames() {
     assert_eq!((caps.speed_min, caps.speed_max), (1.0, 6.0));
     fake.data(2.5, 390, 763, 808);
     tokio::time::sleep(Duration::from_millis(20)).await;
-    let last = *frames.lock().expect("ramki").last().expect("ramka");
+    let last = *frames.lock().expect("frames").last().expect("frame");
     assert_eq!(
         (last.speed_kmh, last.distance_m, last.elapsed_s, last.steps),
         (Some(2.5), Some(390), Some(763), Some(808))
@@ -824,17 +826,17 @@ async fn ftms_driver_starts_sets_speed_and_pauses() {
         driver.start_belt().await.expect("start"),
         StartResult::Started
     );
-    assert!(driver.set_speed(2.5).await.expect("prędkość"));
-    assert_eq!(fake.state.lock().expect("stan").speed, 2.5);
-    // poniżej minimum bieżni wysyłamy minimum
-    assert!(driver.set_speed(0.5).await.expect("prędkość"));
-    assert_eq!(fake.state.lock().expect("stan").speed, 1.0);
+    assert!(driver.set_speed(2.5).await.expect("speed"));
+    assert_eq!(fake.state.lock().expect("state").speed, 2.5);
+    // below the treadmill minimum, the minimum is sent
+    assert!(driver.set_speed(0.5).await.expect("speed"));
+    assert_eq!(fake.state.lock().expect("state").speed, 1.0);
     assert!(driver.stop_belt(true).await.expect("stop"));
-    let commands = fake.state.lock().expect("stan").commands.clone();
+    let commands = fake.state.lock().expect("state").commands.clone();
     assert_eq!(commands[0], ftms::encode_request_control());
     assert_eq!(commands.last(), Some(&ftms::encode_pause()));
     assert_eq!(driver.belt_running(), Some(false));
-    let stats = driver.speed_stats().expect("statystyki");
+    let stats = driver.speed_stats().expect("stats");
     assert_eq!((stats.sent, stats.ok), (2, 2));
 }
 
@@ -842,12 +844,12 @@ async fn ftms_driver_starts_sets_speed_and_pauses() {
 async fn ftms_without_control_point_cannot_steer() {
     let (_, driver, _) = ftms_rig(false).await;
     assert!(!driver.capabilities().control);
-    assert!(!driver.set_speed(2.0).await.expect("prędkość"));
+    assert!(!driver.set_speed(2.0).await.expect("speed"));
 }
 
 #[tokio::test]
 async fn ftms_driver_alone() {
-    // sterownik zbudowany bez rozpoznawania (np. profil bez Control Point)
+    // driver built without detection (e.g. a profile without a Control Point)
     let fake = FakeFtms::new(true);
     let gatt: Arc<dyn GattClient> = fake.clone();
     let caps = ftms::DEFAULT_CAPS;
@@ -906,9 +908,9 @@ async fn unknown_device_is_unsupported() {
     assert!(matches!(result, Err(DriverError::UnsupportedDevice)));
 }
 
-// --- worker na atrapie Bluetooth -----------------------------------------------------------
+// --- worker on a fake Bluetooth stack ------------------------------------------------------
 
-/// Atrapa radia: skan z listą urządzeń i połączenie z wirtualną bieżnią.
+/// Fake radio: a scan with a device list and a connection to the virtual treadmill.
 struct FakeBackend {
     ads: Vec<Advertisement>,
     link: Arc<dyn BleLink>,
@@ -982,7 +984,7 @@ fn fast_worker() -> WorkerTiming {
     }
 }
 
-/// Następne zdarzenie spełniające warunek (inne po drodze pomijamy).
+/// The next event that matches the condition (others on the way are skipped).
 async fn wait_for(
     events: &mut mpsc::UnboundedReceiver<WorkerEvent>,
     seen: &mut Vec<WorkerEvent>,
@@ -1000,7 +1002,7 @@ async fn wait_for(
     .await;
     match found {
         Ok(Some(e)) => e,
-        _ => panic!("brak zdarzenia; były: {seen:?}"),
+        _ => panic!("no matching event; got: {seen:?}"),
     }
 }
 
@@ -1030,7 +1032,7 @@ async fn worker_scans_connects_streams_and_reconnects() {
         fast_worker(),
     );
     let mut seen = Vec::new();
-    // bez połączenia polecenia taśmy nie mają dokąd iść
+    // without a connection, belt commands have nowhere to go
     worker.belt(BeltCommand::Start);
     wait_for(&mut events, &mut seen, |e| {
         *e == WorkerEvent::Belt(BeltOutcome::NotConnected)
@@ -1049,11 +1051,11 @@ async fn worker_scans_connects_streams_and_reconnects() {
         unreachable!()
     };
     let names: Vec<&str> = devices.iter().map(|d| d.name.as_str()).collect();
-    assert_eq!(names, ["KS-HDSY-X21C", "JBL Flip 5", ""]); // bieżnie pierwsze, bez nazwy na końcu
+    assert_eq!(names, ["KS-HDSY-X21C", "JBL Flip 5", ""]); // treadmills first, unnamed last
     assert!(devices[0].treadmill);
     assert_eq!(devices[0].model, "KingSmith WalkingPad X21");
     wait_for(&mut events, &mut seen, is_link(Link::Idle)).await;
-    // adres zmieniony - zapamiętana bieżnia znaleziona po nazwie
+    // the address changed, so the remembered treadmill is found by name
     worker.connect("AA:BB:CC:DD:EE:00", "KS-HDSY-X21C");
     let device = wait_for(&mut events, &mut seen, |e| {
         matches!(e, WorkerEvent::Device { .. })
@@ -1088,12 +1090,12 @@ async fn worker_scans_connects_streams_and_reconnects() {
             Link::Streaming
         ]
     );
-    // zerwane połączenie: ponawianie i znowu dane
+    // dropped connection: retries, then data again
     fake.radio.drop_link();
     wait_for(&mut events, &mut seen, is_link(Link::Retrying)).await;
     wait_for(&mut events, &mut seen, is_link(Link::Streaming)).await;
     assert!(backend.connects.load(Ordering::SeqCst) >= 2);
-    // stop przy zamykaniu
+    // stop on quit
     assert_eq!(
         worker.stop_belt_now(Duration::from_secs(5)).await,
         StopNow::Sent
@@ -1107,7 +1109,7 @@ async fn worker_scans_connects_streams_and_reconnects() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn worker_reports_unsupported_device_and_stops_trying() {
     let ftms_like = FakeFtms::new(true);
-    // urządzenie bez usług bieżni
+    // a device without treadmill services
     struct Plain(Arc<FakeFtms>);
     impl GattClient for Plain {
         fn services(&self) -> Vec<GattService> {
@@ -1195,7 +1197,7 @@ async fn worker_drives_simulator_like_a_treadmill() {
     assert!(info.simulated());
     assert_eq!(spec.telemetry_s, 0.75);
     wait_for(&mut events, &mut seen, is_link(Link::Streaming)).await;
-    worker.set_speed(2.0, true); // gałka budzi stojącą taśmę
+    worker.set_speed(2.0, true); // the stick wakes a stopped belt
     wait_for(&mut events, &mut seen, |e| {
         *e == WorkerEvent::Belt(BeltOutcome::Started)
     })
@@ -1242,9 +1244,9 @@ async fn diagnostics_report_lists_devices_and_raw_notifications() {
         0.2,
     )
     .await
-    .expect("raport");
+    .expect("report");
     pusher.abort();
-    let text = std::fs::read_to_string(&written).expect("plik");
+    let text = std::fs::read_to_string(&written).expect("file");
     let _ = std::fs::remove_dir_all(&dir);
     assert!(text.contains("<-- bieżnia?"), "{text}");
     assert!(text.contains("== Połączenie z AA:BB:CC:00:11:22 =="));
@@ -1252,8 +1254,8 @@ async fn diagnostics_report_lists_devices_and_raw_notifications() {
     assert!(text.contains("<< 00002acd"));
 }
 
-/// Bieżnia znika bez zgłoszenia rozłączenia (zapisy GATT się nie udają): po kilku nieudanych
-/// odpytaniach worker łączy od nowa, jak 0.5 przy błędzie odpytania.
+/// The treadmill vanishes without reporting a disconnect (GATT writes fail): after a few failed
+/// polls the worker reconnects, as 0.5 did on a polling error.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn worker_reconnects_when_polling_keeps_failing() {
     let fake = FakeKs::new(KsConfig::default());
@@ -1305,7 +1307,10 @@ async fn stop_now_that_cannot_be_written_is_reported() {
     let mut seen = Vec::new();
     worker.connect("AA:BB:CC:DD:EE:FF", "KS-HDSY-X21C");
     wait_for(&mut events, &mut seen, is_link(Link::Streaming)).await;
-    wait_for(&mut events, &mut seen, |e| matches!(e, WorkerEvent::Frame(_))).await;
+    wait_for(&mut events, &mut seen, |e| {
+        matches!(e, WorkerEvent::Frame(_))
+    })
+    .await;
     assert!(fake.running());
     fake.fail_writes(true);
     assert_eq!(
@@ -1329,7 +1334,7 @@ async fn stop_now_that_cannot_be_written_is_reported() {
     worker.shutdown(Duration::from_secs(2)).await;
 }
 
-/// Nieudany skan nie zostawia zapamiętanej bieżni rozłączonej.
+/// A failed scan does not leave the remembered treadmill disconnected.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn failed_scan_resumes_the_paused_connection() {
     let fake = FakeKs::new(KsConfig::default());
@@ -1367,8 +1372,9 @@ async fn failed_scan_resumes_the_paused_connection() {
     worker.shutdown(Duration::from_secs(2)).await;
 }
 
-/// Stop z okna kasuje prośbę o prędkość i budzenie taśmy - taśma zostaje zatrzymana, choć
-/// odpytywanie dalej widzi stojącą taśmę (port test_stop_cancels_wake_so_belt_stays_stopped).
+/// Stop from the window cancels the speed request and the belt wake-up, so the belt stays
+/// stopped while polling still sees it standing (port of
+/// test_stop_cancels_wake_so_belt_stays_stopped).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn stop_cancels_wake_so_belt_stays_stopped() {
     let backend = Arc::new(FakeBackend::new(
@@ -1395,7 +1401,7 @@ async fn stop_cancels_wake_so_belt_stays_stopped() {
         *e == WorkerEvent::Belt(BeltOutcome::Stopped)
     })
     .await;
-    // kilka odpytań symulatora (co 0,75 s): taśma stoi i nikt jej nie budzi
+    // a few simulator polls (every 0.75 s): the belt stands and nothing wakes it
     let quiet = tokio::time::timeout(Duration::from_millis(2500), async {
         while let Some(e) = events.recv().await {
             if matches!(e, WorkerEvent::Belt(_)) {
@@ -1405,8 +1411,8 @@ async fn stop_cancels_wake_so_belt_stays_stopped() {
         None
     })
     .await;
-    assert!(quiet.is_err(), "nieoczekiwane polecenie taśmy: {quiet:?}");
-    // taśma już stoi
+    assert!(quiet.is_err(), "unexpected belt command: {quiet:?}");
+    // the belt is already stopped
     assert_eq!(
         worker.stop_belt_now(Duration::from_secs(1)).await,
         StopNow::NotNeeded
@@ -1431,14 +1437,14 @@ async fn simulator_comes_back_after_scan_and_diagnostics() {
     let mut seen = Vec::new();
     worker.connect_simulator();
     wait_for(&mut events, &mut seen, is_link(Link::Streaming)).await;
-    // skan przy włączonym symulatorze: lista urządzeń, potem symulator znowu nadaje
+    // a scan while the simulator is on: device list, then the simulator sends again
     worker.scan();
     wait_for(&mut events, &mut seen, |e| {
         matches!(e, WorkerEvent::Devices(_))
     })
     .await;
     wait_for(&mut events, &mut seen, is_link(Link::Streaming)).await;
-    // raport diagnostyczny: tak samo (w 0.5.x taśma zostawała „niepołączona”)
+    // diagnostic report: the same (in 0.5.x the belt stayed "not connected")
     let dir = tempfile::tempdir().unwrap();
     worker.diagnose(dir.path().join("raport.txt"));
     wait_for(&mut events, &mut seen, |e| {
@@ -1569,7 +1575,7 @@ async fn ftms_worker_running(
 }
 
 fn ftms_ops(fake: &FakeFtms) -> Vec<u8> {
-    let s = fake.state.lock().expect("stan");
+    let s = fake.state.lock().expect("state");
     s.commands
         .iter()
         .filter_map(|c| c.first().copied())
@@ -1592,7 +1598,7 @@ async fn time_until_op(fake: &FakeFtms, skip: usize, op: u8, limit: Duration) ->
 async fn stop_goes_out_at_once_while_speed_waits_for_lost_answers() {
     let fake = FakeFtms::new(true);
     let (worker, _events, _seen) = ftms_worker_running(&fake).await;
-    fake.state.lock().expect("stan").silent = 2; // both speed attempts lose their answer
+    fake.state.lock().expect("state").silent = 2; // both speed attempts lose their answer
     worker.set_speed(3.0, false);
     tokio::time::sleep(Duration::from_millis(50)).await;
     let before = ftms_ops(&fake).len();
@@ -1609,14 +1615,14 @@ async fn stop_goes_out_at_once_while_speed_waits_for_lost_answers() {
 async fn stop_now_on_quit_is_not_delayed_by_unanswered_speed() {
     let fake = FakeFtms::new(true);
     let (worker, _events, _seen) = ftms_worker_running(&fake).await;
-    fake.state.lock().expect("stan").silent = 1;
+    fake.state.lock().expect("state").silent = 1;
     worker.set_speed(3.0, false);
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert_eq!(
         worker.stop_belt_now(Duration::from_secs(1)).await,
         StopNow::Sent
     );
-    assert!(!fake.state.lock().expect("stan").running);
+    assert!(!fake.state.lock().expect("state").running);
     worker.shutdown(Duration::from_secs(2)).await;
 }
 
@@ -1630,7 +1636,7 @@ async fn stop_now_during_start_sends_stop() {
     })
     .await;
     // the start reaches the treadmill, but its answer is lost
-    fake.state.lock().expect("stan").silent = 1;
+    fake.state.lock().expect("state").silent = 1;
     let before = ftms_ops(&fake).len();
     worker.belt(BeltCommand::Start);
     time_until_op(&fake, before, ftms::OP_START, Duration::from_secs(2)).await;

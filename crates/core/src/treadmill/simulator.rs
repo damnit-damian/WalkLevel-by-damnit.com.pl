@@ -1,15 +1,15 @@
-//! Symulator bieżni jako pełnoprawny sterownik: ten sam kontrakt co prawdziwe bieżnie (port
+//! Treadmill simulator as a full driver with the same contract as real treadmills (port of
 //! bieznia/sterowniki/symulator.py).
 //!
-//! Dzięki temu całe sterowanie (start, stop, prędkość z pada, pilnowanie) działa i da się je
-//! przetestować bez Bluetooth. Taśma rozpędza się płynnie, po starcie jest krótkie
-//! odliczanie, kroki rosną z kadencją zależną od prędkości. F6 / F7 działają jak pilot
-//! bieżni: zmieniają prędkość bez udziału aplikacji ([`SimulatorDriver::remote`]).
+//! This way all of the control (start, stop, speed from the pad, watchdog) works and can be
+//! tested without Bluetooth. The belt accelerates smoothly, there is a short countdown after
+//! start, and steps grow with a speed-dependent cadence. F6 / F7 act like the treadmill's
+//! remote: they change the speed without the app ([`SimulatorDriver::remote`]).
 //!
-//! Liczniki jak w prawdziwej bieżni (docs/analysis-distance.md, R9): dystans co 10 m z
-//! dokładnej całki prędkości, kroki z kadencją `40 + 14·v` na minutę (dopasowaną do Urevo:
-//! krok 0,61 m przy 3 km/h) i czas ruchu w pełnych sekundach - ramki przechodzą tę samą
-//! drogę ([`super::telemetry::Meter`]) co z bieżni.
+//! Counters behave like a real treadmill (docs/analysis-distance.md, R9): distance in 10 m
+//! steps from the exact integral of speed, steps at a cadence of `40 + 14·v` per minute
+//! (fitted to Urevo: a 0.61 m stride at 3 km/h) and moving time in whole seconds. The frames
+//! go through the same path ([`super::telemetry::Meter`]) as those from a treadmill.
 
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
@@ -29,7 +29,7 @@ pub const REPORT_EVERY_S: f64 = 0.75;
 pub const ACCEL_KMH_PER_S: f64 = 1.0;
 pub const REMOTE_STEP_KMH: f64 = 0.5;
 
-/// Możliwości symulatora.
+/// Simulator capabilities.
 pub const CAPS: Capabilities = Capabilities {
     speed_min: 0.5,
     speed_max: 6.0,
@@ -45,7 +45,7 @@ pub const CAPS: Capabilities = Capabilities {
     control: true,
 };
 
-/// Opis symulatora zapisywany przy sesji.
+/// Simulator description saved with a session.
 pub fn info() -> DeviceInfo {
     DeviceInfo {
         model: "Symulator bieżni".into(),
@@ -56,22 +56,22 @@ pub fn info() -> DeviceInfo {
     }
 }
 
-/// Stan taśmy symulatora (do podglądu i testów).
+/// Simulator belt state (for inspection and tests).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SimulatorState {
     pub running: bool,
     pub target: f64,
-    /// prędkość taśmy (bez zaokrąglenia)
+    /// belt speed (unrounded)
     pub speed: f64,
-    /// kroki (ułamkowe - w ramkach obcięte do całych)
+    /// steps (fractional; truncated to whole steps in frames)
     pub steps: f64,
-    /// dokładny dystans (w ramkach co 10 m)
+    /// exact distance (in 10 m steps in frames)
     pub distance_m: f64,
-    /// czas jazdy taśmy (w ramkach pełne sekundy)
+    /// belt moving time (whole seconds in frames)
     pub moving_s: f64,
 }
 
-/// Kadencja symulatora (kroki/min) przy prędkości `kmh` - dopasowana do danych z Urevo.
+/// Simulator cadence (steps/min) at speed `kmh`, fitted to Urevo data.
 pub fn cadence(kmh: f64) -> f64 {
     40.0 + 14.0 * kmh
 }
@@ -85,7 +85,7 @@ struct State {
     speed_stats: SpeedStats,
 }
 
-/// Symulowana bieżnia (patrz opis modułu).
+/// Simulated treadmill (see the module docs).
 pub struct SimulatorDriver {
     on_frame: FrameCallback,
     clock: Clock,
@@ -95,7 +95,7 @@ pub struct SimulatorDriver {
 }
 
 impl SimulatorDriver {
-    /// `capabilities` - zwykle [`CAPS`] (testy skracają odliczanie).
+    /// `capabilities` is usually [`CAPS`] (tests shorten the countdown).
     pub fn new(on_frame: FrameCallback, clock: Clock, capabilities: Capabilities) -> Self {
         Self {
             on_frame,
@@ -126,12 +126,12 @@ impl SimulatorDriver {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// Bieżący stan taśmy.
+    /// Current belt state.
     pub fn state(&self) -> SimulatorState {
         self.lock().belt
     }
 
-    /// Fizyka taśmy do chwili obecnej i ramka z danymi (co [`REPORT_EVERY_S`]).
+    /// Advances belt physics to now and emits a data frame (every [`REPORT_EVERY_S`]).
     pub fn advance(&self) {
         let now = (self.clock)();
         let frame = {
@@ -154,7 +154,7 @@ impl SimulatorDriver {
                 s.counts.frames += 1;
                 let b = &s.belt;
                 Some(TelemetryFrame {
-                    // licznik dystansu co 10 m, jak w bieżni
+                    // distance counter in 10 m steps, as on a treadmill
                     distance_m: Some((b.distance_m / 10.0).floor() as u64 * 10),
                     steps: Some(b.steps as u64),
                     elapsed_s: Some(b.moving_s as u64),
@@ -165,11 +165,11 @@ impl SimulatorDriver {
             }
         };
         if let Some(frame) = frame {
-            (self.on_frame)(frame); // poza zamkiem - odbiorca może pytać sterownik o stan
+            (self.on_frame)(frame); // outside the lock: the receiver may query the driver
         }
     }
 
-    /// Pilot bieżni (F6/F7): prędkość zmienia sama bieżnia, nie aplikacja.
+    /// Treadmill remote (F6/F7): the treadmill itself changes the speed, without the app.
     pub fn remote(&self, steps: i32) {
         let mut s = self.lock();
         let b = &mut s.belt;
@@ -184,7 +184,7 @@ impl SimulatorDriver {
     }
 }
 
-/// Zdejmuje znacznik „start w toku” także wtedy, gdy start zostanie przerwany.
+/// Clears the "start in progress" flag even when the start is cancelled.
 struct BusyGuard<'a>(&'a SimulatorDriver);
 
 impl Drop for BusyGuard<'_> {
@@ -249,7 +249,7 @@ impl Driver for SimulatorDriver {
                 s.belt_busy += 1;
             }
             let _busy = BusyGuard(self);
-            // odliczanie jak w bieżni
+            // countdown, as on a treadmill
             let delay = Duration::try_from_secs_f64(self.capabilities.start_delay_s)
                 .unwrap_or(Duration::ZERO);
             tokio::time::sleep(delay).await;
@@ -318,7 +318,7 @@ mod tests {
             start_delay_s: 0.0,
             ..CAPS
         };
-        let sink: FrameCallback = Arc::new(move |r| readings.lock().expect("odczyty").push(r));
+        let sink: FrameCallback = Arc::new(move |r| readings.lock().expect("readings").push(r));
         let tick: Clock = Arc::new(move || f64::from_bits(clock.load(Ordering::SeqCst)));
         SimulatorDriver::new(sink, tick, caps)
     }
@@ -329,8 +329,8 @@ mod tests {
         let readings = Arc::new(Mutex::new(Vec::new()));
         let sim = driver(clock.clone(), readings.clone());
         sim.start().await.expect("start");
-        assert_eq!(sim.start_belt().await.expect("taśma"), StartResult::Started);
-        assert!(sim.set_speed(2.5).await.expect("prędkość"));
+        assert_eq!(sim.start_belt().await.expect("belt"), StartResult::Started);
+        assert!(sim.set_speed(2.5).await.expect("speed"));
         for i in 1..=6 {
             clock.store((f64::from(i)).to_bits(), Ordering::SeqCst);
             sim.advance();
@@ -342,44 +342,45 @@ mod tests {
         assert!(
             readings
                 .lock()
-                .expect("odczyty")
+                .expect("readings")
                 .iter()
                 .any(|r| r.steps.unwrap_or(0) > 0)
         );
     }
 
-    /// Przypadki M1-M4 z docs/analysis-distance.md: liczniki symulatora przez [`Meter`].
+    /// Cases M1-M4 from docs/analysis-distance.md: simulator counters through [`Meter`].
     #[tokio::test]
     async fn counters_are_realistic_m1_to_m4() {
         use crate::treadmill::telemetry::{Meter, TelemetrySpec};
 
-        /// Przyrost kroków i dystansu przez `seconds` po rozpędzie do `kmh`.
+        /// Step and distance increase over `seconds` after accelerating to `kmh`.
         async fn walk(kmh: f64, seconds: u32) -> (u64, f64, Meter) {
             let clock = Arc::new(AtomicU64::new(0f64.to_bits()));
             let frames = Arc::new(Mutex::new(Vec::new()));
             let sink_frames = frames.clone();
-            let sink: FrameCallback = Arc::new(move |f| sink_frames.lock().expect("ramki").push(f));
+            let sink: FrameCallback =
+                Arc::new(move |f| sink_frames.lock().expect("frames").push(f));
             let tick = clock.clone();
             let now: Clock = Arc::new(move || f64::from_bits(tick.load(Ordering::SeqCst)));
             let caps = Capabilities {
                 start_delay_s: 0.0,
-                speed_min: 0.1, // M3: taśma 0,3 km/h
+                speed_min: 0.1, // M3: belt at 0.3 km/h
                 ..CAPS
             };
             let sim = SimulatorDriver::new(sink, now, caps);
             sim.start().await.expect("start");
-            sim.start_belt().await.expect("taśma");
-            sim.set_speed(kmh).await.expect("prędkość");
+            sim.start_belt().await.expect("belt");
+            sim.set_speed(kmh).await.expect("speed");
             let mut meter = Meter::new(TelemetrySpec::for_driver(DriverKind::Simulator, &CAPS));
             let mut t = 0.0;
-            // rozpęd (po nim liczymy przyrosty)
+            // acceleration (increases are counted after it)
             while t < 10.0 {
                 t += REPORT_EVERY_S;
                 clock.store(t.to_bits(), Ordering::SeqCst);
                 sim.advance();
             }
-            let warm = frames.lock().expect("ramki").len();
-            for f in frames.lock().expect("ramki").iter() {
+            let warm = frames.lock().expect("frames").len();
+            for f in frames.lock().expect("frames").iter() {
                 meter.feed(f);
             }
             let before = meter.totals();
@@ -389,7 +390,7 @@ mod tests {
                 clock.store(t.to_bits(), Ordering::SeqCst);
                 sim.advance();
             }
-            let all = frames.lock().expect("ramki").clone();
+            let all = frames.lock().expect("frames").clone();
             for f in &all[warm..] {
                 meter.feed(f);
             }
@@ -402,28 +403,28 @@ mod tests {
         }
 
         let (steps, d, meter) = walk(3.0, 60).await;
-        assert!(steps.abs_diff(82) <= 1, "kroki {steps}");
-        assert!((d - 50.0).abs() <= 0.1, "dystans {d}");
+        assert!(steps.abs_diff(82) <= 1, "steps {steps}");
+        assert!((d - 50.0).abs() <= 0.1, "distance {d}");
         assert!(meter.has_distance_counter());
         let (steps, d, _) = walk(1.0, 60).await;
-        assert!(steps.abs_diff(54) <= 1, "kroki {steps}");
+        assert!(steps.abs_diff(54) <= 1, "steps {steps}");
         let stride = d / steps as f64;
-        assert!((stride - 0.31).abs() < 0.01, "krok {stride}");
+        assert!((stride - 0.31).abs() < 0.01, "stride {stride}");
         let (steps, _, _) = walk(0.3, 30).await;
-        assert_eq!(steps, 0); // przy 0,3 km/h kroki nie rosną
-        // M4: ten sam zegar - te same ramki
+        assert_eq!(steps, 0); // steps do not grow at 0.3 km/h
+        // M4: the same clock gives the same frames
         let run = || async {
             let clock = Arc::new(AtomicU64::new(0f64.to_bits()));
             let frames = Arc::new(Mutex::new(Vec::new()));
             let sim = driver(clock.clone(), frames.clone());
             sim.start().await.expect("start");
-            sim.start_belt().await.expect("taśma");
-            sim.set_speed(4.0).await.expect("prędkość");
+            sim.start_belt().await.expect("belt");
+            sim.set_speed(4.0).await.expect("speed");
             for i in 1..=200 {
                 clock.store((f64::from(i) * 0.75).to_bits(), Ordering::SeqCst);
                 sim.advance();
             }
-            frames.lock().expect("ramki").clone()
+            frames.lock().expect("frames").clone()
         };
         let (a, b) = (run().await, run().await);
         assert_eq!(a, b);

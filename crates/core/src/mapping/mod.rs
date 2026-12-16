@@ -1,13 +1,13 @@
-//! Sterowanie: prędkość taśmy -> klawisze chodu i biegu oraz gałka pada (tryb Chodzenie),
-//! a w drugą stronę klawisze, pad i poziomy treningu -> prędkość taśmy (tryby Klawisze, Pad,
-//! Trening). Czysta logika bez Win32 - port bieznia/mapping.py, bieznia/engine.py i części
-//! bieznia/gui/ekrany/sterowanie.py oraz bieznia/pad.py (skoki gałki).
+//! Control: belt speed -> walk and run keys and the pad stick (Walking mode), and the other way
+//! round, keys, pad and training levels -> belt speed (Keys, Pad and Training modes). Pure
+//! logic without Win32. Port of bieznia/mapping.py, bieznia/engine.py and parts of
+//! bieznia/gui/ekrany/sterowanie.py and bieznia/pad.py (stick steps).
 //!
-//! - [`SpeedMapper`] - prędkość -> [`Control`] (progi, histereza biegu, szybkie zatrzymanie),
-//! - [`Bridge`] - silnik jednej klatki: odczyt -> mapowanie -> [`Output`], liczniki, historia,
-//! - [`BeltSteering`] - tryby, w których gracz ustawia prędkość taśmy (polecenia [`BeltCommand`]).
+//! - [`SpeedMapper`]: speed -> [`Control`] (thresholds, run hysteresis, quick stop),
+//! - [`Bridge`]: the per-frame engine, reading -> mapping -> [`Output`], counters, history,
+//! - [`BeltSteering`]: modes in which the player sets the belt speed ([`BeltCommand`] requests).
 //!
-//! Naciskanie klawiszy (SendInput) realizuje moduł `input` przez trait [`Output`].
+//! The `input` module presses the keys (SendInput) through the [`Output`] trait.
 
 mod engine;
 mod speed;

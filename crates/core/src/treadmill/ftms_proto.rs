@@ -1,12 +1,13 @@
-//! Standard Bluetooth FTMS (Fitness Machine Service): Urevo SpaceWalk 5L i inne bieżnie FTMS
-//! (port bieznia/sterowniki/ftms/protokol.py i części odbiorczej sterownika).
+//! Standard Bluetooth FTMS (Fitness Machine Service): Urevo SpaceWalk 5L and other FTMS
+//! treadmills (port of bieznia/sterowniki/ftms/protokol.py and the receiving part of the driver).
 //!
-//! Dane (Treadmill Data 0x2ACD, co ok. 1 s), stan maszyny (0x2ADA) i polecenia przez
-//! Control Point (0x2AD9) - każde polecenie dostaje odpowiedź (indykację) z wynikiem.
+//! Data (Treadmill Data 0x2ACD, about once a second), machine state (0x2ADA) and commands
+//! through the Control Point (0x2AD9). Every command gets a response (an indication) with the
+//! result.
 //!
-//! Urevo SpaceWalk 5L (URTM054, firmware V90.08.15, sprawdzone na żywym urządzeniu):
-//! prędkość 1,00-6,00 km/h co 0,10, nachylenie 0-9 % co 1 %, flagi danych 0x259C.
-//! Bit 13 flag (spoza FTMS 1.0) niesie 2 bajty - u Urevo najpewniej liczba kroków.
+//! Urevo SpaceWalk 5L (URTM054, firmware V90.08.15, checked on a live device): speed
+//! 1.00-6.00 km/h in 0.10 steps, incline 0-9 % in 1 % steps, data flags 0x259C. Flag bit 13
+//! (outside FTMS 1.0) carries 2 bytes, on Urevo most likely the step count.
 
 use serde::{Deserialize, Serialize};
 
@@ -36,7 +37,7 @@ pub const RESPONSE: u8 = 0x80;
 pub const RESULT_OK: u8 = 1;
 pub const RESULT_NOT_PERMITTED: u8 = 5;
 
-/// Opis wyniku polecenia Control Point.
+/// Description of a Control Point command result.
 pub fn result_name(code: u8) -> Option<&'static str> {
     match code {
         1 => Some("przyjęte"),
@@ -50,14 +51,14 @@ pub fn result_name(code: u8) -> Option<&'static str> {
 
 // Fitness Machine Status (0x2ADA)
 pub const STATUS_RESET: u8 = 0x01;
-/// zatrzymana albo pauza (przez użytkownika albo polecenie)
+/// stopped or paused (by the user or by a command)
 pub const STATUS_STOPPED: u8 = 0x02;
 pub const STATUS_SAFETY_KEY: u8 = 0x03;
 pub const STATUS_STARTED: u8 = 0x04;
 pub const STATUS_SPEED: u8 = 0x05;
 pub const STATUS_INCLINE: u8 = 0x06;
 
-/// Opis stanu maszyny do logu.
+/// Machine state description for the log.
 pub fn status_name(code: u8) -> String {
     match code {
         STATUS_RESET => "reset".into(),
@@ -70,10 +71,10 @@ pub fn status_name(code: u8) -> String {
     }
 }
 
-/// Spoza FTMS 1.0 - Urevo: liczba kroków (uint16).
+/// Outside FTMS 1.0, Urevo: step count (uint16).
 pub const STEPS_FLAG: u16 = 0x2000;
 
-/// Domyślne możliwości modułu - profil modelu je uzupełnia.
+/// Default capabilities of the module; the model profile fills in the rest.
 pub const DEFAULT_CAPS: Capabilities = Capabilities {
     speed_min: 1.0,
     speed_max: 6.0,
@@ -82,14 +83,14 @@ pub const DEFAULT_CAPS: Capabilities = Capabilities {
     start_delay_s: 0.0,
     acks_commands: true,
     pause: true,
-    steps: false, // standard nie ma kroków - Urevo podaje je w polu spoza FTMS 1.0
+    steps: false, // the standard has no steps; Urevo sends them in a field outside FTMS 1.0
     incline: None,
     telemetry_s: 1.0,
     min_command_gap_s: 0.8,
     control: true,
 };
 
-/// Pola obecne w jednej ramce Treadmill Data.
+/// Fields present in one Treadmill Data frame.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TreadmillData {
@@ -100,12 +101,12 @@ pub struct TreadmillData {
     pub heart_rate: Option<u8>,
     pub elapsed_s: Option<u16>,
     pub steps: Option<u16>,
-    /// bajty na końcu ramki, których nie opisuje żadna flaga (Urevo: 1)
+    /// bytes at the end of the frame that no flag describes (Urevo: 1)
     pub trailing: usize,
 }
 
 impl TreadmillData {
-    /// Pola z `self`, a brakujące z wcześniejszej ramki „More Data”.
+    /// Fields from `self`, with the missing ones taken from an earlier "More Data" frame.
     fn or(self, older: TreadmillData) -> TreadmillData {
         TreadmillData {
             speed_kmh: self.speed_kmh.or(older.speed_kmh),
@@ -145,7 +146,8 @@ impl Cursor<'_> {
     }
 }
 
-/// Pola obecne w jednej ramce (wg flag). None, gdy ramka jest za krótka albo ucięta.
+/// Fields present in one frame (according to the flags). None when the frame is too short or
+/// cut off.
 pub fn decode_treadmill_data(data: &[u8]) -> Option<TreadmillData> {
     if data.len() < 2 {
         return None;
@@ -154,11 +156,11 @@ pub fn decode_treadmill_data(data: &[u8]) -> Option<TreadmillData> {
     let mut c = Cursor { data, pos: 2 };
     let mut out = TreadmillData::default();
     if flags & 0x0001 == 0 {
-        // bit 0 odwrotny: „More Data” = 0 -> jest prędkość
+        // bit 0 is inverted: "More Data" = 0 means the speed is present
         out.speed_kmh = Some(f64::from(c.u16()?) / 100.0);
     }
     if flags & 0x0002 != 0 {
-        c.u16()?; // średnia prędkość
+        c.u16()?; // average speed
     }
     if flags & 0x0004 != 0 {
         let lo = c.u16()?;
@@ -167,21 +169,21 @@ pub fn decode_treadmill_data(data: &[u8]) -> Option<TreadmillData> {
     }
     if flags & 0x0008 != 0 {
         let incline = c.i16()?;
-        c.i16()?; // kąt rampy
+        c.i16()?; // ramp angle
         out.incline_pct = Some(f64::from(incline) / 10.0);
     }
     if flags & 0x0010 != 0 {
-        c.take::<4>()?; // przewyższenie
+        c.take::<4>()?; // elevation gain
     }
     if flags & 0x0020 != 0 {
-        c.u8()?; // tempo
+        c.u8()?; // pace
     }
     if flags & 0x0040 != 0 {
-        c.u8()?; // średnie tempo
+        c.u8()?; // average pace
     }
     if flags & 0x0080 != 0 {
         let total = c.u16()?;
-        c.take::<3>()?; // na godzinę i na minutę
+        c.take::<3>()?; // per hour and per minute
         if total != 0xFFFF {
             out.energy_kcal = Some(total);
         }
@@ -196,10 +198,10 @@ pub fn decode_treadmill_data(data: &[u8]) -> Option<TreadmillData> {
         out.elapsed_s = Some(c.u16()?);
     }
     if flags & 0x0800 != 0 {
-        c.u16()?; // pozostały czas
+        c.u16()?; // remaining time
     }
     if flags & 0x1000 != 0 {
-        c.take::<4>()?; // siła i moc
+        c.take::<4>()?; // force and power
     }
     if flags & STEPS_FLAG != 0 {
         out.steps = Some(c.u16()?);
@@ -208,12 +210,12 @@ pub fn decode_treadmill_data(data: &[u8]) -> Option<TreadmillData> {
     Some(out)
 }
 
-/// Sama prędkość w km/h albo None.
+/// Just the speed in km/h, or None.
 pub fn parse_treadmill_data(data: &[u8]) -> Option<f64> {
     decode_treadmill_data(data)?.speed_kmh
 }
 
-/// Polecenie spoza zakresu pola (np. ujemna prędkość).
+/// A command value outside the field's range (e.g. a negative speed).
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 #[error("Wartość {0} poza zakresem polecenia FTMS")]
 pub struct OutOfRange(pub f64);
@@ -234,7 +236,7 @@ pub fn encode_pause() -> Vec<u8> {
     vec![OP_STOP_PAUSE, PAUSE]
 }
 
-/// Prędkość w setnych km/h (uint16, zaokrąglenie jak `round()` w Pythonie).
+/// Speed in hundredths of km/h (uint16, rounded like Python's `round()`).
 pub fn encode_set_speed(kmh: f64) -> Result<Vec<u8>, OutOfRange> {
     let value = (kmh * 100.0).round_ties_even();
     if !(0.0..=f64::from(u16::MAX)).contains(&value) {
@@ -244,7 +246,7 @@ pub fn encode_set_speed(kmh: f64) -> Result<Vec<u8>, OutOfRange> {
     Ok(vec![OP_SET_SPEED, lo, hi])
 }
 
-/// Nachylenie w dziesiątych % (int16).
+/// Incline in tenths of a percent (int16).
 pub fn encode_set_incline(pct: f64) -> Result<Vec<u8>, OutOfRange> {
     let value = (pct * 10.0).round_ties_even();
     if !(f64::from(i16::MIN)..=f64::from(i16::MAX)).contains(&value) {
@@ -254,7 +256,7 @@ pub fn encode_set_incline(pct: f64) -> Result<Vec<u8>, OutOfRange> {
     Ok(vec![OP_SET_INCLINE, lo, hi])
 }
 
-/// Odpowiedź Control Point: (kod polecenia, wynik) albo None, gdy to nie odpowiedź.
+/// Control Point response: (command opcode, result), or None when it is not a response.
 pub fn parse_response(data: &[u8]) -> Option<(u8, u8)> {
     if data.len() < 3 || data[0] != RESPONSE {
         return None;
@@ -262,7 +264,7 @@ pub fn parse_response(data: &[u8]) -> Option<(u8, u8)> {
     Some((data[1], data[2]))
 }
 
-/// Zakres prędkości (od, do, co) w km/h.
+/// Speed range (min, max, step) in km/h.
 pub fn decode_speed_range(data: &[u8]) -> Option<(f64, f64, f64)> {
     if data.len() < 6 {
         return None;
@@ -271,7 +273,7 @@ pub fn decode_speed_range(data: &[u8]) -> Option<(f64, f64, f64)> {
     Some((v(0), v(2), v(4)))
 }
 
-/// Zakres nachylenia (od, do, co) w %.
+/// Incline range (min, max, step) in %.
 pub fn decode_incline_range(data: &[u8]) -> Option<(f64, f64, f64)> {
     if data.len() < 6 {
         return None;
@@ -282,7 +284,7 @@ pub fn decode_incline_range(data: &[u8]) -> Option<(f64, f64, f64)> {
     Some((lo, hi, step))
 }
 
-/// Charakterystyka o danym UUID (wielkość liter bez znaczenia) w dowolnej usłudze.
+/// The characteristic with the given UUID (case-insensitive) in any service.
 pub fn find_char<'a>(services: &'a [GattService], uuid: &str) -> Option<&'a GattCharacteristic> {
     services
         .iter()
@@ -290,12 +292,12 @@ pub fn find_char<'a>(services: &'a [GattService], uuid: &str) -> Option<&'a Gatt
         .find(|c| c.uuid.to_lowercase() == uuid)
 }
 
-/// Czy urządzenie ma dane bieżni FTMS.
+/// Whether the device has FTMS treadmill data.
 pub fn has_ftms(services: &[GattService]) -> bool {
     find_char(services, TREADMILL_DATA).is_some()
 }
 
-/// Firmware z charakterystyki 0x2A26 (tekst ASCII, bez zer i spacji na końcach).
+/// Firmware from characteristic 0x2A26 (ASCII text, NULs and spaces trimmed from both ends).
 pub fn decode_firmware(raw: &[u8]) -> String {
     let text: String = raw
         .iter()
@@ -312,29 +314,29 @@ pub fn decode_firmware(raw: &[u8]) -> String {
         .to_string()
 }
 
-// --- odbiór danych --------------------------------------------------------------------------
+// --- receiving data -------------------------------------------------------------------------
 
-/// Co zmienił stan maszyny (0x2ADA).
+/// What a machine state change (0x2ADA) means.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StatusEvent {
     Started,
-    /// zatrzymana, klucz bezpieczeństwa albo reset (`reset` - utrata kontroli)
+    /// stopped, safety key or reset (`reset` means control was lost)
     Stopped {
         reset: bool,
     },
     Other,
 }
 
-/// Część odbiorcza sterownika FTMS: ramki danych i stanu -> odczyty i stan taśmy.
+/// The receiving part of the FTMS driver: data and status frames -> readings and belt state.
 #[derive(Debug, Clone)]
 pub struct Telemetry {
     pub capabilities: Capabilities,
-    /// prędkość z ostatniej ramki i jej czas
+    /// speed from the last frame and its time
     pub last_speed: Option<(f64, f64)>,
     pub running: Option<bool>,
     pub has_control: bool,
     pub counts: Counts,
-    /// pola z ramki „More Data” (bez prędkości) - czekają na następną ramkę z prędkością
+    /// fields from a "More Data" frame (no speed), waiting for the next frame with a speed
     pending: Option<TreadmillData>,
     trailing_logged: bool,
 }
@@ -352,8 +354,9 @@ impl Telemetry {
         }
     }
 
-    /// Ramka Treadmill Data. None, gdy ramki nie da się odczytać albo gdy to pierwsza część
-    /// danych („More Data”, bez prędkości) - jej pola trafią do następnej ramki z prędkością.
+    /// Handles a Treadmill Data frame. None when the frame cannot be decoded or when it is the
+    /// first part of the data ("More Data", no speed); its fields go into the next frame with a
+    /// speed.
     pub fn on_data(&mut self, raw: &[u8], now: f64) -> Option<TelemetryFrame> {
         let Some(part) = decode_treadmill_data(raw) else {
             self.counts.undecoded += 1;
@@ -395,7 +398,7 @@ impl Telemetry {
         })
     }
 
-    /// Ramka Machine Status. None dla pustej ramki.
+    /// Handles a Machine Status frame. None for an empty frame.
     pub fn on_status(&mut self, raw: &[u8]) -> Option<StatusEvent> {
         let code = *raw.first()?;
         log::info!("Stan bieżni: {} ({})", status_name(code), hex::encode(raw));
@@ -416,7 +419,7 @@ impl Telemetry {
         }
     }
 
-    /// Prędkość, którą bieżnia naprawdę pojedzie (zakres zgłoszony przez bieżnię).
+    /// The speed the treadmill will actually run at (within the range it reports).
     pub fn reachable_speed(&self, kmh: f64) -> f64 {
         let caps = &self.capabilities;
         crate::compat::round_tenth(caps.speed_max.min(caps.speed_min.max(kmh)))
@@ -438,14 +441,14 @@ mod tests {
 
     #[test]
     fn decodes_real_urevo_frames() {
-        let idle = decode_treadmill_data(&hex(REAL_IDLE)).expect("ramka");
+        let idle = decode_treadmill_data(&hex(REAL_IDLE)).expect("frame");
         assert_eq!(idle.speed_kmh, Some(0.0));
         assert_eq!(idle.distance_m, Some(90));
         assert_eq!(idle.incline_pct, Some(9.0));
         assert_eq!(idle.energy_kcal, Some(12));
         assert_eq!(idle.elapsed_s, Some(224));
         assert_eq!(idle.steps, Some(291));
-        let walk = decode_treadmill_data(&hex(REAL_WALK)).expect("ramka");
+        let walk = decode_treadmill_data(&hex(REAL_WALK)).expect("frame");
         assert_eq!((walk.speed_kmh, walk.distance_m), (Some(1.0), Some(20)));
         assert_eq!(decode_treadmill_data(&hex(REAL_IDLE)[..10]), None);
         assert_eq!(decode_treadmill_data(b"\x01"), None);
@@ -457,7 +460,7 @@ mod tests {
 
     const D1: &str = "9c25fa008601002800000000000000250000000000fb02280300";
 
-    /// Przypadki D1-D6 z docs/analysis-distance.md.
+    /// Cases D1-D6 from docs/analysis-distance.md.
     #[test]
     fn decodes_full_frames_like_analysis_d1_to_d6() {
         let d1 = decode_treadmill_data(&hex(D1)).expect("D1");
@@ -483,25 +486,25 @@ mod tests {
             (d3.speed_kmh, d3.distance_m, d3.elapsed_s, d3.steps),
             (Some(0.9), Some(10), Some(7), Some(0))
         );
-        // D4: ucięta ramka (bez kroków) - nic nie trafia dalej
+        // D4: a cut-off frame (no steps), nothing gets through
         assert_eq!(decode_treadmill_data(&hex(D1)[..24]), None);
         let mut t = Telemetry::new(DEFAULT_CAPS);
         assert_eq!(t.on_data(&hex(D1)[..24], 0.0), None);
-        // D5: „More Data” bez prędkości - pola scalone z następną ramką z prędkością
+        // D5: "More Data" without a speed, fields merged into the next frame with a speed
         let full = hex(D1);
         let mut more = vec![0x9d, 0x25];
         more.extend_from_slice(&full[4..]);
         assert_eq!(t.on_data(&more, 1.0), None);
         let speed_only = [0x00, 0x00, 0xfa, 0x00];
-        let merged = t.on_data(&speed_only, 1.1).expect("scalona ramka");
+        let merged = t.on_data(&speed_only, 1.1).expect("merged frame");
         assert_eq!(merged.speed_kmh, Some(2.5));
         assert_eq!(
             (merged.distance_m, merged.elapsed_s, merged.steps),
             (Some(390), Some(763), Some(808))
         );
-        let next = t.on_data(&speed_only, 2.1).expect("ramka");
-        assert_eq!(next.steps, None); // scalone pola tylko raz
-        // D6: energia 0xFFFF = brak
+        let next = t.on_data(&speed_only, 2.1).expect("frame");
+        assert_eq!(next.steps, None); // merged fields only once
+        // D6: energy 0xFFFF means none
         let d6 = decode_treadmill_data(&hex("8000fa00ffff000000")).expect("D6");
         assert_eq!((d6.speed_kmh, d6.energy_kcal), (Some(2.5), None));
     }
