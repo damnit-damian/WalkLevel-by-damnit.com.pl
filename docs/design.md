@@ -992,10 +992,15 @@ podgląd profilu – dane), tło `--surface-2`.
 ### 9.2 Główny
 
 - Pasek: „WalkLevel” (nigdy nie skracany – `min-width: max-content`) + podpis „wersja 0.6.0”
-  / „Damian · wersja 0.6.0” | awatar osoby (70 × 44, gdy > 1 osoba) | ikony 44: Aktualizuj
-  (tylko gdy jest aktualizacja albo trwa sprawdzanie), Znajomi i ranking (z kontem), Historia,
-  Ustawienia. „Zgłoś problem” przechodzi do Ustawień > Pomoc i diagnostyka (było tam też w
-  0.5.x). Przy 380 px: 95 + 70 + 4 × 44 + odstępy = ok. 360 – mieści się.
+  / „Damian · wersja 0.6.0” | awatar osoby (70 × 44, gdy > 1 osoba) | ikony 44: Zgłoś
+  problem, Znajomi i ranking (z kontem), Historia, Ustawienia. Przy 380 px:
+  95 + 70 + 4 × 44 + odstępy = ok. 360 – mieści się.
+- Pasek aktualizacji (0.6.7, `main/update-banner.svelte`): pierwsza karta ekranu, tylko gdy jest
+  nowsza wersja albo trwa jej instalacja. Zastępuje ikonę pobierania z górnego paska, bo sama
+  strzałka nie mówiła, do czego służy. Ikona, „Aktualizacja dostępna do pobrania”, pod spodem
+  numer wersji, a potem postęp albo powód błędu, i przycisk „Aktualizuj” (główny, chyba że
+  główny przycisk ma już karta stanu). Teksty się zawijają, w wąskiej karcie przycisk schodzi
+  pod nie.
 - Kolejność: karta stanu (62) → karta poziomu → karta wskaźnika (wskaźnik 186 + podpis 22 +
   **slot 56**) → kafelki statystyk → karta sterowania (profil + klawisz + przełącznik, kafelki
   trybu, podpowiedź).

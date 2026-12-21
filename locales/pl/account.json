@@ -179,7 +179,7 @@
   "@account.error.session-expired": {
     "description": "„Sesja” znaczy w aplikacji co innego (sesja chodzenia)."
   },
-  "account.error.update": "Ta wersja WalkLevel jest za stara dla konta online. Zaktualizuj aplikację: kliknij Aktualizuj na górnym pasku.",
+  "account.error.update": "Ta wersja WalkLevel jest za stara dla konta online. Zaktualizuj aplikację: kliknij Aktualizuj na ekranie głównym.",
   "@account.error.update": {
     "description": "Tekst zastępczy, gdy serwer nie poda własnego."
   },

@@ -5,8 +5,8 @@
 // hiding a session online, the achievement date format, text from other users shown literally,
 // the focus ring only from Tab navigation, "My profile" in the friends panel footer menu, the
 // Settings > Language title, list and collapse, the warning under a hotkey that types a character
-// or on the key of another hotkey or of a game profile, and the main screen layout kept when the
-// mode changes.
+// or on the key of another hotkey or of a game profile, the main screen layout kept when the mode
+// changes, and the update banner.
 import type { Browser, Page } from 'playwright-core';
 import fs from 'node:fs';
 import { glyphSvg, textSvg } from '../src/lib/ui/badge-glyphs.ts';
@@ -270,6 +270,8 @@ async function hideOnline(browser: Browser, address: string): Promise<Result> {
   const page = await browser.newPage({ viewport: { width: 740, height: 900 } });
   try {
     await open(page, address, 'screen=history');
+    // the default range is this week, which has no sessions yet on a Monday
+    await page.locator('[data-screen="history"]').getByRole('radio', { name: text('history.range.all'), exact: true }).click();
     const eye = page.locator('[data-screen="history"] .eye').first();
     const hidden = async () => (await eye.getAttribute('class'))?.includes('hidden') ?? false;
     const start = await hidden();
@@ -653,6 +655,37 @@ async function modeSwitchKeepsLayout(browser: Browser, address: string): Promise
   return { name: 'interactions-mode-switch-no-jump', problems };
 }
 
+/**
+ * Update banner (docs/design.md 9.2): only when a newer version is out, its button starts the
+ * update (the mock core refuses, so the error shows), and it is blocked during the download.
+ */
+async function updateBanner(browser: Browser, address: string): Promise<Result> {
+  const problems: string[] = [];
+  const page = await browser.newPage({ viewport: { width: 420, height: 900 } });
+  const title = page.getByText(text('main.update.title'), { exact: true });
+  const button = page.getByRole('button', { name: text('main.update.action'), exact: true });
+  try {
+    await open(page, address, 'screen=main&scenario=default');
+    if (await title.count()) problems.push('the banner shows without a newer version');
+
+    await open(page, address, 'screen=main&scenario=update');
+    if (!(await title.isVisible())) problems.push('no banner although a newer version is out');
+    await button.click();
+    await page.waitForTimeout(500);
+    if (!(await page.getByText(text('main.bar.update-unavailable')).count())) problems.push('the button did not start the update');
+
+    await open(page, address, 'screen=main&scenario=update-downloading');
+    if (!(await button.isDisabled())) problems.push('the button is active during the download');
+    const progress = text('update.downloading', { new_version: '0.7.0', percent: '45' });
+    if (!(await page.getByText(progress).isVisible())) problems.push(`no progress "${progress}"`);
+  } catch (e) {
+    problems.push(String(e));
+  } finally {
+    await page.close();
+  }
+  return { name: 'interactions-update-banner', problems };
+}
+
 export async function checkInteractions(browser: Browser, address: string): Promise<Result[]> {
   return [
     ...(await panelHeader(browser, address)),
@@ -671,5 +704,6 @@ export async function checkInteractions(browser: Browser, address: string): Prom
     await typingHotkey(browser, address),
     await sharedHotkey(browser, address),
     await modeSwitchKeepsLayout(browser, address),
+    await updateBanner(browser, address),
   ];
 }

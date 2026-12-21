@@ -17,7 +17,7 @@ export const LARGE_TEXT = 'en-XA';
 // Each screen x scenario x width once (the test stops on a repeat). A scenario may add address
 // parameters after "@": 'long@tab=ranking' is the scenario long on the Ranking tab.
 export const SCREENS: { screen: string; scenarios: string[]; widths?: number[] }[] = [
-  { screen: 'main', scenarios: ['default', 'training', 'no-treadmill', 'signed-out', 'long', 'keyboard', 'pad', 'treadmill', 'dry-run', 'simulator', 'searching', 'retrying', 'bt-off', 'disconnected', 'long-pad', 'keyboard-stop'] },
+  { screen: 'main', scenarios: ['default', 'training', 'no-treadmill', 'signed-out', 'long', 'keyboard', 'pad', 'treadmill', 'dry-run', 'simulator', 'searching', 'retrying', 'bt-off', 'disconnected', 'long-pad', 'keyboard-stop', 'update', 'update-downloading', 'update-failed'] },
   {
     screen: 'settings',
     scenarios: ['default', 'settings', 'settings-treadmill', 'settings-training', 'settings-signed-out', 'settings-long', 'settings-keyboard-stop', 'settings-key-types', 'settings-key-conflict', 'category-language'],

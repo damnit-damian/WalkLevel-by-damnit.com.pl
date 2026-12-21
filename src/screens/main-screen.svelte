@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Main screen (route 'main', docs/design.md 9.2): bar with the name, person and icons -> treadmill
-  // status card -> level card -> speed gauge with its caption and the 56 slot (zone chips or the
+  // Main screen (route 'main', docs/design.md 9.2): bar with the name, person and icons -> update
+  // banner (only when a newer version is out) -> treadmill status card -> level card -> speed gauge with its caption and the 56 slot (zone chips or the
   // Training bar) -> counter tiles -> control card. A static screen: telemetry (10-20 Hz) changes
   // only the numbers, the arc angle and the active zone; a mode change does not change the layout height.
   import Page from '../lib/ui/page.svelte';
@@ -17,6 +17,7 @@
   import { SCREENS } from './registry';
   import Avatar from './main/avatar.svelte';
   import StatusCard from './main/status-card.svelte';
+  import UpdateBanner from './main/update-banner.svelte';
   import LevelCard from './main/level-card.svelte';
   import ControlCard from './main/control-card.svelte';
   import Dropdown from './main/dropdown.svelte';
@@ -29,26 +30,13 @@
   // --- bar ---
   const person = $derived(core.people.people.find((o) => o.id === core.people.activePersonId));
   const severalPeople = $derived(core.people.people.length > 1);
-  const update = $derived(core.update.available);
-  // Under the name: update progress ("Checking…", "Downloading 0.6.1: 45%") or "Version 0.6.1
-  // available" (docs/texts.md 18.1, as in 0.5.x), otherwise the version with the person.
-  const updateStatus = $derived(
-    core.update.busy || core.update.installing
-      ? core.update.status
-      : update
-        ? core.update.status || t('update.available-short', { new_version: update })
-        : '',
-  );
   const subtitle = $derived(
-    updateStatus ||
-      (severalPeople && person
-        ? t('app.person-and-version', { person: person.name, version: core.app.version })
-        : t('app.version', { version: core.app.version })),
+    severalPeople && person
+      ? t('app.person-and-version', { person: person.name, version: core.app.version })
+      : t('app.version', { version: core.app.version }),
   );
   const personSwitch = $derived(severalPeople && !!person && core.settings.showPersonSwitch);
-  const showUpdate = $derived(!!update || core.update.busy);
-  // at 420 px the full bar (person + 5 icons) barely fits, so the icons get a bit narrower
-  const cramped = $derived(personSwitch && showUpdate && core.account.loggedIn);
+  const showUpdate = $derived(!!core.update.available || core.update.busy || core.update.installing);
 
   let peopleOpen = $state(false);
   let personButton = $state<HTMLButtonElement>();
@@ -83,7 +71,7 @@
 
 <Page title={t('app.name')} subtitle={subtitle} home>
   {#snippet actions()}
-    <div class="actions" class:cramped>
+    <div class="actions">
       {#if personSwitch && person}
         <button
           type="button"
@@ -99,15 +87,6 @@
           <Icon name="down" size={12} />
         </button>
       {/if}
-      {#if showUpdate}
-        <Button
-          variant="icon"
-          icon="download"
-          label={update ? t('main.bar.update-to', { new_version: update }) : t('main.bar.update')}
-          disabled={core.update.busy}
-          onclick={() => attempt(api.updateCheck(true))}
-        />
-      {/if}
       <Button variant="icon" icon="report" label={t('main.bar.report')} onclick={() => go('report')} />
       {#if core.account.loggedIn}
         <Button variant="icon" icon="people" label={t('main.bar.online')} onclick={() => go('online')} />
@@ -116,6 +95,8 @@
       <Button variant="icon" icon="settings" label={t('main.bar.settings')} onclick={() => go('settings')} />
     </div>
   {/snippet}
+
+  {#if showUpdate}<UpdateBanner />{/if}
 
   <StatusCard />
 
@@ -171,10 +152,6 @@
 
 <style>
   .actions { display: flex; align-items: center; min-width: 0; }
-  /* the full bar in a narrow window: 40 px icons instead of 44 */
-  @media (max-width: 479px) {
-    .cramped { --icon-btn: 40px; --control-h: 40px; }
-  }
   .person {
     display: flex;
     align-items: center;

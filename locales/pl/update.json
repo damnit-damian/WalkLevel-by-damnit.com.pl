@@ -12,18 +12,9 @@
       }
     }
   },
-  "update.available-short": "Dostępna wersja {new_version}",
-  "@update.available-short": {
-    "description": "Pod nazwą na pasku.",
-    "placeholders": {
-      "new_version": {
-        "description": "numer wersji aplikacji"
-      }
-    }
-  },
-  "update.available": "Jest nowa wersja {new_version}. Kliknij Aktualizuj na górnym pasku.",
+  "update.available": "Jest nowa wersja {new_version}. Kliknij Aktualizuj na ekranie głównym.",
   "@update.available": {
-    "description": "Ikona pobierania ma podpis „Aktualizuj”.",
+    "description": "Przycisk na pasku aktualizacji.",
     "placeholders": {
       "new_version": {
         "description": "numer wersji aplikacji"

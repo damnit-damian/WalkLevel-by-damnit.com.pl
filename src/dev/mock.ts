@@ -52,12 +52,14 @@ interface Scenario {
   nobodyWalking: boolean;
   /** friends whose description and game name look like HTML (shown as plain text) */
   htmlText: boolean;
+  /** a newer version is out: banner on the main screen (0.6.7) */
+  update: 'none' | 'available' | 'downloading' | 'failed';
 }
 
 const BASE: Scenario = {
   mode: 'keyboard', belt: 'streaming', enabled: false, output: 'keys',
   account: true, history: true, firstRun: false, long: false, keyStop: false, keyTypes: false, keyConflict: false, moving: false,
-  panel: 'full', side: 'right', largeText: false, onlineError: false, nobodyWalking: false, htmlText: false,
+  panel: 'full', side: 'right', largeText: false, onlineError: false, nobodyWalking: false, htmlText: false, update: 'none',
 };
 
 export const SCENARIOS: Record<string, Partial<Scenario>> = {
@@ -94,6 +96,10 @@ export const SCENARIOS: Record<string, Partial<Scenario>> = {
   // Keys with "Belt stops" on the main screen; the bubble with a running belt
   'keyboard-stop': { mode: 'keyboard', enabled: true, keyStop: true },
   'belt-moving': { mode: 'keyboard', moving: true },
+  // update banner on the main screen: ready to download, in progress, after a failure (0.6.7)
+  update: { update: 'available' },
+  'update-downloading': { update: 'downloading' },
+  'update-failed': { update: 'failed', belt: 'none' },
   stranger: {},
   // Data backup: the file picker closed without a choice, there is a backup from before the import (createMockCore)
   'backup-pick': {},
@@ -697,7 +703,16 @@ export function createMockCore(): Backend {
   if (long) app.latestBackup = 'przed-importem-20261126-120000';
   const backupPick = p.get('scenario') === 'backup-pick';
   if (backupPick) app.latestBackup = 'przed-importem-20261120-180000';
-  const update: K.UpdateView = { available: long ? '0.6.1' : null, busy: false, status: '', installing: false };
+  const newVersion = '0.7.0';
+  const update: K.UpdateView = {
+    available: long || sc.update !== 'none' ? newVersion : null,
+    busy: sc.update === 'downloading',
+    status:
+      sc.update === 'downloading' ? t('update.downloading', { new_version: newVersion, percent: 45 })
+      : sc.update === 'failed' ? t('update.reason.signature-invalid')
+      : '',
+    installing: false,
+  };
   const report: K.ReportView = { busy: false, status: '', lastFile: null, sentNumber: null };
   const modelItem = (id: string, name: string, driver: K.DriverId, match: string[], extra: Partial<K.ModelItem> = {}): K.ModelItem => ({
     id, name, driver, driverName: driver === 'ftms' ? t('models.kind.ftms') : t('models.kind.kingsmith'), match, caps: clone(caps),
@@ -1556,7 +1571,7 @@ export function createMockCore(): Backend {
       send('update');
       later(900, () => {
         update.busy = false;
-        update.status = update.available ? t('update.available-short', { new_version: update.available }) : t('update.latest', { version: app.version });
+        update.status = update.available ? t('update.available', { new_version: update.available }) : t('update.latest', { version: app.version });
         send('update');
       });
     },

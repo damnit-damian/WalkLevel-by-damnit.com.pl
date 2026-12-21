@@ -1,5 +1,6 @@
 // "Nothing sticks out" test + screenshots (docs/design.md 11.2). Run: npm run test:ui
-//   [--no-build] [--screen=history|interactions] [--no-screenshots]
+//   [--no-build] [--screen=history,settings|interactions] [--no-screenshots]
+// Parts of the list can run at the same time: build once, then --no-build --screen=<part>.
 // Builds the app (for production without the mock core, and with it into dist-mock/), serves it
 // (vite preview) with the mock core and in the installed Microsoft Edge (playwright-core, no
 // browser downloads) checks every screen x scenario x width x theme: no horizontal scrolling, no
@@ -21,7 +22,7 @@ import { checkInteractions } from './interactions.ts';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const screenshots = path.join(root, 'docs', 'screenshots');
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}`));
-const onlyScreen = arg('screen=')?.split('=')[1];
+const onlyScreens = arg('screen=')?.split('=')[1].split(',');
 
 // 1. text dictionary matches docs/texts.md
 const texts = spawnSync(process.execPath, [path.join(root, 'tests-ui', 'texts.ts'), '--check'], { stdio: 'inherit' });
@@ -132,7 +133,7 @@ try {
       const consoleErrors = watchConsole(page);
 
       for (const { screen, scenarios, widths = DEFAULT_WIDTHS } of SCREENS) {
-        if (onlyScreen && screen !== onlyScreen) continue;
+        if (onlyScreens && !onlyScreens.includes(screen)) continue;
         if (!widths.includes(width)) continue;
         for (const scenario of scenarios) {
           consoleErrors.length = 0;
@@ -154,7 +155,7 @@ try {
     const consoleErrors = watchConsole(page);
     const done = new Set<string>();
     for (const { screen, scenarios, widths = DEFAULT_WIDTHS } of SCREENS) {
-      if (onlyScreen && screen !== onlyScreen) continue;
+      if (onlyScreens && !onlyScreens.includes(screen)) continue;
       const width = widths.includes(420) ? 420 : Math.min(...widths);
       for (const scenario of scenarios) {
         if (done.has(`${screen}-${scenario}-${width}`)) continue;
@@ -170,7 +171,7 @@ try {
   const windowRuns: [string, string | null][] = [...THEMES.map((t): [string, null] => [t, null]), ...LANGUAGES.map((l): [string, string] => ['light', l])];
   for (const [theme, lang] of windowRuns) {
     for (const { screen, page: file, size, scenarios } of WINDOWS) {
-      if (onlyScreen && screen !== onlyScreen) continue;
+      if (onlyScreens && !onlyScreens.includes(screen)) continue;
       const context = await browser.newContext({
         viewport: { width: size.width + 32, height: size.height + 32 },
         deviceScaleFactor: 2,
@@ -217,7 +218,7 @@ try {
   }
 
   // 3. behaviour (clicks, failed commands, panel header) - tests-ui/interactions.ts
-  if (!onlyScreen || onlyScreen === 'interactions') {
+  if (!onlyScreens || onlyScreens.includes('interactions')) {
     for (const result of await checkInteractions(browser, address)) report(result.name, result.problems);
   }
 } finally {

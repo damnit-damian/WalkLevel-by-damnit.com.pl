@@ -150,13 +150,15 @@ Kolumny w tabelach:
 | Klucz | Obecny tekst | Nowy tekst | Uwaga |
 |---|---|---|---|
 | `main.bar.person` | Zmień osobę | Zmień osobę | Podpowiedź i nazwa dostępności awatara. |
-| `main.bar.update` | Aktualizuj | Aktualizuj | |
-| `main.bar.update-to` | Aktualizuj do wersji {new_version} | Zainstaluj wersję {new_version} | Podpowiedź, gdy jest nowa wersja. |
 | `main.bar.update-unavailable` | Aktualizacje działają w wersji zainstalowanej | Aktualizacje działają tylko w wersji zainstalowanej instalatorem. | Wersja deweloperska. |
 | `main.bar.report` | Zgłoś problem | Zgłoś problem | |
 | `main.bar.online` | Znajomi i ranking | Znajomi i ranking | Widoczne tylko z kontem online. |
 | `main.bar.history` | Historia kroków | Historia kroków | |
 | `main.bar.settings` | Ustawienia | Ustawienia | |
+| `main.update.title` | (nowy) | Aktualizacja dostępna do pobrania | Od 0.6.7: pasek na górze ekranu głównego, gdy jest nowsza wersja. |
+| `main.update.about` | (nowy) | Wersja {new_version}. Po instalacji WalkLevel uruchomi się ponownie. | Pod tytułem paska. |
+| `main.update.working` | (nowy) | Aktualizuję WalkLevel | Tytuł paska podczas pobierania i instalacji; pod nim postęp. |
+| `main.update.action` | (nowy) | Aktualizuj | Przycisk na pasku. |
 | `main.people.today` | dziś {steps} kroków | dziś {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}} | Lista osób pod awatarem. Dziś brak odmiany („dziś 1 kroków”). |
 | `main.people.add` | Dodaj osobę | Dodaj osobę | |
 | `main.people.manage` | Zarządzaj osobami | Zarządzaj osobami | Otwiera Ustawienia > Konto i osoby. |
@@ -811,8 +813,7 @@ Format całego komunikatu: `key.error.generic` z jednym powodem.
 |---|---|---|---|
 | `update.checking` | Sprawdzam aktualizacje… | Sprawdzam aktualizacje… | |
 | `update.downloading` | Pobieram {new_version}: {percent}% | Pobieram wersję {new_version}: {percent}% | |
-| `update.available-short` | Dostępna wersja {new_version} | Dostępna wersja {new_version} | Pod nazwą na pasku. |
-| `update.available` | Dostępna nowa wersja {new_version} - kliknij Aktualizuj. | Jest nowa wersja {new_version}. Kliknij Aktualizuj na górnym pasku. | Ikona pobierania ma podpis „Aktualizuj”. |
+| `update.available` | Dostępna nowa wersja {new_version} - kliknij Aktualizuj. | Jest nowa wersja {new_version}. Kliknij Aktualizuj na ekranie głównym. | Przycisk na pasku aktualizacji. |
 | `update.latest-short` | Masz najnowszą wersję | Masz najnowszą wersję | |
 | `update.latest` | Masz najnowszą wersję ({version}). | Masz najnowszą wersję ({version}). | |
 | `update.failed-short` | Aktualizacja nieudana | Aktualizacja się nie udała | Pod nazwą na pasku; pełny powód w Ustawienia > Pomoc i diagnostyka. |
@@ -1340,7 +1341,7 @@ Trzeba je przejrzeć osobno w kodzie serwera według tych samych zasad.
 | `account.error.other-code` | Serwer odpowiedział błędem {code}. | Serwer kont chwilowo nie działa poprawnie. Wyniki zostają na komputerze. Spróbuj później. | Bez kodu dla gracza (kod jest w dzienniku). |
 | `account.error.signed-out` | Zaloguj się, żeby korzystać z funkcji online. | Zaloguj się, żeby korzystać z funkcji online. | |
 | `account.error.session-expired` | Sesja wygasła - zaloguj się ponownie. | Logowanie wygasło. Zaloguj się ponownie w Ustawienia > Konto i osoby. | „Sesja” znaczy w aplikacji co innego (sesja chodzenia). |
-| `account.error.update` | (tekst z serwera przy kodzie 426) | Ta wersja WalkLevel jest za stara dla konta online. Zaktualizuj aplikację: kliknij Aktualizuj na górnym pasku. | Tekst zastępczy, gdy serwer nie poda własnego. |
+| `account.error.update` | (tekst z serwera przy kodzie 426) | Ta wersja WalkLevel jest za stara dla konta online. Zaktualizuj aplikację: kliknij Aktualizuj na ekranie głównym. | Tekst zastępczy, gdy serwer nie poda własnego. |
 | `account.error.redirect` | Serwer przekierował na inny adres - przerwano. | Połączenie z serwerem kont przerwano dla bezpieczeństwa. Jeśli sieć wymaga logowania (np. Wi-Fi w hotelu), zaloguj się w przeglądarce i spróbuj ponownie. | |
 | `account.error.response-too-large` | Odpowiedź serwera jest za duża - przerwano. | Serwer odpowiedział niezrozumiale. Spróbuj później. | Trzy rzadkie przypadki jednym tekstem. |
 | `account.error.format` | Serwer odpowiedział w nieznanym formacie. | Serwer odpowiedział niezrozumiale. Spróbuj później. | |

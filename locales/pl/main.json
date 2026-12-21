@@ -4,16 +4,6 @@
   "@main.bar.person": {
     "description": "Podpowiedź i nazwa dostępności awatara."
   },
-  "main.bar.update": "Aktualizuj",
-  "main.bar.update-to": "Zainstaluj wersję {new_version}",
-  "@main.bar.update-to": {
-    "description": "Podpowiedź, gdy jest nowa wersja.",
-    "placeholders": {
-      "new_version": {
-        "description": "numer wersji aplikacji"
-      }
-    }
-  },
   "main.bar.update-unavailable": "Aktualizacje działają tylko w wersji zainstalowanej instalatorem.",
   "@main.bar.update-unavailable": {
     "description": "Wersja deweloperska."
@@ -25,6 +15,27 @@
   },
   "main.bar.history": "Historia kroków",
   "main.bar.settings": "Ustawienia",
+  "main.update.title": "Aktualizacja dostępna do pobrania",
+  "@main.update.title": {
+    "description": "Od 0.6.7: pasek na górze ekranu głównego, gdy jest nowsza wersja."
+  },
+  "main.update.about": "Wersja {new_version}. Po instalacji WalkLevel uruchomi się ponownie.",
+  "@main.update.about": {
+    "description": "Pod tytułem paska.",
+    "placeholders": {
+      "new_version": {
+        "description": "numer wersji aplikacji"
+      }
+    }
+  },
+  "main.update.working": "Aktualizuję WalkLevel",
+  "@main.update.working": {
+    "description": "Tytuł paska podczas pobierania i instalacji; pod nim postęp."
+  },
+  "main.update.action": "Aktualizuj",
+  "@main.update.action": {
+    "description": "Przycisk na pasku."
+  },
   "main.people.today": "dziś {steps} {steps, plural, one {krok} few {kroki} many {kroków} other {kroki}}",
   "@main.people.today": {
     "description": "Lista osób pod awatarem. Dziś brak odmiany („dziś 1 kroków”).",

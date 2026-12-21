@@ -80,7 +80,7 @@
   "account.error.other-code": "The account server is not working properly right now. Results stay on the computer. Try again later.",
   "account.error.signed-out": "Sign in to use online features.",
   "account.error.session-expired": "Your sign-in has expired. Sign in again in Settings > Account and people.",
-  "account.error.update": "This version of WalkLevel is too old for the online account. Update the app: click Update on the top bar.",
+  "account.error.update": "This version of WalkLevel is too old for the online account. Update the app: click Update on the main screen.",
   "account.error.redirect": "The connection to the account server was stopped for security. If the network needs a sign-in (e.g. hotel Wi-Fi), sign in in the browser and try again.",
   "account.error.response-too-large": "The server sent a reply the app cannot read. Try again later.",
   "account.error.format": "The server sent a reply the app cannot read. Try again later.",
